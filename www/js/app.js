@@ -445,6 +445,54 @@ function depthInfo(c) {
   if (b.extB) parts.push('DVP ' + fmt(b.extB));
   return parts.join(' + ') + ' = ümumi <b>' + fmt(b.Dtot) + ' mm</b>' + (b.isKupe ? ' · kupe qapıları korpusun içindədir' : '') + (c.depthMode === 'total' ? ' · nişin dərinliyi bundan az olmamalıdır' : '');
 }
+const ITEM_NAME = { shelf: 'Rəf', drawer: 'Siyirmə', rod: 'Asılqan borusu' };
+function itemSpan(b, it) {
+  const zb = b.innerBot, zt = b.mainTop, t = b.t;
+  if (it.type === 'shelf') { const y = it.from === 'top' ? zt - it.at - t : zb + it.at; return [y, y + t]; }
+  if (it.type === 'drawer') { const h = it.count * it.h, y = it.from === 'top' ? zt - it.at - h : zb + it.at; return [y, y + h]; }
+  const y = it.from === 'top' ? zt - it.at : zb + it.at; return [y, y];
+}
+function manualHTML(b, sc, s) {
+  const zb = b.innerBot, zt = b.mainTop;
+  const rows = s.items.map((it, i) => {
+    const [y0, y1] = itemSpan(b, it), k = 's.items.' + i;
+    const other = it.from === 'top' ? 'aşağıdan ' + fmt(Math.round((y0 - zb) * 2) / 2) : 'yuxarıdan ' + fmt(Math.round((zt - y1) * 2) / 2);
+    return `<div class="mitem">
+      <div class="row" style="justify-content:space-between;flex-wrap:nowrap"><b>${ITEM_NAME[it.type]}${it.type === 'drawer' && it.count > 1 ? ' × ' + it.count : ''}</b><button type="button" class="iconbtn" data-act="delItem" data-i="${i}" aria-label="${ITEM_NAME[it.type]} sil">${ICO.trash}</button></div>
+      <div class="line"><div class="seg" role="group" aria-label="Haradan ölçülür"><button type="button" data-set="${k}.from" data-v="bottom" aria-pressed="${it.from !== 'top'}">Aşağıdan</button><button type="button" data-set="${k}.from" data-v="top" aria-pressed="${it.from === 'top'}">Yuxarıdan</button></div>${mmIn(k + '.at', it.at, 0, 3500, 'in-it-' + i + '-at', 'mm', ITEM_NAME[it.type] + ' məsafəsi')}</div>
+      ${it.type === 'drawer' ? `<div class="line"><span>Say</span>${stepHTML(k + '.count', it.count, 1, 1, 12, 'in-it-' + i + '-count', 'Siyirmə sayı')}</div><div class="line"><span>Hər birinin hündürlüyü</span>${mmIn(k + '.h', it.h, 60, 800, 'in-it-' + i + '-h', 'mm', 'Siyirmə hündürlüyü')}</div>` : ''}
+      <div class="info" data-out="it${i}">${other}</div>
+    </div>`;
+  }).join('');
+  return `<p class="info" style="margin:0">Aşağıdan — alt panelin üstündən; yuxarıdan — ${b.antY !== null ? 'antresol rəfindən' : 'üst paneldən'}. Bölmənin iç hündürlüyü ${fmt(Math.round(zt - zb))} mm.</p>
+    ${rows || '<p class="info">Hələ element yoxdur — aşağıdan əlavə edin.</p>'}
+    <div class="row"><button type="button" class="btn" data-act="addItem" data-v="shelf">${ICO.plus} Rəf</button><button type="button" class="btn" data-act="addItem" data-v="drawer">${ICO.plus} Siyirmə</button><button type="button" class="btn" data-act="addItem" data-v="rod">${ICO.plus} Asılqan</button></div>`;
+}
+function toManual(b, sc) {
+  const zb = b.innerBot, zt = b.mainTop, items = [];
+  sc.shelves.forEach(y => items.push({ type: 'shelf', from: 'bottom', at: Math.round(y - zb) }));
+  if (sc.drawerShelf !== null) items.push({ type: 'shelf', from: 'bottom', at: Math.round(sc.drawerShelf - zb) });
+  if (sc.drawers.length) items.push({ type: 'drawer', from: 'bottom', at: Math.round(sc.drawers[0].y0 - zb), count: sc.drawers.length, h: Math.floor(sc.drawers[0].hd * 2) / 2 });
+  b.rods.filter(r => r.sec === sc.i).forEach(r => items.push({ type: 'rod', from: 'top', at: Math.round(zt - r.y) }));
+  return items;
+}
+function sortItems(b, items) { items.sort((a, c) => itemSpan(b, c)[0] - itemSpan(b, a)[0]); }
+function addItem(type) {
+  const c = C(), s = SC(), b = E.build(c, S), sc = b.secs[ui.sec], zb = b.innerBot, zt = b.mainTop, t = b.t;
+  const blocks = sc.shelves.map(y => [y, y + t]).concat(sc.drawers.map(d => [d.y0, d.y1])).sort((a, c2) => a[0] - c2[0]);
+  const gaps = []; let cur = zb;
+  blocks.forEach(([a, c2]) => { if (a > cur) gaps.push([cur, a]); cur = Math.max(cur, c2); });
+  if (zt > cur) gaps.push([cur, zt]);
+  const best = gaps.sort((g1, g2) => (g2[1] - g2[0]) - (g1[1] - g1[0]))[0] || [zb, zt];
+  const [a, c2] = best;
+  let it;
+  if (type === 'shelf') it = { type, from: 'bottom', at: Math.max(0, Math.round((a + c2) / 2 - t / 2 - zb)) };
+  else if (type === 'drawer') { const h = S.drawerH; it = { type, from: 'bottom', at: Math.max(0, Math.round(a - zb)), count: 1, h: Math.min(h, Math.max(60, Math.floor(c2 - a))) }; }
+  else it = { type, from: 'top', at: Math.max(25, Math.round(zt - (c2 - 50))) };
+  it.id = E.uid();
+  s.items.push(it);
+  sortItems(b, s.items);
+}
 function secInfo(b, sc) {
   const a = ['rəf dərinliyi ' + fmt(b.shelfD) + ' mm'];
   if (sc.rod) a.push('asılqan altı ' + Math.round(sc.rod.clear) + ' mm');
@@ -464,12 +512,14 @@ function renderSecEd() {
     </div>
     ${n > 1 ? `<div class="line"><span>En</span><div class="seg" role="group" aria-label="Bölmə eni"><button type="button" data-act="secAuto" aria-pressed="${!(s.w > 0)}">Avto</button><button type="button" data-act="secFix" aria-pressed="${s.w > 0}">Sabit</button></div></div>` : ''}
     ${n > 1 && s.w > 0 ? `<div class="line sub"><span>İç en</span>${mmIn('s.w', s.w, 100, 3000, 'in-s-w', 'mm', 'İç en')}</div>` : ''}
+    <div class="line"><span>Yerləşdirmə</span><div class="seg" role="group" aria-label="Yerləşdirmə"><button type="button" data-act="secMode" data-v="auto" aria-pressed="${s.mode !== 'manual'}">Avto</button><button type="button" data-act="secMode" data-v="manual" aria-pressed="${s.mode === 'manual'}">Əl ilə</button></div></div>
+    ${s.mode === 'manual' ? manualHTML(b, sc, s) : `
     <div class="line"><span>Rəflər</span>${stepHTML('s.shelves', s.shelves, 1, 0, 30, 'in-s-shelves', 'Rəf sayı')}</div>
     <div class="line"><span>Asılqan borusu</span><button type="button" class="sw" role="switch" aria-checked="${s.rod}" data-toggle="s.rod" aria-label="Asılqan borusu"></button></div>
     ${s.rod ? `<div class="line sub"><span>Rəf arası (yuxarıdan)</span>${mmIn('s.gap', s.gap, 100, 1500, 'in-s-gap', 'mm', 'Rəf arası')}</div>` : ''}
     <div class="line"><span>Siyirmələr</span>${stepHTML('s.drawers', s.drawers, 1, 0, 12, 'in-s-drawers', 'Siyirmə sayı')}</div>
     ${s.drawers > 0 ? `<div class="line sub"><span>Bütün bölməni doldursun${(s.rod || s.shelves > 0) ? '<br><span class="info">rəf və asılqan olmadıqda</span>' : ''}</span><button type="button" class="sw" role="switch" aria-checked="${s.fill}" data-toggle="s.fill" aria-label="Bütün bölməni doldursun"${(s.rod || s.shelves > 0) ? ' disabled' : ''}></button></div>
-      ${!sc.fill ? `<div class="line sub"><span>Siyirmə hündürlüyü</span>${mmIn('s.dh', s.dh > 0 ? s.dh : S.drawerH, 80, 600, 'in-s-dh', 'mm', 'Siyirmə hündürlüyü')}</div>` : ''}` : ''}
+      ${!sc.fill ? `<div class="line sub"><span>Siyirmə hündürlüyü</span>${mmIn('s.dh', s.dh > 0 ? s.dh : S.drawerH, 80, 600, 'in-s-dh', 'mm', 'Siyirmə hündürlüyü')}</div>` : ''}` : ''}`}
     ${c.doors.type === 'hinged' ? `<div class="line"><span>Qapı sayı</span><div class="seg" role="group" aria-label="Qapı sayı">${[-1, 0, 1, 2].map(v => `<button type="button" data-set="s.doors" data-v="${v}" data-vt="int" aria-pressed="${s.doors === v}">${v < 0 ? 'Avto · ' + autoDoors : v}</button>`).join('')}</div></div>` : ''}
     <div class="info" data-out="secinfo">${secInfo(b, sc)}</div>`;
 }
@@ -555,6 +605,11 @@ function updateOuts() {
   $$('[data-out=secw]').forEach(e => { e.textContent = fmt(sc.w); });
   $$('[data-out=secinfo]').forEach(e => { e.textContent = secInfo(b, sc); });
   $$('[data-out=depthinfo]').forEach(e => { e.innerHTML = depthInfo(c); });
+  const s = SC();
+  if (s && s.mode === 'manual') s.items.forEach((it, i) => {
+    const [y0, y1] = itemSpan(b, it);
+    $$(`[data-out=it${i}]`).forEach(e => { e.textContent = it.from === 'top' ? 'aşağıdan ' + fmt(Math.round((y0 - b.innerBot) * 2) / 2) : 'yuxarıdan ' + fmt(Math.round((b.mainTop - y1) * 2) / 2); });
+  });
   const ct = $('#consTag'); if (ct) ct.textContent = consTag(c);
   const nr = $('#nres'); if (nr) nr.innerHTML = nicheRes(c);
   const chip = $(`#cabChips [data-i="${ui.cab}"]`);
@@ -1646,6 +1701,16 @@ async function act(a, t) {
     case 'secPrev': if (ui.sec > 0) { ui.sec--; drawFront(); renderSecEd(); } break;
     case 'secNext': if (ui.sec < C().sections.length - 1) { ui.sec++; drawFront(); renderSecEd(); } break;
     case 'secAuto': SC().w = 0; afterEdit('s.w', 'btn'); break;
+    case 'secMode': {
+      const s = SC(), v = t.dataset.v;
+      if (s.mode === v) break;
+      if (v === 'manual') { const b = E.build(C(), S); s.items = toManual(b, b.secs[ui.sec]); sortItems(b, s.items); }
+      else { const sh = s.items.filter(i => i.type === 'shelf').length, dr = s.items.filter(i => i.type === 'drawer').reduce((a, i) => a + i.count, 0); s.shelves = sh; s.drawers = dr; s.rod = s.items.some(i => i.type === 'rod'); }
+      s.mode = v; afterEdit('s.mode', 'btn');
+      break;
+    }
+    case 'addItem': addItem(t.dataset.v); afterEdit('s.items', 'btn'); break;
+    case 'delItem': SC().items.splice(+t.dataset.i, 1); afterEdit('s.items', 'btn'); break;
     case 'secFix': { const b = E.build(C(), S); SC().w = b.secs[ui.sec].w; afterEdit('s.w', 'btn'); break; }
     case 'inc': case 'dec': {
       const st = t.closest('.step'), k = st.dataset.k, step = +st.dataset.step, min = +st.dataset.min, max = +st.dataset.max;

@@ -67,7 +67,7 @@ function normSettings(s) {
 }
 
 function sec(o) {
-  return Object.assign({ id: uid(), w: 0, shelves: 3, drawers: 0, dh: 0, fill: false, rod: false, gap: 350, doors: -1 }, o || {});
+  return Object.assign({ id: uid(), w: 0, shelves: 3, drawers: 0, dh: 0, fill: false, rod: false, gap: 350, doors: -1, mode: 'auto', items: [] }, o || {});
 }
 
 const PRESETS = {
@@ -134,6 +134,11 @@ function normCabinet(c, S) {
     r.w = Math.max(0, num(r.w)); r.shelves = clamp(int(r.shelves), 0, 30); r.drawers = clamp(int(r.drawers), 0, 12);
     r.dh = Math.max(0, num(r.dh)); r.fill = !!r.fill; r.rod = !!r.rod; r.gap = clamp(num(r.gap, 350), 100, 1500);
     r.doors = clamp(int(r.doors, -1), -1, 4);
+    r.mode = r.mode === 'manual' ? 'manual' : 'auto';
+    r.items = (Array.isArray(r.items) ? r.items : []).filter(isObj).slice(0, 40).map(it => ({
+      id: it.id || uid(), type: ['shelf', 'drawer', 'rod'].includes(it.type) ? it.type : 'shelf',
+      from: it.from === 'top' ? 'top' : 'bottom', at: clamp(num(it.at), 0, 3500),
+      count: clamp(int(it.count, 1), 1, 12), h: clamp(num(it.h, 200), 60, 800) }));
     return r;
   });
   const ids = S.materials.map(m => m.id);
@@ -259,6 +264,41 @@ function build(cab, S) {
   }
 
   const facadeDr = cab.drawerType === 'facade' && !isKupe;
+  // Əl ilə yerləşdirmə: hər element aşağıdan (alt panelin üstündən) və ya yuxarıdan (üst paneldən / antresoldan) ölçülür
+  function manualLayout(sc, zb, zt, label, ws) {
+    sc.manual = true;
+    const rodYs = [];
+    sc.s.items.forEach(it => {
+      const at = it.at;
+      if (it.type === 'shelf') {
+        const y = it.from === 'top' ? zt - at - t : zb + at;
+        if (y < zb - 0.5 || y + t > zt + 0.5) { W1(label + ': rəf (' + (it.from === 'top' ? 'yuxarıdan ' : 'aşağıdan ') + at + ' mm) bölməyə sığmır'); return; }
+        sc.shelves.push(r05(y));
+      } else if (it.type === 'drawer') {
+        const cnt = it.count, h = it.h;
+        const base = it.from === 'top' ? zt - at - cnt * h : zb + at;
+        if (base < zb - 0.5 || base + cnt * h > zt + 0.5) { W1(label + ': siyirmələr bölməyə sığmır — mövqeyi və ya hündürlüyü yoxlayın'); return; }
+        for (let j = 0; j < cnt; j++) sc.drawers.push({ y0: base + j * h, y1: base + (j + 1) * h, hd: h });
+      } else {
+        const y = it.from === 'top' ? zt - at : zb + at;
+        if (y < zb + 60 || y > zt - 25) { W1(label + ': asılqan borusu bölməyə sığmır'); return; }
+        rodYs.push(y);
+      }
+    });
+    sc.shelves.sort((a, c) => a - c);
+    sc.drawers.sort((a, c) => a.y0 - c.y0);
+    const blocks = sc.shelves.map(y => [y, y + t]).concat(sc.drawers.map(d => [d.y0, d.y1])).sort((a, c) => a[0] - c[0]);
+    for (let i = 1; i < blocks.length; i++) if (blocks[i][0] < blocks[i - 1][1] - 0.5) { W1(label + ': rəf və siyirmələr üst-üstə düşür'); break; }
+    rodYs.sort((a, c) => c - a).forEach(y => {
+      const below = blocks.filter(bl => bl[1] <= y).reduce((mx, bl) => Math.max(mx, bl[1]), zb);
+      const clear = y - below;
+      if (!sc.rod) sc.rod = { y, clear };
+      if (blocks.some(bl => bl[0] < y + 15 && bl[1] > y - 15)) W1(label + ': asılqan borusu rəfə/siyirməyə dəyir');
+      else if (clear < 700) W1(label + ': asılqan altında cəmi ' + Math.round(clear) + ' mm qalır');
+      rods.push({ x0: sc.x0, x1: sc.x1, y, z: backInset + partD / 2, sec: sc.i, clear });
+      hw.rodLen += ws; hw.rods++;
+    });
+  }
   secs.forEach(sc => {
     const s = sc.s, ws = sc.w, label = 'Bölmə ' + (sc.i + 1);
     if (antY !== null) {
@@ -266,6 +306,8 @@ function build(cab, S) {
       hw.confirmat += 2 * cj(partD);
     }
     const zb = innerBot, zt = mainTop;
+    if (s.mode === 'manual') manualLayout(sc, zb, zt, label, ws);
+    else {
     let m = s.drawers;
     let hd = s.dh > 0 ? s.dh : S.drawerH;
     let fb = zb;
@@ -301,12 +343,13 @@ function build(cab, S) {
       const rodY = ceil - 50;
       sc.rod = { y: rodY, clear: rodY - fb };
       if (rodY - fb < 700) W1(label + ': asılqan altında cəmi ' + Math.round(rodY - fb) + ' mm qalır');
-      rods.push({ x0: sc.x0, x1: sc.x1, y: rodY, z: backInset + partD / 2, sec: sc.i });
+      rods.push({ x0: sc.x0, x1: sc.x1, y: rodY, z: backInset + partD / 2, sec: sc.i, clear: rodY - fb });
       hw.rodLen += ws; hw.rods++;
     } else if (N > 0 && zt - fb > 40) {
       const clear = (zt - fb - N * t) / (N + 1);
       if (clear < 80) W1(label + ': rəflər çox sıxdır (' + Math.round(clear) + ' mm)');
       for (let k = 1; k <= N; k++) sc.shelves.push(Math.round(fb + k * clear + (k - 1) * t));
+    }
     }
     sc.shelves.forEach(y => {
       add({ name: 'Rəf', mat: 'body', L: ws, Wd: shelfD, edges: [FR, 0, 0, 0], box: { x: sc.x0, y, z: backInset, sx: ws, sy: t, sz: shelfD } });
@@ -352,22 +395,33 @@ function build(cab, S) {
   secs.forEach((sc, i) => {
     const xl = i === 0 ? 0 : sc.ex0 - t / 2, xr = i === n - 1 ? W : sc.ex1 + t / 2;
     sc.xl = xl; sc.xr = xr;
-    let yCur = Y0;
+    const occ = [];
     if (sc.drawerFacade && sc.drawers.length) {
-      const m = sc.drawers.length;
+      const m = sc.drawers.length, zt = mainTop;
       for (let j = 0; j < m; j++) {
-        const yA = j === 0 ? Y0 : sc.drawers[j].y0;
-        const yB = j < m - 1 ? sc.drawers[j].y1 : (sc.drawerShelf !== null ? sc.drawerShelf + t / 2 : mainTopFront);
+        const d = sc.drawers[j];
+        let yA, yB;
+        if (sc.manual) {
+          yA = d.y0 - innerBot < 1 ? Y0 : d.y0;
+          yB = zt - d.y1 < 1 ? mainTopFront : d.y1;
+        } else {
+          yA = j === 0 ? Y0 : d.y0;
+          yB = j < m - 1 ? d.y1 : (sc.drawerShelf !== null ? sc.drawerShelf + t / 2 : mainTopFront);
+        }
         const fw = xr - xl - gap, fh = yB - yA - gap;
         add({ name: 'Siyirmə fasadı', mat: 'facade', L: fw, Wd: fh, edges: [FA, FA, FA, FA], group: 'drawer', dr: sc.i + '-' + j, Lr: 0,
           box: { x: xl + gap / 2, y: yA + gap / 2, z: D, sx: fw, sy: fh, sz: tf } });
-        yCur = yB;
+        occ.push([yA, yB]);
       }
     }
     if (isHinged) {
       const k = sc.s.doors >= 0 ? sc.s.doors : (sc.w <= 550 ? 1 : 2);
       const ranges = [];
-      if (k > 0 && mainTopFront - yCur > 100) ranges.push([yCur, mainTopFront, 'Qapı']);
+      if (k > 0) {
+        let cur = Y0;
+        occ.sort((a, c) => a[0] - c[0]).forEach(([a, c]) => { if (a - cur > 100) ranges.push([cur, a, 'Qapı']); cur = Math.max(cur, c); });
+        if (mainTopFront - cur > 100) ranges.push([cur, mainTopFront, 'Qapı']);
+      }
       if (k > 0 && antY !== null) ranges.push([antY + t / 2, fy1, 'Antresol qapısı']);
       ranges.forEach(([ya, yb, nm]) => {
         for (let j = 0; j < k; j++) {
@@ -728,10 +782,9 @@ function frontPrims(b, opt) {
       sc.shelves.forEach(y => marks.push([y, y + t]));
       if (sc.drawerShelf !== null) marks.push([sc.drawerShelf, sc.drawerShelf + t]);
       if (b.antY !== null) marks.push([b.antY, b.antY + t]);
-      let lowest = b.innerBot;
-      if (sc.drawers.length) lowest = sc.fill ? b.mainTop : sc.drawers[sc.drawers.length - 1].y1;
+      sc.drawers.forEach(d => marks.push([d.y0, d.y1]));
       marks.sort((a, c) => a[0] - c[0]);
-      let y = lowest;
+      let y = b.innerBot;
       const spaces = [];
       marks.forEach(m => { if (m[0] >= y - 1) { spaces.push([y, m[0]]); y = m[1]; } });
       spaces.push([y, b.innerTop]);
@@ -739,10 +792,11 @@ function frontPrims(b, opt) {
         const hgt = c - a;
         if (hgt < 40) return;
         const cx = sc.x0 + sc.w / 2;
-        const hasRod = sc.rod && sc.rod.y > a && sc.rod.y < c;
-        if (hasRod) {
-          P.push({ t: 'text', x: cx, y: a + (sc.rod.y - a) / 2, s: '↕ ' + Math.round(sc.rod.clear), size: 12, fill: 'muted', anchor: 'middle', fitH: sc.rod.y - a, fitW: sc.w });
-          if (c - sc.rod.y > 120) P.push({ t: 'text', x: cx, y: sc.rod.y + (c - sc.rod.y) / 2, s: String(Math.round(hgt)), size: 11, fill: 'muted', anchor: 'middle', fitH: c - sc.rod.y, fitW: sc.w });
+        const rr = b.rods.find(r => r.sec === sc.i && r.y > a && r.y < c);
+        const rod = rr ? { y: rr.y, clear: rr.clear !== undefined ? rr.clear : (sc.rod ? sc.rod.clear : rr.y - a) } : null;
+        if (rod) {
+          P.push({ t: 'text', x: cx, y: a + (rod.y - a) / 2, s: '↕ ' + Math.round(rod.clear), size: 12, fill: 'muted', anchor: 'middle', fitH: rod.y - a, fitW: sc.w });
+          if (c - rod.y > 120) P.push({ t: 'text', x: cx, y: rod.y + (c - rod.y) / 2, s: String(Math.round(hgt)), size: 11, fill: 'muted', anchor: 'middle', fitH: c - rod.y, fitW: sc.w });
         } else P.push({ t: 'text', x: cx, y: a + hgt / 2, s: String(Math.round(hgt)), size: 11, fill: 'muted', anchor: 'middle', fitH: hgt, fitW: sc.w });
       });
     });

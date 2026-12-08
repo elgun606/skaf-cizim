@@ -33,8 +33,9 @@ const DEFAULTS = {
   kerf: 4, trim: 10,
   edge: { front: 2, facade: 2, thin: 0.4, subtract: false, pThin: 0.5, pThick: 1.5 },
   doorGap: 3, kupeOverlap: 30, kupeDeduct: 40, kupeZone: 100,
+  hingeEdge: 22, hingeOffset: 100, frameW: 60, aluDeduct: 30, aluProfileW: 20,
   slideGap: 13, underGap: 5, underGroove: 8, drawerH: 200, shelfSetback: 10, backGap: 2, railW: 100,
-  hw: { hinge: 3, slide: 14, slideUnder: 35, plinthClip: 1, handle: 5, leg: 2, rod: 8, rodHolder: 1, support: 0.1, confirmat: 0.1, kupeSet: 70, kupeRail: 12 },
+  hw: { hinge: 3, slide: 14, slideUnder: 35, plinthClip: 1, hingeGlass: 7, hingeAlu: 6, glassM2: 40, mirrorM2: 50, aluM: 9, handle: 5, leg: 2, rod: 8, rodHolder: 1, support: 0.1, confirmat: 0.1, kupeSet: 70, kupeRail: 12 },
   laborPct: 40, delivery: 50,
 };
 
@@ -146,6 +147,14 @@ function normCabinet(c, S) {
       r: clamp(num(m.r), 0, 1000), corners: [0, 1, 2, 3].map(i => !!(Array.isArray(m.corners) && m.corners[i])),
       holes: (Array.isArray(m.holes) ? m.holes : []).filter(isObj).slice(0, 30).map(h => ({ id: h.id || uid(), d: clamp(num(h.d), 0, 500), u: Math.max(0, num(h.u)), v: Math.max(0, num(h.v)) })),
       note: String(m.note || '').slice(0, 120) };
+    if (['flat', 'frame', 'glass', 'alu'].includes(m.style)) r.style = m.style;
+    if (['ldsp', 'mirror', 'glass'].includes(m.fill)) r.fill = m.fill;
+    if (['clear', 'frosted', 'tinted', 'mirror'].includes(m.glass)) r.glass = m.glass;
+    if (m.grain === 'h' || m.grain === 'v') r.grain = m.grain;
+    if (typeof m.matId === 'string' && m.matId) r.matId = m.matId.slice(0, 60);
+    if (num(m.frame) > 0) r.frame = clamp(num(m.frame), 10, 200);
+    if (int(m.hingeN) >= 2) r.hingeN = clamp(int(m.hingeN), 2, 7);
+    if (Array.isArray(m.hingePos)) r.hingePos = m.hingePos.slice(0, 7).map(v => clamp(num(v), 0, 3000));
     mods[k] = r;
   });
   o.mods = mods;
@@ -197,7 +206,7 @@ function build(cab, S) {
   const Dtot = D + extF + extB;
   const E = S.edge, FR = E.front, FA = E.facade, TH = E.thin;
   const parts = [], rods = [], kupe = [];
-  const hw = { plinthClips: 0, hinges: 0, slides: {}, handles: 0, legs: 0, rodLen: 0, rods: 0, supports: 0, confirmat: 0, backScrews: 0, kupeDoors: 0, kupeRail: 0 };
+  const hw = { plinthClips: 0, hingesGlass: 0, hingesAlu: 0, hinges: 0, slides: {}, handles: 0, legs: 0, rodLen: 0, rods: 0, supports: 0, confirmat: 0, backScrews: 0, kupeDoors: 0, kupeRail: 0 };
   const MODS = isObj(cab.mods) ? cab.mods : {};
   const applyMod = (p, m) => {
     const shelfLike = p.name === 'Rəf' || p.name === 'Antresol rəfi';
@@ -218,8 +227,14 @@ function build(cab, S) {
       if (hs.length) ops.holes = hs.map(h => ({ d: h.d, u: h.u, v: h.v }));
     }
     if (m.note) ops.note = String(m.note).slice(0, 120);
+    if (p.group === 'door' || p.name === 'Siyirmə fasadı' || p.group === 'trim') {
+      if (m.matId && S.materials.some(mm => mm.id === m.matId)) p.matId = m.matId;
+      if (m.grain === 'h') { const L0 = p.L; p.L = p.Wd; p.Wd = L0; p.grainH = true; }
+      if (m.style === 'frame') ops.frame = m.frame || S.frameW;
+    }
     if (Object.keys(ops).length) p.ops = ops;
   };
+  const defHinges = (h, nn) => { const o = Math.min(S.hingeOffset, h / 4); if (nn < 2) return [h / 2]; return Array.from({ length: nn }, (_, i) => r05(o + (h - 2 * o) * i / (nn - 1))); };
   const add = p => {
     p.edges = p.edges || [0, 0, 0, 0];
     if (p.key && MODS[p.key]) applyMod(p, MODS[p.key]);
@@ -495,10 +510,24 @@ function build(cab, S) {
           const span = (xr - xl) / k;
           const dw = span - gap, dh = yb - ya - gap, dx = xl + j * span + gap / 2;
           const hinge = k === 1 ? (i < n / 2 - 0.01 ? 'L' : 'R') : (j < k / 2 ? 'L' : 'R');
-          add({ key: 'door:' + sc.s.id + ':' + ranges.indexOf(ranges.find(r => r[0] === ya)) + ':' + j, sec: i, name: nm, mat: 'facade', L: dh, Wd: dw, edges: [FA, FA, FA, FA], group: 'door', hinge,
-            box: { x: dx, y: ya + gap / 2, z: D, sx: dw, sy: dh, sz: tf } });
-          doorsInfo.push({ sec: i, x: dx, y: ya + gap / 2, w: dw, h: dh, hinge });
-          hw.hinges += dh <= 1000 ? 2 : dh <= 1500 ? 3 : dh <= 2000 ? 4 : 5;
+          const dkey = 'door:' + sc.s.id + ':' + ranges.indexOf(ranges.find(r => r[0] === ya)) + ':' + j, md = MODS[dkey] || {};
+          const style = md.style || 'flat';
+          const dp = add({ key: dkey, sec: i, name: nm, mat: 'facade', L: dh, Wd: dw, edges: [FA, FA, FA, FA], group: 'door', hinge, style,
+            box: { x: dx, y: ya + gap / 2, z: D, sx: dw, sy: dh, sz: style === 'glass' ? 6 : style === 'alu' ? 20 : tf } });
+          const nDef = dh <= 1000 ? 2 : dh <= 1500 ? 3 : dh <= 2000 ? 4 : 5, nH = md.hingeN >= 2 ? md.hingeN : nDef;
+          let hp = Array.isArray(md.hingePos) && md.hingePos.length === nH ? md.hingePos.slice() : defHinges(dh, nH);
+          hp = hp.map(v => clamp(v, 40, dh - 40)).sort((a, c) => a - c);
+          dp.hinges = { side: hinge, pos: hp, n: nH, edge: S.hingeEdge, d: 35, custom: !!(md.hingePos && md.hingePos.length === nH) };
+          if (style === 'glass' || style === 'alu') {
+            dp.noCut = true;
+            const gw = style === 'alu' ? dw - S.aluDeduct : dw, gh = style === 'alu' ? dh - S.aluDeduct : dh;
+            dp.order = { kind: style, glass: md.glass || (style === 'glass' ? 'clear' : 'frosted'), w: dw, h: dh, gw: r05(gw), gh: r05(gh), prof: style === 'alu' ? 2 * (dw + dh) / 1000 : 0 };
+            if (style === 'glass') hw.hingesGlass = (hw.hingesGlass || 0) + nH; else hw.hingesAlu = (hw.hingesAlu || 0) + nH;
+          } else {
+            hw.hinges += nH;
+            dp.ops = Object.assign({}, dp.ops || {}, { hinges: { side: hinge, pos: hp, edge: S.hingeEdge, d: 35 } });
+          }
+          doorsInfo.push({ sec: i, x: dx, y: ya + gap / 2, w: dw, h: dh, hinge, key: dkey, style, hinges: dp.hinges, frame: dp.ops && dp.ops.frame });
           hw.handles++;
           if (dw > 600) W1('Qapı eni ' + Math.round(dw) + ' mm — 600 mm-dən enli qapı ağır olur, qapı sayını artırın');
         }
@@ -512,7 +541,7 @@ function build(cab, S) {
     const N = cab.doors.count > 0 ? cab.doors.count : (Wo <= 1800 ? 2 : Wo <= 2700 ? 3 : Wo <= 3600 ? 4 : 5);
     const ov = S.kupeOverlap;
     const dw = r05((Wo + (N - 1) * ov) / N), dh = r05(Ho - S.kupeDeduct);
-    for (let j = 0; j < N; j++) kupe.push({ x: t + j * (dw - ov), y: innerBot + S.kupeDeduct / 2, w: dw, h: dh, track: j % 2 });
+    for (let j = 0; j < N; j++) { const mk = MODS['kupe:' + j] || {}; kupe.push({ key: 'kupe:' + j, x: t + j * (dw - ov), y: innerBot + S.kupeDeduct / 2, w: dw, h: dh, track: j % 2, fill: mk.fill || 'ldsp', matId: mk.matId && S.materials.some(mm => mm.id === mk.matId) ? mk.matId : null }); }
     hw.kupeDoors = N; hw.kupeRail = Wo;
     if (dw > 1100) W1('Kupe qapı eni ' + Math.round(dw) + ' mm — qapı sayını artırın');
     if (dh > 2750) W1('Kupe qapı hündürlüyü 2750 mm-dən böyükdür');
@@ -640,10 +669,12 @@ function cutSize(p, S) {
 
 function cutList(project, S, byCab) {
   const builds = project.cabinets.map(c => build(c, S));
-  const groups = new Map();
+  const groups = new Map(), orders = [];
   builds.forEach((b, ci) => {
+    b.kupe.forEach((k, j) => { if (k.fill !== 'ldsp') orders.push({ ci, name: 'Kupe qapı ' + (j + 1) + ' doldurması', cab: b.cab.name, kind: 'kupe', glass: k.fill === 'mirror' ? 'mirror' : 'clear', w: k.w, h: k.h, gw: r05(k.w - S.aluDeduct), gh: r05(k.h - S.aluDeduct), prof: 0, hinges: 0 }); });
     b.parts.forEach(p => {
-      const M = p.mat === 'body' ? b.mats.body : p.mat === 'facade' ? b.mats.facade : b.mats.back;
+      if (p.noCut) { orders.push(Object.assign({ ci, name: p.name, cab: b.cab.name }, p.order, { hinges: p.hinges ? p.hinges.n : 0 })); return; }
+      const M = p.matId ? matById(S, p.matId) : p.mat === 'body' ? b.mats.body : p.mat === 'facade' ? b.mats.facade : b.mats.back;
       if (!groups.has(M.id)) groups.set(M.id, { mat: M, rows: new Map() });
       const g = groups.get(M.id);
       const cs = cutSize(p, S);
@@ -673,15 +704,15 @@ function cutList(project, S, byCab) {
     });
   }));
   // Furnitura
-  const hw = { plinthClips: 0, hinges: 0, slides: {}, handles: 0, legs: 0, rodLen: 0, rods: 0, supports: 0, confirmat: 0, backScrews: 0, kupe: [] };
+  const hw = { plinthClips: 0, hingesGlass: 0, hingesAlu: 0, hinges: 0, slides: {}, handles: 0, legs: 0, rodLen: 0, rods: 0, supports: 0, confirmat: 0, backScrews: 0, kupe: [] };
   builds.forEach((b, ci) => {
     const h = b.hw;
-    hw.plinthClips += h.plinthClips || 0; hw.hinges += h.hinges; hw.handles += h.handles; hw.legs += h.legs; hw.rodLen += h.rodLen; hw.rods += h.rods;
+    hw.plinthClips += h.plinthClips || 0; hw.hingesGlass += h.hingesGlass || 0; hw.hingesAlu += h.hingesAlu || 0; hw.hinges += h.hinges; hw.handles += h.handles; hw.legs += h.legs; hw.rodLen += h.rodLen; hw.rods += h.rods;
     hw.supports += h.supports; hw.confirmat += h.confirmat; hw.backScrews += h.backScrews;
     Object.keys(h.slides).forEach(k => { hw.slides[k] = (hw.slides[k] || 0) + h.slides[k]; });
     if (h.kupeDoors) hw.kupe.push({ ci, name: b.cab.name, n: h.kupeDoors, w: b.kupe[0].w, h: b.kupe[0].h, rail: h.kupeRail, mat: b.mats.facade.name });
   });
-  return { builds, groups: out, edges, hw, total: out.reduce((s, g) => s + g.count, 0) };
+  return { builds, groups: out, edges, hw, orders, total: out.reduce((s, g) => s + g.count, 0) };
 }
 
 /* ---------- Edge code ---------- */
@@ -824,6 +855,14 @@ function costing(project, S, cut, nests) {
   const hwl = [];
   const addHw = (name, q, u, unit) => { if (q > 0) hwl.push({ k: 'hw', name, q, u, unit, sum: q * unit }); };
   addHw('Petlə (menteşə)', h.hinges, 'əd.', P.hinge);
+  addHw('Şüşə qapı petləsi', h.hingesGlass, 'əd.', P.hingeGlass);
+  addHw('Profil qapı petləsi', h.hingesAlu, 'əd.', P.hingeAlu);
+  const GL = { clear: 'şəffaf', frosted: 'matlı', tinted: 'tonlu', mirror: 'güzgü' };
+  (cut.orders || []).forEach(o => {
+    const a = o.gw * o.gh / 1e6;
+    hwl.push({ k: 'hw', name: (o.glass === 'mirror' ? 'Güzgü' : 'Şüşə ' + GL[o.glass]) + ' ' + fmt(o.gw) + '×' + fmt(o.gh), q: a, u: 'm²', unit: o.glass === 'mirror' ? P.mirrorM2 : P.glassM2, sum: a * (o.glass === 'mirror' ? P.mirrorM2 : P.glassM2) });
+    if (o.prof) hwl.push({ k: 'hw', name: 'Alüminium profil', q: o.prof, u: 'm', unit: P.aluM, sum: o.prof * P.aluM });
+  });
   const pairs = pre => Object.keys(h.slides).filter(k => k[0] === pre).reduce((a, k) => a + h.slides[k], 0);
   addHw('Şarikli rels (yandan)', pairs('Y'), 'cüt', P.slide);
   addHw('Gizli rels (altdan)', pairs('A'), 'cüt', P.slideUnder);
@@ -919,13 +958,21 @@ function frontPrims(b, opt) {
   }
   // qapılar
   if (opt.doors !== false) {
+    const pick = opt.doorPick;
     b.doorsInfo.forEach(d => {
-      P.push({ t: 'rect', x: d.x, y: d.y, w: d.w, h: d.h, fill: 'none', stroke: 'door', sw: 1.1, dash: [6, 4] });
+      const sel = opt.part === d.key;
+      if (d.style === 'glass' || d.style === 'alu') P.push({ t: 'rect', x: d.x, y: d.y, w: d.w, h: d.h, fill: 'glass', stroke: 'none', sw: 0 });
+      P.push({ t: 'rect', x: d.x, y: d.y, w: d.w, h: d.h, fill: 'none', stroke: sel ? 'acc' : 'door', sw: sel ? 3 : 1.1, dash: sel ? null : [6, 4], part: pick ? d.key : undefined });
+      if (d.style === 'alu') P.push({ t: 'rect', x: d.x + 20, y: d.y + 20, w: d.w - 40, h: d.h - 40, fill: 'none', stroke: 'door', sw: 0.9 });
+      if (d.frame) P.push({ t: 'rect', x: d.x + d.frame, y: d.y + d.frame, w: d.w - 2 * d.frame, h: d.h - 2 * d.frame, fill: 'none', stroke: 'door', sw: 0.9 });
       const hx = d.hinge === 'L' ? d.x : d.x + d.w, ox = d.hinge === 'L' ? d.x + d.w : d.x;
       P.push({ t: 'poly', pts: [[ox, d.y], [hx, d.y + d.h / 2], [ox, d.y + d.h]], stroke: 'door', sw: 0.9, dash: [3, 4], fill: 'none' });
+      if (d.hinges) d.hinges.pos.forEach(py => P.push({ t: 'circle', x: d.hinge === 'L' ? d.x + d.hinges.edge : d.x + d.w - d.hinges.edge, y: d.y + py, r: 3.2, fill: 'metal', stroke: 'line', sw: 0.6 }));
     });
     b.kupe.forEach(k => {
-      P.push({ t: 'rect', x: k.x, y: k.y, w: k.w, h: k.h, fill: 'none', stroke: 'door', sw: k.track ? 0.9 : 1.3, dash: k.track ? [3, 4] : [7, 4] });
+      const sel = opt.part === k.key;
+      if (k.fill !== 'ldsp') P.push({ t: 'rect', x: k.x, y: k.y, w: k.w, h: k.h, fill: k.fill === 'mirror' ? 'metal' : 'glass', stroke: 'none', sw: 0 });
+      P.push({ t: 'rect', x: k.x, y: k.y, w: k.w, h: k.h, fill: 'none', stroke: sel ? 'acc' : 'door', sw: sel ? 3 : k.track ? 0.9 : 1.3, dash: sel ? null : k.track ? [3, 4] : [7, 4], part: pick ? k.key : undefined });
     });
   }
   if (!opt.compact) {
@@ -978,6 +1025,8 @@ function opsText(o) {
   const a = [];
   if (o.r) a.push('oval R' + fmt(o.r) + ' (' + o.corners.filter(Boolean).length + ' künc)');
   if (o.holes) { const by = {}; o.holes.forEach(h => { by[h.d] = (by[h.d] || 0) + 1; }); Object.keys(by).forEach(d => a.push('deşik Ø' + fmt(+d) + (by[d] > 1 ? ' ×' + by[d] : ''))); }
+  if (o.frame) a.push('frez çərçivə ' + fmt(o.frame) + ' mm');
+  if (o.hinges) a.push('petlə Ø' + o.hinges.d + ' ×' + o.hinges.pos.length + ': altdan ' + o.hinges.pos.map(fmt).join(', ') + ' mm, ' + (o.hinges.side === 'L' ? 'sol' : 'sağ') + ' kənardan ' + fmt(o.hinges.edge));
   if (o.notches) o.notches.forEach(n => a.push('kəsik ' + fmt(n.du) + '×' + fmt(n.dv) + ' (' + (n.name || 'künc') + ')'));
   if (o.note) a.push(o.note);
   return a.join(', ');

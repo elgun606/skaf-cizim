@@ -540,6 +540,7 @@ function renderCons() {
     <label class="fld"><span>Şkafın adı</span><input class="inp" id="in-c-name" data-k="c.name" value="${esc(c.name)}" autocomplete="off"></label>
     <div class="fld"><span>Qapılar</span>${seg('c.doors.type', c.doors.type, [['none', 'Yoxdur'], ['hinged', 'Petləli'], ['sliding', 'Kupe']])}</div>
     ${isK ? `<div class="fld"><span>Kupe qapı sayı</span>${seg('c.doors.count', c.doors.count, [[0, 'Avto'], [2, '2'], [3, '3'], [4, '4'], [5, '5']], null, 'int')}</div>` : `<div class="fld"><span>Siyirmələr</span>${seg('c.drawerType', c.drawerType, [['internal', 'Daxili'], ['facade', 'Fasadlı']])}</div>`}
+    ${c.sections.some(x => x.drawers > 0 || (x.mode === 'manual' && x.items.some(i => i.type === 'drawer'))) ? `<div class="fld"><span>Siyirmə relsi</span>${seg('c.slide', c.slide, [['side', 'Yandan bağlanan'], ['under', 'Altdan bağlanan (gizli)']])}<span class="info">${c.slide === 'under' ? 'Qutu eni = bölmə − ' + fmt(2 * S.underGap) + ' mm, uzunluq = rels − 10 mm, dib yanların kanalına girir' : 'Şarikli rels: qutu eni = bölmə − ' + fmt(2 * S.slideGap) + ' mm, dib altdan mıxlanır'}</span></div>` : ''}
     <div class="fld"><span>Sokol</span>${seg('c.plinth.type', c.plinth.type, [['panel', 'LDSP sokol'], ['legs', 'Ayaqlar'], ['none', 'Yoxdur']])}</div>
     ${c.plinth.type !== 'none' ? `<div class="line sub"><span>${c.plinth.type === 'legs' ? 'Ayaq hündürlüyü' : 'Sokol hündürlüyü'}</span>${mmIn('c.plinth.h', c.plinth.h, 0, 400, 'in-c-ph', 'mm', 'Sokol hündürlüyü')}</div>` : ''}
     <div class="fld"><span>Üst panel</span>${seg('c.top', c.top, [['between', 'Yanlar arasında'], ['over', 'Yanların üstündə'], ['rails', '2 planka']])}</div>
@@ -656,7 +657,7 @@ function renderKesim() {
   const hwRows = [];
   const add = (n, v) => { if (v) hwRows.push(`<tr><td>${n}</td><td class="n">${v}</td></tr>`); };
   add('Petlə (menteşə)', hw.hinges ? hw.hinges + ' əd.' : '');
-  Object.keys(hw.slides).sort((a, b) => a - b).forEach(L => add('Siyirmə relsi ' + L + ' mm', hw.slides[L] + ' cüt'));
+  Object.keys(hw.slides).sort().forEach(L => add(E.slideName(L), hw.slides[L] + ' cüt'));
   add('Tutacaq', hw.handles ? hw.handles + ' əd.' : '');
   add('Ayaq', hw.legs ? hw.legs + ' əd.' : '');
   add('Asılqan borusu', hw.rods ? dec(hw.rodLen / 1000, 2) + ' m · ' + hw.rods + ' əd.' : '');
@@ -843,13 +844,13 @@ function renderSettings() {
     <div class="grid2">
       ${setNum('set.doorGap', 'Qapılar arası boşluq', S.doorGap, 'mm', 0, 10)}${setNum('set.shelfSetback', 'Rəf öndən geri', S.shelfSetback, 'mm', 0, 100)}
       ${setNum('set.kupeZone', 'Kupe qapı zonası', S.kupeZone, 'mm', 40, 200)}${setNum('set.kupeOverlap', 'Kupe qapı üst-üstə', S.kupeOverlap, 'mm', 0, 100)}
-      ${setNum('set.kupeDeduct', 'Kupe hündürlükdən çıx', S.kupeDeduct, 'mm', 0, 150)}${setNum('set.slideGap', 'Rels boşluğu, hər tərəf', S.slideGap, 'mm', 0, 40)}
+      ${setNum('set.kupeDeduct', 'Kupe hündürlükdən çıx', S.kupeDeduct, 'mm', 0, 150)}${setNum('set.slideGap', 'Yandan rels boşluğu, hər tərəf', S.slideGap, 'mm', 0, 40)}${setNum('set.underGap', 'Gizli rels boşluğu, hər tərəf', S.underGap, 'mm', 0, 40)}${setNum('set.underGroove', 'Dib kanalının dərinliyi', S.underGroove, 'mm', 0, 15)}
       ${setNum('set.drawerH', 'Siyirmə hündürlüyü', S.drawerH, 'mm', 80, 600)}${setNum('set.backGap', 'DVP kənardan içəri', S.backGap, 'mm', 0, 20)}
       ${setNum('set.railW', 'Üst planka eni', S.railW, 'mm', 50, 200)}
     </div>
     <h3>Furnitura qiymətləri</h3>
     <div class="grid2">
-      ${setNum('set.hw.hinge', 'Petlə', H.hinge, '₼', 0, 1000)}${setNum('set.hw.slide', 'Rels (cüt)', H.slide, '₼', 0, 1000)}
+      ${setNum('set.hw.hinge', 'Petlə', H.hinge, '₼', 0, 1000)}${setNum('set.hw.slide', 'Şarikli rels (cüt)', H.slide, '₼', 0, 1000)}${setNum('set.hw.slideUnder', 'Gizli rels (cüt)', H.slideUnder, '₼', 0, 1000)}
       ${setNum('set.hw.handle', 'Tutacaq', H.handle, '₼', 0, 1000)}${setNum('set.hw.leg', 'Ayaq', H.leg, '₼', 0, 1000)}
       ${setNum('set.hw.rod', 'Asılqan borusu, 1 m', H.rod, '₼', 0, 1000)}${setNum('set.hw.rodHolder', 'Boru tutucu', H.rodHolder, '₼', 0, 1000)}
       ${setNum('set.hw.support', 'Rəf tutucu', H.support, '₼', 0, 100)}${setNum('set.hw.confirmat', 'Konfirmat', H.confirmat, '₼', 0, 100)}
@@ -1517,7 +1518,7 @@ async function buildShopPdf() {
   const ed = A.cut.edges, hw = A.cut.hw, rows = [];
   Object.keys(ed).sort((a, b) => b - a).forEach(k => rows.push(['Kromka ' + k.replace('.', ',') + ' mm', dec(ed[k], 1) + ' m']));
   if (hw.hinges) rows.push(['Petlə (menteşə)', hw.hinges + ' əd.']);
-  Object.keys(hw.slides).forEach(L => rows.push(['Siyirmə relsi ' + L + ' mm', hw.slides[L] + ' cüt']));
+  Object.keys(hw.slides).sort().forEach(L => rows.push([E.slideName(L), hw.slides[L] + ' cüt']));
   if (hw.handles) rows.push(['Tutacaq', hw.handles + ' əd.']);
   if (hw.legs) rows.push(['Ayaq', hw.legs + ' əd.']);
   if (hw.rods) { rows.push(['Asılqan borusu', dec(hw.rodLen / 1000, 2) + ' m · ' + hw.rods + ' əd.']); rows.push(['Boru tutucu', hw.rods * 2 + ' əd.']); }
@@ -1631,7 +1632,7 @@ function parseVal(t, final) {
 }
 function levelOf(k) {
   if (k === 'secs') return 'cab';
-  if (/^c\.(doors|drawerType|plinth\.type|top|bottom|backType|trim\.)/.test(k)) return 'cons';
+  if (/^c\.(doors|drawerType|slide|plinth\.type|top|bottom|backType|trim\.)/.test(k)) return 'cons';
   if (/^s\./.test(k)) return 'sec';
   if (k === 'p.status') return 'status';
   return 'light';

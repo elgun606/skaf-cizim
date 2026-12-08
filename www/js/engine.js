@@ -33,8 +33,8 @@ const DEFAULTS = {
   kerf: 4, trim: 10,
   edge: { front: 2, facade: 2, thin: 0.4, subtract: false, pThin: 0.5, pThick: 1.5 },
   doorGap: 3, kupeOverlap: 30, kupeDeduct: 40, kupeZone: 100,
-  slideGap: 13, drawerH: 200, shelfSetback: 10, backGap: 2, railW: 100,
-  hw: { hinge: 3, slide: 14, handle: 5, leg: 2, rod: 8, rodHolder: 1, support: 0.1, confirmat: 0.1, kupeSet: 70, kupeRail: 12 },
+  slideGap: 13, underGap: 5, underGroove: 8, drawerH: 200, shelfSetback: 10, backGap: 2, railW: 100,
+  hw: { hinge: 3, slide: 14, slideUnder: 35, handle: 5, leg: 2, rod: 8, rodHolder: 1, support: 0.1, confirmat: 0.1, kupeSet: 70, kupeRail: 12 },
   laborPct: 40, delivery: 50,
 };
 
@@ -130,6 +130,7 @@ function normCabinet(c, S) {
   if (!['none', 'hinged', 'sliding'].includes(o.doors.type)) o.doors.type = 'none';
   o.doors.count = clamp(int(o.doors.count), 0, 8);
   if (!['internal', 'facade'].includes(o.drawerType)) o.drawerType = 'internal';
+  o.slide = o.slide === 'under' ? 'under' : 'side';
   o.antresol = clamp(num(o.antresol), 0, 1500);
   if (!Array.isArray(o.sections) || !o.sections.length) o.sections = [sec()];
   o.sections = o.sections.slice(0, 12).map(s => {
@@ -361,12 +362,13 @@ function build(cab, S) {
 
     // Siyirmələr
     sc.drawerFacade = facadeDr;
-    if (sc.drawers.length && ws - 2 * S.slideGap - 2 * t < 60) {
+    const under = cab.slide === 'under', sg = under ? S.underGap : S.slideGap;
+    if (sc.drawers.length && ws - 2 * sg - 2 * t < 60) {
       W1(label + ': siyirmə üçün bölmə çox dardır — siyirmələr çıxarıldı');
       sc.drawers = [];
     }
     if (sc.drawers.length) {
-      const bw = ws - 2 * S.slideGap;
+      const bw = ws - 2 * sg;
       const fz = facadeDr ? D - 2 : (isKupe ? zPartFront - 2 : (isHinged ? D - 25 : D - 2));
       const frontT = facadeDr ? 0 : t;
       const avail = fz - frontT - backInset - 10;
@@ -374,19 +376,30 @@ function build(cab, S) {
       if (!Lr) { Lr = Math.max(100, Math.floor(avail / 10) * 10); W1(label + ': siyirmə üçün dərinlik azdır'); }
       sc.drawers.forEach((d, j) => {
         const bh = clamp(Math.round((d.hd - 60) / 10) * 10, 60, 250);
-        const by = d.y0 + 15, bz1 = fz - frontT, bz0 = bz1 - Lr, dr = sc.i + '-' + j;
-        const inner = bw - 2 * t;
+        // yandan: şarikli rels, qutu = rels uzunluğu, dib altdan mıxlanır
+        // altdan (gizli): qutu = rels − 10 mm, dib yanların kanalına girir, 13 mm yuxarıda
+        const Lb = under ? Lr - 10 : Lr;
+        const by = d.y0 + (under ? 8 : 15), bz1 = fz - frontT, bz0 = bz1 - Lb, dr = sc.i + '-' + j;
+        const inner = bw - 2 * t, gx = sc.x0 + sg;
         const common = { group: 'drawer', dr, Lr };
-        add(Object.assign({ name: 'Siyirmə yanı', mat: 'body', L: Lr, Wd: bh, edges: [TH, 0, 0, 0], box: { x: sc.x0 + S.slideGap, y: by, z: bz0, sx: t, sy: bh, sz: Lr } }, common));
-        add(Object.assign({ name: 'Siyirmə yanı', mat: 'body', L: Lr, Wd: bh, edges: [TH, 0, 0, 0], box: { x: sc.x1 - S.slideGap - t, y: by, z: bz0, sx: t, sy: bh, sz: Lr } }, common));
-        add(Object.assign({ name: 'Siyirmə ön/arxa', mat: 'body', L: inner, Wd: bh, edges: [TH, 0, 0, 0], box: { x: sc.x0 + S.slideGap + t, y: by, z: bz1 - t, sx: inner, sy: bh, sz: t } }, common));
-        add(Object.assign({ name: 'Siyirmə ön/arxa', mat: 'body', L: inner, Wd: bh, edges: [TH, 0, 0, 0], box: { x: sc.x0 + S.slideGap + t, y: by, z: bz0, sx: inner, sy: bh, sz: t } }, common));
-        add(Object.assign({ name: 'Siyirmə dibi', mat: 'back', L: bw - 2, Wd: Lr - 2, box: { x: sc.x0 + S.slideGap + 1, y: by - tb, z: bz0 + 1, sx: bw - 2, sy: tb, sz: Lr - 2 } }, common));
+        add(Object.assign({ name: 'Siyirmə yanı', mat: 'body', L: Lb, Wd: bh, edges: [TH, 0, 0, 0], box: { x: gx, y: by, z: bz0, sx: t, sy: bh, sz: Lb } }, common));
+        add(Object.assign({ name: 'Siyirmə yanı', mat: 'body', L: Lb, Wd: bh, edges: [TH, 0, 0, 0], box: { x: sc.x0 + sg + bw - t, y: by, z: bz0, sx: t, sy: bh, sz: Lb } }, common));
+        if (under) {
+          const fh2 = bh - 13 - tb, g2 = S.underGroove;
+          add(Object.assign({ name: 'Siyirmə ön/arxa', mat: 'body', L: inner, Wd: bh, edges: [TH, 0, 0, 0], box: { x: gx + t, y: by, z: bz1 - t, sx: inner, sy: bh, sz: t } }, common));
+          add(Object.assign({ name: 'Siyirmə arxası (gizli rels)', mat: 'body', L: inner, Wd: fh2, edges: [TH, 0, 0, 0], box: { x: gx + t, y: by + 13 + tb, z: bz0, sx: inner, sy: fh2, sz: t } }, common));
+          add(Object.assign({ name: 'Siyirmə dibi (kanala)', mat: 'back', L: inner + 2 * g2 - 2, Wd: Lb - t + g2 - 2, box: { x: gx + t - g2 + 1, y: by + 13, z: bz0 + 1, sx: inner + 2 * g2 - 2, sy: tb, sz: Lb - t + g2 - 2 } }, common));
+        } else {
+          add(Object.assign({ name: 'Siyirmə ön/arxa', mat: 'body', L: inner, Wd: bh, edges: [TH, 0, 0, 0], box: { x: gx + t, y: by, z: bz1 - t, sx: inner, sy: bh, sz: t } }, common));
+          add(Object.assign({ name: 'Siyirmə ön/arxa', mat: 'body', L: inner, Wd: bh, edges: [TH, 0, 0, 0], box: { x: gx + t, y: by, z: bz0, sx: inner, sy: bh, sz: t } }, common));
+          add(Object.assign({ name: 'Siyirmə dibi', mat: 'back', L: bw - 2, Wd: Lb - 2, box: { x: gx + 1, y: by - tb, z: bz0 + 1, sx: bw - 2, sy: tb, sz: Lb - 2 } }, common));
+        }
         if (!facadeDr) {
           const fw = ws - 4, fh = d.hd - 4;
           add(Object.assign({ name: 'Siyirmə ön paneli', mat: 'body', L: fw, Wd: fh, edges: [FR, FR, FR, FR], box: { x: sc.x0 + 2, y: d.y0 + 2, z: fz - t, sx: fw, sy: fh, sz: t } }, common));
         }
-        hw.slides[Lr] = (hw.slides[Lr] || 0) + 1; hw.handles++; hw.confirmat += 8;
+        const sk = (under ? 'A' : 'Y') + Lr;
+        hw.slides[sk] = (hw.slides[sk] || 0) + 1; hw.handles++; hw.confirmat += 8;
       });
     }
   });
@@ -541,7 +554,7 @@ function build(cab, S) {
 
 /* ---------- Kəsim siyahısı ---------- */
 const ORDER = ['Yan panel', 'Üst panel', 'Alt panel', 'Arakəsmə', 'Antresol rəfi', 'Rəf', 'Üst planka', 'Sokol', 'Sokol dayağı',
-  'Arxa divar (LDSP)', 'Yan planka (nalıçnik)', 'Üst tac planka', 'Bərkitmə planka', 'Qapı', 'Antresol qapısı', 'Siyirmə fasadı', 'Siyirmə ön paneli', 'Siyirmə yanı', 'Siyirmə ön/arxa', 'Arxa divar', 'Siyirmə dibi'];
+  'Arxa divar (LDSP)', 'Yan planka (nalıçnik)', 'Üst tac planka', 'Bərkitmə planka', 'Qapı', 'Antresol qapısı', 'Siyirmə fasadı', 'Siyirmə ön paneli', 'Siyirmə yanı', 'Siyirmə ön/arxa', 'Siyirmə arxası (gizli rels)', 'Arxa divar', 'Siyirmə dibi', 'Siyirmə dibi (kanala)'];
 const CAT = name => /Qapı|fasad|nalıçnik|tac/.test(name) ? 'front' : /Siyirmə/.test(name) ? 'drawer' : /Arxa/.test(name) ? 'back' : /Rəf/.test(name) ? 'shelf' : /Sokol|planka/.test(name) ? 'plinth' : 'carcass';
 
 function cutSize(p, S) {
@@ -736,8 +749,9 @@ function costing(project, S, cut, nests) {
   const hwl = [];
   const addHw = (name, q, u, unit) => { if (q > 0) hwl.push({ k: 'hw', name, q, u, unit, sum: q * unit }); };
   addHw('Petlə (menteşə)', h.hinges, 'əd.', P.hinge);
-  const slidePairs = Object.values(h.slides).reduce((a, b) => a + b, 0);
-  addHw('Siyirmə relsi', slidePairs, 'cüt', P.slide);
+  const pairs = pre => Object.keys(h.slides).filter(k => k[0] === pre).reduce((a, k) => a + h.slides[k], 0);
+  addHw('Şarikli rels (yandan)', pairs('Y'), 'cüt', P.slide);
+  addHw('Gizli rels (altdan)', pairs('A'), 'cüt', P.slideUnder);
   addHw('Tutacaq', h.handles, 'əd.', P.handle);
   addHw('Ayaq', h.legs, 'əd.', P.leg);
   addHw('Asılqan borusu', h.rodLen / 1000, 'm', P.rod);
@@ -881,7 +895,8 @@ function sampleProject(S) {
   return p;
 }
 
-const api = { RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
+function slideName(k) { return (k[0] === 'A' ? 'Gizli rels (altdan) ' : k[0] === 'Y' ? 'Şarikli rels (yandan) ' : 'Siyirmə relsi ') + k.replace(/^[AY]/, '') + ' mm'; }
+const api = { slideName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
   build, cutList, edgeCode, packMaterial, nestAll, costing, frontPrims, sheetPrims, sampleProject, matById, CAT };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

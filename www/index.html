@@ -147,6 +147,8 @@ details[open]>summary .chev{transform:rotate(180deg)}
 #front .hit{cursor:pointer}
 #front svg *{pointer-events:none}
 #front svg .hit{pointer-events:all}
+#front svg .pt{pointer-events:all;cursor:pointer}
+#front .pt:hover{fill:rgba(255,198,26,.3)}
 #front .hit:hover{fill:var(--sel)}
 .figcap{position:absolute;left:10px;bottom:8px;font-size:13px;color:var(--mut);pointer-events:none}
 .secbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
@@ -316,6 +318,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 .sh-h{display:flex;align-items:center;gap:8px;padding:10px 10px 10px 16px;border-bottom:1px solid var(--rule)}
 .sh-h h2{flex:1;margin:0;font-size:22px;font-stretch:88%;font-weight:780}
 .sh-b{overflow:auto;padding:14px 16px 28px;display:flex;flex-direction:column;gap:12px}
+.sh-b>*{flex-shrink:0}
 .plist{display:flex;flex-direction:column;gap:8px}
 .pitem{display:flex;align-items:stretch;border:1px solid var(--rule);border-radius:14px;overflow:hidden}
 .pitem.cur{border-color:var(--ink);box-shadow:inset 3px 0 0 var(--acc)}
@@ -339,6 +342,20 @@ details[open]>summary .chev{transform:rotate(180deg)}
 .mcard{border:1px solid var(--rule);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px}
 .mcard .mh{display:flex;gap:8px;align-items:center}
 .mcard input[type=color]{width:44px;height:44px;border:1px solid var(--rule);border-radius:10px;padding:2px;background:var(--bg);flex:none}
+.sheet.part{left:0;right:0;bottom:0;max-height:56vh;border-radius:18px 18px 0 0;border-top:1px solid var(--rule)}
+@media (min-width:1000px){.sheet.part{right:auto;left:12px;bottom:12px;width:540px;max-height:calc(100vh - 100px);border-radius:18px;border:1px solid var(--rule)}}
+.pinfo{font-size:14px;color:var(--mut);display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.pinfo b{color:var(--ink);font-size:17px}
+.psk{position:relative;width:100%;min-height:120px}
+.psk svg{display:block}
+.corner{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;border:2px dashed var(--mut);background:color-mix(in srgb,var(--bg) 70%,transparent);padding:0}
+.corner[aria-pressed=true]{border:2px solid var(--ink);background:var(--acc)}
+.corner::after{content:"";position:absolute;inset:7px;border-radius:50%;border:1.5px solid var(--mut)}
+.corner[aria-pressed=true]::after{border-color:var(--accink)}
+.ph4{margin:8px 0 0;font-size:16px;font-weight:750;font-stretch:90%}
+.hrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 44px;gap:6px;align-items:end}
+.hrow .inpmm{width:100%}
+.cut td.nm span.ops{color:#a86f00;font-weight:600}
 .dlg{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:16px;background:rgba(10,10,12,.45)}
 .dlg .in{background:var(--bg);border-radius:18px;max-width:440px;width:100%;padding:18px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:14px}
 .dlg .in p{margin:0;font-size:16px}
@@ -357,6 +374,10 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <aside class="sheet bottom" id="shTpl" hidden aria-label="Şablon seçin">
   <div class="sh-h"><h2>Yeni şkaf</h2><button class="iconbtn" data-act="closeSheets" aria-label="Bağla"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="sh-b"><div class="tpls" id="tplGrid"></div></div>
+</aside>
+<aside class="sheet part" id="shPart" hidden aria-label="Detal">
+  <div class="sh-h"><h2 id="partTitle">Detal</h2><button class="iconbtn" data-act="closeSheets" aria-label="Bağla"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="sh-b" id="partBody"></div>
 </aside>
 <div class="dlg" id="dlg" hidden role="dialog" aria-modal="true"><div class="in" id="dlgIn"></div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>

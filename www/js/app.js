@@ -194,6 +194,8 @@ function svgPen() {
   return {
     out,
     defs: () => hatch ? `<defs><pattern id="${id}" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="9" height="9" fill="var(--waste)"/><line x1="0" y1="0" x2="0" y2="9" stroke="var(--hatch)" stroke-width="2.4"/></pattern></defs>` : '',
+    hits: [],
+    hit(x, y, w, h, key) { const mw = Math.max(w, 20), mh = Math.max(h, 20); this.hits.push(`<rect class="pt" data-part="${esc(key)}" x="${f1(x - (mw - w) / 2)}" y="${f1(y - (mh - h) / 2)}" width="${f1(mw)}" height="${f1(mh)}" fill="transparent"/>`); },
     rect(x, y, w, h, o) { if (o.hatch) hatch = true; out.push(`<rect x="${f1(x)}" y="${f1(y)}" width="${f1(Math.max(0, w))}" height="${f1(Math.max(0, h))}" fill="${o.hatch ? 'url(#' + id + ')' : cssCol(o.fill || 'none')}"${st(o)}${o.sec !== undefined ? ` data-sec="${o.sec}" class="hit"` : ''}/>`); },
     line(x1, y1, x2, y2, o) { out.push(`<line x1="${f1(x1)}" y1="${f1(y1)}" x2="${f1(x2)}" y2="${f1(y2)}"${st(o)}/>`); },
     poly(pts, o) { out.push(`<polyline points="${pts.map(p => f1(p[0]) + ',' + f1(p[1])).join(' ')}" fill="${cssCol(o.fill || 'none')}"${st(o)}/>`); },
@@ -245,7 +247,7 @@ function layoutFront(fp, Wpx, Hpx, pen, opt) {
   const X = x => ox + (x - x0) * k, Y = y => oy + (fp.h - y) * k;
   fp.prims.forEach(p => {
     switch (p.t) {
-      case 'rect': pen.rect(X(p.x), Y(p.y + p.h), p.w * k, p.h * k, Object.assign({}, p, { sw: (p.sw || 1) * s, dash: p.dash && p.dash.map(d => d * s) })); break;
+      case 'rect': pen.rect(X(p.x), Y(p.y + p.h), p.w * k, p.h * k, Object.assign({}, p, { sw: (p.sw || 1) * s, dash: p.dash && p.dash.map(d => d * s) })); if (p.part && pen.hit && !opt.compact) pen.hit(X(p.x), Y(p.y + p.h), p.w * k, p.h * k, p.part); break;
       case 'line': pen.line(X(p.x1), Y(p.y1), X(p.x2), Y(p.y2), Object.assign({}, p, { sw: (p.sw || 1) * s })); break;
       case 'circle': pen.circle(X(p.x), Y(p.y), p.r * s, p); break;
       case 'poly': pen.poly(p.pts.map(q => [X(q[0]), Y(q[1])]), Object.assign({}, p, { sw: (p.sw || 1) * s, dash: p.dash && p.dash.map(d => d * s) })); break;
@@ -430,11 +432,11 @@ function drawFront() {
   const W = el.clientWidth || 340;
   const want = Math.round(Math.max(260, Math.min(window.innerHeight * 0.56, (W - 56) * (b.H / b.W) + 74, 640)));
   el.style.height = want + 'px';
-  const fp = E.frontPrims(b, { sel: ui.sec });
+  const fp = E.frontPrims(b, { sel: ui.sec, part: ui.part });
   fp.prims.forEach(pr => { if (pr.t === 'badge') { const sc = b.secs[+pr.s - 1]; pr.w = sc ? sc.w : 0; } });
   const pen = svgPen();
   layoutFront(fp, W, want, pen, {});
-  el.innerHTML = `<svg viewBox="0 0 ${W} ${want}" width="${W}" height="${want}">${pen.defs()}${pen.out.join('')}</svg>`;
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${want}" width="${W}" height="${want}">${pen.defs()}${pen.out.join('') + pen.hits.join('')}</svg>`;
   frontW = W;
   if (!frontRO) frontRO = new ResizeObserver(() => { const e = $('#front'); if (e && Math.abs(e.clientWidth - frontW) > 1) drawFront(); });
   frontRO.disconnect(); frontRO.observe(el);
@@ -494,6 +496,156 @@ function addItem(type) {
   it.id = E.uid();
   s.items.push(it);
   sortItems(b, s.items);
+}
+/* ---------- Detal paneli ---------- */
+function partInfo() { const c = C(); if (!c || !ui.part) return null; const b = E.build(c, S); const p = b.parts.find(x => x.key === ui.part); return p ? { c, b, p } : null; }
+function partSecIndex() { const pi = partInfo(); return pi && pi.p.sec !== undefined ? pi.p.sec : -1; }
+function partItem() { const pi = partInfo(); if (!pi || !pi.p.item) return null; const s = pi.c.sections[pi.p.sec]; return s ? s.items.find(i => i.id === pi.p.item) || null : null; }
+function openPart(key) {
+  ui.part = key;
+  const info = partInfo();
+  if (!info) { ui.part = null; return; }
+  if (info.p.sec !== undefined && info.p.sec !== ui.sec) { ui.sec = info.p.sec; renderSecEd(); }
+  ['#shProjects', '#shSettings', '#shTpl'].forEach(s => { $(s).hidden = true; });
+  $('#scrim').hidden = true;
+  $('#shPart').hidden = false;
+  renderPart(); drawFront();
+  // seçilmiş detal panelin üstündə görünsün
+  requestAnimationFrame(() => {
+    const hitEl = $(`#front [data-part="${CSS.escape(key)}"]`), main = $('#main');
+    if (!hitEl || window.matchMedia('(min-width: 1000px)').matches) return;
+    const r = hitEl.getBoundingClientRect(), mr = main.getBoundingClientRect(), sheetTop = $('#shPart').getBoundingClientRect().top;
+    const want = mr.top + Math.max(60, (sheetTop - mr.top) * 0.45);
+    if (r.top + r.height / 2 > sheetTop - 20 || r.top < mr.top) main.scrollBy({ top: r.top + r.height / 2 - want, behavior: 'smooth' });
+  });
+}
+function convertToManual(si) {
+  const c = C(), s = c.sections[si], b = E.build(c, S), sc = b.secs[si];
+  if (s.mode === 'manual') return;
+  const shelfKeys = sc.shelves.map((y, k) => 'sh:' + s.id + ':' + k);
+  const items = toManual(b, sc);
+  items.forEach(it => { it.id = E.uid(); });
+  const shelfItems = items.filter(it => it.type === 'shelf'), map = {};
+  shelfKeys.forEach((k, i) => { if (shelfItems[i]) map[k] = 'sh:' + shelfItems[i].id; });
+  if (sc.drawerShelf !== null && shelfItems[sc.shelves.length]) map['dsh:' + s.id] = 'sh:' + shelfItems[sc.shelves.length].id;
+  c.mods = c.mods || {};
+  Object.keys(map).forEach(k => { if (c.mods[k]) { c.mods[map[k]] = c.mods[k]; delete c.mods[k]; } });
+  if (ui.part && map[ui.part]) ui.part = map[ui.part];
+  sortItems(b, items);
+  s.items = items; s.mode = 'manual';
+}
+function setShelfHeight(v) {
+  const info = partInfo();
+  if (!info) return;
+  convertToManual(info.p.sec);
+  const it = partItem();
+  if (!it) return;
+  it.from = 'bottom'; it.at = v;
+  afterEdit('pi.at', 'btn');
+}
+async function partDelete() {
+  const info = partInfo();
+  if (!info) return;
+  const { c, p } = info, s = c.sections[p.sec], isDr = ui.part.startsWith('dr:');
+  if (!s) return;
+  if (!isDr) {
+    convertToManual(p.sec);
+    const it = partItem();
+    if (it) s.items.splice(s.items.indexOf(it), 1);
+    if (c.mods) delete c.mods[ui.part];
+  } else if (s.mode === 'manual') {
+    const it = partItem();
+    if (it) { if (it.count > 1) it.count--; else s.items.splice(s.items.indexOf(it), 1); }
+  } else s.drawers = Math.max(0, s.drawers - 1);
+  const key = 's.items';
+  closeSheets();
+  afterEdit(key, 'btn');
+}
+const CORNER_LBL = ['yuxarı sol', 'yuxarı sağ', 'aşağı sol', 'aşağı sağ'];
+function renderPart() {
+  const el = $('#partBody'), info = partInfo();
+  if (!el) return;
+  if (!info) { closeSheets(); return; }
+  const { c, b, p } = info, isDr = ui.part.startsWith('dr:');
+  const M = p.mat === 'facade' ? b.mats.facade : p.mat === 'back' ? b.mats.back : b.mats.body;
+  if (isDr) {
+    $('#partTitle').textContent = 'Siyirmə ' + (p.dj + 1) + ' · bölmə ' + (p.sec + 1);
+    const s = c.sections[p.sec], manual = s.mode === 'manual', it = manual ? partItem() : null, sc = b.secs[p.sec];
+    const d = sc.drawers[p.dj], box = b.parts.filter(x => x.dr === p.dr);
+    const agg = {};
+    box.forEach(x => { const kk = x.name + '|' + fmt(x.L) + ' × ' + fmt(x.Wd); agg[kk] = (agg[kk] || 0) + 1; });
+    const Lr = (box.find(x => x.Lr) || {}).Lr || 0;
+    const seg = (k, val, items) => `<div class="seg" role="group">${items.map(([v, l]) => `<button type="button" data-set="${k}" data-v="${v}" aria-pressed="${String(val) === String(v)}">${l}</button>`).join('')}</div>`;
+    el.innerHTML = `
+      <div class="pinfo">Yuvanın hündürlüyü <b class="num">${fmt(Math.round(d.hd * 2) / 2)}</b> mm · ${esc(p.name)} <b class="num">${fmt(p.L)} × ${fmt(p.Wd)}</b></div>
+      <div class="line"><span>Hündürlük</span>${manual && it ? mmIn('pi.h', it.h, 60, 800, 'in-pi-h', 'mm', 'Siyirmə hündürlüyü') : sc.fill ? '<span class="info">bölməni bərabər doldurur</span>' : mmIn('ps.dh', s.dh > 0 ? s.dh : S.drawerH, 80, 600, 'in-ps-dh', 'mm', 'Siyirmə hündürlüyü')}</div>
+      ${!manual ? `<p class="info">Avto rejimdə bölmədəki siyirmələr eyni hündürlükdə olur. Hər birinə ayrı hündürlük və yer vermək üçün «Bölməni əl ilə et» basın.</p>` : ''}
+      <div class="line"><span>Say</span>${manual && it ? stepHTML('pi.count', it.count, 1, 1, 12, 'in-pi-count', 'Siyirmə sayı') : stepHTML('ps.drawers', s.drawers, 1, 0, 12, 'in-ps-drawers', 'Siyirmə sayı')}</div>
+      ${manual && it ? `<div class="line"><div class="seg" role="group"><button type="button" data-set="pi.from" data-v="bottom" aria-pressed="${it.from !== 'top'}">Aşağıdan</button><button type="button" data-set="pi.from" data-v="top" aria-pressed="${it.from === 'top'}">Yuxarıdan</button></div>${mmIn('pi.at', it.at, 0, 3500, 'in-pi-at', 'mm', 'Məsafə')}</div>` : ''}
+      <div class="fld"><span>Rels</span>${seg('c.slide', c.slide, [['side', 'Yandan (şarikli)'], ['under', 'Altdan (gizli)']])}</div>
+      ${!b.isKupe ? `<div class="fld"><span>Ön tərəf</span>${seg('c.drawerType', c.drawerType, [['internal', 'Daxili ön panel'], ['facade', 'Fasad']])}</div>` : ''}
+      <h4 class="ph4">Qutunun detalları</h4>
+      <table><tbody>${Object.keys(agg).map(kk => { const [n, sz] = kk.split('|'); return `<tr><td>${esc(n)}</td><td class="n">${sz}</td><td class="n">${agg[kk]} əd.</td></tr>`; }).join('')}</tbody></table>
+      <p class="info">${Lr ? esc(E.slideName((c.slide === 'under' ? 'A' : 'Y') + Lr)) + ' · 1 cüt' : ''}</p>
+      <div class="row"><button type="button" class="btn danger" data-act="partDel">${ICO.trash} Siyirməni sil</button>${!manual ? `<button type="button" class="btn" data-act="partManual">Bölməni əl ilə et</button>` : ''}</div>`;
+    return;
+  }
+  $('#partTitle').textContent = p.name;
+  const m = (c.mods || {})[ui.part] || {}, ax = E.partAxes(p), sc = b.secs[p.sec];
+  const shelf = p.name === 'Rəf' || p.name === 'Antresol rəfi';
+  const fullD = p.name === 'Antresol rəfi' ? b.partD : b.shelfD;
+  const holes = m.holes || [];
+  el.innerHTML = `
+    <div class="pinfo"><b class="num">${fmt(p.L)} × ${fmt(p.Wd)} × ${fmt(M.t)}</b> mm · ${esc(M.name)} ${edgeGlyph(p.edges)}</div>
+    <div class="psk" id="pSketch"></div>
+    ${shelf ? `
+      ${p.name === 'Rəf' ? `<div class="line"><span>Hündürlük<br><span class="info">alt panelin üstündən</span></span>${mmIn('ph.y', Math.round((p.box.y - b.innerBot) * 2) / 2, 0, 3500, 'in-ph-y', 'mm', 'Hündürlük')}</div>` : ''}
+      <div class="line"><span>Dərinlik</span>${mmIn('pm.Wd', p.Wd, 30, 1200, 'in-pm-wd', 'mm', 'Dərinlik')}</div>
+      <div class="line"><span>Uzunluq</span>${mmIn('pm.L', p.L, 30, 3000, 'in-pm-l', 'mm', 'Uzunluq')}</div>
+      ${p.shortL ? `<div class="line sub"><span>Qısa rəfin yeri</span><div class="seg" role="group"><button type="button" data-set="pm.align" data-v="left" aria-pressed="${(m.align || 'left') === 'left'}">Sol</button><button type="button" data-set="pm.align" data-v="center" aria-pressed="${m.align === 'center'}">Orta</button><button type="button" data-set="pm.align" data-v="right" aria-pressed="${m.align === 'right'}">Sağ</button></div></div>` : ''}
+      <p class="info">Tam ölçü: ${sc ? fmt(sc.w) : fmt(p.L)} × ${fmt(fullD)} mm. Kiçik yazsanız rəf qısalır — məsələn boru və ya rozetka üçün.</p>` : ''}
+    <h4 class="ph4">Oval künclər</h4>
+    <div class="line"><span>Radius</span>${mmIn('pm.r', m.r || 0, 0, 1000, 'in-pm-r', 'mm', 'Radius')}</div>
+    <p class="info" style="margin:0">Hansı künc oval olacaqsa, sxemdə ona toxunun.</p>
+    <h4 class="ph4">Deşiklər</h4>
+    ${holes.map((h, i) => `<div class="hrow">
+      <label class="fld"><span>Diametr</span>${mmIn('pm.holes.' + i + '.d', h.d, 1, 500, 'in-h' + i + 'd', 'mm', 'Diametr')}</label>
+      <label class="fld"><span>${ax.uLabel}</span>${mmIn('pm.holes.' + i + '.u', h.u, 0, 3000, 'in-h' + i + 'u', 'mm', ax.uLabel)}</label>
+      <label class="fld"><span>${ax.vLabel}</span>${mmIn('pm.holes.' + i + '.v', h.v, 0, 3000, 'in-h' + i + 'v', 'mm', ax.vLabel)}</label>
+      <button type="button" class="iconbtn" data-act="pmHoleDel" data-i="${i}" aria-label="Deşiyi sil">${ICO.trash}</button></div>`).join('')}
+    <button type="button" class="btn" data-act="pmHoleAdd">${ICO.plus} Deşik əlavə et</button>
+    <label class="fld"><span>Usta üçün qeyd</span><input class="inp" id="in-pm-note" data-k="pm.note" value="${esc(m.note || '')}" placeholder="məs. kənarı frezlə"></label>
+    <div class="row"><button type="button" class="btn" data-act="pmReset">Dəyişiklikləri sıfırla</button>${p.name === 'Rəf' ? `<button type="button" class="btn danger" data-act="partDel">${ICO.trash} Rəfi sil</button>` : ''}</div>`;
+  drawSketch();
+}
+function drawSketch() {
+  const el = $('#pSketch'), info = partInfo();
+  if (!el || !info) return;
+  const { p, c } = info, ax = E.partAxes(p), o = p.ops || {}, m = (c.mods || {})[ui.part] || {};
+  const Wb = el.clientWidth || 340, L = p.L, Wd = p.Wd;
+  const pad = { l: 44, r: 30, t: 46, b: 34 };
+  const k = Math.min((Wb - pad.l - pad.r) / L, 200 / Wd);
+  const Hb = Wd * k + pad.t + pad.b;
+  const x0 = pad.l + ((Wb - pad.l - pad.r) - L * k) / 2, y0 = pad.t;
+  const X = u => x0 + u * k, Y = v => y0 + v * k;
+  const r = o.r ? Math.min(o.r * k, L * k / 2, Wd * k / 2) : 0, cs = o.corners || [];
+  const rr = [0, 1, 2, 3].map(i => cs[i] ? r : 0);
+  const a = rr[0], bq = rr[1], cq = rr[2], d = rr[3];
+  const path = `M${f1(X(0) + a)},${f1(Y(0))} L${f1(X(L) - bq)},${f1(Y(0))} ${bq ? `A${f1(bq)},${f1(bq)} 0 0 1 ${f1(X(L))},${f1(Y(0) + bq)}` : ''} L${f1(X(L))},${f1(Y(Wd) - d)} ${d ? `A${f1(d)},${f1(d)} 0 0 1 ${f1(X(L) - d)},${f1(Y(Wd))}` : ''} L${f1(X(0) + cq)},${f1(Y(Wd))} ${cq ? `A${f1(cq)},${f1(cq)} 0 0 1 ${f1(X(0))},${f1(Y(Wd) - cq)}` : ''} L${f1(X(0))},${f1(Y(0) + a)} ${a ? `A${f1(a)},${f1(a)} 0 0 1 ${f1(X(0) + a)},${f1(Y(0))}` : ''} Z`;
+  const ew = v => v >= 1 ? 4 : v > 0 ? 2 : 0;
+  const eL = [[X(0) + a, Y(0) - 4, X(L) - bq, Y(0) - 4, p.edges[0]], [X(0) + cq, Y(Wd) + 4, X(L) - d, Y(Wd) + 4, p.edges[1]], [X(0) - 4, Y(0) + a, X(0) - 4, Y(Wd) - cq, p.edges[2]], [X(L) + 4, Y(0) + bq, X(L) + 4, Y(Wd) - d, p.edges[3]]]
+    .filter(e => e[4]).map(e => `<line x1="${f1(e[0])}" y1="${f1(e[1])}" x2="${f1(e[2])}" y2="${f1(e[3])}" stroke="var(--ink)" stroke-width="${ew(e[4])}"/>`).join('');
+  const holes = (o.holes || []).map(h => `<circle cx="${f1(X(h.u))}" cy="${f1(Y(h.v))}" r="${f1(Math.max(2.5, h.d / 2 * k))}" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.3"/><text x="${f1(X(h.u))}" y="${f1(Y(h.v) - Math.max(2.5, h.d / 2 * k) - 4)}" text-anchor="middle" font-size="12" fill="var(--mut)">Ø${fmt(h.d)}</text>`).join('');
+  const bad = (m.holes || []).length > (o.holes || []).length;
+  const svg = `<svg width="${Wb}" height="${f1(Hb)}" viewBox="0 0 ${Wb} ${f1(Hb)}" aria-hidden="true">
+    <path d="${path}" fill="var(--board)" stroke="var(--ink)" stroke-width="1.2"/>${eL}${holes}
+    <text x="${f1((X(0) + X(L)) / 2)}" y="${f1(y0 - 14)}" text-anchor="middle" font-size="13" font-weight="650" fill="var(--ink)" style="font-stretch:88%">${fmt(L)}</text>
+    <text x="${f1(X(0) - 14)}" y="${f1((Y(0) + Y(Wd)) / 2)}" text-anchor="middle" font-size="13" font-weight="650" fill="var(--ink)" transform="rotate(-90 ${f1(X(0) - 14)} ${f1((Y(0) + Y(Wd)) / 2)})" style="font-stretch:88%">${fmt(Wd)}</text>
+    <text x="${f1(X(L))}" y="${f1(y0 - 14)}" text-anchor="end" font-size="12" fill="var(--mut)">${ax.v0} tərəf ↑</text>
+  </svg>`;
+  const corners = [[X(0) - 13, Y(0) - 13], [X(L) + 13, Y(0) - 13], [X(0) - 13, Y(Wd) + 13], [X(L) + 13, Y(Wd) + 13]].map(([cx, cy], i) => `<button type="button" class="corner" style="left:${f1(cx)}px;top:${f1(cy)}px" data-act="pmCorner" data-i="${i}" aria-pressed="${!!cs[i]}" aria-label="Künc: ${CORNER_LBL[i]}"></button>`).join('');
+  el.style.height = f1(Hb) + 'px';
+  el.innerHTML = svg + corners + (bad ? '<div class="warn" style="position:absolute;left:0;bottom:-2px;font-size:13px">deşik kənardan çıxır</div>' : '');
 }
 function secInfo(b, sc) {
   const a = ['rəf dərinliyi ' + fmt(b.shelfD) + ' mm'];
@@ -648,7 +800,7 @@ function renderKesim() {
       let pre = '';
       if (ui.byCab && r.ci !== lastCi) { lastCi = r.ci; const c = p.cabinets[r.ci]; pre = `<tr class="cabh"><td colspan="6">Ş${r.ci + 1} · ${esc(c ? c.name : '')}</td></tr>`; }
       const refs = !ui.byCab && p.cabinets.length > 1 ? Object.keys(r.cabs).map(ci => 'Ş' + (+ci + 1) + (r.cabs[ci] > 1 ? '×' + r.cabs[ci] : '')).join(', ') : '';
-      return pre + `<tr><td class="no">${r.no}</td><td class="nm"><b>${esc(r.name)}</b>${refs ? `<span>${refs}</span>` : ''}</td><td class="n">${fmt(r.cL)}</td><td class="n">${fmt(r.cW)}</td><td class="n"><b>${r.qty}</b></td><td class="ed">${edgeGlyph(r.edges)}</td></tr>`;
+      return pre + `<tr><td class="no">${r.no}</td><td class="nm"><b>${esc(r.name)}</b>${r.ops ? `<span class="ops">${esc(E.opsText(r.ops))}</span>` : ''}${refs ? `<span>${refs}</span>` : ''}</td><td class="n">${fmt(r.cL)}</td><td class="n">${fmt(r.cW)}</td><td class="n"><b>${r.qty}</b></td><td class="ed">${edgeGlyph(r.edges)}</td></tr>`;
     }).join('');
     return `<div class="mhead"><h2><i class="sw8" style="background:${esc(M.color)}"></i>${esc(M.name)}<span>${fmt(M.t)} mm</span></h2><span>${g.count} detal · ${dec(g.area, 2)} m² · ${sheetsOf(n)} list${M.grain ? ' · tekstura boyunca' : ''}</span></div>
       <div class="scroll"><table class="cut"><thead><tr><th class="r">№</th><th>Detal</th><th class="r">Uzunluq</th><th class="r">En</th><th class="r">Say</th><th>Kromka</th></tr></thead><tbody>${rows}</tbody></table></div>`;
@@ -876,7 +1028,8 @@ function openTpl() {
 
 /* ================= Vərəqələr, dialoq, bildiriş ================= */
 function openSheet(id) {
-  ['#shProjects', '#shSettings', '#shTpl'].forEach(s => { $(s).hidden = s !== id; });
+  ['#shProjects', '#shSettings', '#shTpl', '#shPart'].forEach(s => { $(s).hidden = s !== id; });
+  if (ui.part) { ui.part = null; drawFront(); }
   $('#scrim').hidden = false;
   if (id === '#shProjects') renderProjects();
   if (id === '#shSettings') renderSettings();
@@ -885,8 +1038,9 @@ function openSheet(id) {
 }
 function closeSheets() {
   const wasSettings = !$('#shSettings').hidden;
-  ['#shProjects', '#shSettings', '#shTpl'].forEach(s => { $(s).hidden = true; });
+  ['#shProjects', '#shSettings', '#shTpl', '#shPart'].forEach(s => { $(s).hidden = true; });
   $('#scrim').hidden = true;
+  if (ui.part) { ui.part = null; drawFront(); }
   if (wasSettings) { S = E.normSettings(S); const p = P(); p.cabinets = p.cabinets.map(c => E.normCabinet(c, S)); REV++; saveLocal(); renderAll(); }
 }
 let dlgRes = null;
@@ -1015,13 +1169,55 @@ function boxMesh(sx, sy, sz, mat) {
   m.add(new T.LineSegments(g.edge, V.lineMat));
   return m;
 }
+function shapeMesh(p, mat) {
+  const T = window.THREE, bx = p.box, o = p.ops, ax = E.partAxes(p), L = p.L, Wd = p.Wd;
+  const r = o.r || 0, cs = o.corners || [], rr = [0, 1, 2, 3].map(i => cs[i] ? r : 0);
+  const [a, b, c, d] = rr, sh = new T.Shape();
+  sh.moveTo(a, 0); sh.lineTo(L - b, 0); if (b) sh.absarc(L - b, b, b, -Math.PI / 2, 0, false);
+  sh.lineTo(L, Wd - d); if (d) sh.absarc(L - d, Wd - d, d, 0, Math.PI / 2, false);
+  sh.lineTo(c, Wd); if (c) sh.absarc(c, Wd - c, c, Math.PI / 2, Math.PI, false);
+  sh.lineTo(0, a); if (a) sh.absarc(a, a, a, Math.PI, Math.PI * 1.5, false);
+  (o.holes || []).forEach(h => { const hp = new T.Path(); hp.absarc(h.u, h.v, h.d / 2, 0, Math.PI * 2, true); sh.holes.push(hp); });
+  const thick = { x: bx.sx, y: bx.sy, z: bx.sz }[ax.th];
+  const geo = new T.ExtrudeGeometry(sh, { depth: thick, bevelEnabled: false, curveSegments: 20 });
+  const unit = k => new T.Vector3(k === 'x' ? 1 : 0, k === 'y' ? 1 : 0, k === 'z' ? 1 : 0);
+  const U = unit(ax.uAx), Vd = ax.vAx === 'x' ? unit('x') : unit(ax.vAx).multiplyScalar(-1), Th = unit(ax.th);
+  const org = new T.Vector3(bx.x, bx.y, bx.z);
+  if (ax.vAx === 'z') org.z = bx.z + bx.sz; else if (ax.vAx === 'y') org.y = bx.y + bx.sy;
+  const m4 = new T.Matrix4().makeBasis(U, Vd, Th).setPosition(org);
+  geo.applyMatrix4(m4);
+  if (m4.determinant() < 0) { const idx = geo.index; if (idx) { for (let i = 0; i < idx.count; i += 3) { const t0 = idx.getX(i); idx.setX(i, idx.getX(i + 2)); idx.setX(i + 2, t0); } } else { const pos = geo.attributes.position, nrm = geo.attributes.normal; for (let i = 0; i < pos.count; i += 3) { for (const at of [pos, nrm]) { if (!at) continue; const t = [at.getX(i), at.getY(i), at.getZ(i)]; at.setXYZ(i, at.getX(i + 2), at.getY(i + 2), at.getZ(i + 2)); at.setXYZ(i + 2, t[0], t[1], t[2]); } } } }
+  geo.computeVertexNormals();
+  const mesh = new T.Mesh(geo, mat);
+  const ln = new T.LineSegments(new T.EdgesGeometry(geo, 30), V.lineMat);
+  ln.userData.own = true; mesh.userData.own = true; mesh.add(ln);
+  return mesh;
+}
 function cabGroup(b, withDims) {
   const T = window.THREE, g = new T.Group();
   const mB = matFor(b.mats.body.color, 'body'), mF = matFor(b.mats.facade.color, 'body'), mK = matFor(b.mats.back.color, 'back');
   const drawers = {};
   b.parts.forEach(p => {
     const bx = p.box, mat = p.mat === 'facade' ? mF : p.mat === 'back' ? mK : mB;
-    const mesh = boxMesh(bx.sx, bx.sy, bx.sz, mat);
+    const shaped = p.ops && (p.ops.r || p.ops.holes);
+    let mesh = null;
+    if (shaped) { try { mesh = shapeMesh(p, mat); } catch (e) { mesh = null; } }
+    if (mesh) {
+      if (p.group === 'door') {
+        const pivot = new T.Group(), left = p.hinge === 'L';
+        pivot.position.set(left ? bx.x : bx.x + bx.sx, bx.y + bx.sy / 2, bx.z);
+        mesh.geometry.translate(-pivot.position.x, -pivot.position.y, -pivot.position.z);
+        mesh.children.forEach(ch => ch.geometry.translate(-pivot.position.x, -pivot.position.y, -pivot.position.z));
+        pivot.add(mesh); g.add(pivot);
+        V.dyn.push({ k: 'door', o: pivot, sign: left ? -1 : 1, cur: 0, tg: 0 });
+      } else if (p.dr) {
+        let dg = drawers[p.dr];
+        if (!dg) { dg = drawers[p.dr] = new T.Group(); dg.userData.depth = 0; g.add(dg); V.dyn.push({ k: 'drawer', o: dg, cur: 0, tg: 0 }); }
+        dg.add(mesh);
+      } else g.add(mesh);
+      return;
+    }
+    mesh = boxMesh(bx.sx, bx.sy, bx.sz, mat);
     if (p.group === 'door') {
       const pivot = new T.Group(), left = p.hinge === 'L';
       pivot.position.set(left ? bx.x : bx.x + bx.sx, bx.y + bx.sy / 2, bx.z);
@@ -1079,7 +1275,7 @@ function cabGroup(b, withDims) {
 function disposeRoot() {
   if (!V.root) return;
   V.scene.remove(V.root);
-  V.root.traverse(o => { if (o.isMesh && o.geometry && o.geometry.type === 'CylinderGeometry') o.geometry.dispose(); if (o.isLine && !o.isLineSegments && o.geometry) o.geometry.dispose(); });
+  V.root.traverse(o => { if (o.userData && o.userData.own && o.geometry) o.geometry.dispose(); if (o.isMesh && o.geometry && o.geometry.type === 'CylinderGeometry') o.geometry.dispose(); if (o.isLine && !o.isLineSegments && o.geometry) o.geometry.dispose(); });
   V.dyn.forEach(d => { if (d.k === 'kupe' && d.mat && d.mat.dispose) d.mat.dispose(); });
   V.root = null; V.dyn = []; V.labels = [];
   $('#vlabels').innerHTML = '';
@@ -1237,7 +1433,7 @@ function cutText() {
   A.cut.groups.forEach((g, gi) => {
     L.push('');
     L.push('*' + g.mat.name + ', ' + fmt(g.mat.t) + ' mm* — ' + g.count + ' detal, ' + dec(g.area, 2) + ' m², ' + sheetsOf(A.nests[gi]) + ' list' + (g.mat.grain ? ' (tekstura boyunca)' : ''));
-    g.rows.forEach(r => L.push(r.no + ') ' + r.name + ' — ' + fmt(r.cL) + '×' + fmt(r.cW) + ' — ' + r.qty + ' əd.' + (r.edges.some(Boolean) ? ' · kromka ' + E.edgeCode(r.edges) : '')));
+    g.rows.forEach(r => L.push(r.no + ') ' + r.name + ' — ' + fmt(r.cL) + '×' + fmt(r.cW) + ' — ' + r.qty + ' əd.' + (r.edges.some(Boolean) ? ' · kromka ' + E.edgeCode(r.edges) : '') + (r.ops ? ' · ' + E.opsText(r.ops) : '')));
   });
   const ed = A.cut.edges;
   L.push('');
@@ -1269,9 +1465,9 @@ function specLine(c) {
 function csvText() {
   const p = P(), A = calc(), sep = ';';
   const q = v => { const s = String(v == null ? '' : v); return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-  const rows = [['№', 'Material', 'Qalınlıq', 'Detal', 'Uzunluq', 'En', 'Say', 'Kromka U1', 'Kromka U2', 'Kromka Q1', 'Kromka Q2', 'Tekstura', 'Şkaf'].join(sep)];
+  const rows = [['№', 'Material', 'Qalınlıq', 'Detal', 'Uzunluq', 'En', 'Say', 'Kromka U1', 'Kromka U2', 'Kromka Q1', 'Kromka Q2', 'Tekstura', 'Şkaf', 'Emal'].join(sep)];
   A.cut.groups.forEach(g => g.rows.forEach(r => rows.push([r.no, g.mat.name, fmt(g.mat.t), r.name, fmt(r.cL), fmt(r.cW), r.qty, ...r.edges.map(e => e ? fin(e) : ''), g.mat.grain ? 'bəli' : 'xeyr',
-    Object.keys(r.cabs).map(ci => 'Ş' + (+ci + 1) + ' ' + (p.cabinets[ci] ? p.cabinets[ci].name : '') + (r.cabs[ci] > 1 ? ' ×' + r.cabs[ci] : '')).join(', ')].map(q).join(sep))));
+    Object.keys(r.cabs).map(ci => 'Ş' + (+ci + 1) + ' ' + (p.cabinets[ci] ? p.cabinets[ci].name : '') + (r.cabs[ci] > 1 ? ' ×' + r.cabs[ci] : '')).join(', '), E.opsText(r.ops)].map(q).join(sep))));
   return '﻿' + rows.join('\r\n');
 }
 let DL = null;
@@ -1510,7 +1706,7 @@ async function buildShopPdf() {
     const rows = [];
     g.rows.forEach(r => {
       if (ui.byCab && r.ci !== last) { last = r.ci; rows.push({ section: 'Ş' + (r.ci + 1) + ' · ' + (p.cabinets[r.ci] ? p.cabinets[r.ci].name : '') }); }
-      rows.push([r.no, r.name, fmt(r.cL), fmt(r.cW), r.qty, r.edges, Object.keys(r.cabs).map(ci => 'Ş' + (+ci + 1) + (r.cabs[ci] > 1 ? '×' + r.cabs[ci] : '')).join(', ')]);
+      rows.push([r.no, r.name + (r.ops ? ' · ' + E.opsText(r.ops) : ''), fmt(r.cL), fmt(r.cW), r.qty, r.edges, Object.keys(r.cabs).map(ci => 'Ş' + (+ci + 1) + (r.cabs[ci] > 1 ? '×' + r.cabs[ci] : '')).join(', ')]);
     });
     pTable(doc, [{ h: '№', w: 0.06, a: 'r', mut: true }, { h: 'Detal', w: 0.27 }, { h: 'Uzunluq', w: 0.12, a: 'r' }, { h: 'En', w: 0.1, a: 'r' }, { h: 'Say', w: 0.07, a: 'r', b: true }, { h: 'Kromka', w: 0.26, glyph: true }, { h: 'Şkaf', w: 0.12, mut: true }], rows);
   });
@@ -1612,6 +1808,9 @@ function target(pre) {
     case 'set': return S;
     case 'm': return S.materials;
     case 'n': { const c = C(); if (!c) return null; if (!c.niche) c.niche = { gap: 10 }; return c.niche; }
+    case 'pm': { const c = C(); if (!c || !ui.part) return null; if (!c.mods) c.mods = {}; return c.mods[ui.part] || (c.mods[ui.part] = { Wd: 0, L: 0, align: 'left', r: 0, corners: [false, false, false, false], holes: [], note: '' }); }
+    case 'ps': { const c = C(), i = partSecIndex(); return c && i >= 0 ? c.sections[i] : null; }
+    case 'pi': return partItem();
   }
   return null;
 }
@@ -1641,11 +1840,16 @@ function afterEdit(k, src) {
   const pre = k.split('.')[0];
   if (pre === 'set' || pre === 'm') touchS();
   else {
-    if (pre === 'c' || pre === 's') { const p = P(); if (p.cabinets[ui.cab]) p.cabinets[ui.cab] = E.normCabinet(p.cabinets[ui.cab], S); }
+    if (pre === 'c' || pre === 's' || pre === 'pm' || pre === 'ps' || pre === 'pi') { const p = P(); if (p.cabinets[ui.cab]) p.cabinets[ui.cab] = E.normCabinet(p.cabinets[ui.cab], S); }
     touchP();
   }
   const lvl = src === 'btn' ? levelOf(k) : 'light';
   mark3D(); render3DTools();
+  if (!$('#shPart').hidden && (pre === 'pm' || pre === 'ps' || pre === 'pi' || pre === 'c' || pre === 's')) {
+    const needRe = src === 'btn' || src === 'step' || k === 'pm.L' || k === 'ph.y' || pre === 'c' || pre === 's';
+    if (!needRe) { drawFront(); renderMini(); renderWarn(); drawSketch(); } else renderPart();
+    if (pre === 'pm' || pre === 'ps' || pre === 'pi') { drawFront(); renderWarn(); renderMini(); updateOuts(); if (src !== 'input') renderSecEd(); return; }
+  }
   if (pre === 'set' || pre === 'm') return;
   renderTop();
   if (pre === 'pr') { if (ui.tab === 'hesab') renderHesabOut(); return; }
@@ -1714,12 +1918,18 @@ async function act(a, t) {
     case 'secMode': {
       const s = SC(), v = t.dataset.v;
       if (s.mode === v) break;
-      if (v === 'manual') { const b = E.build(C(), S); s.items = toManual(b, b.secs[ui.sec]); sortItems(b, s.items); }
+      if (v === 'manual') convertToManual(ui.sec);
       else { const sh = s.items.filter(i => i.type === 'shelf').length, dr = s.items.filter(i => i.type === 'drawer').reduce((a, i) => a + i.count, 0); s.shelves = sh; s.drawers = dr; s.rod = s.items.some(i => i.type === 'rod'); }
       s.mode = v; afterEdit('s.mode', 'btn');
       break;
     }
     case 'addItem': addItem(t.dataset.v); afterEdit('s.items', 'btn'); break;
+    case 'pmCorner': { const m = target('pm'); const i = +t.dataset.i; m.corners = [0, 1, 2, 3].map(j => !!(m.corners && m.corners[j])); m.corners[i] = !m.corners[i]; if (m.corners[i] && !(m.r > 0)) m.r = 50; afterEdit('pm.corners', 'btn'); break; }
+    case 'pmHoleAdd': { const info = partInfo(); if (!info) break; const m = target('pm'); m.holes = m.holes || []; const shelfLike = /Rəf/.test(info.p.name); m.holes.push({ id: E.uid(), d: 60, u: Math.round(info.p.L / 2), v: Math.round(shelfLike ? Math.max(30, info.p.Wd - 60) : info.p.Wd / 2) }); afterEdit('pm.holes', 'btn'); break; }
+    case 'pmHoleDel': { const m = target('pm'); m.holes.splice(+t.dataset.i, 1); afterEdit('pm.holes', 'btn'); break; }
+    case 'pmReset': { const c = C(); if (c.mods) delete c.mods[ui.part]; afterEdit('pm.reset', 'btn'); break; }
+    case 'partManual': { const info = partInfo(); if (info) { convertToManual(info.p.sec); afterEdit('ps.mode', 'btn'); } break; }
+    case 'partDel': partDelete(); break;
     case 'delItem': SC().items.splice(+t.dataset.i, 1); afterEdit('s.items', 'btn'); break;
     case 'secFix': { const b = E.build(C(), S); SC().w = b.secs[ui.sec].w; afterEdit('s.w', 'btn'); break; }
     case 'inc': case 'dec': {
@@ -1781,6 +1991,8 @@ async function act(a, t) {
 
 function bind() {
   document.addEventListener('click', e => {
+    const ptEl = e.target.closest && e.target.closest('#front [data-part]');
+    if (ptEl) { openPart(ptEl.getAttribute('data-part')); return; }
     const sec = e.target.closest && e.target.closest('#front [data-sec]');
     if (sec) { ui.sec = +sec.getAttribute('data-sec'); drawFront(); renderSecEd(); saveLocal(); return; }
     const t = e.target.closest('[data-act],[data-set],[data-toggle],[data-tab],[data-door],[data-scope]');
@@ -1808,7 +2020,7 @@ function bind() {
     const t = e.target;
     if (t.id === 'pSearch') { ui.q = t.value; renderPList(); return; }
     const k = t.dataset && t.dataset.k;
-    if (!k || k === 'secs') return;
+    if (!k || k === 'secs' || k.startsWith('ph.')) return;
     const v = parseVal(t, false);
     if (v === undefined || getPath(k) === v) return;
     setPath(k, v);
@@ -1820,6 +2032,7 @@ function bind() {
     const k = t.dataset && t.dataset.k;
     if (!k) return;
     if (k === 'secs') { const n = parseInt(t.value, 10); if (Number.isFinite(n)) setSecCount(n); else t.value = C().sections.length; return; }
+    if (k === 'ph.y') { const v = parseVal(t, true); if (v !== undefined) setShelfHeight(v); return; }
     const v = parseVal(t, true);
     if (v === undefined) return;
     if ((t.dataset.type || 'text') === 'num') t.value = fin(v);

@@ -1,0 +1,9 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    { "label": "Brauzerdə aç (server)", "type": "npm", "script": "start", "isBackground": true, "problemMatcher": [] },
+    { "label": "Kompüter proqramını aç", "type": "npm", "script": "app", "problemMatcher": [] },
+    { "label": "Windows quraşdırıcısı (.exe)", "type": "npm", "script": "dist:win", "problemMatcher": [] },
+    { "label": "Testlər", "type": "npm", "script": "test", "group": "test", "problemMatcher": [] }
+  ]
+}

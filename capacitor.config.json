@@ -1,0 +1,6 @@
+{
+  "appId": "az.skafcizim.app",
+  "appName": "Şkaf Cızım",
+  "webDir": "www",
+  "android": { "backgroundColor": "#ffffff" }
+}

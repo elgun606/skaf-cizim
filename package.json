@@ -1,0 +1,41 @@
+{
+  "name": "skaf-cizim",
+  "version": "1.0.0",
+  "description": "Şkaf Cızım — mebel sexi üçün ölçü, 3D, kəsim siyahısı və qiymət",
+  "main": "electron/main.js",
+  "author": "Mebel sexi",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "node serve.js",
+    "app": "electron .",
+    "test": "node tools/engine.test.js && node tools/fuzz.js",
+    "dist:win": "electron-builder --win",
+    "dist:mac": "electron-builder --mac",
+    "dist:linux": "electron-builder --linux",
+    "android:add": "cap add android",
+    "android:sync": "cap sync android",
+    "android:open": "cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/core": "^9.1.1",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/share": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.1.1",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "az.skafcizim.app",
+    "productName": "Şkaf Cızım",
+    "files": ["electron/**", "www/**", "package.json"],
+    "directories": { "output": "release" },
+    "win": { "target": "nsis", "icon": "www/icons/icon-512.png" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "shortcutName": "Şkaf Cızım" },
+    "mac": { "target": "dmg", "icon": "www/icons/icon-512.png", "category": "public.app-category.productivity" },
+    "linux": { "target": "AppImage", "icon": "www/icons/icon-512.png", "category": "Office" }
+  }
+}

@@ -441,6 +441,14 @@ function drawFront() {
   if (!frontRO) frontRO = new ResizeObserver(() => { const e = $('#front'); if (e && Math.abs(e.clientWidth - frontW) > 1) drawFront(); });
   frontRO.disconnect(); frontRO.observe(el);
 }
+function wallInfo(c) {
+  const b = E.build(c, S), a = [];
+  const side = b.parts.find(p => p.key === 'side:L');
+  if (side && side.ops && side.ops.notches) a.push('yan panellərin arxa-alt küncündə ' + fmt(side.ops.notches[0].du) + '×' + fmt(side.ops.notches[0].dv) + ' mm kəsik');
+  ['l', 'r'].forEach(k => { const tp = b.parts.find(p => p.key === 'trim:' + k); if (tp && tp.ops && tp.ops.notches) a.push((k === 'l' ? 'sol' : 'sağ') + ' plankada kəsik'); });
+  if (b.parts.some(p => p.name === 'Sokol dayağı' && p.box.z > 0)) a.push('sokol dayaqları qısaldıldı');
+  return a.length ? 'Nəzərə alındı: ' + a.join(', ') + '.' : '';
+}
 function trimTot(c) { const b = E.build(c, S); return 'Plankalarla ümumi ölçü: <b>' + fmt(b.Wtot) + ' × ' + fmt(b.Htot) + '</b> mm'; }
 function depthInfo(c) {
   const b = E.build(c, S);
@@ -628,10 +636,13 @@ function drawSketch() {
   const Hb = Wd * k + pad.t + pad.b;
   const x0 = pad.l + ((Wb - pad.l - pad.r) - L * k) / 2, y0 = pad.t;
   const X = u => x0 + u * k, Y = v => y0 + v * k;
-  const r = o.r ? Math.min(o.r * k, L * k / 2, Wd * k / 2) : 0, cs = o.corners || [];
-  const rr = [0, 1, 2, 3].map(i => cs[i] ? r : 0);
-  const a = rr[0], bq = rr[1], cq = rr[2], d = rr[3];
-  const path = `M${f1(X(0) + a)},${f1(Y(0))} L${f1(X(L) - bq)},${f1(Y(0))} ${bq ? `A${f1(bq)},${f1(bq)} 0 0 1 ${f1(X(L))},${f1(Y(0) + bq)}` : ''} L${f1(X(L))},${f1(Y(Wd) - d)} ${d ? `A${f1(d)},${f1(d)} 0 0 1 ${f1(X(L) - d)},${f1(Y(Wd))}` : ''} L${f1(X(0) + cq)},${f1(Y(Wd))} ${cq ? `A${f1(cq)},${f1(cq)} 0 0 1 ${f1(X(0))},${f1(Y(Wd) - cq)}` : ''} L${f1(X(0))},${f1(Y(0) + a)} ${a ? `A${f1(a)},${f1(a)} 0 0 1 ${f1(X(0) + a)},${f1(Y(0))}` : ''} Z`;
+  const cs = o.corners || [], notched = (o.notches || []).map(n => n.c);
+  const a = 0, bq = 0, cq = 0, d = 0;
+  const path = E.partOutline(L, Wd, o).map(c => {
+    if (c[0] === 'M' || c[0] === 'L') return c[0] + f1(X(c[1])) + ',' + f1(Y(c[2]));
+    const ex = c[1] + c[3] * Math.cos(c[5]), ey = c[2] + c[3] * Math.sin(c[5]);
+    return 'A' + f1(c[3] * k) + ',' + f1(c[3] * k) + ' 0 0 1 ' + f1(X(ex)) + ',' + f1(Y(ey));
+  }).join(' ') + ' Z';
   const ew = v => v >= 1 ? 4 : v > 0 ? 2 : 0;
   const eL = [[X(0) + a, Y(0) - 4, X(L) - bq, Y(0) - 4, p.edges[0]], [X(0) + cq, Y(Wd) + 4, X(L) - d, Y(Wd) + 4, p.edges[1]], [X(0) - 4, Y(0) + a, X(0) - 4, Y(Wd) - cq, p.edges[2]], [X(L) + 4, Y(0) + bq, X(L) + 4, Y(Wd) - d, p.edges[3]]]
     .filter(e => e[4]).map(e => `<line x1="${f1(e[0])}" y1="${f1(e[1])}" x2="${f1(e[2])}" y2="${f1(e[3])}" stroke="var(--ink)" stroke-width="${ew(e[4])}"/>`).join('');
@@ -643,7 +654,7 @@ function drawSketch() {
     <text x="${f1(X(0) - 14)}" y="${f1((Y(0) + Y(Wd)) / 2)}" text-anchor="middle" font-size="13" font-weight="650" fill="var(--ink)" transform="rotate(-90 ${f1(X(0) - 14)} ${f1((Y(0) + Y(Wd)) / 2)})" style="font-stretch:88%">${fmt(Wd)}</text>
     <text x="${f1(X(L))}" y="${f1(y0 - 14)}" text-anchor="end" font-size="12" fill="var(--mut)">${ax.v0} tərəf ↑</text>
   </svg>`;
-  const corners = [[X(0) - 13, Y(0) - 13], [X(L) + 13, Y(0) - 13], [X(0) - 13, Y(Wd) + 13], [X(L) + 13, Y(Wd) + 13]].map(([cx, cy], i) => `<button type="button" class="corner" style="left:${f1(cx)}px;top:${f1(cy)}px" data-act="pmCorner" data-i="${i}" aria-pressed="${!!cs[i]}" aria-label="Künc: ${CORNER_LBL[i]}"></button>`).join('');
+  const corners = [[X(0) - 13, Y(0) - 13], [X(L) + 13, Y(0) - 13], [X(0) - 13, Y(Wd) + 13], [X(L) + 13, Y(Wd) + 13]].map(([cx, cy], i) => `<button type="button" class="corner" style="left:${f1(cx)}px;top:${f1(cy)}px" data-act="pmCorner" data-i="${i}" aria-pressed="${!!cs[i]}" aria-label="Künc: ${CORNER_LBL[i]}"${notched.includes(i) ? ' disabled hidden' : ''}></button>`).join('');
   el.style.height = f1(Hb) + 'px';
   el.innerHTML = svg + corners + (bad ? '<div class="warn" style="position:absolute;left:0;bottom:-2px;font-size:13px">deşik kənardan çıxır</div>' : '');
 }
@@ -695,6 +706,13 @@ function renderCons() {
     ${c.sections.some(x => x.drawers > 0 || (x.mode === 'manual' && x.items.some(i => i.type === 'drawer'))) ? `<div class="fld"><span>Siyirmə relsi</span>${seg('c.slide', c.slide, [['side', 'Yandan bağlanan'], ['under', 'Altdan bağlanan (gizli)']])}<span class="info">${c.slide === 'under' ? 'Qutu eni = bölmə − ' + fmt(2 * S.underGap) + ' mm, uzunluq = rels − 10 mm, dib yanların kanalına girir' : 'Şarikli rels: qutu eni = bölmə − ' + fmt(2 * S.slideGap) + ' mm, dib altdan mıxlanır'}</span></div>` : ''}
     <div class="fld"><span>Sokol</span>${seg('c.plinth.type', c.plinth.type, [['panel', 'LDSP sokol'], ['legs', 'Ayaqlar'], ['none', 'Yoxdur']])}</div>
     ${c.plinth.type !== 'none' ? `<div class="line sub"><span>${c.plinth.type === 'legs' ? 'Ayaq hündürlüyü' : 'Sokol hündürlüyü'}</span>${mmIn('c.plinth.h', c.plinth.h, 0, 400, 'in-c-ph', 'mm', 'Sokol hündürlüyü')}</div>` : ''}
+    ${c.plinth.type === 'legs' ? `<div class="line sub"><span>Ön baza (ayaqların önünə)</span><button type="button" class="sw" role="switch" aria-checked="${c.plinth.front}" data-toggle="c.plinth.front" aria-label="Ön baza"></button></div>
+      <div class="line sub"><span>Yan baza</span>${seg('c.plinth.sides', c.plinth.sides, [['none', 'Yox'], ['left', 'Sol'], ['right', 'Sağ'], ['both', 'İkisi']])}</div>` : ''}
+    ${(c.plinth.type === 'panel' || (c.plinth.type === 'legs' && c.plinth.front)) ? `<div class="line sub"><span>Bazanın girintisi<br><span class="info">qapı/korpus önündən içəri</span></span>${mmIn('c.plinth.setback', c.plinth.setback, 0, 200, 'in-c-psb', 'mm', 'Girinti')}</div>` : ''}
+    ${(c.plinth.type === 'panel' || (c.plinth.type === 'legs' && (c.plinth.front || c.plinth.sides !== 'none'))) ? `<div class="line sub"><span>Baza materialı</span>${seg('c.plinth.mat', c.plinth.mat || (c.plinth.type === 'legs' ? 'facade' : 'body'), [['facade', 'Fasad kimi'], ['body', 'Korpus kimi']])}</div>` : ''}
+    <div class="fld"><span>Divar plintusu (döşəmədə)<br><span class="info">hündürlük × qalınlıq; 0 — yoxdur</span></span>
+      ${[['b', 'Arxada'], ['l', 'Solda'], ['r', 'Sağda']].map(([w, lab]) => `<div class="line sub"><span>${lab}</span><div class="row" style="flex-wrap:nowrap;gap:6px">${mmIn('c.wall.' + w + 'h', c.wall[w + 'h'], 0, 300, 'in-c-w' + w + 'h', 'mm', lab + ' plintus hündürlüyü')}<span class="mut">×</span>${mmIn('c.wall.' + w + 't', c.wall[w + 't'], 0, 60, 'in-c-w' + w + 't', 'mm', lab + ' plintus qalınlığı')}</div></div>`).join('')}
+      <span class="info" data-out="wallinfo">${wallInfo(c)}</span></div>
     <div class="fld"><span>Üst panel</span>${seg('c.top', c.top, [['between', 'Yanlar arasında'], ['over', 'Yanların üstündə'], ['rails', '2 planka']])}</div>
     <div class="fld"><span>Alt panel</span>${seg('c.bottom', c.plinth.type === 'panel' ? 'between' : c.bottom, [['between', 'Yanlar arasında'], ['under', 'Yanların altında']], v => v === 'under' && c.plinth.type === 'panel')}</div>
     <div class="fld"><span>Arxa divar</span>${seg('c.backType', c.backType, [['dvp', 'DVP mıxlanır'], ['ldsp', 'LDSP'], ['none', 'Yoxdur']])}</div>
@@ -717,15 +735,18 @@ function nicheCalc(c) {
   const ws = vals(['w1', 'w2', 'w3']), hs = vals(['h1', 'h2']);
   if (!ws.length && !hs.length) return null;
   const gp = parseFloat(n.gap), g = Number.isFinite(gp) ? gp : 10, d = parseFloat(n.d);
-  const tr = c.trim || { l: 0, r: 0, top: 0 };
-  return { W: ws.length ? Math.min(...ws) - g - tr.l - tr.r : c.W, H: hs.length ? Math.min(...hs) - g - tr.top : c.H, D: d > 0 ? Math.min(c.D, d - g) : c.D, tr,
+  const tr = c.trim || { l: 0, r: 0, top: 0 }, wl = c.wall || {}, b = E.build(c, S);
+  const sideLow = b.pt === 'legs' ? b.Y0 : 0;
+  const sk = (h, t2, tw) => (h > sideLow && !(tw > 0)) ? t2 : 0;
+  const skW = sk(wl.lh, wl.lt, tr.l) + sk(wl.rh, wl.rt, tr.r);
+  return { skW, W: ws.length ? Math.min(...ws) - g - tr.l - tr.r - skW : c.W, H: hs.length ? Math.min(...hs) - g - tr.top : c.H, D: d > 0 ? Math.min(c.D, d - g) : c.D, tr,
     skew: Math.max(ws.length > 1 ? Math.max(...ws) - Math.min(...ws) : 0, hs.length > 1 ? Math.max(...hs) - Math.min(...hs) : 0) };
 }
 function nicheRes(c) {
   const r = nicheCalc(c);
   $('#nicheTag').textContent = r ? `${fmt(r.W)} × ${fmt(r.H)}` : 'divar əyridirsə';
   if (!r) return '<span class="info">Divarlar düz olmur: eni üç yerdən, hündürlüyü iki yerdən ölçün. Ən kiçik ölçüdən boşluq çıxılır.</span>';
-  return `<div><span class="info">Şkafın ölçüsü</span><br><b>${fmt(r.W)} × ${fmt(r.H)} × ${fmt(r.D)}</b>${r.skew > 0 ? `<br><span class="info"${r.skew > 15 ? ' style="color:var(--warn)"' : ''}>Əyrilik ${fmt(r.skew)} mm${r.skew > 15 ? ' — Konstruksiyada yan və ya üst planka verin' : ''}${(r.tr.l || r.tr.r || r.tr.top) ? '<br><span class="info">plankalar çıxılıb: sol ' + fmt(r.tr.l) + ', sağ ' + fmt(r.tr.r) + ', üst ' + fmt(r.tr.top) + '</span>' : ''}</span>` : ''}</div><button type="button" class="btn pri" data-act="applyNiche">Tətbiq et</button>`;
+  return `<div><span class="info">Şkafın ölçüsü</span><br><b>${fmt(r.W)} × ${fmt(r.H)} × ${fmt(r.D)}</b>${r.skew > 0 ? `<br><span class="info"${r.skew > 15 ? ' style="color:var(--warn)"' : ''}>Əyrilik ${fmt(r.skew)} mm${r.skew > 15 ? ' — Konstruksiyada yan və ya üst planka verin' : ''}${r.skW ? '<br><span class="info">divar plintusu üçün ' + fmt(r.skW) + ' mm çıxılıb</span>' : ''}${(r.tr.l || r.tr.r || r.tr.top) ? '<br><span class="info">plankalar çıxılıb: sol ' + fmt(r.tr.l) + ', sağ ' + fmt(r.tr.r) + ', üst ' + fmt(r.tr.top) + '</span>' : ''}</span>` : ''}</div><button type="button" class="btn pri" data-act="applyNiche">Tətbiq et</button>`;
 }
 function renderNiche() {
   const c = C(), el = $('#nicheForm');
@@ -767,6 +788,7 @@ function updateOuts() {
   $$('[data-out=secinfo]').forEach(e => { e.textContent = secInfo(b, sc); });
   $$('[data-out=depthinfo]').forEach(e => { e.innerHTML = depthInfo(c); });
   $$('[data-out=trimtot]').forEach(e => { e.innerHTML = trimTot(c); });
+  $$('[data-out=wallinfo]').forEach(e => { e.textContent = wallInfo(c); });
   const s = SC();
   if (s && s.mode === 'manual') s.items.forEach((it, i) => {
     const [y0, y1] = itemSpan(b, it);
@@ -812,6 +834,7 @@ function renderKesim() {
   Object.keys(hw.slides).sort().forEach(L => add(E.slideName(L), hw.slides[L] + ' cüt'));
   add('Tutacaq', hw.handles ? hw.handles + ' əd.' : '');
   add('Ayaq', hw.legs ? hw.legs + ' əd.' : '');
+  add('Sokol klipsi', hw.plinthClips ? hw.plinthClips + ' əd.' : '');
   add('Asılqan borusu', hw.rods ? dec(hw.rodLen / 1000, 2) + ' m · ' + hw.rods + ' əd.' : '');
   add('Boru tutucu', hw.rods ? hw.rods * 2 + ' əd.' : '');
   add('Rəf tutucu', hw.supports ? hw.supports + ' əd.' : '');
@@ -1003,7 +1026,7 @@ function renderSettings() {
     <h3>Furnitura qiymətləri</h3>
     <div class="grid2">
       ${setNum('set.hw.hinge', 'Petlə', H.hinge, '₼', 0, 1000)}${setNum('set.hw.slide', 'Şarikli rels (cüt)', H.slide, '₼', 0, 1000)}${setNum('set.hw.slideUnder', 'Gizli rels (cüt)', H.slideUnder, '₼', 0, 1000)}
-      ${setNum('set.hw.handle', 'Tutacaq', H.handle, '₼', 0, 1000)}${setNum('set.hw.leg', 'Ayaq', H.leg, '₼', 0, 1000)}
+      ${setNum('set.hw.handle', 'Tutacaq', H.handle, '₼', 0, 1000)}${setNum('set.hw.plinthClip', 'Sokol klipsi', H.plinthClip, '₼', 0, 100)}${setNum('set.hw.leg', 'Ayaq', H.leg, '₼', 0, 1000)}
       ${setNum('set.hw.rod', 'Asılqan borusu, 1 m', H.rod, '₼', 0, 1000)}${setNum('set.hw.rodHolder', 'Boru tutucu', H.rodHolder, '₼', 0, 1000)}
       ${setNum('set.hw.support', 'Rəf tutucu', H.support, '₼', 0, 100)}${setNum('set.hw.confirmat', 'Konfirmat', H.confirmat, '₼', 0, 100)}
       ${setNum('set.hw.kupeSet', 'Kupe qapı dəsti', H.kupeSet, '₼', 0, 10000)}${setNum('set.hw.kupeRail', 'Kupe relsi, 1 m', H.kupeRail, '₼', 0, 1000)}
@@ -1171,12 +1194,8 @@ function boxMesh(sx, sy, sz, mat) {
 }
 function shapeMesh(p, mat) {
   const T = window.THREE, bx = p.box, o = p.ops, ax = E.partAxes(p), L = p.L, Wd = p.Wd;
-  const r = o.r || 0, cs = o.corners || [], rr = [0, 1, 2, 3].map(i => cs[i] ? r : 0);
-  const [a, b, c, d] = rr, sh = new T.Shape();
-  sh.moveTo(a, 0); sh.lineTo(L - b, 0); if (b) sh.absarc(L - b, b, b, -Math.PI / 2, 0, false);
-  sh.lineTo(L, Wd - d); if (d) sh.absarc(L - d, Wd - d, d, 0, Math.PI / 2, false);
-  sh.lineTo(c, Wd); if (c) sh.absarc(c, Wd - c, c, Math.PI / 2, Math.PI, false);
-  sh.lineTo(0, a); if (a) sh.absarc(a, a, a, Math.PI, Math.PI * 1.5, false);
+  const sh = new T.Shape();
+  E.partOutline(L, Wd, o).forEach(c => { if (c[0] === 'M') sh.moveTo(c[1], c[2]); else if (c[0] === 'L') sh.lineTo(c[1], c[2]); else sh.absarc(c[1], c[2], c[3], c[4], c[5], false); });
   (o.holes || []).forEach(h => { const hp = new T.Path(); hp.absarc(h.u, h.v, h.d / 2, 0, Math.PI * 2, true); sh.holes.push(hp); });
   const thick = { x: bx.sx, y: bx.sy, z: bx.sz }[ax.th];
   const geo = new T.ExtrudeGeometry(sh, { depth: thick, bevelEnabled: false, curveSegments: 20 });
@@ -1199,7 +1218,7 @@ function cabGroup(b, withDims) {
   const drawers = {};
   b.parts.forEach(p => {
     const bx = p.box, mat = p.mat === 'facade' ? mF : p.mat === 'back' ? mK : mB;
-    const shaped = p.ops && (p.ops.r || p.ops.holes);
+    const shaped = p.ops && (p.ops.r || p.ops.holes || p.ops.notches);
     let mesh = null;
     if (shaped) { try { mesh = shapeMesh(p, mat); } catch (e) { mesh = null; } }
     if (mesh) {
@@ -1717,6 +1736,7 @@ async function buildShopPdf() {
   Object.keys(hw.slides).sort().forEach(L => rows.push([E.slideName(L), hw.slides[L] + ' cüt']));
   if (hw.handles) rows.push(['Tutacaq', hw.handles + ' əd.']);
   if (hw.legs) rows.push(['Ayaq', hw.legs + ' əd.']);
+  if (hw.plinthClips) rows.push(['Sokol klipsi', hw.plinthClips + ' əd.']);
   if (hw.rods) { rows.push(['Asılqan borusu', dec(hw.rodLen / 1000, 2) + ' m · ' + hw.rods + ' əd.']); rows.push(['Boru tutucu', hw.rods * 2 + ' əd.']); }
   if (hw.supports) rows.push(['Rəf tutucu', hw.supports + ' əd.']);
   if (hw.confirmat) rows.push(['Konfirmat (təxmini)', '~' + hw.confirmat + ' əd.']);
@@ -1831,7 +1851,7 @@ function parseVal(t, final) {
 }
 function levelOf(k) {
   if (k === 'secs') return 'cab';
-  if (/^c\.(doors|drawerType|slide|plinth\.type|top|bottom|backType|trim\.)/.test(k)) return 'cons';
+  if (/^c\.(doors|drawerType|slide|plinth\.|top|bottom|backType|trim\.)/.test(k)) return 'cons';
   if (/^s\./.test(k)) return 'sec';
   if (k === 'p.status') return 'status';
   return 'light';
@@ -2038,7 +2058,7 @@ function bind() {
     if ((t.dataset.type || 'text') === 'num') t.value = fin(v);
     if (getPath(k) !== v) { setPath(k, v); afterEdit(k, 'change'); }
     if (k === 'c.name') renderChips();
-    if (/^c\.trim\./.test(k) && ui.tab === 'olcu') renderCons();
+    if (/^c\.(trim|wall|plinth)\./.test(k) && ui.tab === 'olcu') renderCons();
     if (/^m\.\d+\.(name|t)$/.test(k) && ui.tab === 'olcu') renderCons();
   });
   document.addEventListener('toggle', e => {

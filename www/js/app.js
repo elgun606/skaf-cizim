@@ -36,7 +36,7 @@ const LS = {
 let S = E.normSettings(LS.get(K.s));
 const projects = new Map();
 (LS.get(K.p) || []).forEach(p => { try { const n = E.normProject(p, S); projects.set(n.id, n); } catch (e) { /* korlanmış qeyd */ } });
-const ui = Object.assign({ tab: 'olcu', cur: null, cab: 0, sec: 0, byCab: false, door: 'closed', scope: 'one', dims: true, filter: 'all', q: '', openCust: false, openCons: false, openNiche: false }, LS.get(K.u) || {});
+const ui = Object.assign({ tab: 'olcu', cur: null, cab: 0, sec: 0, byCab: false, door: 'closed', scope: 'one', dims: true, filter: 'all', q: '', openCust: false, openCons: false, openNiche: false, openRoom: false }, LS.get(K.u) || {});
 ui.q = '';
 let REV = 1;
 
@@ -60,7 +60,7 @@ function saveLocal() {
   clearTimeout(tSave);
   tSave = setTimeout(() => {
     LS.set(K.p, [...projects.values()]); LS.set(K.s, S);
-    LS.set(K.u, { tab: ui.tab, cur: ui.cur, cab: ui.cab, sec: ui.sec, byCab: ui.byCab, door: ui.door, scope: ui.scope, dims: ui.dims, filter: ui.filter, openCust: ui.openCust, openCons: ui.openCons, openNiche: ui.openNiche });
+    LS.set(K.u, { tab: ui.tab, cur: ui.cur, cab: ui.cab, sec: ui.sec, byCab: ui.byCab, door: ui.door, scope: ui.scope, dims: ui.dims, filter: ui.filter, openCust: ui.openCust, openCons: ui.openCons, openNiche: ui.openNiche, openRoom: ui.openRoom });
   }, 250);
 }
 function touchP(p) { p = p || P(); p.updated = Date.now(); if (p.sample) p.sample = false; Cloud.dirty.add(p.id); REV++; saveLocal(); scheduleFlush(); }
@@ -410,7 +410,19 @@ function renderCabArea() {
     el.innerHTML = `<div class="card empty"><b>Bu layihədə hələ şkaf yoxdur</b><span class="mut small">Şablon seçin — ölçüləri sonra dəyişəcəksiniz.</span><button type="button" class="btn pri" data-act="addCabSheet">${ICO.plus} Şkaf əlavə et</button></div>`;
     return;
   }
-  el.innerHTML = `
+  if (E.isCornerKind(c.kind)) {
+    el.innerHTML = `${roomBoxHTML()}
+    <div class="dims" id="dimsBox">${stepFld('c.W', 'A divarı boyu', c.W, 10, 150, 6000)}${stepFld('c.corner.W2', 'B divarı boyu', c.corner.W2, 10, 300, 4000)}${stepFld('c.H', 'Hündürlük', c.H, 10, 150, 3500)}</div>
+    <div class="info" style="margin-top:6px">Ölçülər küncdən götürülür: A — arxa divar boyunca, B — yan divar boyunca. Dərinlik korpusundur, qapı ${fmt(E.matById(S, c.facade).t)} mm əlavə olunur.</div>
+    <div class="figbox" style="margin-top:12px"><div id="front" role="img" aria-label="Künc şkafının üstdən görünüşü"></div></div>
+    <div class="card sec" id="secEd" style="margin-top:12px"></div>
+    <details class="box" id="consBox" style="margin-top:12px"${ui.openCons ? ' open' : ''}><summary>Konstruksiya və material<span class="tag" id="consTag"></span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="cons" id="consForm"></div></details>
+    <div class="warns" id="warnBox" style="margin-top:12px"></div>
+    <div class="mini" id="miniBox" style="margin-top:12px"></div>`;
+    drawFront(); drawRoom(); renderSecEd(); renderCons(); renderWarn(); renderMini(true);
+    return;
+  }
+  el.innerHTML = `${roomBoxHTML()}
     <div class="dims" id="dimsBox">${stepFld('c.W', 'En', c.W, 10, 150, 6000)}${stepFld('c.H', 'Hündürlük', c.H, 10, 150, 3500)}${stepFld('c.D', 'Dərinlik', c.D, 10, 100, 1200)}</div>
     <div class="line" style="margin-top:8px;flex-wrap:wrap"><span>Dərinlik ölçüsü</span><div class="seg" role="group" aria-label="Dərinlik necə ölçülür"><button type="button" data-set="c.depthMode" data-v="total" aria-pressed="${c.depthMode === 'total'}">Qapı daxil</button><button type="button" data-set="c.depthMode" data-v="body" aria-pressed="${c.depthMode !== 'total'}">Yalnız korpus</button></div></div>
     <div class="info" data-out="depthinfo">${depthInfo(c)}</div>
@@ -422,8 +434,79 @@ function renderCabArea() {
     <details class="box niche" id="nicheBox" style="margin-top:12px"${ui.openNiche ? ' open' : ''}><summary>Niş ölçüsündən hesabla<span class="tag" id="nicheTag"></span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="cons" id="nicheForm"></div></details>
     <div class="warns" id="warnBox" style="margin-top:12px"></div>
     <div class="mini" id="miniBox" style="margin-top:12px"></div>`;
-  drawFront(); renderSecEd(); renderCons(); renderNiche(); renderWarn(); renderMini(true);
+  drawFront(); drawRoom(); renderSecEd(); renderCons(); renderNiche(); renderWarn(); renderMini(true);
 }
+/* ---------- Otaq planı (L-forma divarlar) ---------- */
+function roomBoxHTML() {
+  const p = P(), c = C(), L = p.layout || { type: 'line', side: 'left' }, R = E.computeLayout(p, S);
+  const mode = R.isL ? (R.side === 'right' ? 'Lr' : 'Ll') : 'line', corner = c && E.isCornerKind(c.kind);
+  const it = c ? R.items.find(x => x.i === ui.cab) : null;
+  const wallSeg = R.isL && c && !corner ? `<div class="line"><span>Bu şkaf</span><div class="seg" role="group" aria-label="Divar"><button type="button" data-act="cabWall" data-v="A" aria-pressed="${c.wall !== 'B'}">A divarı</button><button type="button" data-act="cabWall" data-v="B" aria-pressed="${c.wall === 'B'}">B divarı</button></div></div>` : '';
+  const order = c && !corner && p.cabinets.length > 1 ? `<div class="line"><span>Sırası${it ? `<br><span class="info">küncdən ${fmt(it.off)} mm</span>` : ''}</span><div class="row" style="flex-wrap:nowrap;gap:4px"><button type="button" class="btn" data-act="cabMove" data-v="-1"${ui.cab === 0 ? ' disabled' : ''}>Küncə yaxın</button><button type="button" class="btn" data-act="cabMove" data-v="1"${ui.cab >= p.cabinets.length - 1 ? ' disabled' : ''}>Küncdən uzaq</button></div></div>` : '';
+  const free = (len, used) => len > 0 ? ` · <span${used > len ? ' class="warn"' : ''}>${used > len ? 'artıq ' + fmt(used - len) : 'boş ' + fmt(len - used)} mm</span>` : '';
+  return `<details class="box" id="roomBox"${ui.openRoom ? ' open' : ''}><summary>Otaq planı<span class="tag">${R.isL ? 'L-forma, ' + (R.side === 'right' ? 'sağ' : 'sol') + ' künc' : 'düz divar'}</span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="cons">
+    <div class="seg" role="group" aria-label="Divarların forması"><button type="button" data-act="layout" data-v="line" aria-pressed="${mode === 'line'}"${R.isL && p.cabinets.some(x => E.isCornerKind(x.kind)) ? ' disabled' : ''}>Düz divar</button><button type="button" data-act="layout" data-v="Ll" aria-pressed="${mode === 'Ll'}">L — sol künc</button><button type="button" data-act="layout" data-v="Lr" aria-pressed="${mode === 'Lr'}">L — sağ künc</button></div>
+    <div class="line"><span>${R.isL ? 'A divarının uzunluğu' : 'Divarın uzunluğu'}<br><span class="info">şkaflar ${fmt(R.usedA)} mm${free(L.A, R.usedA)}</span></span>${mmIn('p.layout.A', L.A || 0, 0, 20000, 'in-room-a', 'mm', 'A divarı')}</div>
+    ${R.isL ? `<div class="line"><span>B divarının uzunluğu<br><span class="info">şkaflar ${fmt(R.usedB)} mm${free(L.B, R.usedB)}</span></span>${mmIn('p.layout.B', L.B || 0, 0, 20000, 'in-room-b', 'mm', 'B divarı')}</div>` : ''}
+    <div class="figbox"><div id="roomPlan" role="img" aria-label="Otaq planı, üstdən"></div></div>
+    ${wallSeg}${order}
+    ${R.warn.map(w => `<div class="warn">${esc(w)}</div>`).join('')}
+    <p class="info" style="margin:0">Planda şkafa toxunsanız, o seçilir. Künc şkafı küncə qoyulur, qalanları küncdən başlayaraq sıra ilə düzülür. Asma şkaflar ayrıca sırada sayılır.</p>
+  </div></details>`;
+}
+function drawRoom() {
+  const el = $('#roomPlan'); if (!el) return;
+  const p = P(), R = E.computeLayout(p, S);
+  if (!R.items.length) { el.innerHTML = ''; return; }
+  let x0 = 0, x1 = 0, z0 = 0, z1 = 0;
+  const lows = R.items.filter(it => !(it.elev > 0)), ups = R.items.filter(it => it.elev > 0);
+  R.items.forEach(it => it.world.forEach(([x, z]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z1 = Math.max(z1, z); }));
+  const wA = Math.max(R.A || 0, R.usedA + 200), wB = R.isL ? Math.max(R.B || 0, R.usedB + 200) : 0;
+  if (R.side === 'right') x0 = Math.min(x0, -wA); else x1 = Math.max(x1, wA);
+  z1 = Math.max(z1, wB, 400);
+  const Wb = el.clientWidth || 340, pad = 26, k = Math.min((Wb - 2 * pad) / (x1 - x0), 320 / (z1 - z0)), Hb = (z1 - z0) * k + 2 * pad;
+  const X = x => pad + (x - x0) * k + ((Wb - 2 * pad) - (x1 - x0) * k) / 2, Z = z => pad + (z - z0) * k;
+  let svg = '';
+  const wallX = R.side === 'right' ? [-wA, 0] : [0, wA];
+  svg += `<line x1="${f1(X(wallX[0]))}" y1="${f1(Z(0) - 3)}" x2="${f1(X(wallX[1]))}" y2="${f1(Z(0) - 3)}" stroke="var(--ink)" stroke-width="5"/>`;
+  svg += `<text x="${f1((X(wallX[0]) + X(wallX[1])) / 2)}" y="${f1(Z(0) - 10)}" text-anchor="middle" font-size="12" fill="var(--mut)">A divarı${R.A ? ' · ' + fmt(R.A) : ''}</text>`;
+  if (R.isL) {
+    const bx = X(0) + (R.side === 'right' ? 3 : -3);
+    svg += `<line x1="${f1(bx)}" y1="${f1(Z(0) - 5)}" x2="${f1(bx)}" y2="${f1(Z(wB))}" stroke="var(--ink)" stroke-width="5"/>`;
+    svg += `<text x="${f1(bx + (R.side === 'right' ? 10 : -10))}" y="${f1(Z(wB / 2))}" text-anchor="middle" font-size="12" fill="var(--mut)" transform="rotate(-90 ${f1(bx + (R.side === 'right' ? 10 : -10))} ${f1(Z(wB / 2))})">B divarı${R.B ? ' · ' + fmt(R.B) : ''}</text>`;
+  }
+  const poly = (it, cls) => {
+    const c = p.cabinets[it.i], sel = it.i === ui.cab;
+    const pts = it.world.map(([x, z]) => f1(X(x)) + ',' + f1(Z(z))).join(' ');
+    const cx = it.world.reduce((a, q) => a + q[0], 0) / it.world.length, cz = it.world.reduce((a, q) => a + q[1], 0) / it.world.length;
+    return `<g data-act="cab" data-i="${it.i}" style="cursor:pointer"><polygon points="${pts}" fill="${sel ? 'var(--sel)' : cls === 'up' ? 'none' : 'var(--board)'}" fill-opacity="${cls === 'up' ? 1 : 0.9}" stroke="${sel ? 'var(--acc)' : 'var(--ink)'}" stroke-width="${sel ? 3 : 1.2}"${cls === 'up' ? ' stroke-dasharray="5 4"' : ''}/>
+      <text x="${f1(X(cx))}" y="${f1(Z(cz) + 4)}" text-anchor="middle" font-size="12" font-weight="650" fill="var(--ink)">${it.i + 1}</text></g>`;
+  };
+  svg += lows.map(it => poly(it, 'low')).join('') + ups.map(it => poly(it, 'up')).join('');
+  el.style.height = f1(Hb) + 'px';
+  el.innerHTML = `<svg width="${Wb}" height="${f1(Hb)}" viewBox="0 0 ${Wb} ${f1(Hb)}">${svg}</svg>
+    <div class="info" style="margin-top:4px">${R.items.map(it => `${it.i + 1} — ${esc(p.cabinets[it.i].name)}${it.elev > 0 ? ' (asma)' : ''}`).join(' · ')}</div>`;
+}
+function cornerEdHTML(c, b) {
+  const K = c.corner, L = K.type === 'L', hinged = c.doors.type === 'hinged';
+  const seg = (k, val, items, act) => `<div class="seg" role="group">${items.map(([v, l]) => `<button type="button" ${act ? `data-act="${act}"` : `data-set="${k}"`} data-v="${v}"${typeof v === 'number' ? ' data-vt="int"' : ''} aria-pressed="${String(val) === String(v)}">${l}</button>`).join('')}</div>`;
+  const doorsA = b.parts.filter(q => q.name === 'Qapı (A qanadı)'), doorsB = b.parts.filter(q => q.name === 'Qapı (B qanadı)'), doorsD = b.parts.filter(q => q.name === 'Qapı');
+  const dInfo = ds => ds.length ? ds.length + ' × ' + fmt(ds[0].dim.w) + ' mm' : 'yoxdur';
+  return `<h3>Künc şkafı</h3>
+    <div class="fld"><span>Forması</span>${seg('c.corner.type', K.type, [['L', 'L-forma'], ['diag', 'Diaqonal (çəp qapı)']])}</div>
+    <div class="fld"><span>Hansı küncdə</span>${seg('', K.side, [['left', 'Sol künc'], ['right', 'Sağ künc']], 'cornerSide')}</div>
+    <div class="line"><span>${L ? 'A qanadının dərinliyi' : 'Dərinlik'}</span>${mmIn('c.D', c.D, 100, 1200, 'in-c-D', 'mm', 'Dərinlik')}</div>
+    ${L ? `<div class="line"><span>B qanadının dərinliyi<br><span class="info">0 — A ilə eyni</span></span>${mmIn('c.corner.D2', K.D2, 0, 1200, 'in-c-d2', 'mm', 'B qanadının dərinliyi')}</div>` : ''}
+    <div class="line"><span>Rəflər</span>${stepHTML('c.corner.shelves', K.shelves, 1, 0, 12, 'in-c-sh', 'Rəf sayı')}</div>
+    ${L ? `<div class="fld"><span>Asılqan borusu</span>${seg('c.corner.rod', K.rod, [['none', 'Yoxdur'], ['A', 'A qanadında'], ['B', 'B qanadında'], ['both', 'Hər ikisində']])}</div>
+      ${K.rod !== 'none' ? '<p class="info" style="margin:0">Asılqanlı qanadda üstdə bir papaq rəfi olur, rəflər o biri qanaddadır. Qanadlar arakəsmə ilə ayrılır.</p>' : ''}` : ''}
+    <div class="fld"><span>Qapılar</span>${seg('c.doors.type', c.doors.type, [['hinged', 'Petləli'], ['none', 'Qapısız']])}</div>
+    ${hinged ? (L ? `<div class="line"><span>A qanadı qapıları<br><span class="info">${dInfo(doorsA)}</span></span>${seg('c.corner.dA', K.dA, [[-1, 'Avto'], [1, '1'], [2, '2'], [3, '3']])}</div>
+      <div class="line"><span>B qanadı qapıları<br><span class="info">${dInfo(doorsB)}</span></span>${seg('c.corner.dB', K.dB, [[-1, 'Avto'], [1, '1'], [2, '2'], [3, '3']])}</div>`
+      : `<div class="line"><span>Çəp qapı<br><span class="info">${dInfo(doorsD)}</span></span>${seg('c.corner.dD', K.dD, [[-1, 'Avto'], [1, '1'], [2, '2']])}</div>`) : ''}
+    <p class="info" style="margin:0">Tutacaq şkafın standart tutacağıdır — dəyişmək üçün düz şkafda seçib «bütün fasadlara» tətbiq edin və ya Konstruksiyada baxın.</p>`;
+}
+
 
 let frontRO = null, frontW = 0;
 function drawFront() {
@@ -431,7 +514,7 @@ function drawFront() {
   if (!el || !c) return;
   const b = E.build(c, S);
   const W = el.clientWidth || 340;
-  const want = Math.round(Math.max(260, Math.min(window.innerHeight * 0.56, (W - 56) * (b.H / b.W) + 74, 640)));
+  const want = Math.round(Math.max(260, Math.min(window.innerHeight * 0.56, (W - 56) * (b.isCorner ? (Math.max(b.corner.W2, b.Dtot) + 60) / (b.W + 60) : b.H / b.W) + 74, 640)));
   el.style.height = want + 'px';
   const fp = E.frontPrims(b, { sel: ui.sec, part: ui.part, doorPick: ui.pick === 'door' });
   fp.prims.forEach(pr => { if (pr.t === 'badge') { const sc = b.secs[+pr.s - 1]; pr.w = sc ? sc.w : 0; } });
@@ -799,6 +882,7 @@ function renderSecEd() {
   const c = C(), el = $('#secEd');
   if (!c || !el) return;
   const b = E.build(c, S), sc = b.secs[ui.sec], s = c.sections[ui.sec];
+  if (b.isCorner) { el.innerHTML = cornerEdHTML(c, b); return; }
   const autoDoors = sc.w <= 550 ? 1 : 2;
   const n = c.sections.length;
   el.innerHTML = `
@@ -915,6 +999,7 @@ function updateOuts() {
   const c = C();
   if (!c) return;
   const b = E.build(c, S), sc = b.secs[ui.sec];
+  if (!sc) return;
   $$('[data-out=secw]').forEach(e => { e.textContent = fmt(sc.w); });
   $$('[data-out=secinfo]').forEach(e => { e.textContent = secInfo(b, sc); });
   $$('[data-out=depthinfo]').forEach(e => { e.innerHTML = depthInfo(c); });
@@ -1303,7 +1388,7 @@ function render3DTools() {
   $$('[data-scope]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.scope === ui.scope)));
   $('#dimsBtn').setAttribute('aria-pressed', String(ui.dims));
   $('#dimsBtn').hidden = ui.scope === 'all' && p.cabinets.length > 1;
-  $('#vinfo').innerHTML = c ? (ui.scope === 'all' && p.cabinets.length > 1 ? `${p.cabinets.length} şkaf yan-yana` : `${esc(c.name)} · <b>${fmt(c.W)} × ${fmt(c.H)} × ${fmt(c.D)}</b> mm`) : '';
+  $('#vinfo').innerHTML = c ? (ui.scope === 'all' && p.cabinets.length > 1 ? `${p.cabinets.length} şkaf ${E.computeLayout(p, S).isL ? 'L-forma düzülüb' : 'yan-yana'}` : `${esc(c.name)} · <b>${fmt(c.W)} × ${fmt(c.H)} × ${fmt(c.D)}</b> mm`) : '';
 }
 const matCache = new Map();
 function matFor(hex, kind) {
@@ -1436,6 +1521,15 @@ function cabGroup(b, withDims) {
   const drawers = {};
   b.parts.forEach(p => {
     const bx = p.box;
+    if (p.rot !== undefined) {
+      let rm = p.mat === 'facade' ? mF : p.mat === 'back' ? mK : mB;
+      const gm2 = p.mat === 'facade' ? b.mats.facade : null;
+      if (gm2 && gm2.grain && p.group === 'door') rm = grainMat(gm2.color, 'v');
+      const grp = new T.Group(); grp.position.set(p.c.x, p.c.y, p.c.z); grp.rotation.y = p.rot;
+      grp.add(boxMesh(p.dim.w, p.dim.h, p.dim.d, rm));
+      if (p.handle) addHandle3D({ handle: p.handle, box: { x: -p.dim.w / 2, y: -p.dim.h / 2, z: -p.dim.d / 2, sx: p.dim.w, sy: p.dim.h, sz: p.dim.d } }, grp, 0, 0, 0);
+      g.add(grp); return;
+    }
     let mat = p.mat === 'facade' ? mF : p.mat === 'back' ? mK : mB;
     if (p.matId) mat = matFor(E.matById(S, p.matId).color, 'body');
     const gm = p.matId ? E.matById(S, p.matId) : p.mat === 'facade' ? b.mats.facade : null;
@@ -1491,6 +1585,12 @@ function cabGroup(b, withDims) {
       const m = new T.Mesh(lg, lm); m.position.set(x, b.P / 2, z); m.userData.own = true; g.add(m);
     });
   }
+  (b.cornerRods || []).forEach(r => {
+    const dx = r.b[0] - r.a[0], dz = r.b[2] - r.a[2], len = Math.hypot(dx, dz) - 6;
+    const cyl = new T.Mesh(new T.CylinderGeometry(12, 12, Math.max(1, len), 18), matFor('#c3c8cf', 'metal'));
+    cyl.userData.own = true; cyl.rotation.z = Math.PI / 2; const gr = new T.Group(); gr.add(cyl); gr.rotation.y = -Math.atan2(dz, dx);
+    gr.position.set((r.a[0] + r.b[0]) / 2, r.a[1], (r.a[2] + r.b[2]) / 2); g.add(gr);
+  });
   b.rods.forEach(r => {
     const len = r.x1 - r.x0 - 6;
     const cyl = new T.Mesh(new T.CylinderGeometry(12, 12, len, 18), matFor('#c3c8cf', 'metal'));
@@ -1543,13 +1643,11 @@ function rebuild3D(instant) {
   const multi = ui.scope === 'all' && p.cabinets.length > 1;
   const idx = multi ? p.cabinets.map((c, i) => i) : [ui.cab];
   V.root = new T.Group();
-  let xLow = 0, xUp = 0;
+  const LY = multi ? E.computeLayout(p, S) : null;
   idx.forEach(i => {
     const c = p.cabinets[i], b = E.build(c, S);
     const g = cabGroup(b, !multi && ui.dims);
-    const up = multi && c.elev > 0;
-    g.position.set(multi ? (up ? xUp : xLow) : 0, multi ? c.elev : 0, 0);
-    if (multi) { if (up) xUp += c.W; else xLow += c.W; }
+    if (multi) { const it = LY.items.find(x => x.i === i); if (it) { g.position.set(it.x, c.elev, it.z); g.rotation.y = it.rot; } }
     V.root.add(g);
   });
   V.scene.add(V.root);
@@ -2084,7 +2182,7 @@ function parseVal(t, final) {
   return n;
 }
 function levelOf(k) {
-  if (k === 'secs') return 'cab';
+  if (k === 'secs' || /^c\.(corner|doors\.type)/.test(k)) return 'cab';
   if (/^c\.(doors|drawerType|slide|plinth\.|top|bottom|backType|trim\.)/.test(k)) return 'cons';
   if (/^s\./.test(k)) return 'sec';
   if (k === 'p.status') return 'status';
@@ -2108,6 +2206,7 @@ function afterEdit(k, src) {
   renderTop();
   if (pre === 'pr') { if (ui.tab === 'hesab') renderHesabOut(); return; }
   if (ui.tab !== 'olcu') { if (pre === 'p' || pre === 'c') renderView(); return; }
+  if (k.startsWith('p.layout') || k === 'c.W' || k === 'c.D' || k === 'c.corner.W2') { const rb = $('#roomBox'); if (rb && src !== 'input') { const o = rb.open; rb.outerHTML = roomBoxHTML(); $('#roomBox').open = o; drawRoom(); } else drawRoom(); }
   if (pre === 'p') { renderCustSummary(); if (lvl === 'status') $$('[data-set="p.status"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === P().status))); return; }
   if (lvl === 'cab') { renderChips(); renderCabArea(); return; }
   drawFront(); renderWarn(); renderMini(); updateOuts();
@@ -2146,6 +2245,7 @@ async function act(a, t) {
     case 'addCab': {
       const kind = t.dataset.kind, pr = E.PRESETS[kind];
       const c = E.newCabinet(kind, S, uniqueName(pr.label));
+      if (E.isCornerKind(kind)) { p.layout = Object.assign({}, p.layout || {}, { type: 'L' }); c.corner.side = (p.layout.side === 'right') ? 'right' : 'left'; p.cabinets.unshift(c); ui.cab = 0; ui.sec = 0; touchP(); closeSheets(); setTab('olcu'); toast(pr.label + ' küncə qoyuldu'); break; }
       p.cabinets.push(c); ui.cab = p.cabinets.length - 1; ui.sec = 0;
       touchP(); closeSheets(); setTab('olcu'); toast(pr.label + ' əlavə edildi');
       break;
@@ -2210,6 +2310,22 @@ async function act(a, t) {
     }
     case 'hApplyAll': { const c = C(), m = target('pm'); if (!c || !m) break; c.handle = curHandle(m, c); Object.keys(c.mods || {}).forEach(k => { if (c.mods[k]) delete c.mods[k].handle; }); afterEdit('pm.handle', 'btn'); toast('Tutacaq şkafın bütün fasadlarına tətbiq olundu'); break; }
     case 'hReset': { const m = target('pm'); if (m) delete m.handle; afterEdit('pm.handle', 'btn'); break; }
+    case 'layout': {
+      const v = t.dataset.v; p.layout = Object.assign({}, p.layout || {}, { type: v === 'line' ? 'line' : 'L', side: v === 'Lr' ? 'right' : 'left' });
+      p.cabinets.forEach((c, i) => { if (E.isCornerKind(c.kind)) { c.corner.side = p.layout.side; p.cabinets[i] = E.normCabinet(c, S); } });
+      ui.openRoom = true; touchP(); mark3D(); renderCabArea(); break;
+    }
+    case 'cornerSide': {
+      const v = t.dataset.v; p.layout = Object.assign({}, p.layout || {}, { type: 'L', side: v });
+      p.cabinets.forEach((c, i) => { if (E.isCornerKind(c.kind)) { c.corner.side = v; p.cabinets[i] = E.normCabinet(c, S); } });
+      touchP(); mark3D(); renderCabArea(); renderMini(); break;
+    }
+    case 'cabWall': { const c = C(); c.wall = t.dataset.v; touchP(); mark3D(); ui.openRoom = true; renderCabArea(); break; }
+    case 'cabMove': {
+      const d = +t.dataset.v, j = ui.cab + d; if (j < 0 || j >= p.cabinets.length) break;
+      const a = p.cabinets[ui.cab]; p.cabinets[ui.cab] = p.cabinets[j]; p.cabinets[j] = a; ui.cab = j;
+      touchP(); mark3D(); ui.openRoom = true; renderChips(); renderCabArea(); break;
+    }
     case 'cncMdf': { const mdf = S.materials.find(x => /mdf/i.test(x.id + ' ' + x.name)); if (mdf) { target('pm').matId = mdf.id; afterEdit('pm.matId', 'btn'); } break; }
     case 'hingeReset': { const m = target('pm'); delete m.hingePos; delete m.hingeN; afterEdit('pm.hingePos', 'btn'); break; }
     case 'doorApplyAll': {
@@ -2329,6 +2445,7 @@ function bind() {
     const v = parseVal(t, true);
     if (v === undefined) return;
     if ((t.dataset.type || 'text') === 'num') t.value = fin(v);
+    if (k.startsWith('p.layout')) { if (getPath(k) !== v) { setPath(k, v); touchP(); } const rb = $('#roomBox'); if (rb) { const o = rb.open; rb.outerHTML = roomBoxHTML(); $('#roomBox').open = o; drawRoom(); } mark3D(); return; }
     if (getPath(k) !== v) { setPath(k, v); afterEdit(k, 'change'); }
     if (k === 'c.name') renderChips();
     if (/^c\.(trim|wall|plinth)\./.test(k) && ui.tab === 'olcu') renderCons();
@@ -2339,6 +2456,7 @@ function bind() {
     if (id === 'custBox') ui.openCust = e.target.open;
     else if (id === 'consBox') ui.openCons = e.target.open;
     else if (id === 'nicheBox') ui.openNiche = e.target.open;
+    else if (id === 'roomBox') { ui.openRoom = e.target.open; if (ui.openRoom) drawRoom(); }
     else return;
     saveLocal();
   }, true);

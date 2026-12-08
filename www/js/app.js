@@ -1433,7 +1433,6 @@ function render3DTools() {
   $$('[data-scope]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.scope === ui.scope)));
   $('#dimsBtn').setAttribute('aria-pressed', String(ui.dims));
   $('#roomBtn').setAttribute('aria-pressed', String(!!(p.room && p.room.on)));
-  $('#dimsBtn').hidden = ui.scope === 'all' && p.cabinets.length > 1;
   $('#vinfo').innerHTML = c ? (ui.scope === 'all' && p.cabinets.length > 1 ? `${p.cabinets.length} şkaf ${E.computeLayout(p, S).isL ? 'L-forma düzülüb' : 'yan-yana'}` : `${esc(c.name)} · <b>${fmt(c.W)} × ${fmt(c.H)} × ${fmt(c.D)}</b> mm`) : '';
 }
 const matCache = new Map();
@@ -1657,19 +1656,62 @@ function cabGroup(b, withDims) {
     });
   }
   Object.values(drawers).forEach(dg => { const d = V.dyn.find(x => x.o === dg); if (d) d.depth = dg.userData.depth || 300; });
-  if (withDims) {
-    const front = b.D + b.extF, off = 130, ext = 30;
-    const line = (pts) => g.add(new T.Line(new T.BufferGeometry().setFromPoints(pts.map(a => new T.Vector3(a[0], a[1], a[2]))), V.dimMat));
-    line([[0, 0, front + off], [b.W, 0, front + off]]); line([[0, 0, front], [0, 0, front + off + ext]]); line([[b.W, 0, front], [b.W, 0, front + off + ext]]);
-    line([[-off, 0, front], [-off, b.H, front]]); line([[0, 0, front], [-off - ext, 0, front]]); line([[0, b.H, front], [-off - ext, b.H, front]]);
-    line([[b.W + off, 0, 0], [b.W + off, 0, front]]); line([[b.W, 0, 0], [b.W + off + ext, 0, 0]]); line([[b.W, 0, front], [b.W + off + ext, 0, front]]);
-    [[b.W / 2, 0, front + off, fmt(b.W)], [-off, b.H / 2, front, fmt(b.H)], [b.W + off, 0, front / 2, fmt(b.Dtot)]].forEach(([x, y, z, t]) => {
-      const el = document.createElement('div'); el.className = 'vlab'; el.textContent = t;
-      $('#vlabels').appendChild(el);
-      V.labels.push({ el, g, p: new T.Vector3(x, y, z) });
-    });
-  }
+  if (withDims) dims3D(g, b, withDims);
   return g;
+}
+// 3D ölçü xətti: a→b nöqtələri, off — kənara çıxma vektoru, pri — kiçik rəqəm daha vacibdir (üst-üstə düşəndə o qalır)
+function dimLine3(g, a, b, off, text, small, pri) {
+  const T = window.THREE, ext = 0.22;
+  const P = (q, k) => new T.Vector3(q[0] + off[0] * k, q[1] + off[1] * k, q[2] + off[2] * k);
+  const ln = pts => { const l = new T.Line(new T.BufferGeometry().setFromPoints(pts), V.dimMat); l.userData.own = true; g.add(l); };
+  ln([P(a, 1), P(b, 1)]); ln([P(a, 0.08), P(a, 1 + ext)]); ln([P(b, 0.08), P(b, 1 + ext)]);
+  const el = document.createElement('div'); el.className = 'vlab' + (small ? ' s' : ''); el.textContent = text;
+  $('#vlabels').appendChild(el);
+  V.labels.push({ el, g, p: P([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], 1), pri: pri || 1 });
+}
+function dims3D(g, b, mode) {
+  if (b.isCorner) {
+    const K = b.corner, right = K.side === 'right', W = b.W, H = b.H, W2 = K.W2, ox = right ? W : 0, sx = right ? -1 : 1;
+    if (mode !== 'full') { dimLine3(g, [0, H, 0], [W, H, 0], [0, 120, 0], fmt(W), true, 2); dimLine3(g, [ox, H, 0], [ox, H, W2], [0, 120, 0], fmt(W2), true, 2); return; }
+    dimLine3(g, [0, H, 0], [W, H, 0], [0, 110, -110], 'A ' + fmt(W), false, 1);
+    dimLine3(g, [ox, H, 0], [ox, H, W2], [-sx * 110, 110, 0], 'B ' + fmt(W2), false, 1);
+    if (mode === 'full') {
+      const ex = right ? 0 : W;
+      dimLine3(g, [ex, 0, b.Dtot], [ex, H, b.Dtot], [sx * 140, 0, 0], fmt(H), false, 2);
+      dimLine3(g, [ex, 0, 0], [ex, 0, b.D], [sx * 140, 0, 0], fmt(b.D), true, 3);
+      if (K.type === 'L') dimLine3(g, [ox, 0, W2], [ox + sx * K.D2, 0, W2], [0, 0, 140], fmt(K.D2), true, 3);
+    }
+    return;
+  }
+  const front = b.D + b.extF, x0 = -b.trim.l, x1 = b.W + b.trim.r, many = b.secs.length > 1;
+  if (mode !== 'full') {
+    dimLine3(g, [x0, 0, front], [x1, 0, front], [0, 0, 150], fmt(b.Wtot), false, 2);
+    dimLine3(g, [x1, 0, front], [x1, b.Htot, front], [110, 0, 0], fmt(b.Htot), true, 4);
+    return;
+  }
+  dimLine3(g, [x0, 0, front], [x1, 0, front], [0, 0, many ? 280 : 140], fmt(b.Wtot), false, 1);
+  if (many) b.secs.forEach(sc => dimLine3(g, [sc.ex0, 0, front], [sc.ex1, 0, front], [0, 0, 130], fmt(sc.w), true, 3));
+  dimLine3(g, [x0, 0, front], [x0, b.Htot, front], [-140, 0, 0], fmt(b.Htot), false, 1);
+  dimLine3(g, [x1, 0, 0], [x1, 0, front], [150, 0, 0], fmt(b.Dtot), false, 2);
+  if (b.P > 0) dimLine3(g, [x1, 0, front], [x1, b.P, front], [110, 0, 0], fmt(b.P), true, 4);
+  if (b.antY !== null) dimLine3(g, [x1, b.antY + b.t, front], [x1, b.innerTop, front], [110, 0, 0], fmt(Math.round(b.innerTop - b.antY - b.t)), true, 4);
+}
+// «Hamısı»: divarlar boyunca ümumi uzunluqlar
+function runDims3D(root, LY) {
+  const T = window.THREE, by = { A: [], B: [] };
+  LY.items.forEach(it => { if (it.wall === 'A' || it.wall === 'C') by.A.push(it); if (LY.isL && (it.wall === 'B' || it.wall === 'C')) by.B.push(it); });
+  if (by.A.length > 1 || (LY.isL && by.A.length)) {
+    const xs = by.A.flatMap(it => it.world.map(q => q[0])), zs = by.A.flatMap(it => it.world.filter(q => Math.abs(q[1]) < 5 || true).map(q => q[1]));
+    const zA = Math.max(...by.A.filter(it => it.wall === 'A').flatMap(it => it.world.map(q => q[1])).concat([700]));
+    void zs; dimLine3(root, [Math.min(...xs), 0, zA], [Math.max(...xs), 0, zA], [0, 0, 480], (LY.isL ? 'A divarı · ' : 'Cəmi · ') + fmt(Math.max(...xs) - Math.min(...xs)), false, 0);
+  }
+  if (LY.isL && by.B.length) {
+    const zs = by.B.flatMap(it => it.world.map(q => q[1])), left = LY.side !== 'right';
+    const ext = by.B.map(it => it.wall === 'B' ? (left ? Math.max(...it.world.map(q => q[0])) : Math.min(...it.world.map(q => q[0]))) : (left ? it.D : -it.D));
+    const xb = left ? Math.max(...ext) : Math.min(...ext);
+    dimLine3(root, [xb, 0, Math.min(...zs)], [xb, 0, Math.max(...zs)], [left ? 480 : -480, 0, 0], 'B divarı · ' + fmt(Math.max(...zs) - Math.min(...zs)), false, 0);
+  }
+  void T;
 }
 function disposeRoot() {
   if (!V.root) return;
@@ -1692,10 +1734,11 @@ function rebuild3D(instant) {
   const LY = multi ? E.computeLayout(p, S) : null;
   idx.forEach(i => {
     const c = p.cabinets[i], b = E.build(c, S);
-    const g = cabGroup(b, !multi && ui.dims);
+    const g = cabGroup(b, ui.dims ? (multi ? 'brief' : 'full') : false);
     if (multi) { const it = LY.items.find(x => x.i === i); if (it) { g.position.set(it.x, c.elev, it.z); g.rotation.y = it.rot; } }
     V.root.add(g);
   });
+  if (multi && ui.dims && LY) runDims3D(V.root, LY);
   V.scene.add(V.root);
   const box = new T.Box3().setFromObject(V.root), ctr = box.getCenter(new T.Vector3()), size = box.getSize(new T.Vector3());
   V.root.position.x -= ctr.x; V.root.position.z -= ctr.z;
@@ -1789,11 +1832,17 @@ function tick() {
 function updateLabels() {
   if (!V.labels.length) return;
   const el = $('#viewer'), w = el.clientWidth, h = el.clientHeight;
-  V.labels.forEach(l => {
+  const placed = [];
+  V.labels.slice().sort((a, b) => (a.pri || 1) - (b.pri || 1)).forEach(l => {
     const v = l.p.clone().applyMatrix4(l.g.matrixWorld).project(V.cam);
     if (v.z > 1) { l.el.style.display = 'none'; return; }
+    const x = (v.x * 0.5 + 0.5) * w, y = (-v.y * 0.5 + 0.5) * h;
+    if (!l.sz) { l.el.style.display = ''; l.sz = [l.el.offsetWidth || 40, l.el.offsetHeight || 20]; }
+    const r = [x - l.sz[0] / 2 - 2, y - l.sz[1] / 2 - 2, x + l.sz[0] / 2 + 2, y + l.sz[1] / 2 + 2];
+    if (placed.some(o => r[0] < o[2] && r[2] > o[0] && r[1] < o[3] && r[3] > o[1])) { l.el.style.display = 'none'; return; }
+    placed.push(r);
     l.el.style.display = '';
-    l.el.style.transform = `translate(${(v.x * 0.5 + 0.5) * w}px, ${(-v.y * 0.5 + 0.5) * h}px) translate(-50%,-50%)`;
+    l.el.style.transform = `translate(${x}px, ${y}px) translate(-50%,-50%)`;
   });
 }
 async function snap3D(ci, w, h) {
@@ -2472,7 +2521,7 @@ async function act(a, t) {
     case 'addCab': {
       const kind = t.dataset.kind, pr = E.PRESETS[kind];
       const c = E.newCabinet(kind, S, uniqueName(pr.label));
-      if (E.isCornerKind(kind)) { p.layout = Object.assign({}, p.layout || {}, { type: 'L' }); c.corner.side = (p.layout.side === 'right') ? 'right' : 'left'; p.cabinets.unshift(c); ui.cab = 0; ui.sec = 0; touchP(); closeSheets(); setTab('olcu'); toast(pr.label + ' küncə qoyuldu'); break; }
+      if (E.isCornerKind(kind)) { p.layout = Object.assign({}, p.layout || {}, { type: 'L' }); c.corner.side = (p.layout.side === 'right') ? 'right' : 'left'; p.cabinets.unshift(c); ui.cab = 0; ui.sec = 0; touchP(); mark3D(); closeSheets(); setTab('olcu'); toast(pr.label + ' küncə qoyuldu'); break; }
       p.cabinets.push(c); ui.cab = p.cabinets.length - 1; ui.sec = 0;
       touchP(); closeSheets(); setTab('olcu'); toast(pr.label + ' əlavə edildi');
       break;

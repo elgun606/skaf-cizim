@@ -165,6 +165,11 @@ details[open]>summary .chev{transform:rotate(180deg)}
 .inpmm input{padding-right:40px;text-align:right;font-stretch:88%;font-variant-numeric:tabular-nums}
 .inpmm::after{content:attr(data-u);position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--mut);pointer-events:none}
 .sub{padding-left:12px;border-left:2px solid var(--rule)}
+.pgrp{display:flex;flex-direction:column;gap:4px}
+.pats{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:thin}
+.pat{flex:0 0 auto;width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 4px;border:1px solid var(--rule);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:12px;line-height:1.15;text-align:center;cursor:pointer}
+.pat[aria-pressed="true"]{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}
+.pat span{min-height:28px;display:flex;align-items:center}
 .mitem{border:1px solid var(--rule);border-radius:12px;padding:6px 10px 10px;display:flex;flex-direction:column;gap:4px}
 .mitem .line{min-height:44px;flex-wrap:wrap}
 .mitem .inpmm{width:130px}

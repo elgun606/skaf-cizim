@@ -1318,7 +1318,7 @@ function openTpl() {
 
 /* ================= Vərəqələr, dialoq, bildiriş ================= */
 function openSheet(id) {
-  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom'].forEach(s => { $(s).hidden = s !== id; });
+  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal'].forEach(s => { $(s).hidden = s !== id; });
   if (ui.part) { ui.part = null; drawFront(); }
   $('#scrim').hidden = false;
   if (id === '#shProjects') renderProjects();
@@ -1328,7 +1328,7 @@ function openSheet(id) {
 }
 function closeSheets() {
   const wasSettings = !$('#shSettings').hidden;
-  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom'].forEach(s => { $(s).hidden = true; });
+  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal'].forEach(s => { $(s).hidden = true; });
   $('#scrim').hidden = true;
   if (ui.part) { ui.part = null; drawFront(); }
   if (wasSettings) { S = E.normSettings(S); const p = P(); p.cabinets = p.cabinets.map(c => E.normCabinet(c, S)); REV++; saveLocal(); renderAll(); }
@@ -1796,7 +1796,7 @@ function rebuild3D(instant) {
   render3DTools();
   kick();
 }
-function fitCam(view, noShift) {
+function fitCam(view, noShift, goalOverride) {
   if (!V.root) return;
   const T = window.THREE;
   V.root.updateMatrixWorld(true);
@@ -1806,9 +1806,10 @@ function fitCam(view, noShift) {
   const ctr = box.getCenter(new T.Vector3()), size = box.getSize(new T.Vector3());
   const pts = [];
   for (let i = 0; i < 8; i++) pts.push(new T.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z));
-  const dir = view === 'front' ? new T.Vector3(0, 0.03, 1) : new T.Vector3(-0.6, 0.32, 1);
+  const DIRS = { front: [0, 0.03, 1], rFront: [0.05, 0.16, 1], isoR: [0.62, 0.3, 1], close: [-0.42, 0.22, 1], high: [-0.45, 0.85, 0.85] };
+  const dir = new T.Vector3(...(DIRS[view] || [-0.6, 0.32, 1]));
   dir.normalize();
-  const goal = noShift ? 0.86 : 0.78;
+  const goal = goalOverride || (noShift ? 0.86 : 0.78);
   let dist = Math.max(800, size.length() * 1.6);
   for (let it = 0; it < 8; it++) {
     V.cam.position.copy(ctr).addScaledVector(dir, dist);
@@ -2053,11 +2054,14 @@ function renderRoomSheet() {
     <h4 class="ph4">Əşyalar</h4>
     ${[['window', 'Pəncərə'], ['plant', 'Bitki (gül)'], ['lamp', 'Döşəmə lampası'], ['rug', 'Xalça'], ['chair', 'Kreslo']].map(([k, n]) => `<div class="line"><span>${n}</span><button type="button" class="sw" role="switch" aria-checked="${!!R.objs[k]}" data-toggle="p.room.objs.${k}" aria-label="${n}"></button></div>`).join('')}
     <p class="info">Şkafların rəngi, teksturası, qapıları və tutacaqları layihədə seçdiyiniz materiallardan götürülür. Bütün şkafları birlikdə görmək üçün «Hamısı» seçin.</p>
+    <h4 class="ph4">Rakurslar (hər biri ayrıca şəkil)</h4>
+    <div class="fins">${RVIEWS.map(([v, n]) => `<button type="button" class="fin" data-act="roomView" data-v="${v}" aria-pressed="${R.views.includes(v)}">${n}</button>`).join('')}</div>
     <h4 class="ph4">Render keyfiyyəti</h4>
-    <div class="seg" role="group">${[[8, 'Sürətli'], [32, 'Yüksək'], [64, 'Ən yüksək'], [128, 'Ultra']].map(([v, n]) => `<button type="button" data-set="p.room.q" data-v="${v}" data-vt="int" aria-pressed="${R.q === v}">${n}</button>`).join('')}</div>
+    <div class="seg" role="group" style="flex-wrap:wrap">${[[8, 'Sürətli'], [32, 'Yüksək'], [64, 'Ən yüksək'], [128, 'Ultra'], [256, 'Maksimum']].map(([v, n]) => `<button type="button" data-set="p.room.q" data-v="${v}" data-vt="int" aria-pressed="${R.q === v}">${n}</button>`).join('')}</div>
     <div class="seg" role="group" style="margin-top:8px">${[[1920, '1920 px'], [2400, '2400 px'], [3200, '3200 px']].map(([v, n]) => `<button type="button" data-set="p.room.px" data-v="${v}" data-vt="int" aria-pressed="${R.px === v}">${n}</button>`).join('')}</div>
-    <p class="info">Yüksək keyfiyyətdə şəkil bir neçə dəfə çəkilib birləşdirilir: yumşaq kölgələr, künclərdə təbii qaralma, hamar kənarlar, metal tutacaqlarda əks olunma. «Ən yüksək» zəif telefonda 20–40 saniyə çəkə bilər.</p>
-    <div class="row"><button type="button" class="btn pri" data-act="doRender">Render — şəkil çək</button></div>`;
+    <p class="info">Yüksək keyfiyyətdə şəkil bir neçə dəfə çəkilib birləşdirilir: yumşaq kölgələr, künclərdə təbii qaralma, hamar kənarlar, metal tutacaqlarda əks olunma. «Ultra» və «Maksimum» şəkli 1,5 dəfə böyük çəkib kiçildir (əlavə kəskinlik). Kompüterdə «Maksimum» + 3 rakurs təxminən 3–6 dəqiqə çəkir.</p>
+    <div class="row"><button type="button" class="btn pri" data-act="doRender">Render — ${R.views.length} şəkil çək</button>${V.gallery ? '<button type="button" class="btn" data-act="galOpen">Son renderlər</button>' : ''}</div>
+    <p class="info">Render bitəndə hər şəkildə «AI ilə foto-real et» düyməsi olacaq — AI xidməti şəkli foto kimi yenidən çəkir.</p>`;
 }
 // Ətraf mühit xəritəsi: işıqlı panelləri olan neytral otaq — metal və laklı səthlərdə əks olunma, yumşaq ümumi işıq
 function envMap() {
@@ -2074,20 +2078,25 @@ function envMap() {
   return V.env;
 }
 function allMatsUpdate() { V.scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); }); matCache.forEach(m => { m.needsUpdate = true; }); }
+const RVIEWS = [['iso', 'Sol 3/4'], ['isoR', 'Sağ 3/4'], ['rFront', 'Öndən'], ['close', 'Yaxın plan'], ['high', 'Yuxarıdan'], ['cur', 'Cari baxış']];
 async function doRender() {
   if (!V.ok || V.rendering) return;
-  const T = window.THREE, p = P(), R = p.room || {}, N = R.q || 32, W = Math.min(R.px || 2400, V.r.capabilities.maxTextureSize || 2400), H = Math.round(W * 3 / 4);
+  const T = window.THREE, p = P(), R = p.room || {}, N = R.q || 32;
+  const W = Math.min(R.px || 2400, V.r.capabilities.maxTextureSize || 2400), H = Math.round(W * 3 / 4) & ~1;
+  const views = (R.views && R.views.length ? R.views : ['iso']);
+  const maxRB = Math.min(V.r.capabilities.maxTextureSize || 4096, (V.r.getContext().getParameter(V.r.getContext().MAX_RENDERBUFFER_SIZE)) || 4096);
+  const ss = N >= 128 && W * 1.5 <= maxRB ? 1.5 : 1, Wi = Math.round(W * ss), Hi = Math.round(H * ss);
   closeSheets();
   const camPos = V.cam.position.clone(), camTg = V.ctl.target.clone();
   const prevDims = ui.dims; ui.dims = false; V.hq = true; rebuild3D(true);
   V.cam.position.copy(camPos); V.ctl.target.copy(camTg); V.ctl.update();
   V.rendering = true;
   const oldPR = V.r.getPixelRatio(), oldSize = V.r.getSize(new T.Vector2());
-  const el = $('#viewer'), portrait = (el.clientHeight || 1) > (el.clientWidth || 1) * 1.1;
-  const st = { tm: V.r.toneMapping, ex: V.r.toneMappingExposure, env: V.scene.environment, lines: V.lineMat.visible, hemi: V.hemi.intensity, d1i: V.d1.intensity, d1p: V.d1.position.clone(), sh: V.r.shadowMap.enabled, ms: V.d1.shadow.mapSize.x };
+  const st = { tm: V.r.toneMapping, ex: V.r.toneMappingExposure, env: V.scene.environment, lines: V.lineMat.visible, hemi: V.hemi.intensity, d1i: V.d1.intensity, d1p: V.d1.position.clone(), ms: V.d1.shadow.mapSize.x };
   const d2 = V.scene.children.find(o => o.isDirectionalLight && o !== V.d1), d2i = d2 ? d2.intensity : 0;
-  const sky = new T.DirectionalLight(0xf4f6ff, 1.05); sky.castShadow = true; sky.shadow.mapSize.set(2048, 2048); sky.shadow.bias = -0.0006; sky.shadow.normalBias = 2; V.scene.add(sky);
-  let catcher = null, url = '', envSave = [];
+  const smap = N >= 128 ? 4096 : 2048;
+  const sky = new T.DirectionalLight(0xf4f6ff, 1.05); sky.castShadow = true; sky.shadow.mapSize.set(smap, smap); sky.shadow.bias = -0.0006; sky.shadow.normalBias = 2; V.scene.add(sky);
+  let catcher = null, envSave = []; const out = [], t0 = Date.now();
   try {
     const box = new T.Box3(); V.root.children.forEach(ch => { if (!ch.userData.room) box.expandByObject(ch); });
     const roomOn = V.root.children.some(ch => ch.userData.room);
@@ -2095,44 +2104,52 @@ async function doRender() {
     setShadows(true, box);
     V.r.toneMapping = T.ACESFilmicToneMapping; V.r.toneMappingExposure = 0.82; V.scene.environment = envMap();
     V.lineMat.visible = false; V.hemi.intensity = 0.06; V.d1.intensity = 1.9; if (d2) d2.intensity = 0.05;
-    // diffuz səthlərdə ətraf mühit işığı azalır (o kölgəsizdir), əvəzinə kölgəli səma işığı güclənir → künclərdə təbii qaralma
-    envSave = []; V.scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { if ('envMapIntensity' in m) { envSave.push([m, m.envMapIntensity]); m.envMapIntensity = (m.metalness || 0) > 0.5 || m.clearcoat ? 1 : 0.38; } }); });
+    V.scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { if ('envMapIntensity' in m) { envSave.push([m, m.envMapIntensity]); m.envMapIntensity = (m.metalness || 0) > 0.5 || m.clearcoat ? 1 : 0.38; } }); });
     V.d1.shadow.mapSize.set(4096, 4096); if (V.d1.shadow.map) { V.d1.shadow.map.dispose(); V.d1.shadow.map = null; }
     allMatsUpdate();
     const sz = box.getSize(new T.Vector3()), Rd = Math.max(3500, sz.length() * 1.1), sc = sky.shadow.camera;
     sc.left = -Rd; sc.right = Rd; sc.top = Rd; sc.bottom = -Rd; sc.near = 10; sc.far = Rd * 4; sc.updateProjectionMatrix();
-    V.r.setPixelRatio(1); V.r.setSize(W, H, false); V.cam.aspect = W / H; V.cam.updateProjectionMatrix();
-    if (portrait) fitCam('iso', true);
-    const acc = document.createElement('canvas'); acc.width = W; acc.height = H; const ax = acc.getContext('2d');
-    const grp = document.createElement('canvas'); grp.width = W; grp.height = H; const gx = grp.getContext('2d');
-    const key = new T.Vector3(-0.55, 1.1, 1).normalize(), rnd = rndGen(97), G = Math.min(8, N);
-    V.cam.updateMatrixWorld(true);
-    const cam0 = V.cam.position.clone(), focD = cam0.distanceTo(V.ctl.target), camR = new T.Vector3().setFromMatrixColumn(V.cam.matrixWorld, 0), camU = new T.Vector3().setFromMatrixColumn(V.cam.matrixWorld, 1);
-    let g = 0, k = 0;
-    for (let i = 0; i < N; i++) {
-      // açar işıq: kiçik disk daxilində titrəyir → yumşaq kölgə
-      const a = rnd() * Math.PI * 2, rr = Math.sqrt(rnd()) * 0.14;
-      const j1 = new T.Vector3(Math.cos(a) * rr, Math.sin(a) * rr * 0.6, Math.sin(a) * rr);
-      V.d1.position.copy(key.clone().add(j1).normalize().multiplyScalar(Rd * 1.6));
-      // səma işığı: yarımkürədən təsadüfi istiqamət → künclərdə yumşaq qaralma (AO kimi)
-      const u = rnd(), v = rnd(), th = 2 * Math.PI * u, ph = Math.acos(0.25 + 0.75 * v);
-      sky.position.set(Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.abs(Math.sin(ph) * Math.sin(th)) * 0.8 + 0.2).normalize().multiplyScalar(Rd * 1.6);
-      V.cam.setViewOffset(W, H, rnd() - 0.5, rnd() - 0.5, W, H);
-      // sahə dərinliyi: kamera kiçik diafraqma daxilində titrəyir, fokus şkafın üzərindədir
-      const aa = rnd() * Math.PI * 2, ar = Math.sqrt(rnd()) * focD * 0.0035;
-      V.cam.position.copy(cam0).addScaledVector(camR, Math.cos(aa) * ar).addScaledVector(camU, Math.sin(aa) * ar); V.cam.lookAt(V.ctl.target);
-      V.r.render(V.scene, V.cam);
-      gx.globalAlpha = 1 / (k + 1); gx.drawImage(V.r.domElement, 0, 0); k++;
-      if (k === G || i === N - 1) { ax.globalAlpha = 1 / (g + 1); ax.drawImage(grp, 0, 0); g++; k = 0; }
-      if (i % 2 === 1) { msg3D('Render hazırlanır… ' + Math.round((i + 1) / N * 100) + '%'); await new Promise(r => requestAnimationFrame(r)); }
+    V.r.setPixelRatio(1); V.r.setSize(Wi, Hi, false); V.cam.aspect = Wi / Hi; V.cam.updateProjectionMatrix();
+    const acc = document.createElement('canvas'); acc.width = Wi; acc.height = Hi; const ax = acc.getContext('2d');
+    const grp = document.createElement('canvas'); grp.width = Wi; grp.height = Hi; const gx = grp.getContext('2d');
+    const key = new T.Vector3(-0.55, 1.1, 1).normalize(), G = Math.min(8, N);
+    for (let vi = 0; vi < views.length; vi++) {
+      const vw = views[vi];
+      if (vw === 'cur') { V.cam.position.copy(camPos); V.ctl.target.copy(camTg); V.ctl.update(); }
+      else fitCam(vw, true, vw === 'close' ? 1.18 : vw === 'high' ? 0.9 : 0.86);
+      V.cam.updateMatrixWorld(true);
+      const cam0 = V.cam.position.clone(), focD = cam0.distanceTo(V.ctl.target), camR = new T.Vector3().setFromMatrixColumn(V.cam.matrixWorld, 0), camU = new T.Vector3().setFromMatrixColumn(V.cam.matrixWorld, 1);
+      const rnd = rndGen(97 + vi * 31);
+      ax.clearRect(0, 0, Wi, Hi); gx.clearRect(0, 0, Wi, Hi);
+      let g = 0, k = 0;
+      for (let i = 0; i < N; i++) {
+        const a = rnd() * Math.PI * 2, rr = Math.sqrt(rnd()) * 0.14;
+        V.d1.position.copy(key.clone().add(new T.Vector3(Math.cos(a) * rr, Math.sin(a) * rr * 0.6, Math.sin(a) * rr)).normalize().multiplyScalar(Rd * 1.6));
+        const u = rnd(), v = rnd(), th = 2 * Math.PI * u, ph = Math.acos(0.25 + 0.75 * v);
+        sky.position.set(Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.abs(Math.sin(ph) * Math.sin(th)) * 0.8 + 0.2).normalize().multiplyScalar(Rd * 1.6);
+        const aa = rnd() * Math.PI * 2, ar = Math.sqrt(rnd()) * focD * (vw === 'close' ? 0.005 : 0.0035);
+        V.cam.position.copy(cam0).addScaledVector(camR, Math.cos(aa) * ar).addScaledVector(camU, Math.sin(aa) * ar); V.cam.lookAt(V.ctl.target);
+        V.cam.setViewOffset(Wi, Hi, rnd() - 0.5, rnd() - 0.5, Wi, Hi);
+        V.r.render(V.scene, V.cam);
+        gx.globalAlpha = 1 / (k + 1); gx.drawImage(V.r.domElement, 0, 0); k++;
+        if (k === G || i === N - 1) { ax.globalAlpha = 1 / (g + 1); ax.drawImage(grp, 0, 0); g++; k = 0; gx.globalAlpha = 1; gx.clearRect(0, 0, Wi, Hi); }
+        if (i % 2 === 1 || N <= 8) {
+          const done = (vi * N + i + 1) / (views.length * N), el = (Date.now() - t0) / 1000, left = done > 0.02 ? Math.round(el / done - el) : null;
+          msg3D(`Render ${vi + 1}/${views.length} · ${Math.round(done * 100)}%${left !== null ? ' · ~' + (left >= 60 ? Math.round(left / 60) + ' dəq' : left + ' san') + ' qalıb' : ''}`);
+          await new Promise(r => requestAnimationFrame(r));
+        }
+      }
+      V.cam.clearViewOffset(); V.cam.position.copy(cam0); V.cam.lookAt(V.ctl.target);
+      ax.globalAlpha = 1;
+      // son emal: kiçiltmə (supersampling), kontrast, vinyet
+      const fin = document.createElement('canvas'); fin.width = W; fin.height = H; const fx = fin.getContext('2d');
+      fx.imageSmoothingEnabled = true; fx.imageSmoothingQuality = 'high';
+      fx.filter = 'contrast(1.07) saturate(1.06)'; fx.drawImage(acc, 0, 0, W, H); fx.filter = 'none';
+      const vg = fx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.45, W / 2, H / 2, Math.hypot(W, H) * 0.6);
+      vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.22)'); fx.fillStyle = vg; fx.fillRect(0, 0, W, H);
+      out.push({ view: vw, name: (RVIEWS.find(r => r[0] === vw) || [0, vw])[1], url: fin.toDataURL('image/jpeg', 0.94), ai: null });
     }
-    // foto-son emal: bir az kontrast və doyma, kənarlarda yumşaq vinyet
-    const fin = document.createElement('canvas'); fin.width = W; fin.height = H; const fx = fin.getContext('2d');
-    fx.filter = 'contrast(1.07) saturate(1.06)'; fx.drawImage(acc, 0, 0); fx.filter = 'none';
-    const vg = fx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.45, W / 2, H / 2, Math.hypot(W, H) * 0.6);
-    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.22)'); fx.fillStyle = vg; fx.fillRect(0, 0, W, H);
-    url = fin.toDataURL('image/jpeg', 0.94);
-  } catch (e) { console.warn(e); toast('Render alınmadı — keyfiyyəti azaldıb yenidən cəhd edin'); }
+  } catch (e) { console.warn(e); toast('Render alınmadı — keyfiyyəti və ya ölçünü azaldıb yenidən cəhd edin'); }
   finally {
     msg3D('');
     V.cam.clearViewOffset(); envSave.forEach(([m, v]) => { m.envMapIntensity = v; });
@@ -2146,9 +2163,68 @@ async function doRender() {
     V.rendering = false; V.hq = false; resize3D(); ui.dims = prevDims; rebuild3D(true);
     V.cam.position.copy(camPos); V.ctl.target.copy(camTg); V.ctl.update(); kick();
   }
-  if (!url) return;
-  const ok = await dialog(`<img src="${url}" alt="Render" style="width:100%;border-radius:10px;display:block"><p class="info" style="margin:8px 0 0">${W} × ${H} px · ${N} keçid</p>`, [{ label: 'Bağla', v: false }, { label: 'Yüklə', v: true, cls: 'pri' }]);
-  if (ok) { const blob = await (await fetch(url)).blob(); saveFile(safeName('render ' + (p.customer.name || 'layihe')) + '.jpg', blob); }
+  if (!out.length) return;
+  V.gallery = { items: out, W, H, N, secs: Math.round((Date.now() - t0) / 1000) };
+  renderGallery(); openSheet('#shGal');
+}
+/* ---------- Render qalereyası və AI ilə foto-real emal ---------- */
+const AIK = 'skaf.ai';
+function aiCfg() { return Object.assign({ prov: 'openai', key: '', model: 'gpt-image-2.6-sunburst', extra: '', strength: 0.7 }, LS.get(AIK) || {}); }
+function renderGallery() {
+  const G = V.gallery, el = $('#galBody'); if (!G || !el) return;
+  const ai = aiCfg();
+  el.innerHTML = `<p class="info" style="margin:0">${G.items.length} şəkil · ${G.W}×${G.H} px · ${G.N} keçid · ${G.secs >= 60 ? Math.round(G.secs / 60) + ' dəq' : G.secs + ' san'}</p>
+    ${G.items.map((it, i) => `<div class="gitem">
+      <div class="row" style="justify-content:space-between"><b>${esc(it.name)}</b><span class="info">${it.ai === 'busy' ? 'AI işləyir…' : ''}</span></div>
+      <img src="${it.url}" alt="${esc(it.name)}">
+      ${it.ai && it.ai !== 'busy' ? `<div class="info" style="margin-top:6px">AI foto-real variant</div><img src="${it.ai}" alt="AI">` : ''}
+      <div class="row"><button type="button" class="btn" data-act="galDl" data-i="${i}">Yüklə</button>
+        ${it.ai && it.ai !== 'busy' ? `<button type="button" class="btn" data-act="galDlAi" data-i="${i}">AI şəklini yüklə</button>` : ''}
+        <button type="button" class="btn pri" data-act="galAi" data-i="${i}"${it.ai === 'busy' ? ' disabled' : ''}>${it.ai && it.ai !== 'busy' ? 'AI ilə yenidən' : 'AI ilə foto-real et'}</button></div>
+    </div>`).join('')}
+    <div class="row"><button type="button" class="btn pri" data-act="galAll">Hamısını yüklə</button></div>
+    <details class="box"><summary>AI render ayarları${ai.key ? '' : ' <span class="tag">açar yoxdur</span>'}<svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="cons">
+      <p class="info">AI xidməti proqramın çəkdiyi şəkli götürür və eyni rakursda foto kimi yenidən çəkir: real işıq, əks olunma, faktura. Ödənişli xidmətdir — açarı xidmətin saytında alırsınız. Açar yalnız bu cihazda saxlanır.</p>
+      <div class="seg" role="group"><button type="button" data-act="aiProv" data-v="openai" aria-pressed="${ai.prov === 'openai'}">OpenAI</button><button type="button" data-act="aiProv" data-v="stability" aria-pressed="${ai.prov === 'stability'}">Stability AI</button></div>
+      <label class="fld"><span>API açarı</span><input class="inp" type="password" autocomplete="off" data-ai="key" value="${esc(ai.key)}" placeholder="${ai.prov === 'openai' ? 'sk-…' : 'sk-…'}"></label>
+      ${ai.prov === 'openai' ? `<label class="fld"><span>Model</span><input class="inp" data-ai="model" value="${esc(ai.model)}"></label>` : `<label class="fld"><span>Formaya sadiqlik (0–1)<br><span class="info">yuxarı — ölçü və forma dəqiq qalır</span></span><input class="inp" inputmode="decimal" data-ai="strength" value="${esc(String(ai.strength))}"></label>`}
+      <label class="fld"><span>Əlavə istək (ingiliscə daha yaxşı işləyir)</span><input class="inp" data-ai="extra" value="${esc(ai.extra)}" placeholder="məs. scandinavian style, evening light"></label>
+      <p class="info" style="margin:0">${ai.prov === 'openai' ? 'OpenAI: platform.openai.com → API keys. Şəkil başına təxminən 0,1–0,3 $.' : 'Stability AI: platform.stability.ai → API keys. «Structure» rejimi şkafın formasını dəqiq saxlayır.'}</p>
+    </div></details>`;
+}
+function aiPrompt() {
+  const p = P(), R = p.room || {}, c = C(), mats = new Set();
+  p.cabinets.forEach(cb => { const b = E.matById(S, cb.body), f = E.matById(S, cb.facade); mats.add(`carcass ${b.name} (${b.color})`); mats.add(`fronts ${f.name} (${f.color})${/MDF/i.test(f.name) ? ' lacquered' : ''}`); });
+  const fl = (FLOORS.find(f => f[0] === R.floor) || [0, 'oak laminate'])[1], wt = (WALL_T.find(w => w[0] === R.wallT) || [0, 'paint'])[1];
+  void c;
+  return `Turn this 3D visualization into a photorealistic interior photograph. Keep EXACTLY the same camera angle, composition, furniture geometry, proportions, number and position of doors, drawers, shelves and handles. Do not add, remove or move any furniture part. Materials: ${[...mats].join('; ')}; metal handles. Room: wall color ${R.wall} (${wt}), floor: ${fl}. Natural soft daylight, realistic global illumination and contact shadows, subtle reflections, high detail wood texture, professional architectural photography, 35mm lens, sharp focus.${aiCfg().extra ? ' ' + aiCfg().extra : ''}`;
+}
+async function aiRender(i) {
+  const G = V.gallery, it = G && G.items[i], ai = aiCfg(); if (!it) return;
+  if (!ai.key) { toast('Əvvəlcə aşağıda AI render ayarlarına API açarını yazın'); const d = $('#galBody details'); if (d) d.open = true; return; }
+  it.ai = 'busy'; renderGallery();
+  try {
+    let url;
+    if (ai.prov === 'openai') {
+      const r = await fetch('https://api.openai.com/v1/images/edits', { method: 'POST', headers: { Authorization: 'Bearer ' + ai.key, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: ai.model || 'gpt-image-2.6-sunburst', prompt: aiPrompt(), images: [{ image_url: it.url }], size: '2048x1536', quality: 'high', output_format: 'jpeg', n: 1 }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error((j.error && j.error.message) || ('HTTP ' + r.status));
+      url = 'data:image/jpeg;base64,' + j.data[0].b64_json;
+    } else {
+      const fd = new FormData(); fd.append('image', await (await fetch(it.url)).blob(), 'render.jpg'); fd.append('prompt', aiPrompt());
+      fd.append('control_strength', String(Math.max(0, Math.min(1, +ai.strength || 0.7)))); fd.append('output_format', 'jpeg');
+      const r = await fetch('https://api.stability.ai/v2beta/stable-image/control/structure', { method: 'POST', headers: { Authorization: 'Bearer ' + ai.key, Accept: 'image/*' }, body: fd });
+      if (!r.ok) { const t = await r.text().catch(() => ''); throw new Error(t.slice(0, 200) || ('HTTP ' + r.status)); }
+      const blob = await r.blob(); url = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(blob); });
+    }
+    it.ai = url; toast('AI şəkli hazırdır');
+  } catch (e) {
+    it.ai = null;
+    const m = String(e && e.message || e);
+    toast(/Failed to fetch|NetworkError|Load failed/i.test(m) ? 'AI xidmətinə qoşulmaq olmadı — interneti yoxlayın; brauzer bloklayırsa kompüter proqramında sınayın' : 'AI xətası: ' + m.slice(0, 140));
+  }
+  renderGallery();
 }
 
 /* ================= İxrac: mətn, CSV, JSON ================= */
@@ -2708,6 +2784,13 @@ async function act(a, t) {
     case 'roomOpen': renderRoomSheet(); openSheet('#shRoom'); break;
     case 'roomQuick': { p.room.on = !p.room.on; touchP(); mark3D(); render3DTools(); break; }
     case 'doRender': doRender(); break;
+    case 'galDl': { const it = V.gallery.items[+t.dataset.i]; saveFile(safeName('render ' + (p.customer.name || 'layihe') + ' ' + it.name) + '.jpg', await (await fetch(it.url)).blob()); break; }
+    case 'galDlAi': { const it = V.gallery.items[+t.dataset.i]; saveFile(safeName('AI render ' + (p.customer.name || 'layihe') + ' ' + it.name) + '.jpg', await (await fetch(it.ai)).blob()); break; }
+    case 'galAll': { for (const it of V.gallery.items) { await saveFile(safeName('render ' + (p.customer.name || 'layihe') + ' ' + it.name) + '.jpg', await (await fetch(it.url)).blob()); if (it.ai && it.ai !== 'busy') await saveFile(safeName('AI render ' + (p.customer.name || 'layihe') + ' ' + it.name) + '.jpg', await (await fetch(it.ai)).blob()); } break; }
+    case 'galAi': aiRender(+t.dataset.i); break;
+    case 'aiProv': { const a = aiCfg(); a.prov = t.dataset.v; LS.set(AIK, a); renderGallery(); const d = $('#galBody details'); if (d) d.open = true; break; }
+    case 'galOpen': if (V.gallery) { renderGallery(); openSheet('#shGal'); } break;
+    case 'roomView': { const v = t.dataset.v, a = p.room.views.slice(), i = a.indexOf(v); if (i >= 0) { if (a.length > 1) a.splice(i, 1); } else a.push(v); p.room.views = a; touchP(); renderRoomSheet(); break; }
     case 'cncMdf': { const mdf = S.materials.find(x => /mdf/i.test(x.id + ' ' + x.name)); if (mdf) { target('pm').matId = mdf.id; afterEdit('pm.matId', 'btn'); } break; }
     case 'hingeReset': { const m = target('pm'); delete m.hingePos; delete m.hingeN; afterEdit('pm.hingePos', 'btn'); break; }
     case 'doorApplyAll': {
@@ -2819,6 +2902,7 @@ function bind() {
   document.addEventListener('change', e => {
     const t = e.target;
     if (t.id === 'fileIn') { importFile(t.files && t.files[0]); t.value = ''; return; }
+    if (t.dataset && t.dataset.ai) { const a = aiCfg(); a[t.dataset.ai] = t.dataset.ai === 'strength' ? (parseFloat(String(t.value).replace(',', '.')) || 0.7) : t.value.trim(); LS.set(AIK, a); return; }
     const k = t.dataset && t.dataset.k;
     if (!k) return;
     if (k === 'secs') { const n = parseInt(t.value, 10); if (Number.isFinite(n)) setSecCount(n); else t.value = C().sections.length; return; }

@@ -170,6 +170,7 @@ details[open]>summary .chev{transform:rotate(180deg)}
 .fin{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 10px 0 6px;border:1px solid var(--rule);border-radius:18px;background:var(--bg);color:var(--ink);font:inherit;font-size:13px;cursor:pointer}
 .fin i{width:20px;height:20px;border-radius:50%;border:1px solid rgba(0,0,0,.25);flex:none}
 .fin[aria-pressed="true"]{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}
+.gitem{display:flex;flex-direction:column;gap:6px;border:1px solid var(--rule);border-radius:12px;padding:10px}.gitem img{width:100%;border-radius:8px;display:block}
 .pgrp{display:flex;flex-direction:column;gap:4px}
 .pats{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:thin}
 .pat{flex:0 0 auto;width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 4px;border:1px solid var(--rule);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:12px;line-height:1.15;text-align:center;cursor:pointer}
@@ -388,6 +389,10 @@ details[open]>summary .chev{transform:rotate(180deg)}
 <aside class="sheet bottom" id="shTpl" hidden aria-label="Şablon seçin">
   <div class="sh-h"><h2>Yeni şkaf</h2><button class="iconbtn" data-act="closeSheets" aria-label="Bağla"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="sh-b"><div class="tpls" id="tplGrid"></div></div>
+</aside>
+<aside class="sheet full" id="shGal" hidden aria-label="Render şəkilləri">
+  <div class="sh-h"><h2>Render şəkilləri</h2><button class="iconbtn" data-act="closeSheets" aria-label="Bağla"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="sh-b" id="galBody"></div>
 </aside>
 <aside class="sheet part" id="shRoom" hidden aria-label="İnteryer">
   <div class="sh-h"><h2>İnteryer və render</h2><button class="iconbtn" data-act="closeSheets" aria-label="Bağla"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>

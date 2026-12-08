@@ -181,10 +181,10 @@ const sheetsOf = n => n.sheets.length + n.over.length;
 
 /* ================= Çəkmə: qələmlər ================= */
 const TOK = { line: 'ink', muted: 'mut' };
-const cssCol = c => c === 'none' ? 'none' : 'var(--' + (TOK[c] || c) + ')';
+const cssCol = c => c === 'none' ? 'none' : c[0] === '#' ? c : 'var(--' + (TOK[c] || c) + ')';
 const PAL = { glass: '#d6ecf5', ink: '#1b1c1e', board: '#e8d6b3', inner: '#ffffff', sel: '#ffffff', front: '#f5efe3', door: '#4f5964', metal: '#8a9098', dim: '#3a3c40', mut: '#66686d', acc: '#ffc61a', accink: '#1b1c1e', chip: '#ffffff', waste: '#f1ede5', hatch: '#dcd5c7',
   'cat-carcass': '#e8d6b3', 'cat-shelf': '#f2e5c9', 'cat-front': '#cfe0ec', 'cat-drawer': '#dfeacf', 'cat-back': '#e6d2b8', 'cat-plinth': '#ddd6ca' };
-const palCol = c => PAL[TOK[c] || c] || '#000';
+const palCol = c => c && c[0] === '#' ? c : PAL[TOK[c] || c] || '#000';
 const f1 = v => Math.round(v * 10) / 10;
 let penN = 0;
 function svgPen() {
@@ -249,7 +249,7 @@ function layoutFront(fp, Wpx, Hpx, pen, opt) {
     switch (p.t) {
       case 'rect': pen.rect(X(p.x), Y(p.y + p.h), p.w * k, p.h * k, Object.assign({}, p, { sw: (p.sw || 1) * s, dash: p.dash && p.dash.map(d => d * s) })); if (p.part && pen.hit && !opt.compact) pen.hit(X(p.x), Y(p.y + p.h), p.w * k, p.h * k, p.part); break;
       case 'line': pen.line(X(p.x1), Y(p.y1), X(p.x2), Y(p.y2), Object.assign({}, p, { sw: (p.sw || 1) * s })); break;
-      case 'circle': pen.circle(X(p.x), Y(p.y), p.r * s, p); break;
+      case 'circle': pen.circle(X(p.x), Y(p.y), p.mm ? p.r * k : p.r * s, Object.assign({}, p, { sw: (p.sw || 1) * s })); break;
       case 'poly': pen.poly(p.pts.map(q => [X(q[0]), Y(q[1])]), Object.assign({}, p, { sw: (p.sw || 1) * s, dash: p.dash && p.dash.map(d => d * s) })); break;
       case 'text': {
         if (opt.compact) break;
@@ -599,6 +599,7 @@ function renderPart() {
       ${manual && it ? `<div class="line"><div class="seg" role="group"><button type="button" data-set="pi.from" data-v="bottom" aria-pressed="${it.from !== 'top'}">Aşağıdan</button><button type="button" data-set="pi.from" data-v="top" aria-pressed="${it.from === 'top'}">Yuxarıdan</button></div>${mmIn('pi.at', it.at, 0, 3500, 'in-pi-at', 'mm', 'Məsafə')}</div>` : ''}
       <div class="fld"><span>Rels</span>${seg('c.slide', c.slide, [['side', 'Yandan (şarikli)'], ['under', 'Altdan (gizli)']])}</div>
       ${!b.isKupe ? `<div class="fld"><span>Ön tərəf</span>${seg('c.drawerType', c.drawerType, [['internal', 'Daxili ön panel'], ['facade', 'Fasad']])}</div>` : ''}
+      ${handleHTML(p, 'drawer', (c.mods || {})[ui.part] || {}, c)}
       <h4 class="ph4">Qutunun detalları</h4>
       <table><tbody>${Object.keys(agg).map(kk => { const [n, sz] = kk.split('|'); return `<tr><td>${esc(n)}</td><td class="n">${sz}</td><td class="n">${agg[kk]} əd.</td></tr>`; }).join('')}</tbody></table>
       <p class="info">${Lr ? esc(E.slideName((c.slide === 'under' ? 'A' : 'Y') + Lr)) + ' · 1 cüt' : ''}</p>
@@ -660,6 +661,7 @@ function renderDoor(info) {
     ${style === 'cnc' ? cncHTML(p, m, mt) : ''}
     ${glassy ? `<div class="fld"><span>Şüşə</span>${seg('pm.glass', m.glass || (style === 'glass' ? 'clear' : 'frosted'), [['clear', 'Şəffaf'], ['frosted', 'Matlı'], ['tinted', 'Tonlu'], ['mirror', 'Güzgü']])}</div>
       <p class="info" style="margin:0">${style === 'glass' ? 'Şüşə ölçüsü: ' + fmt(p.box.sx) + ' × ' + fmt(p.box.sy) + ' mm, 4–6 mm bərkidilmiş; şüşə qapı petləsi.' : 'Profil: ' + dec(2 * (p.box.sx + p.box.sy) / 1000, 2) + ' m · şüşə ' + fmt(p.box.sx - S.aluDeduct) + ' × ' + fmt(p.box.sy - S.aluDeduct) + ' mm (sistemə görə yoxlayın).'} LDSP kəsim siyahısına düşmür — «Şüşə və profil sifarişi»ndədir.</p>` : ''}
+    ${handleHTML(p, 'door', m, info.c)}
     <h4 class="ph4">Petlələr</h4>
     <div class="line"><span>Say</span>${stepHTML('pm.hingeN', h.n, 1, 2, 7, 'in-pm-hn', 'Petlə sayı')}</div>
     ${h.pos.map((v, i) => `<div class="line sub"><span>Petlə ${i + 1} — aşağıdan</span>${mmIn('hp.' + i, v, 40, 3000, 'in-hp-' + i, 'mm', 'Petlə ' + (i + 1))}</div>`).join('')}
@@ -667,6 +669,45 @@ function renderDoor(info) {
     <div class="row"><button type="button" class="btn" data-act="doorApplyAll">Növ və materialı bütün qapılara tətbiq et</button></div>
     ${!glassy ? genericOps(m, ax) : ''}`;
   drawSketch();
+}
+const HICO = {
+  bar: '<rect x="4" y="10" width="28" height="4" rx="2"/><rect x="9" y="12" width="2" height="6"/><rect x="25" y="12" width="2" height="6"/>',
+  bow: '<path d="M8 17 C8 6 28 6 28 17" fill="none" stroke="currentColor" stroke-width="3"/>',
+  flat: '<rect x="4" y="9" width="28" height="6" rx="1"/>',
+  square: '<rect x="5" y="10" width="26" height="4"/><rect x="9" y="14" width="3" height="4"/><rect x="24" y="14" width="3" height="4"/>',
+  knob: '<circle cx="18" cy="12" r="6"/>', knobSq: '<rect x="12" y="6" width="12" height="12" rx="1"/>',
+  shell: '<path d="M7 9 H29 V12 C29 18 7 18 7 12 Z"/>', leather: '<path d="M10 8 C10 20 26 20 26 8" fill="none" stroke="currentColor" stroke-width="4"/>',
+  edge: '<rect x="4" y="14" width="28" height="4" opacity=".35"/><rect x="10" y="9" width="16" height="5"/>',
+  inset: '<rect x="6" y="8" width="24" height="8" rx="4" fill="none" stroke="currentColor" stroke-width="2"/>',
+  gola: '<rect x="2" y="7" width="32" height="4"/><rect x="2" y="13" width="32" height="5" opacity=".35"/>',
+  push: '<circle cx="18" cy="12" r="6" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="12" r="2"/>',
+  none: '<path d="M8 6 L28 18 M28 6 L8 18" stroke="currentColor" stroke-width="2.4"/>',
+};
+function curHandle(m, c) { return E.normHandle(m.handle || c.handle, c.handle); }
+function handleHTML(p, kind, m, c) {
+  const hd = curHandle(m, c), M = hd.none ? null : E.HANDLE_BY[hd.id], T = M ? M.t : 'none';
+  const types = E.HANDLE_TYPES.map(x => [x.t, x.name]).concat([['none', 'Yoxdur']]);
+  const pl = p.handle && !p.handle.off ? p.handle : null;
+  const seg = (k, val, items) => `<div class="seg" role="group">${items.map(([v, l]) => `<button type="button" data-set="${k}" data-v="${v}" aria-pressed="${String(val) === String(v)}">${l}</button>`).join('')}</div>`;
+  let h = `<h4 class="ph4">Tutacaq (dəstək)${m.handle ? ' <span class="info" style="font-weight:400">· bu fasad üçün</span>' : ''}</h4>
+    <div class="pats" role="group" aria-label="Tutacağın forması">${types.map(([t, n]) => `<button type="button" class="pat hpat" data-act="hType" data-v="${t}" aria-pressed="${T === t}"><svg width="36" height="24" viewBox="0 0 36 24" fill="currentColor" aria-hidden="true">${HICO[t]}</svg><span>${esc(n)}</span></button>`).join('')}</div>`;
+  if (M) {
+    const models = E.HANDLES.filter(x => x.t === M.t);
+    if (models.length > 1) h += `<label class="fld"><span>Ölçü${M.one ? ' (diametr)' : M.edge ? ' (uzunluq)' : ' (deşiklər arası)'}</span><select class="inp" id="in-h-id" data-k="pm.handle.id">${models.map(x => `<option value="${x.id}"${x.id === hd.id ? ' selected' : ''}>${x.one ? 'Ø' + x.size : fmt(x.size)} mm${x.cc && x.len !== x.cc ? ' · ümumi ' + fmt(x.len) : ''} · ${dec(E.handlePrice(S, x.id, hd.fin), 2)} ₼</option>`).join('')}</select></label>`;
+    if (!M.none) h += `<div class="fld"><span>Rəng</span><div class="fins" role="group">${E.FINISHES.map(f => `<button type="button" class="fin" data-set="pm.handle.fin" data-v="${f.id}" aria-pressed="${hd.fin === f.id}"><i style="background:${f.id === 'custom' ? esc(hd.col) : f.color}"></i>${esc(f.name)}</button>`).join('')}</div></div>
+      ${hd.fin === 'custom' ? `<label class="line"><span>Öz rəngini seçin</span><input type="color" class="inp" style="width:72px;padding:2px" id="in-h-col" data-k="pm.handle.col" value="${esc(hd.col)}"></label>` : ''}`;
+    if (!M.one && !M.edge && !M.none) h += `<div class="fld"><span>İstiqamət</span>${seg('pm.handle.orient', hd.orient, [['auto', 'Avto'], ['v', 'Şaquli ↕'], ['h', 'Üfüqi ↔']])}</div>`;
+    if (M.edge) h += `<div class="fld"><span>Yeri</span>${seg('pm.handle.pos', hd.pos === 'bottom' ? 'bottom' : 'top', [['top', 'Üst kənar'], ['bottom', 'Alt kənar']])}</div>`;
+    else if (!M.none) {
+      h += `<div class="fld"><span>Hündürlük</span>${seg('pm.handle.pos', hd.pos, [['auto', 'Standart'], ['top', 'Yuxarı'], ['center', 'Orta'], ['bottom', 'Aşağı'], ['mm', 'Ölçü ilə']])}</div>`;
+      if (hd.pos === 'mm') h += `<div class="line sub"><span>Mərkəzi fasadın altından</span>${mmIn('pm.handle.y', hd.y || Math.round(pl ? pl.v : p.box.sy / 2), 0, 3000, 'in-h-y', 'mm', 'Tutacağın hündürlüyü')}</div>`;
+      if (kind === 'door') h += `<div class="line sub"><span>Açılan kənardan</span>${mmIn('pm.handle.edge', hd.edge, 10, 400, 'in-h-edge', 'mm', 'Açılan kənardan')}</div>`;
+    }
+    const txt = p.ops && p.ops.handle ? E.opsText({ handle: p.ops.handle }) : '';
+    h += `<p class="info" style="margin:0">${txt ? esc(txt.charAt(0).toUpperCase() + txt.slice(1)) + '. ' : ''}${hd.pos === 'auto' && !M.edge && !M.none ? (kind === 'drawer' ? 'Standart: siyirmənin ortasında, hündür siyirmədə üstdən 50 mm.' : 'Standart: alt şkafda yuxarıda, üst şkafda aşağıda, hündür qapıda döşəmədən ~1000 mm.') : ''}${pl && pl.fits === false ? ' <b class="warn">Fasaddan uzundur!</b>' : ''}</p>`;
+  }
+  h += `<div class="row"><button type="button" class="btn" data-act="hApplyAll">Şkafın bütün qapı və siyirmələrinə</button>${m.handle ? '<button type="button" class="btn ghost" data-act="hReset">Şkafın tutacağına qaytar</button>' : ''}</div>`;
+  return h;
 }
 function cncSvg(c, w, h, bw, bh) {
   const k = Math.min((bw - 4) / w, (bh - 4) / h), ox = (bw - w * k) / 2, oy = (bh - h * k) / 2;
@@ -1117,11 +1158,14 @@ function renderSettings() {
     <h3>Furnitura qiymətləri</h3>
     <div class="grid2">
       ${setNum('set.hw.hinge', 'Petlə', H.hinge, '₼', 0, 1000)}${setNum('set.hw.slide', 'Şarikli rels (cüt)', H.slide, '₼', 0, 1000)}${setNum('set.hw.slideUnder', 'Gizli rels (cüt)', H.slideUnder, '₼', 0, 1000)}
-      ${setNum('set.hw.handle', 'Tutacaq', H.handle, '₼', 0, 1000)}${setNum('set.hw.hingeGlass', 'Şüşə qapı petləsi', H.hingeGlass, '₼', 0, 1000)}${setNum('set.hw.hingeAlu', 'Profil qapı petləsi', H.hingeAlu, '₼', 0, 1000)}${setNum('set.hw.cncM2', 'CNC frez, 1 m² fasad', H.cncM2, '₼', 0, 10000)}${setNum('set.hw.glassM2', 'Şüşə, 1 m²', H.glassM2, '₼', 0, 10000)}${setNum('set.hw.mirrorM2', 'Güzgü, 1 m²', H.mirrorM2, '₼', 0, 10000)}${setNum('set.hw.aluM', 'Alüminium profil, 1 m', H.aluM, '₼', 0, 1000)}${setNum('set.hw.plinthClip', 'Sokol klipsi', H.plinthClip, '₼', 0, 100)}${setNum('set.hw.leg', 'Ayaq', H.leg, '₼', 0, 1000)}
+      ${setNum('set.hw.hingeGlass', 'Şüşə qapı petləsi', H.hingeGlass, '₼', 0, 1000)}${setNum('set.hw.hingeAlu', 'Profil qapı petləsi', H.hingeAlu, '₼', 0, 1000)}${setNum('set.hw.cncM2', 'CNC frez, 1 m² fasad', H.cncM2, '₼', 0, 10000)}${setNum('set.hw.glassM2', 'Şüşə, 1 m²', H.glassM2, '₼', 0, 10000)}${setNum('set.hw.mirrorM2', 'Güzgü, 1 m²', H.mirrorM2, '₼', 0, 10000)}${setNum('set.hw.aluM', 'Alüminium profil, 1 m', H.aluM, '₼', 0, 1000)}${setNum('set.hw.plinthClip', 'Sokol klipsi', H.plinthClip, '₼', 0, 100)}${setNum('set.hw.leg', 'Ayaq', H.leg, '₼', 0, 1000)}
       ${setNum('set.hw.rod', 'Asılqan borusu, 1 m', H.rod, '₼', 0, 1000)}${setNum('set.hw.rodHolder', 'Boru tutucu', H.rodHolder, '₼', 0, 1000)}
       ${setNum('set.hw.support', 'Rəf tutucu', H.support, '₼', 0, 100)}${setNum('set.hw.confirmat', 'Konfirmat', H.confirmat, '₼', 0, 100)}
       ${setNum('set.hw.kupeSet', 'Kupe qapı dəsti', H.kupeSet, '₼', 0, 10000)}${setNum('set.hw.kupeRail', 'Kupe relsi, 1 m', H.kupeRail, '₼', 0, 1000)}
     </div>
+    <details class="box" style="margin-top:12px"><summary>Tutacaq qiymətləri (${E.HANDLES.length} model)<svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+      <p class="info">Xrom üçün qiymət. Qızılı və bürünc +30%, şampan +20%, qara və qrafit +5% hesablanır.</p>
+      <div class="grid2">${E.HANDLES.map(x => setNum('set.handlePrices.' + x.id, x.name, (S.handlePrices && S.handlePrices[x.id] != null) ? S.handlePrices[x.id] : x.price, '₼', 0, 10000)).join('')}</div></details>
     <h3>Qiymət</h3>
     <div class="grid2">${setNum('set.laborPct', 'İşçilik', S.laborPct, '%', 0, 500)}${setNum('set.delivery', 'Çatdırılma', S.delivery, '₼', 0, 100000)}</div>
     <h3>Məlumat</h3>
@@ -1342,6 +1386,27 @@ function addGrooves(p, pivot, baseMat) {
   if (!m) { m = new T.MeshStandardMaterial({ color: col, roughness: 0.9, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); matCache.set(key, m); }
   const mesh = new T.Mesh(geo, m); mesh.userData.own = true; pivot.add(mesh);
 }
+// Tutacağın 3D modeli; parent — qapı pivotu (ox = pivotun x-i, oy, oz) və ya siyirmə qrupu (dünya koordinatı)
+function addHandle3D(p, parent, ox, oy, oz) {
+  const pl = p.handle; if (!pl || pl.off || pl.none) return;
+  const T = window.THREE, M = pl.m, bx = p.box, mat = matFor(pl.col, pl.fin === 'white' || M.t === 'leather' ? 'body' : 'metal');
+  const g = new T.Group(), X = bx.x + pl.u - ox, Y = bx.y + pl.v - oy, Z = bx.z + bx.sz - oz;
+  const box = (sx, sy, sz, x, y, z) => { const m = boxMesh(sx, sy, sz, mat); m.position.set(x, y, z); g.add(m); };
+  const cyl = (r, l, x, y, z, ax) => { const m = new T.Mesh(new T.CylinderGeometry(r, r, l, 16), mat); m.userData.own = true; if (ax === 'x') m.rotation.z = Math.PI / 2; if (ax === 'z') m.rotation.x = Math.PI / 2; m.position.set(x, y, z); g.add(m); };
+  const hz = pl.orient === 'h';
+  if (M.full) box(bx.sx, 18, 22, bx.x + bx.sx / 2 - ox, bx.y + bx.sy - 9 - oy, Z + 4);
+  else if (M.edge) { const top = pl.pos !== 'bottom'; box(pl.len, M.th, 24, X, (top ? bx.y + bx.sy + M.th / 2 - 4 : bx.y - M.th / 2 + 4) - oy, Z - 8); }
+  else if (M.t === 'knob') { cyl(M.size / 2, 24, X, Y, Z + 12, 'z'); }
+  else if (M.t === 'knobSq') box(M.size, M.size, 24, X, Y, Z + 12);
+  else if (M.t === 'inset') box(hz ? pl.len : M.th, hz ? M.th : pl.len, 2, X, Y, Z + 1);
+  else {
+    const L = pl.len, th = M.th, d = M.t === 'shell' ? 14 : 30;
+    if (M.t === 'bar') cyl(th / 2, L, X, Y, Z + d, hz ? 'x' : 'y');
+    else box(hz ? L : th, hz ? th : L, M.t === 'flat' ? 8 : th, X, Y, Z + d);
+    if (M.t !== 'shell') (M.cc ? [-M.cc / 2, M.cc / 2] : [0]).forEach(o => box(8, 8, d, hz ? X + o : X, hz ? Y : Y + o, Z + d / 2));
+  }
+  parent.add(g);
+}
 function shapeMesh(p, mat) {
   const T = window.THREE, bx = p.box, o = p.ops, ax = E.partAxes(p), L = p.L, Wd = p.Wd;
   const sh = new T.Shape();
@@ -1377,7 +1442,7 @@ function cabGroup(b, withDims) {
       const pivot = new T.Group(), left = p.hinge === 'L';
       pivot.position.set(left ? bx.x : bx.x + bx.sx, bx.y + bx.sy / 2, bx.z);
       obj.position.set(left ? bx.sx / 2 : -bx.sx / 2, 0, bx.sz / 2);
-      pivot.add(obj); g.add(pivot);
+      pivot.add(obj); addHandle3D(p, pivot, pivot.position.x, pivot.position.y, pivot.position.z); g.add(pivot);
       V.dyn.push({ k: 'door', o: pivot, sign: left ? -1 : 1, cur: 0, tg: 0 });
       return;
     }
@@ -1390,12 +1455,12 @@ function cabGroup(b, withDims) {
         pivot.position.set(left ? bx.x : bx.x + bx.sx, bx.y + bx.sy / 2, bx.z);
         mesh.geometry.translate(-pivot.position.x, -pivot.position.y, -pivot.position.z);
         mesh.children.forEach(ch => ch.geometry.translate(-pivot.position.x, -pivot.position.y, -pivot.position.z));
-        pivot.add(mesh); addGrooves(p, pivot, mat); g.add(pivot);
+        pivot.add(mesh); addGrooves(p, pivot, mat); addHandle3D(p, pivot, pivot.position.x, pivot.position.y, pivot.position.z); g.add(pivot);
         V.dyn.push({ k: 'door', o: pivot, sign: left ? -1 : 1, cur: 0, tg: 0 });
       } else if (p.dr) {
         let dg = drawers[p.dr];
         if (!dg) { dg = drawers[p.dr] = new T.Group(); dg.userData.depth = 0; g.add(dg); V.dyn.push({ k: 'drawer', o: dg, cur: 0, tg: 0 }); }
-        dg.add(mesh);
+        dg.add(mesh); addHandle3D(p, dg, 0, 0, 0);
       } else g.add(mesh);
       return;
     }
@@ -1404,14 +1469,14 @@ function cabGroup(b, withDims) {
       const pivot = new T.Group(), left = p.hinge === 'L';
       pivot.position.set(left ? bx.x : bx.x + bx.sx, bx.y + bx.sy / 2, bx.z);
       mesh.position.set(left ? bx.sx / 2 : -bx.sx / 2, 0, bx.sz / 2);
-      pivot.add(mesh); addGrooves(p, pivot, mat); g.add(pivot);
+      pivot.add(mesh); addGrooves(p, pivot, mat); addHandle3D(p, pivot, pivot.position.x, pivot.position.y, pivot.position.z); g.add(pivot);
       V.dyn.push({ k: 'door', o: pivot, sign: left ? -1 : 1, cur: 0, tg: 0 });
     } else if (p.dr) {
       let dg = drawers[p.dr];
       if (!dg) { dg = drawers[p.dr] = new T.Group(); dg.userData.depth = 0; g.add(dg); V.dyn.push({ k: 'drawer', o: dg, cur: 0, tg: 0 }); }
       dg.userData.depth = Math.max(dg.userData.depth, p.Lr || 0);
       mesh.position.set(bx.x + bx.sx / 2, bx.y + bx.sy / 2, bx.z + bx.sz / 2);
-      dg.add(mesh);
+      dg.add(mesh); addHandle3D(p, dg, 0, 0, 0);
     } else {
       mesh.position.set(bx.x + bx.sx / 2, bx.y + bx.sy / 2, bx.z + bx.sz / 2);
       g.add(mesh);
@@ -2032,7 +2097,7 @@ function afterEdit(k, src) {
   const lvl = src === 'btn' ? levelOf(k) : 'light';
   mark3D(); render3DTools();
   if (!$('#shPart').hidden && (pre === 'pm' || pre === 'ps' || pre === 'pi' || pre === 'c' || pre === 's')) {
-    const needRe = src === 'btn' || src === 'step' || k === 'pm.L' || k === 'ph.y' || k === 'pm.matId' || pre === 'c' || pre === 's';
+    const needRe = src === 'btn' || src === 'step' || k === 'pm.L' || k === 'ph.y' || k === 'pm.matId' || k === 'pm.handle.id' || k === 'pm.handle.col' || pre === 'c' || pre === 's';
     if (!needRe) { drawFront(); renderMini(); renderWarn(); drawSketch(); } else renderPart();
     if (pre === 'pm' || pre === 'ps' || pre === 'pi') { drawFront(); renderWarn(); renderMini(); updateOuts(); if (src !== 'input') renderSecEd(); return; }
   }
@@ -2117,6 +2182,21 @@ async function act(a, t) {
     case 'partManual': { const info = partInfo(); if (info) { convertToManual(info.p.sec); afterEdit('ps.mode', 'btn'); } break; }
     case 'partDel': partDelete(); break;
     case 'pick': ui.pick = t.dataset.v; $$('[data-act=pick]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.v === ui.pick))); saveLocal(); drawFront(); if (ui.pick === 'door') toast('Qapıya toxunun'); break;
+    case 'hType': {
+      const c = C(), m = target('pm'); if (!c || !m) break; const v = t.dataset.v;
+      if (v === 'none') { m.handle = { none: true }; afterEdit('pm.handle', 'btn'); break; }
+      const cur = curHandle(m, c), cm = cur.none ? null : E.HANDLE_BY[cur.id], ref = cm && cm.size ? cm.size : 128;
+      const list = E.HANDLES.filter(x => x.t === v); if (!list.length) break;
+      const DEF = { knob: 'knob-30', knobSq: 'knobSq-32', edge: 'edge-200', shell: 'shell-96', leather: 'leather-128' };
+      const same = cm && (cm.one === list[0].one) && (cm.edge === list[0].edge);
+      const best = !same && DEF[v] ? E.HANDLE_BY[DEF[v]] : list.reduce((a, x) => Math.abs(x.size - ref) < Math.abs(a.size - ref) ? x : a, list[0]);
+      const base = cur.none ? E.normHandle({}, c.handle) : cur; delete base.none;
+      if (best.edge && base.pos !== 'bottom') base.pos = 'top';
+      if (!best.edge && (base.pos === 'top' && cm && cm.edge)) base.pos = 'auto';
+      m.handle = Object.assign({}, base, { id: best.id }); afterEdit('pm.handle', 'btn'); break;
+    }
+    case 'hApplyAll': { const c = C(), m = target('pm'); if (!c || !m) break; c.handle = curHandle(m, c); Object.keys(c.mods || {}).forEach(k => { if (c.mods[k]) delete c.mods[k].handle; }); afterEdit('pm.handle', 'btn'); toast('Tutacaq şkafın bütün fasadlarına tətbiq olundu'); break; }
+    case 'hReset': { const m = target('pm'); if (m) delete m.handle; afterEdit('pm.handle', 'btn'); break; }
     case 'cncMdf': { const mdf = S.materials.find(x => /mdf/i.test(x.id + ' ' + x.name)); if (mdf) { target('pm').matId = mdf.id; afterEdit('pm.matId', 'btn'); } break; }
     case 'hingeReset': { const m = target('pm'); delete m.hingePos; delete m.hingeN; afterEdit('pm.hingePos', 'btn'); break; }
     case 'doorApplyAll': {

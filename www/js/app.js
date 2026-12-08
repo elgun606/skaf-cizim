@@ -1442,18 +1442,33 @@ function matFor(hex, kind) {
   const T = window.THREE;
   const col = new T.Color(hex); col.convertSRGBToLinear();
   const m = kind === 'metal' ? new T.MeshStandardMaterial({ color: col, metalness: 0.75, roughness: 0.32 })
+    : kind === 'lacq' ? new T.MeshPhysicalMaterial({ color: col, roughness: 0.42, clearcoat: 0.7, clearcoatRoughness: 0.12 })
     : new T.MeshStandardMaterial({ color: col, roughness: kind === 'back' ? 0.95 : 0.72, metalness: 0 });
   matCache.set(key, m);
   return m;
 }
+// Render üçün: kənarları yumrulanmış qutu (kromka işığı tutur); tekstura ən böyük üzə proyeksiya olunur
+function roundBoxGeo(sx, sy, sz) {
+  const T = window.THREE, d = { x: sx, y: sy, z: sz }, th = ['x', 'y', 'z'].reduce((a, k) => d[k] < d[a] ? k : a, 'z');
+  const A = th === 'x' ? sz : sx, B = th === 'y' ? sz : sy, t = d[th], r = Math.min(1.6, t / 4, A / 6, B / 6);
+  const sh = new T.Shape(), a = A / 2 - r, b = B / 2 - r;
+  sh.moveTo(-a, -b); sh.lineTo(a, -b); sh.lineTo(a, b); sh.lineTo(-a, b); sh.lineTo(-a, -b);
+  const geo = new T.ExtrudeGeometry(sh, { depth: Math.max(0.2, t - 2 * r), bevelEnabled: true, bevelThickness: r, bevelSize: r, bevelSegments: 2, curveSegments: 2 });
+  geo.translate(0, 0, -(t - 2 * r) / 2);
+  const pos = geo.attributes.position, uv = geo.attributes.uv;
+  for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) + A / 2) / A, (pos.getY(i) + B / 2) / B);
+  if (th === 'x') geo.rotateY(Math.PI / 2); else if (th === 'y') geo.rotateX(-Math.PI / 2);
+  return geo;
+}
 function boxMesh(sx, sy, sz, mat) {
   const T = window.THREE;
-  const key = Math.round(sx * 2) + '|' + Math.round(sy * 2) + '|' + Math.round(sz * 2);
+  const hq = V.hq && Math.min(sx, sy, sz) >= 3;
+  const key = (hq ? 'r' : '') + Math.round(sx * 2) + '|' + Math.round(sy * 2) + '|' + Math.round(sz * 2);
   let g = V.geo.get(key);
   if (!g) {
     if (V.geo.size > 800) { V.geo.forEach(x => { x.geo.dispose(); x.edge.dispose(); }); V.geo.clear(); }
-    const geo = new T.BoxGeometry(Math.max(0.5, sx), Math.max(0.5, sy), Math.max(0.5, sz));
-    g = { geo, edge: new T.EdgesGeometry(geo) };
+    const geo = hq ? roundBoxGeo(sx, sy, sz) : new T.BoxGeometry(Math.max(0.5, sx), Math.max(0.5, sy), Math.max(0.5, sz));
+    g = { geo, edge: hq ? new T.BufferGeometry() : new T.EdgesGeometry(geo) };
     V.geo.set(key, g);
   }
   const m = new T.Mesh(g.geo, mat);
@@ -1464,13 +1479,30 @@ const texCache = new Map();
 function grainMat(hex, dir) {
   const key = 'g' + hex + dir;
   if (matCache.has(key)) return matCache.get(key);
-  const T = window.THREE, cv = document.createElement('canvas'); cv.width = cv.height = 512;
-  const x = cv.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, 512, 512);
+  const T = window.THREE, N = 1024, cv = document.createElement('canvas'); cv.width = cv.height = N;
+  const x = cv.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, N, N);
+  if (dir === 'h') x.setTransform(0, 1, 1, 0, 0, 0);   // üfüqi tekstura: x və y yer dəyişir
   let sd = 7; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647;
-  for (let i = 0; i < 150; i++) { const p0 = rnd() * 512, w = 0.5 + rnd() * 2.6; x.strokeStyle = `rgba(${70 + rnd() * 30 | 0},${44 + rnd() * 20 | 0},18,${0.04 + rnd() * 0.13})`; x.lineWidth = w; x.beginPath(); for (let t = 0; t <= 512; t += 16) { const off = Math.sin(t / 60 + i * 1.7) * 4 * rnd() + Math.sin(t / 13 + i) * 0.8; if (dir === 'v') { if (!t) x.moveTo(p0 + off, 0); else x.lineTo(p0 + off, t); } else { if (!t) x.moveTo(0, p0 + off); else x.lineTo(t, p0 + off); } } x.stroke(); }
-  const tex = new T.CanvasTexture(cv); tex.encoding = T.sRGBEncoding;
+  // geniş yumşaq zolaqlar (taxtanın rəng dəyişməsi)
+  for (let i = 0; i < 26; i++) { const p0 = rnd() * N, w = 10 + rnd() * 60; x.fillStyle = `rgba(${90 + rnd() * 40 | 0},${58 + rnd() * 25 | 0},28,${0.025 + rnd() * 0.06})`; x.fillRect(p0, 0, w, N); }
+  // «katedral» qövsləri — palıdın tipik naxışı
+  for (let c = 0; c < 1; c++) {
+    const cx = N * (0.25 + 0.5 * c) + (rnd() - 0.5) * 120, top = rnd() * N;
+    for (let k = 0; k < 9; k++) { const w = 14 + k * 13, h = 120 + k * 46; x.strokeStyle = `rgba(80,50,22,${0.03 + rnd() * 0.04})`; x.lineWidth = 1 + rnd() * 2.2; x.beginPath(); x.moveTo(cx - w, top + h * 2.2); x.quadraticCurveTo(cx - w * 0.9, top - h * 0.1 + k * 6, cx, top + k * 10); x.quadraticCurveTo(cx + w * 0.9, top - h * 0.1 + k * 6, cx + w, top + h * 2.2); x.stroke(); }
+  }
+  // uzun düz liflər
+  for (let i = 0; i < 340; i++) {
+    let px = rnd() * N; const a = 0.03 + rnd() * 0.12;
+    x.strokeStyle = `rgba(${60 + rnd() * 40 | 0},${38 + rnd() * 22 | 0},16,${a})`; x.lineWidth = 0.35 + rnd() * 1.3;
+    x.beginPath(); x.moveTo(px, 0);
+    for (let y = 0; y <= N; y += 8) { px += (rnd() - 0.5) * 0.9 + Math.sin(y / 170 + i) * 0.25; x.lineTo(px, y); }
+    x.stroke();
+  }
+  // məsamələr
+  for (let i = 0; i < 1400; i++) { x.fillStyle = `rgba(60,38,18,${0.06 + rnd() * 0.14})`; x.fillRect(rnd() * N, rnd() * N, 0.8 + rnd() * 0.8, 3 + rnd() * 9); }
+  const tex = new T.CanvasTexture(cv); tex.encoding = T.sRGBEncoding; tex.anisotropy = V.r ? Math.min(8, V.r.capabilities.getMaxAnisotropy()) : 1;
   const col = new T.Color(hex); col.convertSRGBToLinear();
-  const m = new T.MeshStandardMaterial({ color: col, map: tex, roughness: 0.7 });
+  const m = new T.MeshStandardMaterial({ color: col, map: tex, roughness: 0.62 });
   matCache.set(key, m);
   return m;
 }
@@ -1562,7 +1594,7 @@ function shapeMesh(p, mat) {
 }
 function cabGroup(b, withDims) {
   const T = window.THREE, g = new T.Group();
-  const mB = matFor(b.mats.body.color, 'body'), mF = matFor(b.mats.facade.color, 'body'), mK = matFor(b.mats.back.color, 'back');
+  const mB = matFor(b.mats.body.color, 'body'), mF = matFor(b.mats.facade.color, V.hq && /MDF|lak|boya|akril|glyanes/i.test(b.mats.facade.name) ? 'lacq' : 'body'), mK = matFor(b.mats.back.color, 'back');
   const drawers = {};
   b.parts.forEach(p => {
     const bx = p.box;
@@ -2022,7 +2054,7 @@ function renderRoomSheet() {
     ${[['window', 'Pəncərə'], ['plant', 'Bitki (gül)'], ['lamp', 'Döşəmə lampası'], ['rug', 'Xalça'], ['chair', 'Kreslo']].map(([k, n]) => `<div class="line"><span>${n}</span><button type="button" class="sw" role="switch" aria-checked="${!!R.objs[k]}" data-toggle="p.room.objs.${k}" aria-label="${n}"></button></div>`).join('')}
     <p class="info">Şkafların rəngi, teksturası, qapıları və tutacaqları layihədə seçdiyiniz materiallardan götürülür. Bütün şkafları birlikdə görmək üçün «Hamısı» seçin.</p>
     <h4 class="ph4">Render keyfiyyəti</h4>
-    <div class="seg" role="group">${[[8, 'Sürətli'], [32, 'Yüksək'], [64, 'Ən yüksək']].map(([v, n]) => `<button type="button" data-set="p.room.q" data-v="${v}" data-vt="int" aria-pressed="${R.q === v}">${n}</button>`).join('')}</div>
+    <div class="seg" role="group">${[[8, 'Sürətli'], [32, 'Yüksək'], [64, 'Ən yüksək'], [128, 'Ultra']].map(([v, n]) => `<button type="button" data-set="p.room.q" data-v="${v}" data-vt="int" aria-pressed="${R.q === v}">${n}</button>`).join('')}</div>
     <div class="seg" role="group" style="margin-top:8px">${[[1920, '1920 px'], [2400, '2400 px'], [3200, '3200 px']].map(([v, n]) => `<button type="button" data-set="p.room.px" data-v="${v}" data-vt="int" aria-pressed="${R.px === v}">${n}</button>`).join('')}</div>
     <p class="info">Yüksək keyfiyyətdə şəkil bir neçə dəfə çəkilib birləşdirilir: yumşaq kölgələr, künclərdə təbii qaralma, hamar kənarlar, metal tutacaqlarda əks olunma. «Ən yüksək» zəif telefonda 20–40 saniyə çəkə bilər.</p>
     <div class="row"><button type="button" class="btn pri" data-act="doRender">Render — şəkil çək</button></div>`;
@@ -2047,22 +2079,24 @@ async function doRender() {
   const T = window.THREE, p = P(), R = p.room || {}, N = R.q || 32, W = Math.min(R.px || 2400, V.r.capabilities.maxTextureSize || 2400), H = Math.round(W * 3 / 4);
   closeSheets();
   const camPos = V.cam.position.clone(), camTg = V.ctl.target.clone();
-  const prevDims = ui.dims; ui.dims = false; rebuild3D(true);
+  const prevDims = ui.dims; ui.dims = false; V.hq = true; rebuild3D(true);
   V.cam.position.copy(camPos); V.ctl.target.copy(camTg); V.ctl.update();
   V.rendering = true;
   const oldPR = V.r.getPixelRatio(), oldSize = V.r.getSize(new T.Vector2());
   const el = $('#viewer'), portrait = (el.clientHeight || 1) > (el.clientWidth || 1) * 1.1;
   const st = { tm: V.r.toneMapping, ex: V.r.toneMappingExposure, env: V.scene.environment, lines: V.lineMat.visible, hemi: V.hemi.intensity, d1i: V.d1.intensity, d1p: V.d1.position.clone(), sh: V.r.shadowMap.enabled, ms: V.d1.shadow.mapSize.x };
   const d2 = V.scene.children.find(o => o.isDirectionalLight && o !== V.d1), d2i = d2 ? d2.intensity : 0;
-  const sky = new T.DirectionalLight(0xf2f5ff, 0.45); sky.castShadow = true; sky.shadow.mapSize.set(2048, 2048); sky.shadow.bias = -0.0006; sky.shadow.normalBias = 2; V.scene.add(sky);
-  let catcher = null, url = '';
+  const sky = new T.DirectionalLight(0xf4f6ff, 1.05); sky.castShadow = true; sky.shadow.mapSize.set(2048, 2048); sky.shadow.bias = -0.0006; sky.shadow.normalBias = 2; V.scene.add(sky);
+  let catcher = null, url = '', envSave = [];
   try {
     const box = new T.Box3(); V.root.children.forEach(ch => { if (!ch.userData.room) box.expandByObject(ch); });
     const roomOn = V.root.children.some(ch => ch.userData.room);
     if (!roomOn) { catcher = new T.Mesh(new T.PlaneGeometry(40000, 40000), new T.ShadowMaterial({ opacity: 0.22 })); catcher.rotation.x = -Math.PI / 2; catcher.position.y = 0.5; catcher.receiveShadow = true; V.scene.add(catcher); if (V.floor) V.floor.visible = false; }
     setShadows(true, box);
     V.r.toneMapping = T.ACESFilmicToneMapping; V.r.toneMappingExposure = 0.82; V.scene.environment = envMap();
-    V.lineMat.visible = false; V.hemi.intensity = 0.1; V.d1.intensity = 2.1; if (d2) d2.intensity = 0.08;
+    V.lineMat.visible = false; V.hemi.intensity = 0.06; V.d1.intensity = 1.9; if (d2) d2.intensity = 0.05;
+    // diffuz səthlərdə ətraf mühit işığı azalır (o kölgəsizdir), əvəzinə kölgəli səma işığı güclənir → künclərdə təbii qaralma
+    envSave = []; V.scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { if ('envMapIntensity' in m) { envSave.push([m, m.envMapIntensity]); m.envMapIntensity = (m.metalness || 0) > 0.5 || m.clearcoat ? 1 : 0.38; } }); });
     V.d1.shadow.mapSize.set(4096, 4096); if (V.d1.shadow.map) { V.d1.shadow.map.dispose(); V.d1.shadow.map = null; }
     allMatsUpdate();
     const sz = box.getSize(new T.Vector3()), Rd = Math.max(3500, sz.length() * 1.1), sc = sky.shadow.camera;
@@ -2072,6 +2106,8 @@ async function doRender() {
     const acc = document.createElement('canvas'); acc.width = W; acc.height = H; const ax = acc.getContext('2d');
     const grp = document.createElement('canvas'); grp.width = W; grp.height = H; const gx = grp.getContext('2d');
     const key = new T.Vector3(-0.55, 1.1, 1).normalize(), rnd = rndGen(97), G = Math.min(8, N);
+    V.cam.updateMatrixWorld(true);
+    const cam0 = V.cam.position.clone(), focD = cam0.distanceTo(V.ctl.target), camR = new T.Vector3().setFromMatrixColumn(V.cam.matrixWorld, 0), camU = new T.Vector3().setFromMatrixColumn(V.cam.matrixWorld, 1);
     let g = 0, k = 0;
     for (let i = 0; i < N; i++) {
       // açar işıq: kiçik disk daxilində titrəyir → yumşaq kölgə
@@ -2082,16 +2118,24 @@ async function doRender() {
       const u = rnd(), v = rnd(), th = 2 * Math.PI * u, ph = Math.acos(0.25 + 0.75 * v);
       sky.position.set(Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.abs(Math.sin(ph) * Math.sin(th)) * 0.8 + 0.2).normalize().multiplyScalar(Rd * 1.6);
       V.cam.setViewOffset(W, H, rnd() - 0.5, rnd() - 0.5, W, H);
+      // sahə dərinliyi: kamera kiçik diafraqma daxilində titrəyir, fokus şkafın üzərindədir
+      const aa = rnd() * Math.PI * 2, ar = Math.sqrt(rnd()) * focD * 0.0035;
+      V.cam.position.copy(cam0).addScaledVector(camR, Math.cos(aa) * ar).addScaledVector(camU, Math.sin(aa) * ar); V.cam.lookAt(V.ctl.target);
       V.r.render(V.scene, V.cam);
       gx.globalAlpha = 1 / (k + 1); gx.drawImage(V.r.domElement, 0, 0); k++;
       if (k === G || i === N - 1) { ax.globalAlpha = 1 / (g + 1); ax.drawImage(grp, 0, 0); g++; k = 0; }
       if (i % 2 === 1) { msg3D('Render hazırlanır… ' + Math.round((i + 1) / N * 100) + '%'); await new Promise(r => requestAnimationFrame(r)); }
     }
-    url = acc.toDataURL('image/jpeg', 0.93);
+    // foto-son emal: bir az kontrast və doyma, kənarlarda yumşaq vinyet
+    const fin = document.createElement('canvas'); fin.width = W; fin.height = H; const fx = fin.getContext('2d');
+    fx.filter = 'contrast(1.07) saturate(1.06)'; fx.drawImage(acc, 0, 0); fx.filter = 'none';
+    const vg = fx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.45, W / 2, H / 2, Math.hypot(W, H) * 0.6);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.22)'); fx.fillStyle = vg; fx.fillRect(0, 0, W, H);
+    url = fin.toDataURL('image/jpeg', 0.94);
   } catch (e) { console.warn(e); toast('Render alınmadı — keyfiyyəti azaldıb yenidən cəhd edin'); }
   finally {
     msg3D('');
-    V.cam.clearViewOffset();
+    V.cam.clearViewOffset(); envSave.forEach(([m, v]) => { m.envMapIntensity = v; });
     V.scene.remove(sky); if (sky.shadow.map) sky.shadow.map.dispose();
     if (catcher) { V.scene.remove(catcher); catcher.geometry.dispose(); catcher.material.dispose(); }
     V.r.toneMapping = st.tm; V.r.toneMappingExposure = st.ex; V.scene.environment = st.env; V.lineMat.visible = st.lines;
@@ -2099,7 +2143,7 @@ async function doRender() {
     V.d1.shadow.mapSize.set(st.ms || 2048, st.ms || 2048); if (V.d1.shadow.map) { V.d1.shadow.map.dispose(); V.d1.shadow.map = null; }
     allMatsUpdate();
     V.r.setPixelRatio(oldPR); V.r.setSize(Math.max(1, oldSize.x), Math.max(1, oldSize.y), false);
-    V.rendering = false; resize3D(); ui.dims = prevDims; rebuild3D(true);
+    V.rendering = false; V.hq = false; resize3D(); ui.dims = prevDims; rebuild3D(true);
     V.cam.position.copy(camPos); V.ctl.target.copy(camTg); V.ctl.update(); kick();
   }
   if (!url) return;

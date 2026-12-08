@@ -216,7 +216,7 @@ function normProject(p, S) {
   const RM = isObj(o.room) ? o.room : {}, RO = isObj(RM.objs) ? RM.objs : {};
   o.room = { on: !!RM.on, wall: /^#[0-9a-f]{6}$/i.test(RM.wall || '') ? RM.wall : '#e8e3da', wallT: ['paint', 'plaster', 'brick', 'stripes', 'slats'].includes(RM.wallT) ? RM.wallT : 'paint',
     floor: ['oakL', 'oakD', 'oakG', 'weave', 'tile', 'marble', 'concrete'].includes(RM.floor) ? RM.floor : 'oakL',
-    q: [8, 32, 64].includes(+RM.q) ? +RM.q : 32, px: [1920, 2400, 3200].includes(+RM.px) ? +RM.px : 2400,
+    q: [8, 32, 64, 128].includes(+RM.q) ? +RM.q : 32, px: [1920, 2400, 3200].includes(+RM.px) ? +RM.px : 2400,
     objs: { window: RO.window !== false, plant: RO.plant !== false, lamp: RO.lamp !== false, rug: RO.rug !== false, chair: !!RO.chair } };
   o.layout = { type: L.type === 'L' ? 'L' : 'line', side: L.side === 'right' ? 'right' : 'left', A: clamp(num(L.A), 0, 20000), B: clamp(num(L.B), 0, 20000) };
   return o;

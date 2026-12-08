@@ -213,6 +213,10 @@ function normProject(p, S) {
   if (!STATUSES.find(s => s.id === o.status)) o.status = 'measure';
   o.cabinets = (Array.isArray(o.cabinets) ? o.cabinets : []).map(c => normCabinet(c, S));
   const L = isObj(o.layout) ? o.layout : {};
+  const RM = isObj(o.room) ? o.room : {}, RO = isObj(RM.objs) ? RM.objs : {};
+  o.room = { on: !!RM.on, wall: /^#[0-9a-f]{6}$/i.test(RM.wall || '') ? RM.wall : '#e8e3da', wallT: ['paint', 'plaster', 'brick', 'stripes', 'slats'].includes(RM.wallT) ? RM.wallT : 'paint',
+    floor: ['oakL', 'oakD', 'oakG', 'weave', 'tile', 'marble', 'concrete'].includes(RM.floor) ? RM.floor : 'oakL',
+    objs: { window: RO.window !== false, plant: RO.plant !== false, lamp: RO.lamp !== false, rug: RO.rug !== false, chair: !!RO.chair } };
   o.layout = { type: L.type === 'L' ? 'L' : 'line', side: L.side === 'right' ? 'right' : 'left', A: clamp(num(L.A), 0, 20000), B: clamp(num(L.B), 0, 20000) };
   return o;
 }

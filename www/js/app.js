@@ -1318,7 +1318,7 @@ function openTpl() {
 
 /* ================= Vərəqələr, dialoq, bildiriş ================= */
 function openSheet(id) {
-  ['#shProjects', '#shSettings', '#shTpl', '#shPart'].forEach(s => { $(s).hidden = s !== id; });
+  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom'].forEach(s => { $(s).hidden = s !== id; });
   if (ui.part) { ui.part = null; drawFront(); }
   $('#scrim').hidden = false;
   if (id === '#shProjects') renderProjects();
@@ -1328,7 +1328,7 @@ function openSheet(id) {
 }
 function closeSheets() {
   const wasSettings = !$('#shSettings').hidden;
-  ['#shProjects', '#shSettings', '#shTpl', '#shPart'].forEach(s => { $(s).hidden = true; });
+  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom'].forEach(s => { $(s).hidden = true; });
   $('#scrim').hidden = true;
   if (ui.part) { ui.part = null; drawFront(); }
   if (wasSettings) { S = E.normSettings(S); const p = P(); p.cabinets = p.cabinets.map(c => E.normCabinet(c, S)); REV++; saveLocal(); renderAll(); }
@@ -1377,7 +1377,8 @@ function init3D() {
     V.ctl.maxPolarAngle = Math.PI * 0.5; V.ctl.minDistance = 250; V.ctl.maxDistance = 40000;
     V.ctl.addEventListener('change', kick); V.ctl.addEventListener('start', kick);
     V.scene.add(new T.HemisphereLight(0xffffff, 0x8f8a80, 0.82));
-    const d1 = new T.DirectionalLight(0xffffff, 0.78); d1.position.set(-0.55, 1.1, 1); V.scene.add(d1);
+    const d1 = new T.DirectionalLight(0xffffff, 0.78); d1.position.set(-0.55, 1.1, 1); V.scene.add(d1); V.d1 = d1; V.hemi = V.scene.children[0];
+    r.shadowMap.type = T.PCFSoftShadowMap;
     const d2 = new T.DirectionalLight(0xffffff, 0.28); d2.position.set(1, 0.35, -0.7); V.scene.add(d2);
     V.lineMat = new T.LineBasicMaterial({ color: 0x26272a, transparent: true, opacity: 0.38 });
     V.dimMat = new T.LineBasicMaterial({ color: 0xc79100 });
@@ -1431,6 +1432,7 @@ function render3DTools() {
   $$('[data-door]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.door === ui.door)));
   $$('[data-scope]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.scope === ui.scope)));
   $('#dimsBtn').setAttribute('aria-pressed', String(ui.dims));
+  $('#roomBtn').setAttribute('aria-pressed', String(!!(p.room && p.room.on)));
   $('#dimsBtn').hidden = ui.scope === 'all' && p.cabinets.length > 1;
   $('#vinfo').innerHTML = c ? (ui.scope === 'all' && p.cabinets.length > 1 ? `${p.cabinets.length} şkaf ${E.computeLayout(p, S).isL ? 'L-forma düzülüb' : 'yan-yana'}` : `${esc(c.name)} · <b>${fmt(c.W)} × ${fmt(c.H)} × ${fmt(c.D)}</b> mm`) : '';
 }
@@ -1672,7 +1674,7 @@ function cabGroup(b, withDims) {
 function disposeRoot() {
   if (!V.root) return;
   V.scene.remove(V.root);
-  V.root.traverse(o => { if (o.userData && o.userData.own && o.geometry) o.geometry.dispose(); if (o.isMesh && o.geometry && o.geometry.type === 'CylinderGeometry') o.geometry.dispose(); if (o.isLine && !o.isLineSegments && o.geometry) o.geometry.dispose(); });
+  V.root.traverse(o => { if (o.userData && o.userData.own && o.geometry) o.geometry.dispose(); if (o.isMesh && o.geometry && o.geometry.type === 'CylinderGeometry') o.geometry.dispose(); if (o.isLine && !o.isLineSegments && o.geometry) o.geometry.dispose(); if (o.material && o.material.userData && o.material.userData.own) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
   V.dyn.forEach(d => { if (d.k === 'kupe' && d.mat && d.mat.dispose) d.mat.dispose(); });
   V.root = null; V.dyn = []; V.labels = [];
   $('#vlabels').innerHTML = '';
@@ -1697,6 +1699,9 @@ function rebuild3D(instant) {
   V.scene.add(V.root);
   const box = new T.Box3().setFromObject(V.root), ctr = box.getCenter(new T.Vector3()), size = box.getSize(new T.Vector3());
   V.root.position.x -= ctr.x; V.root.position.z -= ctr.z;
+  const RM = p.room || {}, roomOn = !!RM.on && !V.noRoom;
+  if (roomOn) { try { const rg = buildRoom(box, multi ? E.computeLayout(p, S) : null, RM); rg.userData.room = true; V.root.add(rg); } catch (e) { console.warn(e); } }
+  setShadows(roomOn, box);
   // döşəmə: kölgə və tor
   V.floor = new T.Group();
   const cv = document.createElement('canvas'); cv.width = cv.height = 128;
@@ -1709,6 +1714,7 @@ function rebuild3D(instant) {
   const grid = new T.GridHelper(gs, gs / 250, gc, gc);
   grid.material.transparent = true; grid.material.opacity = 0.55; V.floor.add(grid);
   V.scene.add(V.floor);
+  V.floor.visible = !roomOn;
   const key = p.id + '|' + idx.join(',') + '|' + Math.round(size.x / 100) + '|' + Math.round(size.y / 100);
   if (key !== V.fitKey) { V.fitKey = key; fitCam('iso'); }
   applyMode(true);
@@ -1720,7 +1726,7 @@ function fitCam(view, noShift) {
   const T = window.THREE;
   V.root.updateMatrixWorld(true);
   const box = new T.Box3();
-  V.root.children.forEach(ch => box.expandByObject(ch));
+  V.root.children.forEach(ch => { if (!ch.userData.room) box.expandByObject(ch); });
   if (box.isEmpty()) return;
   const ctr = box.getCenter(new T.Vector3()), size = box.getSize(new T.Vector3());
   const pts = [];
@@ -1797,7 +1803,7 @@ async function snap3D(ci, w, h) {
   const prev = { cab: ui.cab, scope: ui.scope, door: ui.door, dims: ui.dims };
   try {
     Object.assign(ui, { cab: ci, scope: 'one', door: 'closed', dims: false });
-    V.fitKey = ''; rebuild3D(true);
+    V.noRoom = true; V.fitKey = ''; rebuild3D(true);
     if (V.floor) V.floor.visible = false;
     const oldPR = V.r.getPixelRatio(), oldSize = V.r.getSize(new T.Vector2()), bg = V.scene.background;
     V.r.setPixelRatio(1); V.r.setSize(w, h, false);
@@ -1812,10 +1818,186 @@ async function snap3D(ci, w, h) {
     return img;
   } catch (e) { return null; }
   finally {
-    Object.assign(ui, prev);
+    Object.assign(ui, prev); V.noRoom = false;
     V.fitKey = ''; V.dirty = true;
     if (!$('#viewer').hidden) { resize3D(); rebuild3D(true); }
   }
+}
+
+
+/* ================= İnteryer: otaq, döşəmə, əşyalar və render ================= */
+const WALL_COLS = [['#f4f1ea', 'Ağ'], ['#e8e3da', 'Krem'], ['#d9d7d2', 'Açıq boz'], ['#d8c8b0', 'Bej'], ['#b9b49a', 'Zeytun'], ['#9fb0b8', 'Göy-boz'], ['#c27b5e', 'Terrakota'], ['#4f6355', 'Tünd yaşıl'], ['#3f4652', 'Qrafit']];
+const WALL_T = [['paint', 'Boya'], ['plaster', 'Dekor suvaq'], ['brick', 'Kərpic'], ['stripes', 'Divar kağızı'], ['slats', 'Taxta panel']];
+const FLOORS = [['oakL', 'Açıq palıd laminat', '#c9a57c'], ['oakD', 'Qoz (tünd)', '#6b4a33'], ['oakG', 'Boz palıd', '#a49b8f'], ['weave', 'Parket (hörmə)', '#b88d60'], ['tile', 'Kafel 60×60', '#d6d3cd'], ['marble', 'Mərmər', '#eeece8'], ['concrete', 'Beton', '#9b9893']];
+const texCacheR = new Map();
+function rndGen(seed) { let s = seed; return () => (s = s * 16807 % 2147483647) / 2147483647; }
+function shade(hex, f) { const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.max(0, Math.min(255, Math.round(v * f)))); return `rgb(${c[0]},${c[1]},${c[2]})`; }
+// ölçü: tex — kətan (px), mm — bir təkrarın ölçüsü (mm)
+function makeTex(key, draw, mmW, mmH) {
+  if (texCacheR.has(key)) return texCacheR.get(key);
+  const T = window.THREE, N = 512, cv = document.createElement('canvas'); cv.width = cv.height = N;
+  const x = cv.getContext('2d'); draw(x, N, rndGen(key.length * 7919 + 13));
+  const t = new T.CanvasTexture(cv); t.wrapS = t.wrapT = T.RepeatWrapping; t.encoding = T.sRGBEncoding;
+  t.anisotropy = V.r ? Math.min(8, V.r.capabilities.getMaxAnisotropy()) : 1;
+  const o = { tex: t, mmW, mmH }; texCacheR.set(key, o); return o;
+}
+function grainLines(x, X0, Y0, w, h, col, r, n) { x.strokeStyle = col; for (let i = 0; i < n; i++) { const y = Y0 + r() * h; x.globalAlpha = 0.05 + r() * 0.12; x.lineWidth = 0.6 + r() * 1.6; x.beginPath(); x.moveTo(X0, y); for (let t = 0; t <= w; t += 32) x.lineTo(X0 + t, y + Math.sin(t / 50 + i) * 2 * r()); x.stroke(); } x.globalAlpha = 1; }
+function floorTex(id) {
+  const base = (FLOORS.find(f => f[0] === id) || FLOORS[0])[2];
+  if (id === 'oakL' || id === 'oakD' || id === 'oakG') return makeTex('f' + id, (x, N, r) => {
+    const rows = 6, rh = N / rows;
+    for (let i = 0; i < rows; i++) { let pos = -r() * N; while (pos < N) { const L = N * (0.55 + r() * 0.45); x.fillStyle = shade(base, 0.88 + r() * 0.24); x.fillRect(pos, i * rh, L, rh); grainLines(x, pos, i * rh, L, rh, id === 'oakD' ? '#2a1a10' : '#5a3d22', r, 14); x.fillStyle = 'rgba(0,0,0,.35)'; x.fillRect(pos, i * rh, 1.5, rh); pos += L; } x.fillStyle = 'rgba(0,0,0,.3)'; x.fillRect(0, i * rh, N, 1.5); }
+    // kənardan təkrar zolaqlarını düzəlt: birinci sətir son sətirlə eyni olmasın deyə problem yoxdur (sətirlər tam)
+  }, 1200, 1200);
+  if (id === 'weave') return makeTex('fweave', (x, N, r) => {
+    const q = N / 4;
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const hor = (i + j) % 2 === 0; for (let k = 0; k < 3; k++) { x.fillStyle = shade(base, 0.85 + r() * 0.28); const a = k * q / 3; if (hor) { x.fillRect(i * q, j * q + a, q, q / 3); grainLines(x, i * q, j * q + a, q, q / 3, '#4a301a', r, 4); } else { x.fillRect(i * q + a, j * q, q / 3, q); } x.fillStyle = 'rgba(0,0,0,.3)'; if (hor) x.fillRect(i * q, j * q + a, q, 1.2); else x.fillRect(i * q + a, j * q, 1.2, q); } }
+  }, 1200, 1200);
+  if (id === 'tile' || id === 'marble') return makeTex('f' + id, (x, N, r) => {
+    const n = id === 'tile' ? 2 : 1, q = N / n;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { x.fillStyle = shade(base, 0.96 + r() * 0.06); x.fillRect(i * q, j * q, q, q); }
+    if (id === 'marble') { x.lineCap = 'round'; for (let v = 0; v < 26; v++) { x.strokeStyle = `rgba(90,90,95,${0.04 + r() * 0.12})`; x.lineWidth = 0.6 + r() * 3; x.beginPath(); let px = r() * N, py = r() * N; x.moveTo(px, py); for (let s = 0; s < 8; s++) { px += (r() - 0.3) * 120; py += (r() - 0.5) * 90; x.lineTo(px, py); } x.stroke(); } }
+    x.fillStyle = 'rgba(80,78,74,.55)'; for (let i = 0; i <= n; i++) { x.fillRect(i * q - 1, 0, 2, N); x.fillRect(0, i * q - 1, N, 2); }
+  }, 1200, 1200);
+  return makeTex('fconc', (x, N, r) => { x.fillStyle = base; x.fillRect(0, 0, N, N); for (let i = 0; i < 2600; i++) { x.fillStyle = `rgba(${r() < 0.5 ? '255,255,255' : '40,40,40'},${r() * 0.08})`; const s = 1 + r() * 6; x.fillRect(r() * N, r() * N, s, s); } }, 1500, 1500);
+}
+function wallTex(id) {
+  if (id === 'paint') return null;
+  if (id === 'plaster') return makeTex('wpl', (x, N, r) => { x.fillStyle = '#fff'; x.fillRect(0, 0, N, N); for (let i = 0; i < 900; i++) { x.fillStyle = `rgba(${r() < 0.5 ? '255,255,255' : '60,55,50'},${r() * 0.07})`; const s = 8 + r() * 46; x.beginPath(); x.ellipse(r() * N, r() * N, s, s * (0.4 + r() * 0.6), r() * 3, 0, 7); x.fill(); } }, 1000, 1000);
+  if (id === 'brick') return makeTex('wbr', (x, N, r) => { x.fillStyle = '#f0ece6'; x.fillRect(0, 0, N, N); const rows = 8, rh = N / rows, bw = N / 4; for (let i = 0; i < rows; i++) for (let j = -1; j < 5; j++) { const ox = (i % 2) * bw / 2; const g = 0.62 + r() * 0.3; x.fillStyle = `rgb(${255 * g | 0},${248 * g | 0},${240 * g | 0})`; x.fillRect(j * bw + ox + 3, i * rh + 3, bw - 6, rh - 6); } }, 1040, 600);
+  if (id === 'stripes') return makeTex('wst', (x, N) => { for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#ffffff' : '#ebe7e1'; x.fillRect(i * N / 8, 0, N / 8, N); } x.fillStyle = 'rgba(0,0,0,.08)'; for (let i = 0; i < 8; i++) x.fillRect(i * N / 8, 0, 2, N); }, 800, 800);
+  return makeTex('wsl', (x, N, r) => { x.fillStyle = '#3a3532'; x.fillRect(0, 0, N, N); const n = 6, w = N / n; for (let i = 0; i < n; i++) { x.fillStyle = shade('#ffffff', 0.86 + r() * 0.14); x.fillRect(i * w + 3, 0, w - 7, N); } }, 330, 330);
+}
+function texMat(info, color, len, hgt, rough) {
+  const T = window.THREE, m = new T.MeshStandardMaterial({ color: new T.Color(color).convertSRGBToLinear(), roughness: rough || 0.9 });
+  if (info) { const t = info.tex.clone(); t.needsUpdate = true; t.repeat.set(len / info.mmW, hgt / info.mmH); m.map = t; }
+  m.userData.own = true; return m;
+}
+function buildRoom(box, LY, RM) {
+  const T = window.THREE, g = new T.Group(), O = RM.objs || {};
+  const own = m => { m.userData.own = true; if (m.geometry) m.geometry.userData = { own: true }; return m; };
+  const mesh = (geo, mat, x, y, z) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.userData.own = true; m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
+  const std = (hex, rough, metal, extra) => Object.assign(new T.MeshStandardMaterial({ color: new T.Color(hex).convertSRGBToLinear(), roughness: rough === undefined ? 0.8 : rough, metalness: metal || 0 }), extra || {});
+  const side = LY && LY.side === 'right' ? 'right' : 'left';
+  const zW = box.min.z - 2, Hroom = Math.max(2700, box.max.y + 250);
+  // A divarı (arxa) və B divarı (yan)
+  let ax0 = box.min.x - 700, ax1 = box.max.x + 700;
+  if (O.window) { if (side === 'left') ax1 = Math.max(ax1, box.max.x + 2100); else ax0 = Math.min(ax0, box.min.x - 2100); }
+  if (LY && LY.A > 0) { if (side === 'left') ax1 = Math.max(ax1, box.min.x + LY.A); else ax0 = Math.min(ax0, box.max.x - LY.A); }
+  const xB = side === 'left' ? (LY && LY.isL ? box.min.x - 2 : ax0) : (LY && LY.isL ? box.max.x + 2 : ax1);
+  if (side === 'left') ax0 = Math.max(ax0, xB); else ax1 = Math.min(ax1, xB);
+  let bz1 = Math.max(box.max.z + 2200, zW + 3200); if (LY && LY.isL && LY.B > 0) bz1 = Math.max(bz1, zW + LY.B);
+  const lenA = ax1 - ax0, lenB = bz1 - zW, wt = wallTex(RM.wallT);
+  const wA = mesh(new T.PlaneGeometry(lenA, Hroom), texMat(wt, RM.wall, lenA, Hroom), (ax0 + ax1) / 2, Hroom / 2, zW); wA.castShadow = false;
+  const wB = mesh(new T.PlaneGeometry(lenB, Hroom), texMat(wt, shadeHex(RM.wall, 0.96), lenB, Hroom), xB, Hroom / 2, (zW + bz1) / 2); wB.castShadow = false;
+  wB.rotation.y = side === 'left' ? Math.PI / 2 : -Math.PI / 2;
+  const ft = floorTex(RM.floor), fl = mesh(new T.PlaneGeometry(lenA, lenB), texMat(ft, '#ffffff', lenA, lenB, RM.floor === 'marble' || RM.floor === 'tile' ? 0.35 : 0.62), (ax0 + ax1) / 2, 0, (zW + bz1) / 2);
+  fl.rotation.x = -Math.PI / 2; fl.castShadow = false;
+  // divar plintusu
+  const bbM = std('#f2f0ec', 0.6);
+  mesh(new T.BoxGeometry(lenA, 70, 14), bbM, (ax0 + ax1) / 2, 35, zW + 7);
+  mesh(new T.BoxGeometry(14, 70, lenB), bbM, xB + (side === 'left' ? 7 : -7), 35, (zW + bz1) / 2);
+  // pəncərə
+  const freeX = side === 'left' ? [box.max.x + 250, ax1 - 250] : [ax0 + 250, box.min.x - 250];
+  if (O.window && freeX[1] - freeX[0] > 900) {
+    const ww = Math.min(1400, freeX[1] - freeX[0]), cx = (freeX[0] + freeX[1]) / 2, y0 = 850, wh = Math.min(1450, Hroom - y0 - 250), fm = std('#f7f7f5', 0.4);
+    mesh(new T.PlaneGeometry(ww - 60, wh - 60), std('#dfeefa', 0.1, 0, { emissive: new T.Color('#cfe6f7'), emissiveIntensity: 0.85 }), cx, y0 + wh / 2, zW + 3).castShadow = false;
+    [[cx, y0 + 25, ww, 50], [cx, y0 + wh - 25, ww, 50], [cx - ww / 2 + 25, y0 + wh / 2, 50, wh], [cx + ww / 2 - 25, y0 + wh / 2, 50, wh], [cx, y0 + wh / 2, 40, wh]].forEach(([x, y, w, h]) => mesh(new T.BoxGeometry(w, h, 70), fm, x, y, zW + 35));
+    mesh(new T.BoxGeometry(ww + 120, 30, 220), fm, cx, y0 - 15, zW + 110);
+  }
+  const front = box.max.z, endX = side === 'left' ? box.max.x : box.min.x, sgn = side === 'left' ? 1 : -1;
+  // bitki
+  if (O.plant) {
+    const px = endX + sgn * 380, pz = Math.min(front - 150, zW + 420);
+    mesh(new T.CylinderGeometry(170, 130, 360, 24), std('#b56a4a', 0.85), px, 180, pz);
+    const lm = std('#3f6b3a', 0.75), r = rndGen(11);
+    for (let i = 0; i < 14; i++) { const l = mesh(new T.SphereGeometry(70, 12, 8), lm, px + (r() - 0.5) * 260, 520 + r() * 520, pz + (r() - 0.5) * 260); l.scale.set(0.55, 2.2 + r(), 0.25); l.rotation.set((r() - 0.5) * 1.2, r() * 6, (r() - 0.5) * 1.2); }
+  }
+  // döşəmə lampası
+  if (O.lamp) {
+    const lx = (side === 'left' ? box.min.x : box.max.x) + (LY && LY.isL ? sgn * 900 : -sgn * 450), lz = front + 500, mm = std('#2b2b2b', 0.4, 0.6);
+    mesh(new T.CylinderGeometry(160, 170, 20, 24), mm, lx, 10, lz);
+    mesh(new T.CylinderGeometry(12, 12, 1500, 10), mm, lx, 760, lz);
+    const sh = mesh(new T.CylinderGeometry(170, 230, 280, 28, 1, true), std('#f3e9d6', 0.9, 0, { emissive: new T.Color('#ffd9a0'), emissiveIntensity: 0.55, side: T.DoubleSide }), lx, 1560, lz); sh.castShadow = false;
+    const pl = new T.PointLight(0xffd6a0, 0.28, 3200, 2); pl.position.set(lx, 1500, lz); g.add(pl);
+  }
+  // xalça
+  if (O.rug) {
+    const rw = Math.min(2400, Math.max(1400, box.max.x - box.min.x)), rx = (box.min.x + box.max.x) / 2 + (LY && LY.isL ? sgn * 400 : 0), rz = front + 1000;
+    const rt = makeTex('rug', (x, N, r) => { x.fillStyle = '#c9b8a2'; x.fillRect(0, 0, N, N); x.strokeStyle = '#7c5f49'; x.lineWidth = 18; x.strokeRect(30, 30, N - 60, N - 60); x.lineWidth = 5; x.strokeRect(62, 62, N - 124, N - 124); for (let i = 0; i < 3000; i++) { x.fillStyle = `rgba(80,60,40,${r() * 0.06})`; x.fillRect(r() * N, r() * N, 2, 2); } }, 1, 1);
+    const rtx = rt.tex.clone(); rtx.needsUpdate = true; const m = new T.MeshStandardMaterial({ map: rtx, roughness: 1 }); m.userData.own = true;
+    const rug = mesh(new T.BoxGeometry(rw, 10, 1500), m, rx, 5, rz); rug.castShadow = false;
+  }
+  // kreslo
+  if (O.chair) {
+    const cx = (box.min.x + box.max.x) / 2 - sgn * 500, cz = front + 1900, fm = std('#6f7f8c', 0.95), lg = std('#5a4030', 0.6), c = new T.Group();
+    const add = (geo, m, x, y, z) => { const q = new T.Mesh(geo, m); q.position.set(x, y, z); q.castShadow = q.receiveShadow = true; q.userData.own = true; c.add(q); };
+    add(new T.BoxGeometry(760, 180, 720), fm, 0, 330, 0); add(new T.BoxGeometry(760, 520, 160), fm, 0, 640, 280);
+    add(new T.BoxGeometry(130, 330, 720), fm, -315, 500, 0); add(new T.BoxGeometry(130, 330, 720), fm, 315, 500, 0);
+    [[-330, -300], [330, -300], [-330, 300], [330, 300]].forEach(([x, z]) => add(new T.CylinderGeometry(18, 12, 240, 8), lg, x, 120, z));
+    c.position.set(cx, 0, cz); c.rotation.y = Math.PI + sgn * 0.45; g.add(c);
+  }
+  g.traverse(o => { if (o.isMesh) { o.userData.own = true; if (o.material) o.material.userData.own = true; } });
+  g.userData.bounds = { x0: ax0, x1: ax1, z0: zW, z1: bz1, h: Hroom };
+  return g;
+}
+function shadeHex(hex, f) { const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.max(0, Math.min(255, Math.round(v * f)))); return '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''); }
+function setShadows(on, box) {
+  const T = window.THREE;
+  if (!!V.r.shadowMap.enabled !== on) { V.r.shadowMap.enabled = on; V.scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); }); matCache.forEach(m => { m.needsUpdate = true; }); }
+  V.d1.castShadow = on;
+  V.hemi.intensity = on ? 0.62 : 0.82;
+  if (on) {
+    const sz = box.getSize(new T.Vector3()), R = Math.max(3500, sz.length() * 1.1);
+    V.d1.position.set(-0.55, 1.1, 1).normalize().multiplyScalar(R * 1.6);
+    const sc = V.d1.shadow.camera; sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.near = 10; sc.far = R * 4; sc.updateProjectionMatrix();
+    V.d1.shadow.mapSize.set(2048, 2048); V.d1.shadow.bias = -0.0006; V.d1.shadow.normalBias = 2;
+    if (V.d1.shadow.map) { V.d1.shadow.map.dispose(); V.d1.shadow.map = null; }
+    V.root.children.forEach(ch => { if (ch.userData.room) return; ch.traverse(o => { if (o.isMesh) { const tr = o.material && o.material.transparent; o.castShadow = !tr; o.receiveShadow = true; } }); });
+  } else V.d1.position.set(-0.55, 1.1, 1);
+}
+function renderRoomSheet() {
+  const p = P(), R = p.room, el = $('#roomBody');
+  if (!el) return;
+  const custom = !WALL_COLS.some(c => c[0].toLowerCase() === R.wall.toLowerCase());
+  el.innerHTML = `
+    <div class="line"><span><b>Otağı göstər</b><br><span class="info">divarlar, döşəmə, işıq və kölgələr</span></span><button type="button" class="sw" role="switch" aria-checked="${R.on}" data-toggle="p.room.on" aria-label="Otağı göstər"></button></div>
+    <h4 class="ph4">Divarın rəngi</h4>
+    <div class="fins">${WALL_COLS.map(([c, n]) => `<button type="button" class="fin" data-set="p.room.wall" data-v="${c}" aria-pressed="${R.wall.toLowerCase() === c}"><i style="background:${c}"></i>${n}</button>`).join('')}</div>
+    <label class="line"><span>Öz rəngi${custom ? ' (seçilib)' : ''}</span><input type="color" class="inp" style="width:72px;padding:2px" data-k="p.room.wall" value="${esc(R.wall)}"></label>
+    <h4 class="ph4">Divarın üzlüyü</h4>
+    <div class="seg" role="group" style="flex-wrap:wrap">${WALL_T.map(([v, n]) => `<button type="button" data-set="p.room.wallT" data-v="${v}" aria-pressed="${R.wallT === v}">${n}</button>`).join('')}</div>
+    <h4 class="ph4">Döşəmə</h4>
+    <div class="fins">${FLOORS.map(([v, n, c]) => `<button type="button" class="fin" data-set="p.room.floor" data-v="${v}" aria-pressed="${R.floor === v}"><i style="background:${c};border-radius:4px"></i>${n}</button>`).join('')}</div>
+    <h4 class="ph4">Əşyalar</h4>
+    ${[['window', 'Pəncərə'], ['plant', 'Bitki (gül)'], ['lamp', 'Döşəmə lampası'], ['rug', 'Xalça'], ['chair', 'Kreslo']].map(([k, n]) => `<div class="line"><span>${n}</span><button type="button" class="sw" role="switch" aria-checked="${!!R.objs[k]}" data-toggle="p.room.objs.${k}" aria-label="${n}"></button></div>`).join('')}
+    <p class="info">Şkafların rəngi, teksturası, qapıları və tutacaqları layihədə seçdiyiniz materiallardan götürülür. Bütün şkafları birlikdə görmək üçün «Hamısı» seçin.</p>
+    <div class="row"><button type="button" class="btn pri" data-act="doRender">Render — şəkil çək</button></div>`;
+}
+async function doRender() {
+  if (!V.ok) return;
+  const T = window.THREE, p = P();
+  const prevDims = ui.dims; ui.dims = false; rebuild3D(true);
+  const W = Math.min(2400, V.r.capabilities.maxTextureSize || 2400), H = Math.round(W * 3 / 4);
+  const oldPR = V.r.getPixelRatio(), oldSize = V.r.getSize(new T.Vector2());
+  const camPos = V.cam.position.clone(), camTg = V.ctl.target.clone(), el = $('#viewer'), portrait = (el.clientHeight || 1) > (el.clientWidth || 1) * 1.1;
+  let url = '';
+  try {
+    if (V.d1.castShadow) V.d1.shadow.mapSize.set(4096, 4096), V.d1.shadow.map && (V.d1.shadow.map.dispose(), V.d1.shadow.map = null);
+    V.r.setPixelRatio(1); V.r.setSize(W, H, false); V.cam.aspect = W / H; V.cam.updateProjectionMatrix();
+    if (portrait) fitCam('iso', true);
+    V.r.render(V.scene, V.cam);
+    url = V.r.domElement.toDataURL('image/jpeg', 0.92);
+  } finally {
+    V.r.setPixelRatio(oldPR); V.r.setSize(Math.max(1, oldSize.x), Math.max(1, oldSize.y), false);
+    V.cam.position.copy(camPos); V.ctl.target.copy(camTg); V.ctl.update(); resize3D();
+    if (V.d1.castShadow) { V.d1.shadow.mapSize.set(2048, 2048); if (V.d1.shadow.map) { V.d1.shadow.map.dispose(); V.d1.shadow.map = null; } }
+    ui.dims = prevDims; rebuild3D(true);
+  }
+  if (!url) return;
+  closeSheets();
+  const ok = await dialog(`<img src="${url}" alt="Render" style="width:100%;border-radius:10px;display:block"><p class="info" style="margin:8px 0 0">${W} × ${H} px</p>`, [{ label: 'Bağla', v: false }, { label: 'Yüklə', v: true, cls: 'pri' }]);
+  if (ok) { const blob = await (await fetch(url)).blob(); saveFile(safeName('render ' + (p.customer.name || 'layihe')) + '.jpg', blob); }
 }
 
 /* ================= İxrac: mətn, CSV, JSON ================= */
@@ -2251,6 +2433,7 @@ function afterEdit(k, src) {
   if (pre === 'pr') { if (ui.tab === 'hesab') renderHesabOut(); return; }
   if (ui.tab !== 'olcu') { if (pre === 'p' || pre === 'c') renderView(); return; }
   if (k.startsWith('p.layout') || k === 'c.W' || k === 'c.D' || k === 'c.corner.W2') { const rb = $('#roomBox'); if (rb && src !== 'input') { const o = rb.open; rb.outerHTML = roomBoxHTML(); $('#roomBox').open = o; drawRoom(); } else drawRoom(); }
+  if (k.startsWith('p.room')) { renderRoomSheet(); render3DTools(); mark3D(); }
   if (pre === 'p') { renderCustSummary(); if (lvl === 'status') $$('[data-set="p.status"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === P().status))); return; }
   if (lvl === 'cab') { renderChips(); renderCabArea(); return; }
   drawFront(); renderWarn(); renderMini(); updateOuts();
@@ -2371,6 +2554,9 @@ async function act(a, t) {
       touchP(); mark3D(); ui.openRoom = true; renderChips(); renderCabArea(); break;
     }
     case 'pdims': ui.pdims = ui.pdims === false; t.setAttribute('aria-checked', String(ui.pdims)); saveLocal(); drawFront(); break;
+    case 'roomOpen': renderRoomSheet(); openSheet('#shRoom'); break;
+    case 'roomQuick': { p.room.on = !p.room.on; touchP(); mark3D(); render3DTools(); break; }
+    case 'doRender': doRender(); break;
     case 'cncMdf': { const mdf = S.materials.find(x => /mdf/i.test(x.id + ' ' + x.name)); if (mdf) { target('pm').matId = mdf.id; afterEdit('pm.matId', 'btn'); } break; }
     case 'hingeReset': { const m = target('pm'); delete m.hingePos; delete m.hingeN; afterEdit('pm.hingePos', 'btn'); break; }
     case 'doorApplyAll': {

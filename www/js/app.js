@@ -241,7 +241,8 @@ function layoutFront(fp, Wpx, Hpx, pen, opt) {
   const m = opt.compact ? { l: 6, r: 6, t: 6, b: 6 } : { l: 42 * s, r: (hasR ? 42 : 12) * s, t: 34 * s, b: 38 * s };
   const k = Math.min((Wpx - m.l - m.r) / fp.w, (Hpx - m.t - m.b) / fp.h);
   const ox = m.l + (Wpx - m.l - m.r - fp.w * k) / 2, oy = m.t + (Hpx - m.t - m.b - fp.h * k) / 2;
-  const X = x => ox + x * k, Y = y => oy + (fp.h - y) * k;
+  const x0 = fp.x0 || 0;
+  const X = x => ox + (x - x0) * k, Y = y => oy + (fp.h - y) * k;
   fp.prims.forEach(p => {
     switch (p.t) {
       case 'rect': pen.rect(X(p.x), Y(p.y + p.h), p.w * k, p.h * k, Object.assign({}, p, { sw: (p.sw || 1) * s, dash: p.dash && p.dash.map(d => d * s) })); break;
@@ -438,6 +439,7 @@ function drawFront() {
   if (!frontRO) frontRO = new ResizeObserver(() => { const e = $('#front'); if (e && Math.abs(e.clientWidth - frontW) > 1) drawFront(); });
   frontRO.disconnect(); frontRO.observe(el);
 }
+function trimTot(c) { const b = E.build(c, S); return 'Plankalarla ümumi ölçü: <b>' + fmt(b.Wtot) + ' × ' + fmt(b.Htot) + '</b> mm'; }
 function depthInfo(c) {
   const b = E.build(c, S);
   const parts = ['korpus ' + fmt(b.D) + ' mm'];
@@ -545,6 +547,11 @@ function renderCons() {
     <div class="fld"><span>Arxa divar</span>${seg('c.backType', c.backType, [['dvp', 'DVP mıxlanır'], ['ldsp', 'LDSP'], ['none', 'Yoxdur']])}</div>
     <div class="line"><span>Antresol hündürlüyü<br><span class="info">0 — antresol yoxdur</span></span>${mmIn('c.antresol', c.antresol, 0, 1500, 'in-c-ant', 'mm', 'Antresol')}</div>
     <div class="line"><span>Montaj hündürlüyü<br><span class="info">üst modullar üçün, yerdən</span></span>${mmIn('c.elev', c.elev, 0, 3000, 'in-c-elev', 'mm', 'Montaj hündürlüyü')}</div>
+    <div class="fld"><span>Dekor planka (nalıçnik, tac)<br><span class="info">şkafın yanına və üstünə; əyri divarda yerində kəsilir</span></span>
+      <div class="grid3"><label class="fld"><span>Sol</span>${mmIn('c.trim.l', c.trim.l, 0, 400, 'in-c-tl', 'mm', 'Sol planka')}</label><label class="fld"><span>Sağ</span>${mmIn('c.trim.r', c.trim.r, 0, 400, 'in-c-tr', 'mm', 'Sağ planka')}</label><label class="fld"><span>Üst (tac)</span>${mmIn('c.trim.top', c.trim.top, 0, 400, 'in-c-tt', 'mm', 'Üst tac planka')}</label></div></div>
+    ${(c.trim.l || c.trim.r || c.trim.top) ? `<div class="line sub"><span>Planka materialı</span>${seg('c.trim.mat', c.trim.mat, [['facade', 'Fasad kimi'], ['body', 'Korpus kimi']])}</div>
+    <div class="line sub"><span>Arxasına bərkitmə planka</span><button type="button" class="sw" role="switch" aria-checked="${c.trim.back}" data-toggle="c.trim.back" aria-label="Bərkitmə planka"></button></div>
+    <div class="info sub" data-out="trimtot">${trimTot(c)}</div>` : ''}
     <label class="fld"><span>Korpus materialı</span><select class="inp" id="in-c-body" data-k="c.body">${opt(c.body)}</select></label>
     <label class="fld"><span>Fasad və qapı materialı</span><select class="inp" id="in-c-fac" data-k="c.facade">${opt(c.facade)}</select></label>
     <label class="fld"><span>Arxa divar və siyirmə dibi</span><select class="inp" id="in-c-back" data-k="c.back">${opt(c.back)}</select></label>
@@ -557,14 +564,15 @@ function nicheCalc(c) {
   const ws = vals(['w1', 'w2', 'w3']), hs = vals(['h1', 'h2']);
   if (!ws.length && !hs.length) return null;
   const gp = parseFloat(n.gap), g = Number.isFinite(gp) ? gp : 10, d = parseFloat(n.d);
-  return { W: ws.length ? Math.min(...ws) - g : c.W, H: hs.length ? Math.min(...hs) - g : c.H, D: d > 0 ? Math.min(c.D, d - g) : c.D,
+  const tr = c.trim || { l: 0, r: 0, top: 0 };
+  return { W: ws.length ? Math.min(...ws) - g - tr.l - tr.r : c.W, H: hs.length ? Math.min(...hs) - g - tr.top : c.H, D: d > 0 ? Math.min(c.D, d - g) : c.D, tr,
     skew: Math.max(ws.length > 1 ? Math.max(...ws) - Math.min(...ws) : 0, hs.length > 1 ? Math.max(...hs) - Math.min(...hs) : 0) };
 }
 function nicheRes(c) {
   const r = nicheCalc(c);
   $('#nicheTag').textContent = r ? `${fmt(r.W)} × ${fmt(r.H)}` : 'divar əyridirsə';
   if (!r) return '<span class="info">Divarlar düz olmur: eni üç yerdən, hündürlüyü iki yerdən ölçün. Ən kiçik ölçüdən boşluq çıxılır.</span>';
-  return `<div><span class="info">Şkafın ölçüsü</span><br><b>${fmt(r.W)} × ${fmt(r.H)} × ${fmt(r.D)}</b>${r.skew > 0 ? `<br><span class="info"${r.skew > 15 ? ' style="color:var(--warn)"' : ''}>Əyrilik ${fmt(r.skew)} mm${r.skew > 15 ? ' — dekor planka lazım ola bilər' : ''}</span>` : ''}</div><button type="button" class="btn pri" data-act="applyNiche">Tətbiq et</button>`;
+  return `<div><span class="info">Şkafın ölçüsü</span><br><b>${fmt(r.W)} × ${fmt(r.H)} × ${fmt(r.D)}</b>${r.skew > 0 ? `<br><span class="info"${r.skew > 15 ? ' style="color:var(--warn)"' : ''}>Əyrilik ${fmt(r.skew)} mm${r.skew > 15 ? ' — Konstruksiyada yan və ya üst planka verin' : ''}${(r.tr.l || r.tr.r || r.tr.top) ? '<br><span class="info">plankalar çıxılıb: sol ' + fmt(r.tr.l) + ', sağ ' + fmt(r.tr.r) + ', üst ' + fmt(r.tr.top) + '</span>' : ''}</span>` : ''}</div><button type="button" class="btn pri" data-act="applyNiche">Tətbiq et</button>`;
 }
 function renderNiche() {
   const c = C(), el = $('#nicheForm');
@@ -605,6 +613,7 @@ function updateOuts() {
   $$('[data-out=secw]').forEach(e => { e.textContent = fmt(sc.w); });
   $$('[data-out=secinfo]').forEach(e => { e.textContent = secInfo(b, sc); });
   $$('[data-out=depthinfo]').forEach(e => { e.innerHTML = depthInfo(c); });
+  $$('[data-out=trimtot]').forEach(e => { e.innerHTML = trimTot(c); });
   const s = SC();
   if (s && s.mode === 'manual') s.items.forEach((it, i) => {
     const [y0, y1] = itemSpan(b, it);
@@ -1622,7 +1631,7 @@ function parseVal(t, final) {
 }
 function levelOf(k) {
   if (k === 'secs') return 'cab';
-  if (/^c\.(doors|drawerType|plinth\.type|top|bottom|backType)/.test(k)) return 'cons';
+  if (/^c\.(doors|drawerType|plinth\.type|top|bottom|backType|trim\.)/.test(k)) return 'cons';
   if (/^s\./.test(k)) return 'sec';
   if (k === 'p.status') return 'status';
   return 'light';
@@ -1815,6 +1824,7 @@ function bind() {
     if ((t.dataset.type || 'text') === 'num') t.value = fin(v);
     if (getPath(k) !== v) { setPath(k, v); afterEdit(k, 'change'); }
     if (k === 'c.name') renderChips();
+    if (/^c\.trim\./.test(k) && ui.tab === 'olcu') renderCons();
     if (/^m\.\d+\.(name|t)$/.test(k) && ui.tab === 'olcu') renderCons();
   });
   document.addEventListener('toggle', e => {

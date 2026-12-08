@@ -123,6 +123,9 @@ function normCabinet(c, S) {
   if (!['panel', 'legs', 'none'].includes(o.plinth.type)) o.plinth.type = 'panel';
   o.plinth.h = clamp(num(o.plinth.h, 80), 0, 400);
   if (!['dvp', 'ldsp', 'none'].includes(o.backType)) o.backType = 'dvp';
+  o.trim = Object.assign({ l: 0, r: 0, top: 0, mat: 'facade', back: true }, isObj(o.trim) ? o.trim : {});
+  ['l', 'r', 'top'].forEach(k => { o.trim[k] = clamp(num(o.trim[k]), 0, 400); });
+  o.trim.mat = o.trim.mat === 'body' ? 'body' : 'facade'; o.trim.back = o.trim.back !== false;
   o.doors = Object.assign({ type: 'none', count: 0 }, isObj(o.doors) ? o.doors : {});
   if (!['none', 'hinged', 'sliding'].includes(o.doors.type)) o.doors.type = 'none';
   o.doors.count = clamp(int(o.doors.count), 0, 8);
@@ -451,6 +454,26 @@ function build(cab, S) {
     if (dh > 2750) W1('Kupe qapı hündürlüyü 2750 mm-dən böyükdür');
   }
 
+  // Dekor plankalar (nalıçnik, tac): ön müstəvidə, qapılarla bir səviyyədə
+  const TR = cab.trim || { l: 0, r: 0, top: 0, mat: 'facade', back: true };
+  const trimM = TR.mat === 'body' ? bodyM : facM, ts = trimM.t, tmk = TR.mat === 'body' ? 'body' : 'facade';
+  const zf = D + extF, bd = Math.min(100, D / 3);
+  const trimBot = pt === 'panel' || pt === 'none' ? 0 : Y0;
+  [['l', -TR.l], ['r', W]].forEach(([k, x]) => {
+    const w = TR[k];
+    if (w < 1) return;
+    const h = H - trimBot;
+    add({ name: 'Yan planka (nalıçnik)', mat: tmk, L: h, Wd: w, edges: [FA, 0, FA, FA], group: 'trim', box: { x, y: trimBot, z: zf - ts, sx: w, sy: h, sz: ts } });
+    if (TR.back && w >= ts) add({ name: 'Bərkitmə planka', mat: tmk, L: h, Wd: bd, group: 'trim', box: { x: k === 'l' ? -ts : W, y: trimBot, z: zf - ts - bd, sx: ts, sy: h, sz: bd } });
+  });
+  if (TR.top >= 1) {
+    const len = W + TR.l + TR.r;
+    add({ name: 'Üst tac planka', mat: tmk, L: len, Wd: TR.top, edges: [FA, 0, FA, FA], group: 'trim', box: { x: -TR.l, y: H, z: zf - ts, sx: len, sy: TR.top, sz: ts } });
+    if (TR.back && TR.top >= ts) add({ name: 'Bərkitmə planka', mat: tmk, L: len, Wd: bd, group: 'trim', box: { x: -TR.l, y: H, z: zf - ts - bd, sx: len, sy: ts, sz: bd } });
+  }
+  if (TR.l || TR.r || TR.top) hw.confirmat += 6;
+  const Wtot = W + TR.l + TR.r, Htot = H + TR.top;
+
   // Sokol
   if (pt === 'panel' && P > 0) {
     const len = W - 2 * t;
@@ -512,14 +535,14 @@ function build(cab, S) {
     W1('Bəzi detallar bu ölçüyə sığmır — ölçüləri və bölmə sayını yoxlayın');
     for (let i = parts.length - 1; i >= 0; i--) if (!okPart(parts[i])) parts.splice(i, 1);
   }
-  return { cab, W, H, D, Dtot, extF, extB, t, tf, tb, P, Y0, pt, bottom, top, innerBot, innerTop, mainTop, antY, partD, shelfD, zPartFront,
+  return { cab, W, H, D, Dtot, extF, extB, Wtot, Htot, trim: TR, t, tf, tb, P, Y0, pt, bottom, top, innerBot, innerTop, mainTop, antY, partD, shelfD, zPartFront,
     backInset, zone, secs, parts, rods, kupe, doorsInfo, hw, warn, isKupe, isHinged, mats: { body: bodyM, facade: facM, back: backM } };
 }
 
 /* ---------- Kəsim siyahısı ---------- */
 const ORDER = ['Yan panel', 'Üst panel', 'Alt panel', 'Arakəsmə', 'Antresol rəfi', 'Rəf', 'Üst planka', 'Sokol', 'Sokol dayağı',
-  'Arxa divar (LDSP)', 'Qapı', 'Antresol qapısı', 'Siyirmə fasadı', 'Siyirmə ön paneli', 'Siyirmə yanı', 'Siyirmə ön/arxa', 'Arxa divar', 'Siyirmə dibi'];
-const CAT = name => /Qapı|fasad/.test(name) ? 'front' : /Siyirmə/.test(name) ? 'drawer' : /Arxa/.test(name) ? 'back' : /Rəf/.test(name) ? 'shelf' : /Sokol|planka/.test(name) ? 'plinth' : 'carcass';
+  'Arxa divar (LDSP)', 'Yan planka (nalıçnik)', 'Üst tac planka', 'Bərkitmə planka', 'Qapı', 'Antresol qapısı', 'Siyirmə fasadı', 'Siyirmə ön paneli', 'Siyirmə yanı', 'Siyirmə ön/arxa', 'Arxa divar', 'Siyirmə dibi'];
+const CAT = name => /Qapı|fasad|nalıçnik|tac/.test(name) ? 'front' : /Siyirmə/.test(name) ? 'drawer' : /Arxa/.test(name) ? 'back' : /Rəf/.test(name) ? 'shelf' : /Sokol|planka/.test(name) ? 'plinth' : 'carcass';
 
 function cutSize(p, S) {
   if (!S.edge.subtract) return { L: p.L, W: p.Wd };
@@ -751,11 +774,12 @@ function frontPrims(b, opt) {
   // korpus
   b.parts.forEach(p => {
     const nm = p.name, bx = p.box;
-    if (p.group === 'door' || p.group === 'drawer' || /Arxa|dayağı/.test(nm)) return;
+    if (p.group === 'door' || p.group === 'drawer' || p.group === 'trim' || /Arxa|dayağı/.test(nm)) return;
     if (nm === 'Üst planka' && bx.z < b.D / 2) return;
     if (nm === 'Rəf' || nm === 'Antresol rəfi') rect(bx.x, bx.y, bx.sx, bx.sy, 'board', { sw: 0.8 });
     else rect(bx.x, bx.y, bx.sx, bx.sy, 'board');
   });
+  b.parts.forEach(p => { if (p.name === 'Yan planka (nalıçnik)' || p.name === 'Üst tac planka') rect(p.box.x, p.box.y, p.box.sx, p.box.sy, 'front', { sw: 1 }); });
   // ayaqlar
   if (b.pt === 'legs' && b.P > 0) {
     const lw = Math.min(50, W / 8);
@@ -814,14 +838,18 @@ function frontPrims(b, opt) {
   }
   if (!opt.compact) {
     // ölçü xətləri
-    dims.push({ side: 'top', a: 0, b: W, at: H, s: String(Math.round(W)), lvl: 0 });
-    dims.push({ side: 'left', a: 0, b: H, at: 0, s: String(Math.round(H)), lvl: 0 });
+    const T2 = b.trim;
+    dims.push({ side: 'top', a: -T2.l, b: W + T2.r, at: b.Htot, s: String(Math.round(b.Wtot)), lvl: 0 });
+    if (T2.l) dims.push({ side: 'bottom', a: -T2.l, b: 0, at: 0, s: fmt(T2.l), lvl: 0 });
+    if (T2.r) dims.push({ side: 'bottom', a: W, b: W + T2.r, at: 0, s: fmt(T2.r), lvl: 0 });
+    if (T2.top) dims.push({ side: 'right', a: H, b: b.Htot, at: W + T2.r, s: fmt(T2.top), lvl: 0 });
+    dims.push({ side: 'left', a: 0, b: b.Htot, at: -b.trim.l, s: String(Math.round(b.Htot)), lvl: 0 });
     b.secs.forEach(sc => dims.push({ side: 'bottom', a: sc.ex0, b: sc.ex1, at: 0, s: fmt(sc.w), lvl: 0 }));
     if (b.P > 0) dims.push({ side: 'right', a: 0, b: b.P, at: W, s: String(Math.round(b.P)), lvl: 0 });
     if (b.antY !== null) dims.push({ side: 'right', a: b.antY + t, b: b.innerTop, at: W, s: String(Math.round(b.innerTop - b.antY - t)), lvl: 0 });
     b.secs.forEach(sc => P.push({ t: 'badge', x: sc.ex0, y: b.innerTop, dx: 13, dy: 13, s: String(sc.i + 1), sel: opt.sel === sc.i, w: sc.w }));
   }
-  return { prims: P, dims, w: W, h: H };
+  return { prims: P, dims, w: b.Wtot, h: b.Htot, x0: -b.trim.l };
 }
 
 /* ---------- List xəritəsi: primitivlər (mm, y aşağı) ---------- */

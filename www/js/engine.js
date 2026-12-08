@@ -1050,12 +1050,30 @@ function frontPrims(b, opt) {
     if (b.antY !== null) dims.push({ side: 'right', a: b.antY + t, b: b.innerTop, at: W, s: String(Math.round(b.innerTop - b.antY - t)), lvl: 0 });
     b.secs.forEach(sc => P.push({ t: 'badge', x: sc.ex0, y: b.innerTop, dx: 13, dy: 13, s: String(sc.i + 1), sel: opt.sel === sc.i, w: sc.w }));
   }
+  // detalların ölçü yazıları (kəsim siyahısındakı kimi: uzunluq × en)
+  if (opt.partDims && !opt.compact) {
+    const lab = p => fmt(p.L) + '×' + fmt(p.Wd), half = W / 2;
+    if (opt.doors !== false) {
+      b.doorsInfo.forEach(d => { const p = b.parts.find(q => q.key === d.key); if (p) P.push({ t: 'plabel', x: d.x, y: d.y, w: d.w, h: d.h, s: lab(p), pri: 2, kind: 'in' }); });
+      b.kupe.forEach(k => P.push({ t: 'plabel', x: k.x, y: k.y, w: k.w, h: k.h, s: fmt(k.h) + '×' + fmt(k.w), pri: 2, kind: 'in' }));
+    }
+    b.parts.forEach(p => {
+      const bx = p.box, nm = p.name;
+      if (p.group === 'door') return;
+      if (nm === 'Siyirmə fasadı' || nm === 'Siyirmə ön paneli') P.push({ t: 'plabel', x: bx.x, y: bx.y, w: bx.sx, h: bx.sy, s: lab(p), pri: 2, kind: 'front' });
+      else if (nm === 'Rəf' || nm === 'Antresol rəfi') P.push({ t: 'plabel', x: bx.x, y: bx.y, w: bx.sx, h: bx.sy, s: lab(p), pri: 3, kind: 'above' });
+      else if (nm === 'Yan panel' || nm === 'Arakəsmə' || nm === 'Yan planka (nalıçnik)') P.push({ t: 'plabel', x: bx.x, y: bx.y, w: bx.sx, h: bx.sy, s: lab(p), pri: 4, kind: 'side', pref: bx.x + bx.sx / 2 < half ? 'r' : 'l' });
+      else if (nm === 'Üst panel' || nm === 'Üst tac planka' || (nm === 'Üst planka' && bx.z >= b.D / 2)) P.push({ t: 'plabel', x: bx.x, y: bx.y, w: bx.sx, h: bx.sy, s: lab(p), pri: 4, kind: 'below' });
+      else if (nm === 'Alt panel') P.push({ t: 'plabel', x: bx.x, y: bx.y, w: bx.sx, h: bx.sy, s: lab(p), pri: 4, kind: 'above' });
+      else if ((nm === 'Sokol' || nm === 'Sokol (ön)') && bx.sx > bx.sz) P.push({ t: 'plabel', x: bx.x, y: bx.y, w: bx.sx, h: bx.sy, s: lab(p), pri: 5, kind: 'in' });
+    });
+  }
   return { prims: P, dims, w: b.Wtot, h: b.Htot, x0: -b.trim.l };
 }
 
 function handlePrims(P, pl, x0, y0, w, h) {
   if (!pl || pl.off) return;
-  const M = pl.m, X = x0 + pl.u, Y = y0 + pl.v, st = { stroke: 'ink', sw: 0.6 };
+  const M = pl.m, X = x0 + pl.u, Y = y0 + pl.v, st = { stroke: 'ink', sw: 0.6, hnd: true };
   if (pl.none) { P.push({ t: 'circle', x: X, y: Y, r: 9, mm: true, fill: 'none', stroke: 'door', sw: 0.8 }); return; }
   if (M.full) { P.push(Object.assign({ t: 'rect', x: x0, y: Y - 18, w, h: 18, fill: pl.col }, st)); return; }
   if (M.edge) { const top = pl.pos !== 'bottom'; P.push(Object.assign({ t: 'rect', x: X - pl.len / 2, y: top ? Y - M.th : Y, w: pl.len, h: M.th, fill: pl.col }, st)); return; }

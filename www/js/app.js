@@ -60,7 +60,7 @@ function saveLocal() {
   clearTimeout(tSave);
   tSave = setTimeout(() => {
     LS.set(K.p, [...projects.values()]); LS.set(K.s, S);
-    LS.set(K.u, { tab: ui.tab, cur: ui.cur, cab: ui.cab, sec: ui.sec, byCab: ui.byCab, door: ui.door, scope: ui.scope, dims: ui.dims, filter: ui.filter, openCust: ui.openCust, openCons: ui.openCons, openNiche: ui.openNiche, openRoom: ui.openRoom });
+    LS.set(K.u, { tab: ui.tab, cur: ui.cur, cab: ui.cab, sec: ui.sec, byCab: ui.byCab, door: ui.door, scope: ui.scope, dims: ui.dims, filter: ui.filter, openCust: ui.openCust, openCons: ui.openCons, openNiche: ui.openNiche, openRoom: ui.openRoom, pdims: ui.pdims });
   }, 250);
 }
 function touchP(p) { p = p || P(); p.updated = Date.now(); if (p.sample) p.sample = false; Cloud.dirty.add(p.id); REV++; saveLocal(); scheduleFlush(); }
@@ -200,7 +200,7 @@ function svgPen() {
     line(x1, y1, x2, y2, o) { out.push(`<line x1="${f1(x1)}" y1="${f1(y1)}" x2="${f1(x2)}" y2="${f1(y2)}"${st(o)}/>`); },
     poly(pts, o) { out.push(`<polyline points="${pts.map(p => f1(p[0]) + ',' + f1(p[1])).join(' ')}" fill="${cssCol(o.fill || 'none')}"${st(o)}/>`); },
     circle(x, y, r, o) { out.push(`<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(r)}" fill="${cssCol(o.fill || 'none')}"${st(o)}/>`); },
-    text(x, y, s, o) { out.push(`<text x="${f1(x)}" y="${f1(y)}" font-size="${f1(o.size)}" font-weight="${o.weight || 500}" fill="${cssCol(o.fill || 'ink')}" text-anchor="${o.anchor === 'middle' ? 'middle' : o.anchor === 'end' ? 'end' : 'start'}"${o.baseline === 'middle' ? ' dominant-baseline="central"' : ''}${o.rot ? ` transform="rotate(${o.rot} ${f1(x)} ${f1(y)})"` : ''} style="font-stretch:88%">${esc(s)}</text>`); },
+    text(x, y, s, o) { out.push(`<text x="${f1(x)}" y="${f1(y)}" font-size="${f1(o.size)}" font-weight="${o.weight || 500}"${o.halo ? ' stroke="var(--bg)" stroke-width="3" stroke-linejoin="round" paint-order="stroke"' : ''} fill="${cssCol(o.fill || 'ink')}" text-anchor="${o.anchor === 'middle' ? 'middle' : o.anchor === 'end' ? 'end' : 'start'}"${o.baseline === 'middle' ? ' dominant-baseline="central"' : ''}${o.rot ? ` transform="rotate(${o.rot} ${f1(x)} ${f1(y)})"` : ''} style="font-stretch:88%">${esc(s)}</text>`); },
   };
 }
 const FONT = '"Archivo","Segoe UI",Roboto,Helvetica,Arial,sans-serif';
@@ -230,7 +230,9 @@ function canvasPen(ctx, scale) {
       ctx.save(); ctx.setLineDash([]); ctx.fillStyle = palCol(o.fill || 'ink'); ctx.font = `${o.weight || 500} ${o.size}px ${FONT}`;
       ctx.textAlign = o.anchor === 'middle' ? 'center' : o.anchor === 'end' ? 'right' : 'left';
       ctx.textBaseline = o.baseline === 'middle' ? 'middle' : 'alphabetic';
-      ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot * Math.PI / 180); ctx.fillText(s, 0, 0); ctx.restore();
+      ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot * Math.PI / 180);
+      if (o.halo) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = o.size * 0.32; ctx.lineJoin = 'round'; ctx.strokeText(s, 0, 0); }
+      ctx.fillText(s, 0, 0); ctx.restore();
     },
   };
 }
@@ -245,22 +247,25 @@ function layoutFront(fp, Wpx, Hpx, pen, opt) {
   const ox = m.l + (Wpx - m.l - m.r - fp.w * k) / 2, oy = m.t + (Hpx - m.t - m.b - fp.h * k) / 2;
   const x0 = fp.x0 || 0;
   const X = x => ox + (x - x0) * k, Y = y => oy + (fp.h - y) * k;
+  const labels = [], boxes = [], fronts = [];
   fp.prims.forEach(p => {
     switch (p.t) {
-      case 'rect': pen.rect(X(p.x), Y(p.y + p.h), p.w * k, p.h * k, Object.assign({}, p, { sw: (p.sw || 1) * s, dash: p.dash && p.dash.map(d => d * s) })); if (p.part && pen.hit && !opt.compact) pen.hit(X(p.x), Y(p.y + p.h), p.w * k, p.h * k, p.part); break;
+      case 'rect': pen.rect(X(p.x), Y(p.y + p.h), p.w * k, p.h * k, Object.assign({}, p, { sw: (p.sw || 1) * s, dash: p.dash && p.dash.map(d => d * s) })); if (p.part && pen.hit && !opt.compact) pen.hit(X(p.x), Y(p.y + p.h), p.w * k, p.h * k, p.part); if (p.hnd) boxes.push([X(p.x) - 2, Y(p.y + p.h) - 2, X(p.x + p.w) + 2, Y(p.y) + 2]); break;
       case 'line': pen.line(X(p.x1), Y(p.y1), X(p.x2), Y(p.y2), Object.assign({}, p, { sw: (p.sw || 1) * s })); break;
-      case 'circle': pen.circle(X(p.x), Y(p.y), p.mm ? p.r * k : p.r * s, Object.assign({}, p, { sw: (p.sw || 1) * s })); break;
+      case 'circle': { const rr = p.mm ? p.r * k : p.r * s; pen.circle(X(p.x), Y(p.y), rr, Object.assign({}, p, { sw: (p.sw || 1) * s })); if (p.hnd) boxes.push([X(p.x) - rr - 2, Y(p.y) - rr - 2, X(p.x) + rr + 2, Y(p.y) + rr + 2]); break; }
       case 'poly': pen.poly(p.pts.map(q => [X(q[0]), Y(q[1])]), Object.assign({}, p, { sw: (p.sw || 1) * s, dash: p.dash && p.dash.map(d => d * s) })); break;
       case 'text': {
         if (opt.compact) break;
         const sz = p.size * s;
         if (p.fitH !== undefined && (p.fitH * k < sz + 6 * s || p.fitW * k < TW(p.s, sz) + 8 * s)) break;
-        pen.text(X(p.x), Y(p.y), p.s, { size: sz, fill: p.fill, anchor: 'middle', baseline: 'middle', weight: 500 });
+        labels.push({ pri: 1, fixed: true, x: X(p.x), y: Y(p.y), s: p.s, size: sz, fill: p.fill, weight: 500, fw: (p.fitW || 0) * k, fh: (p.fitH || 0) * k });
         break;
       }
+      case 'plabel': if (!opt.compact) { labels.push(Object.assign({ px: X(p.x), py: Y(p.y + p.h), pw: p.w * k, ph: p.h * k }, p)); if (p.kind === 'front') fronts.push([X(p.x), Y(p.y + p.h), X(p.x + p.w), Y(p.y)]); } break;
       case 'badge': {
         const cx = X(p.x) + p.dx * s, cy = Y(p.y) + p.dy * s;
         if ((p.w || 0) * k < 24 * s) break;
+        boxes.push([cx - 11 * s, cy - 11 * s, cx + 11 * s, cy + 11 * s]);
         pen.circle(cx, cy, 10 * s, { fill: p.sel ? 'acc' : 'chip', stroke: 'line', sw: 1 * s });
         pen.text(cx, cy + 0.5 * s, p.s, { size: 12 * s, weight: 700, fill: p.sel ? 'accink' : 'ink', anchor: 'middle', baseline: 'middle' });
         break;
@@ -275,8 +280,46 @@ function layoutFront(fp, Wpx, Hpx, pen, opt) {
       }
     }
   });
+  placeLabels(pen, labels, boxes, s, Wpx, Hpx, fronts);
   if (!opt.compact) fp.dims.forEach(d => dimLine(pen, d, X, Y, s));
   return { k, X, Y };
+}
+// Ölçü yazılarını bir-birinin üstünə düşmədən yerləşdirir: hər yazı üçün bir neçə yer yoxlanır, boş olan seçilir
+function placeLabels(pen, labels, boxes, s, Wpx, Hpx, fronts) {
+  const ov = (b, o) => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1];
+  const pad = 1.5 * s;
+  labels.sort((a, b) => a.pri - b.pri).forEach(l => {
+    const hit = b => b[0] < 1 || b[1] < 1 || b[2] > Wpx - 1 || b[3] > Hpx - 1 || boxes.some(o => ov(b, o)) || (!l.fixed && l.kind !== 'front' && l.kind !== 'in' && (fronts || []).some(o => ov(b, o)));
+    if (l.fixed) {
+      const tw = TW(l.s, l.size), bx = (x, y) => [x - tw / 2 - pad, y - l.size / 2 - pad, x + tw / 2 + pad, y + l.size / 2 + pad];
+      const dx = Math.max(0, (l.fw - tw) / 2 - 4 * s), dy = Math.max(0, (l.fh - l.size) / 2 - 4 * s);
+      const cand = [[0, 0], [0, -Math.min(dy, l.size * 1.4)], [0, Math.min(dy, l.size * 1.4)], [-Math.min(dx, tw), 0], [Math.min(dx, tw), 0], [-dx, -dy * 0.6], [dx, dy * 0.6]].map(([a, b]) => [l.x + a, l.y + b]);
+      const c = cand.find(([x, y]) => !hit(bx(x, y))) || cand[0];
+      boxes.push(bx(c[0], c[1])); pen.text(c[0], c[1], l.s, { size: l.size, fill: l.fill, anchor: 'middle', baseline: 'middle', weight: l.weight }); return;
+    }
+    const { px, py, pw, ph } = l;
+    for (const size of [10.5 * s, 9.5 * s, 8.5 * s]) {
+      const tw = TW(l.s, size), cands = [];
+      const H = (x, y) => cands.push({ x, y, rot: 0, b: [x - tw / 2 - pad * 3, y - size / 2 - pad, x + tw / 2 + pad * 3, y + size / 2 + pad] });
+      const V = (x, y) => cands.push({ x, y, rot: -90, b: [x - size / 2 - pad, y - tw / 2 - pad, x + size / 2 + pad, y + tw / 2 + pad] });
+      const fx = [0.5, 0.3, 0.7, 0.16, 0.84], fy = [0.5, 0.32, 0.68, 0.18, 0.82];
+      if (l.kind === 'in' || l.kind === 'front') {
+        const vert = ph > pw * 1.15;
+        if (vert && tw <= ph - 6 * s && size + 4 * s <= pw) fy.forEach(f => V(px + pw / 2, py + ph * f));
+        if (tw <= pw - 6 * s && size + 3 * s <= ph) (l.kind === 'front' ? [0.3, 0.72, 0.5] : fy).forEach(g => fx.forEach(f => H(px + pw * f, py + ph * g)));
+      } else if (l.kind === 'above' || l.kind === 'below') {
+        if (tw <= pw - 4 * s) { const yA = py - size / 2 - 2 * s, yB = py + ph + size / 2 + 2 * s; (l.kind === 'above' ? [yA] : [yB, yA]).forEach(y => fx.forEach(f => H(px + pw * f, y))); }
+      } else if (l.kind === 'side') {
+        if (tw <= ph - 6 * s) {
+          if (pw >= size + 3 * s) fy.forEach(f => V(px + pw / 2, py + ph * f));
+          const xr = px + pw + size / 2 + 2 * s, xl = px - size / 2 - 2 * s;
+          (l.pref === 'l' ? [xl, xr] : [xr, xl]).forEach(x => fy.forEach(f => V(x, py + ph * f)));
+        }
+      }
+      const c = cands.find(q => !hit(q.b));
+      if (c) { boxes.push(c.b); pen.text(c.x, c.y, l.s, { size, fill: 'dim', anchor: 'middle', baseline: 'middle', weight: 600, rot: c.rot || 0, halo: true }); return; }
+    }
+  });
 }
 function dimLine(pen, d, X, Y, s) {
   const off = 17 * s, t = 4 * s, sz = 13 * s, o = { stroke: 'dim', sw: 1 * s }, ot = { stroke: 'dim', sw: 1.5 * s };
@@ -427,7 +470,8 @@ function renderCabArea() {
     <div class="line" style="margin-top:8px;flex-wrap:wrap"><span>Dərinlik ölçüsü</span><div class="seg" role="group" aria-label="Dərinlik necə ölçülür"><button type="button" data-set="c.depthMode" data-v="total" aria-pressed="${c.depthMode === 'total'}">Qapı daxil</button><button type="button" data-set="c.depthMode" data-v="body" aria-pressed="${c.depthMode !== 'total'}">Yalnız korpus</button></div></div>
     <div class="info" data-out="depthinfo">${depthInfo(c)}</div>
     ${c.doors.type !== 'none' ? `<div class="line" style="margin-top:10px"><span class="info">Toxunanda seç</span><div class="seg" role="group" aria-label="Toxunanda seç"><button type="button" data-act="pick" data-v="part" aria-pressed="${ui.pick !== 'door'}">Detal</button><button type="button" data-act="pick" data-v="door" aria-pressed="${ui.pick === 'door'}">Qapı</button></div></div>` : ''}
-    <div class="figbox" style="margin-top:12px"><div id="front" role="img" aria-label="Şkafın ön görünüşü"></div></div>
+    <div class="line" style="margin-top:6px;min-height:40px"><span class="info">Detalların ölçüləri</span><button type="button" class="sw" role="switch" aria-checked="${ui.pdims !== false}" data-act="pdims" aria-label="Detalların ölçüləri"></button></div>
+    <div class="figbox" style="margin-top:6px"><div id="front" role="img" aria-label="Şkafın ön görünüşü"></div></div>
     <div class="secbar" style="margin-top:12px"><span class="lbl">Bölmələr<br><span class="info" style="font-weight:400">seçmək üçün cizgidə toxunun</span></span>${stepHTML('secs', c.sections.length, 1, 1, 12, 'in-secs', 'Bölmə sayı')}</div>
     <div class="card sec" id="secEd" style="margin-top:12px"></div>
     <details class="box" id="consBox" style="margin-top:12px"${ui.openCons ? ' open' : ''}><summary>Konstruksiya və material<span class="tag" id="consTag"></span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="cons" id="consForm"></div></details>
@@ -516,7 +560,7 @@ function drawFront() {
   const W = el.clientWidth || 340;
   const want = Math.round(Math.max(260, Math.min(window.innerHeight * 0.56, (W - 56) * (b.isCorner ? (Math.max(b.corner.W2, b.Dtot) + 60) / (b.W + 60) : b.H / b.W) + 74, 640)));
   el.style.height = want + 'px';
-  const fp = E.frontPrims(b, { sel: ui.sec, part: ui.part, doorPick: ui.pick === 'door' });
+  const fp = E.frontPrims(b, { sel: ui.sec, part: ui.part, doorPick: ui.pick === 'door', partDims: ui.pdims !== false });
   fp.prims.forEach(pr => { if (pr.t === 'badge') { const sc = b.secs[+pr.s - 1]; pr.w = sc ? sc.w : 0; } });
   const pen = svgPen();
   layoutFront(fp, W, want, pen, {});
@@ -1972,7 +2016,7 @@ function pTable(doc, cols, rows, o) {
 }
 function pFront(doc, ci, x0, w, h) {
   const c = P().cabinets[ci], b = E.build(c, S), x = doc.ctx;
-  const fp = E.frontPrims(b, { sel: -1 });
+  const fp = E.frontPrims(b, { sel: -1, partDims: true });
   fp.prims.forEach(pr => { if (pr.t === 'badge') { const sc = b.secs[+pr.s - 1]; pr.w = sc ? sc.w : 0; pr.sel = false; } });
   x.save(); x.translate(x0, doc.y);
   x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h);
@@ -2326,6 +2370,7 @@ async function act(a, t) {
       const a = p.cabinets[ui.cab]; p.cabinets[ui.cab] = p.cabinets[j]; p.cabinets[j] = a; ui.cab = j;
       touchP(); mark3D(); ui.openRoom = true; renderChips(); renderCabArea(); break;
     }
+    case 'pdims': ui.pdims = ui.pdims === false; t.setAttribute('aria-checked', String(ui.pdims)); saveLocal(); drawFront(); break;
     case 'cncMdf': { const mdf = S.materials.find(x => /mdf/i.test(x.id + ' ' + x.name)); if (mdf) { target('pm').matId = mdf.id; afterEdit('pm.matId', 'btn'); } break; }
     case 'hingeReset': { const m = target('pm'); delete m.hingePos; delete m.hingeN; afterEdit('pm.hingePos', 'btn'); break; }
     case 'doorApplyAll': {

@@ -582,7 +582,7 @@ function renderPart() {
   if (!el) return;
   if (!info) { closeSheets(); return; }
   const { c, b, p } = info, isDr = ui.part.startsWith('dr:');
-  const M = p.mat === 'facade' ? b.mats.facade : p.mat === 'back' ? b.mats.back : b.mats.body;
+  const M = p.matId ? E.matById(S, p.matId) : p.mat === 'facade' ? b.mats.facade : p.mat === 'back' ? b.mats.back : b.mats.body;
   if (isDr) {
     $('#partTitle').textContent = 'Siyirmə ' + (p.dj + 1) + ' · bölmə ' + (p.sec + 1);
     const s = c.sections[p.sec], manual = s.mode === 'manual', it = manual ? partItem() : null, sc = b.secs[p.sec];
@@ -619,6 +619,9 @@ function renderPart() {
       ${p.name === 'Rəf' ? `<div class="line"><span>Hündürlük<br><span class="info">alt panelin üstündən</span></span>${mmIn('ph.y', Math.round((p.box.y - b.innerBot) * 2) / 2, 0, 3500, 'in-ph-y', 'mm', 'Hündürlük')}</div>` : ''}
       <div class="line"><span>Dərinlik</span>${mmIn('pm.Wd', p.Wd, 30, 1200, 'in-pm-wd', 'mm', 'Dərinlik')}</div>
       <div class="line"><span>Uzunluq</span>${mmIn('pm.L', p.L, 30, 3000, 'in-pm-l', 'mm', 'Uzunluq')}</div>
+      <div class="fld"><span>Qalınlıq</span><div class="seg" role="group" aria-label="Rəfin qalınlığı" style="flex-wrap:wrap">${[16, 18, 22, 25, 28, 32, 38].map(v => `<button type="button" data-act="shelfT" data-v="${v}" aria-pressed="${Math.abs(M.t - v) < 0.01}">${v}</button>`).join('')}</div></div>
+      <label class="fld"><span>Material</span><select class="inp" id="in-pm-mat" data-k="pm.matId"><option value="">Korpus materialı (${esc(b.mats.body.name)}, ${fmt(b.mats.body.t)} mm)</option>${S.materials.filter(x => x.t >= 10).map(x => `<option value="${esc(x.id)}"${m.matId === x.id ? ' selected' : ''}>${esc(x.name)} · ${fmt(x.t)} mm</option>`).join('')}</select></label>
+      ${p.thick ? `<p class="info" style="margin:0">Rəf ${fmt(p.thick)} mm-dir — qalınlıq yuxarıya doğru artır, rəfin altı yerində qalır.</p>` : ''}
       ${p.shortL ? `<div class="line sub"><span>Qısa rəfin yeri</span><div class="seg" role="group"><button type="button" data-set="pm.align" data-v="left" aria-pressed="${(m.align || 'left') === 'left'}">Sol</button><button type="button" data-set="pm.align" data-v="center" aria-pressed="${m.align === 'center'}">Orta</button><button type="button" data-set="pm.align" data-v="right" aria-pressed="${m.align === 'right'}">Sağ</button></div></div>` : ''}
       <p class="info">Tam ölçü: ${sc ? fmt(sc.w) : fmt(p.L)} × ${fmt(fullD)} mm. Kiçik yazsanız rəf qısalır — məsələn boru və ya rozetka üçün.</p>` : ''}
     <h4 class="ph4">Oval künclər</h4>
@@ -2178,6 +2181,16 @@ async function act(a, t) {
     case 'pmCorner': { const m = target('pm'); const i = +t.dataset.i; m.corners = [0, 1, 2, 3].map(j => !!(m.corners && m.corners[j])); m.corners[i] = !m.corners[i]; if (m.corners[i] && !(m.r > 0)) m.r = 50; afterEdit('pm.corners', 'btn'); break; }
     case 'pmHoleAdd': { const info = partInfo(); if (!info) break; const m = target('pm'); m.holes = m.holes || []; const shelfLike = /Rəf/.test(info.p.name); m.holes.push({ id: E.uid(), d: 60, u: Math.round(info.p.L / 2), v: Math.round(shelfLike ? Math.max(30, info.p.Wd - 60) : info.p.Wd / 2) }); afterEdit('pm.holes', 'btn'); break; }
     case 'pmHoleDel': { const m = target('pm'); m.holes.splice(+t.dataset.i, 1); afterEdit('pm.holes', 'btn'); break; }
+    case 'shelfT': {
+      const info = partInfo(); if (!info) break; const v = +t.dataset.v, m = target('pm'), body = info.b.mats.body;
+      if (Math.abs(body.t - v) < 0.01) { delete m.matId; afterEdit('pm.matId', 'btn'); break; }
+      const cur = info.p.matId ? E.matById(S, info.p.matId) : body;
+      const base = cur.name.replace(/\s*\d+([.,]\d+)?\s*mm\s*$/i, '').trim();
+      let mt = S.materials.find(x => Math.abs(x.t - v) < 0.01 && x.name.replace(/\s*\d+([.,]\d+)?\s*mm\s*$/i, '').trim() === base)
+        || S.materials.find(x => Math.abs(x.t - v) < 0.01 && x.color.toLowerCase() === cur.color.toLowerCase());
+      if (!mt) { mt = Object.assign({}, cur, { id: 'm' + E.uid(), name: base + ' ' + v + ' mm', t: v }); S.materials.push(mt); touchS(); toast('«' + mt.name + '» materialı əlavə olundu — qiymətini Ayarlarda yoxlayın'); }
+      m.matId = mt.id; afterEdit('pm.matId', 'btn'); break;
+    }
     case 'pmReset': { const c = C(); if (c.mods) delete c.mods[ui.part]; afterEdit('pm.reset', 'btn'); break; }
     case 'partManual': { const info = partInfo(); if (info) { convertToManual(info.p.sec); afterEdit('ps.mode', 'btn'); } break; }
     case 'partDel': partDelete(); break;

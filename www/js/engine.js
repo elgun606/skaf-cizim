@@ -221,6 +221,10 @@ function build(cab, S) {
       p.box.x += m.align === 'right' ? d : m.align === 'center' ? d / 2 : 0;
       p.L = m.L; p.box.sx = m.L; p.shortL = true;
     }
+    if (shelfLike && m.matId && S.materials.some(mm => mm.id === m.matId)) {
+      const M2 = matById(S, m.matId); p.matId = m.matId;
+      if (Math.abs(M2.t - p.box.sy) > 0.01) { p.box.sy = M2.t; p.thick = M2.t; }
+    }
     const ops = {};
     if (m.r > 0 && Array.isArray(m.corners) && m.corners.some(Boolean)) {
       ops.r = Math.min(m.r, Math.min(p.L, p.Wd) / 2 - 0.5); ops.corners = [0, 1, 2, 3].map(i => !!m.corners[i]);
@@ -939,7 +943,7 @@ function frontPrims(b, opt) {
     const nm = p.name, bx = p.box;
     if (p.group === 'door' || p.group === 'drawer' || p.group === 'trim' || /Arxa|dayağı/.test(nm)) return;
     if (nm === 'Üst planka' && bx.z < b.D / 2) return;
-    const selp = opt.part && opt.part === p.key, mod = p.ops || p.shortD || p.shortL;
+    const selp = opt.part && opt.part === p.key, mod = p.ops || p.shortD || p.shortL || p.thick;
     const o = { part: p.key, sw: (nm === 'Rəf' || nm === 'Antresol rəfi') ? 0.8 : 1 };
     if (selp) { o.stroke = 'acc'; o.sw = 3; }
     rect(bx.x, bx.y, bx.sx, bx.sy, mod ? 'acc' : 'board', o);
@@ -967,7 +971,7 @@ function frontPrims(b, opt) {
   if (!opt.compact) {
     b.secs.forEach(sc => {
       const marks = [];
-      sc.shelves.forEach(y => marks.push([y, y + t]));
+      sc.shelves.forEach(y => { const sp = b.parts.find(q => q.name === 'Rəf' && q.sec === sc.i && Math.abs(q.box.y - y) < 0.5); marks.push([y, y + (sp ? sp.box.sy : t)]); });
       if (sc.drawerShelf !== null) marks.push([sc.drawerShelf, sc.drawerShelf + t]);
       if (b.antY !== null) marks.push([b.antY, b.antY + t]);
       sc.drawers.forEach(d => marks.push([d.y0, d.y1]));

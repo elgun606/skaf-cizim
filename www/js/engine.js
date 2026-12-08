@@ -103,7 +103,7 @@ const PRESETS = {
 
 function newCabinet(kind, S, name) {
   const p = PRESETS[kind] || PRESETS.blank;
-  const c = Object.assign({ id: uid(), kind, name: name || p.label, elev: 0,
+  const c = Object.assign({ id: uid(), kind, name: name || p.label, elev: 0, depthMode: 'total',
     body: S.def.body, facade: S.def.facade, back: S.def.back, niche: null }, p.make());
   return normCabinet(c, S);
 }
@@ -115,6 +115,7 @@ function normCabinet(c, S) {
     drawerType: 'internal', antresol: 0, sections: [sec()], niche: null };
   const o = Object.assign(d, isObj(c) ? clone(c) : {});
   o.W = clamp(num(o.W, 1000), 150, 6000); o.H = clamp(num(o.H, 2000), 150, 3500); o.D = clamp(num(o.D, 550), 100, 1200);
+  if (!['total', 'body'].includes(o.depthMode)) o.depthMode = 'body';
   o.elev = clamp(num(o.elev), 0, 3000);
   if (!['between', 'over', 'rails'].includes(o.top)) o.top = 'between';
   if (!['between', 'under'].includes(o.bottom)) o.bottom = 'between';
@@ -161,7 +162,12 @@ function build(cab, S) {
   const W1 = msg => { if (!warn.includes(msg)) warn.push(msg); };
   const bodyM = matById(S, cab.body), facM = matById(S, cab.facade), backM = matById(S, cab.back);
   const t = bodyM.t, tf = facM.t, tb = backM.t;
-  const W = cab.W, H = cab.H, D = cab.D;
+  const W = cab.W, H = cab.H;
+  // Dərinlik: 'total' — qapı/fasad və DVP daxil ümumi ölçü; 'body' — yalnız korpus (yan panel)
+  const hasFront = cab.doors.type === 'hinged' || (cab.drawerType === 'facade' && cab.doors.type !== 'sliding' && cab.sections.some(s => s.drawers > 0));
+  const extF = hasFront ? tf : 0, extB = cab.backType === 'dvp' ? tb : 0;
+  const D = cab.depthMode === 'total' ? Math.max(100, cab.D - extF - extB) : cab.D;
+  const Dtot = D + extF + extB;
   const E = S.edge, FR = E.front, FA = E.facade, TH = E.thin;
   const parts = [], rods = [], kupe = [];
   const hw = { hinges: 0, slides: {}, handles: 0, legs: 0, rodLen: 0, rods: 0, supports: 0, confirmat: 0, backScrews: 0, kupeDoors: 0, kupeRail: 0 };
@@ -452,7 +458,7 @@ function build(cab, S) {
     W1('Bəzi detallar bu ölçüyə sığmır — ölçüləri və bölmə sayını yoxlayın');
     for (let i = parts.length - 1; i >= 0; i--) if (!okPart(parts[i])) parts.splice(i, 1);
   }
-  return { cab, W, H, D, t, tf, tb, P, Y0, pt, bottom, top, innerBot, innerTop, mainTop, antY, partD, shelfD, zPartFront,
+  return { cab, W, H, D, Dtot, extF, extB, t, tf, tb, P, Y0, pt, bottom, top, innerBot, innerTop, mainTop, antY, partD, shelfD, zPartFront,
     backInset, zone, secs, parts, rods, kupe, doorsInfo, hw, warn, isKupe, isHinged, mats: { body: bodyM, facade: facM, back: backM } };
 }
 

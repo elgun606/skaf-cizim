@@ -409,6 +409,8 @@ function renderCabArea() {
   }
   el.innerHTML = `
     <div class="dims" id="dimsBox">${stepFld('c.W', 'En', c.W, 10, 150, 6000)}${stepFld('c.H', 'Hündürlük', c.H, 10, 150, 3500)}${stepFld('c.D', 'Dərinlik', c.D, 10, 100, 1200)}</div>
+    <div class="line" style="margin-top:8px;flex-wrap:wrap"><span>Dərinlik ölçüsü</span><div class="seg" role="group" aria-label="Dərinlik necə ölçülür"><button type="button" data-set="c.depthMode" data-v="total" aria-pressed="${c.depthMode === 'total'}">Qapı daxil</button><button type="button" data-set="c.depthMode" data-v="body" aria-pressed="${c.depthMode !== 'total'}">Yalnız korpus</button></div></div>
+    <div class="info" data-out="depthinfo">${depthInfo(c)}</div>
     <div class="figbox" style="margin-top:12px"><div id="front" role="img" aria-label="Şkafın ön görünüşü"></div></div>
     <div class="secbar" style="margin-top:12px"><span class="lbl">Bölmələr<br><span class="info" style="font-weight:400">seçmək üçün cizgidə toxunun</span></span>${stepHTML('secs', c.sections.length, 1, 1, 12, 'in-secs', 'Bölmə sayı')}</div>
     <div class="card sec" id="secEd" style="margin-top:12px"></div>
@@ -435,6 +437,13 @@ function drawFront() {
   frontW = W;
   if (!frontRO) frontRO = new ResizeObserver(() => { const e = $('#front'); if (e && Math.abs(e.clientWidth - frontW) > 1) drawFront(); });
   frontRO.disconnect(); frontRO.observe(el);
+}
+function depthInfo(c) {
+  const b = E.build(c, S);
+  const parts = ['korpus ' + fmt(b.D) + ' mm'];
+  if (b.extF) parts.push((b.isHinged ? 'qapı ' : 'fasad ') + fmt(b.extF));
+  if (b.extB) parts.push('DVP ' + fmt(b.extB));
+  return parts.join(' + ') + ' = ümumi <b>' + fmt(b.Dtot) + ' mm</b>' + (b.isKupe ? ' · kupe qapıları korpusun içindədir' : '') + (c.depthMode === 'total' ? ' · nişin dərinliyi bundan az olmamalıdır' : '');
 }
 function secInfo(b, sc) {
   const a = ['rəf dərinliyi ' + fmt(b.shelfD) + ' mm'];
@@ -545,6 +554,7 @@ function updateOuts() {
   const b = E.build(c, S), sc = b.secs[ui.sec];
   $$('[data-out=secw]').forEach(e => { e.textContent = fmt(sc.w); });
   $$('[data-out=secinfo]').forEach(e => { e.textContent = secInfo(b, sc); });
+  $$('[data-out=depthinfo]').forEach(e => { e.innerHTML = depthInfo(c); });
   const ct = $('#consTag'); if (ct) ct.textContent = consTag(c);
   const nr = $('#nres'); if (nr) nr.innerHTML = nicheRes(c);
   const chip = $(`#cabChips [data-i="${ui.cab}"]`);
@@ -988,12 +998,12 @@ function cabGroup(b, withDims) {
   }
   Object.values(drawers).forEach(dg => { const d = V.dyn.find(x => x.o === dg); if (d) d.depth = dg.userData.depth || 300; });
   if (withDims) {
-    const front = b.D + (b.isHinged || b.parts.some(p => p.name === 'Siyirmə fasadı') ? b.tf : 0), off = 130, ext = 30;
+    const front = b.D + b.extF, off = 130, ext = 30;
     const line = (pts) => g.add(new T.Line(new T.BufferGeometry().setFromPoints(pts.map(a => new T.Vector3(a[0], a[1], a[2]))), V.dimMat));
     line([[0, 0, front + off], [b.W, 0, front + off]]); line([[0, 0, front], [0, 0, front + off + ext]]); line([[b.W, 0, front], [b.W, 0, front + off + ext]]);
     line([[-off, 0, front], [-off, b.H, front]]); line([[0, 0, front], [-off - ext, 0, front]]); line([[0, b.H, front], [-off - ext, b.H, front]]);
     line([[b.W + off, 0, 0], [b.W + off, 0, front]]); line([[b.W, 0, 0], [b.W + off + ext, 0, 0]]); line([[b.W, 0, front], [b.W + off + ext, 0, front]]);
-    [[b.W / 2, 0, front + off, fmt(b.W)], [-off, b.H / 2, front, fmt(b.H)], [b.W + off, 0, front / 2, fmt(b.D)]].forEach(([x, y, z, t]) => {
+    [[b.W / 2, 0, front + off, fmt(b.W)], [-off, b.H / 2, front, fmt(b.H)], [b.W + off, 0, front / 2, fmt(b.Dtot)]].forEach(([x, y, z, t]) => {
       const el = document.createElement('div'); el.className = 'vlab'; el.textContent = t;
       $('#vlabels').appendChild(el);
       V.labels.push({ el, g, p: new T.Vector3(x, y, z) });

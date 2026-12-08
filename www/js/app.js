@@ -1464,10 +1464,10 @@ const texCache = new Map();
 function grainMat(hex, dir) {
   const key = 'g' + hex + dir;
   if (matCache.has(key)) return matCache.get(key);
-  const T = window.THREE, cv = document.createElement('canvas'); cv.width = cv.height = 256;
-  const x = cv.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, 256, 256);
+  const T = window.THREE, cv = document.createElement('canvas'); cv.width = cv.height = 512;
+  const x = cv.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, 512, 512);
   let sd = 7; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647;
-  for (let i = 0; i < 70; i++) { const p0 = rnd() * 256, w = 0.6 + rnd() * 2.2; x.strokeStyle = `rgba(80,50,20,${0.05 + rnd() * 0.12})`; x.lineWidth = w; x.beginPath(); for (let t = 0; t <= 256; t += 16) { const off = Math.sin(t / 40 + i) * 3 * rnd(); if (dir === 'v') { if (!t) x.moveTo(p0 + off, 0); else x.lineTo(p0 + off, t); } else { if (!t) x.moveTo(0, p0 + off); else x.lineTo(t, p0 + off); } } x.stroke(); }
+  for (let i = 0; i < 150; i++) { const p0 = rnd() * 512, w = 0.5 + rnd() * 2.6; x.strokeStyle = `rgba(${70 + rnd() * 30 | 0},${44 + rnd() * 20 | 0},18,${0.04 + rnd() * 0.13})`; x.lineWidth = w; x.beginPath(); for (let t = 0; t <= 512; t += 16) { const off = Math.sin(t / 60 + i * 1.7) * 4 * rnd() + Math.sin(t / 13 + i) * 0.8; if (dir === 'v') { if (!t) x.moveTo(p0 + off, 0); else x.lineTo(p0 + off, t); } else { if (!t) x.moveTo(0, p0 + off); else x.lineTo(t, p0 + off); } } x.stroke(); }
   const tex = new T.CanvasTexture(cv); tex.encoding = T.sRGBEncoding;
   const col = new T.Color(hex); col.convertSRGBToLinear();
   const m = new T.MeshStandardMaterial({ color: col, map: tex, roughness: 0.7 });
@@ -1820,7 +1820,7 @@ function stepDyn() {
 }
 function kick() { if (!V.ok) return; V.need = true; if (!V.running) { V.running = true; requestAnimationFrame(tick); } }
 function tick() {
-  if (!V.ok || $('#viewer').hidden) { V.running = false; return; }
+  if (!V.ok || $('#viewer').hidden || V.rendering) { V.running = false; return; }
   const moved = V.ctl.update();
   const anim = stepDyn();
   V.r.render(V.scene, V.cam);
@@ -2021,31 +2021,89 @@ function renderRoomSheet() {
     <h4 class="ph4">Əşyalar</h4>
     ${[['window', 'Pəncərə'], ['plant', 'Bitki (gül)'], ['lamp', 'Döşəmə lampası'], ['rug', 'Xalça'], ['chair', 'Kreslo']].map(([k, n]) => `<div class="line"><span>${n}</span><button type="button" class="sw" role="switch" aria-checked="${!!R.objs[k]}" data-toggle="p.room.objs.${k}" aria-label="${n}"></button></div>`).join('')}
     <p class="info">Şkafların rəngi, teksturası, qapıları və tutacaqları layihədə seçdiyiniz materiallardan götürülür. Bütün şkafları birlikdə görmək üçün «Hamısı» seçin.</p>
+    <h4 class="ph4">Render keyfiyyəti</h4>
+    <div class="seg" role="group">${[[8, 'Sürətli'], [32, 'Yüksək'], [64, 'Ən yüksək']].map(([v, n]) => `<button type="button" data-set="p.room.q" data-v="${v}" data-vt="int" aria-pressed="${R.q === v}">${n}</button>`).join('')}</div>
+    <div class="seg" role="group" style="margin-top:8px">${[[1920, '1920 px'], [2400, '2400 px'], [3200, '3200 px']].map(([v, n]) => `<button type="button" data-set="p.room.px" data-v="${v}" data-vt="int" aria-pressed="${R.px === v}">${n}</button>`).join('')}</div>
+    <p class="info">Yüksək keyfiyyətdə şəkil bir neçə dəfə çəkilib birləşdirilir: yumşaq kölgələr, künclərdə təbii qaralma, hamar kənarlar, metal tutacaqlarda əks olunma. «Ən yüksək» zəif telefonda 20–40 saniyə çəkə bilər.</p>
     <div class="row"><button type="button" class="btn pri" data-act="doRender">Render — şəkil çək</button></div>`;
 }
+// Ətraf mühit xəritəsi: işıqlı panelləri olan neytral otaq — metal və laklı səthlərdə əks olunma, yumşaq ümumi işıq
+function envMap() {
+  if (V.env) return V.env;
+  const T = window.THREE, sc = new T.Scene();
+  const box = new T.Mesh(new T.BoxGeometry(10, 6, 10), new T.MeshBasicMaterial({ color: new T.Color(0.32, 0.31, 0.29), side: T.BackSide })); box.position.y = 3; sc.add(box);
+  const fl = new T.Mesh(new T.PlaneGeometry(10, 10), new T.MeshBasicMaterial({ color: new T.Color(0.35, 0.3, 0.26) })); fl.rotation.x = -Math.PI / 2; fl.position.y = 0.01; sc.add(fl);
+  const panel = (w, h, x, y, z, ry, rx, k) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(k, k * 0.98, k * 0.93), side: T.DoubleSide })); m.position.set(x, y, z); m.rotation.set(rx || 0, ry || 0, 0); sc.add(m); };
+  panel(6, 4, 0, 5.95, 0, 0, Math.PI / 2, 1.2);          // tavan işığı
+  panel(3, 2.4, -4.9, 2.8, 2, Math.PI / 2, 0, 2.6);     // pəncərə (sol)
+  panel(4, 2, 0, 2.6, 4.95, 0, 0, 0.8);                 // ön divar
+  const pm = new T.PMREMGenerator(V.r); V.env = pm.fromScene(sc, 0.04).texture; pm.dispose();
+  sc.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+  return V.env;
+}
+function allMatsUpdate() { V.scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); }); matCache.forEach(m => { m.needsUpdate = true; }); }
 async function doRender() {
-  if (!V.ok) return;
-  const T = window.THREE, p = P();
+  if (!V.ok || V.rendering) return;
+  const T = window.THREE, p = P(), R = p.room || {}, N = R.q || 32, W = Math.min(R.px || 2400, V.r.capabilities.maxTextureSize || 2400), H = Math.round(W * 3 / 4);
+  closeSheets();
+  const camPos = V.cam.position.clone(), camTg = V.ctl.target.clone();
   const prevDims = ui.dims; ui.dims = false; rebuild3D(true);
-  const W = Math.min(2400, V.r.capabilities.maxTextureSize || 2400), H = Math.round(W * 3 / 4);
+  V.cam.position.copy(camPos); V.ctl.target.copy(camTg); V.ctl.update();
+  V.rendering = true;
   const oldPR = V.r.getPixelRatio(), oldSize = V.r.getSize(new T.Vector2());
-  const camPos = V.cam.position.clone(), camTg = V.ctl.target.clone(), el = $('#viewer'), portrait = (el.clientHeight || 1) > (el.clientWidth || 1) * 1.1;
-  let url = '';
+  const el = $('#viewer'), portrait = (el.clientHeight || 1) > (el.clientWidth || 1) * 1.1;
+  const st = { tm: V.r.toneMapping, ex: V.r.toneMappingExposure, env: V.scene.environment, lines: V.lineMat.visible, hemi: V.hemi.intensity, d1i: V.d1.intensity, d1p: V.d1.position.clone(), sh: V.r.shadowMap.enabled, ms: V.d1.shadow.mapSize.x };
+  const d2 = V.scene.children.find(o => o.isDirectionalLight && o !== V.d1), d2i = d2 ? d2.intensity : 0;
+  const sky = new T.DirectionalLight(0xf2f5ff, 0.45); sky.castShadow = true; sky.shadow.mapSize.set(2048, 2048); sky.shadow.bias = -0.0006; sky.shadow.normalBias = 2; V.scene.add(sky);
+  let catcher = null, url = '';
   try {
-    if (V.d1.castShadow) V.d1.shadow.mapSize.set(4096, 4096), V.d1.shadow.map && (V.d1.shadow.map.dispose(), V.d1.shadow.map = null);
+    const box = new T.Box3(); V.root.children.forEach(ch => { if (!ch.userData.room) box.expandByObject(ch); });
+    const roomOn = V.root.children.some(ch => ch.userData.room);
+    if (!roomOn) { catcher = new T.Mesh(new T.PlaneGeometry(40000, 40000), new T.ShadowMaterial({ opacity: 0.22 })); catcher.rotation.x = -Math.PI / 2; catcher.position.y = 0.5; catcher.receiveShadow = true; V.scene.add(catcher); if (V.floor) V.floor.visible = false; }
+    setShadows(true, box);
+    V.r.toneMapping = T.ACESFilmicToneMapping; V.r.toneMappingExposure = 0.82; V.scene.environment = envMap();
+    V.lineMat.visible = false; V.hemi.intensity = 0.1; V.d1.intensity = 2.1; if (d2) d2.intensity = 0.08;
+    V.d1.shadow.mapSize.set(4096, 4096); if (V.d1.shadow.map) { V.d1.shadow.map.dispose(); V.d1.shadow.map = null; }
+    allMatsUpdate();
+    const sz = box.getSize(new T.Vector3()), Rd = Math.max(3500, sz.length() * 1.1), sc = sky.shadow.camera;
+    sc.left = -Rd; sc.right = Rd; sc.top = Rd; sc.bottom = -Rd; sc.near = 10; sc.far = Rd * 4; sc.updateProjectionMatrix();
     V.r.setPixelRatio(1); V.r.setSize(W, H, false); V.cam.aspect = W / H; V.cam.updateProjectionMatrix();
     if (portrait) fitCam('iso', true);
-    V.r.render(V.scene, V.cam);
-    url = V.r.domElement.toDataURL('image/jpeg', 0.92);
-  } finally {
+    const acc = document.createElement('canvas'); acc.width = W; acc.height = H; const ax = acc.getContext('2d');
+    const grp = document.createElement('canvas'); grp.width = W; grp.height = H; const gx = grp.getContext('2d');
+    const key = new T.Vector3(-0.55, 1.1, 1).normalize(), rnd = rndGen(97), G = Math.min(8, N);
+    let g = 0, k = 0;
+    for (let i = 0; i < N; i++) {
+      // açar işıq: kiçik disk daxilində titrəyir → yumşaq kölgə
+      const a = rnd() * Math.PI * 2, rr = Math.sqrt(rnd()) * 0.14;
+      const j1 = new T.Vector3(Math.cos(a) * rr, Math.sin(a) * rr * 0.6, Math.sin(a) * rr);
+      V.d1.position.copy(key.clone().add(j1).normalize().multiplyScalar(Rd * 1.6));
+      // səma işığı: yarımkürədən təsadüfi istiqamət → künclərdə yumşaq qaralma (AO kimi)
+      const u = rnd(), v = rnd(), th = 2 * Math.PI * u, ph = Math.acos(0.25 + 0.75 * v);
+      sky.position.set(Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.abs(Math.sin(ph) * Math.sin(th)) * 0.8 + 0.2).normalize().multiplyScalar(Rd * 1.6);
+      V.cam.setViewOffset(W, H, rnd() - 0.5, rnd() - 0.5, W, H);
+      V.r.render(V.scene, V.cam);
+      gx.globalAlpha = 1 / (k + 1); gx.drawImage(V.r.domElement, 0, 0); k++;
+      if (k === G || i === N - 1) { ax.globalAlpha = 1 / (g + 1); ax.drawImage(grp, 0, 0); g++; k = 0; }
+      if (i % 2 === 1) { msg3D('Render hazırlanır… ' + Math.round((i + 1) / N * 100) + '%'); await new Promise(r => requestAnimationFrame(r)); }
+    }
+    url = acc.toDataURL('image/jpeg', 0.93);
+  } catch (e) { console.warn(e); toast('Render alınmadı — keyfiyyəti azaldıb yenidən cəhd edin'); }
+  finally {
+    msg3D('');
+    V.cam.clearViewOffset();
+    V.scene.remove(sky); if (sky.shadow.map) sky.shadow.map.dispose();
+    if (catcher) { V.scene.remove(catcher); catcher.geometry.dispose(); catcher.material.dispose(); }
+    V.r.toneMapping = st.tm; V.r.toneMappingExposure = st.ex; V.scene.environment = st.env; V.lineMat.visible = st.lines;
+    V.hemi.intensity = st.hemi; V.d1.intensity = st.d1i; V.d1.position.copy(st.d1p); if (d2) d2.intensity = d2i;
+    V.d1.shadow.mapSize.set(st.ms || 2048, st.ms || 2048); if (V.d1.shadow.map) { V.d1.shadow.map.dispose(); V.d1.shadow.map = null; }
+    allMatsUpdate();
     V.r.setPixelRatio(oldPR); V.r.setSize(Math.max(1, oldSize.x), Math.max(1, oldSize.y), false);
-    V.cam.position.copy(camPos); V.ctl.target.copy(camTg); V.ctl.update(); resize3D();
-    if (V.d1.castShadow) { V.d1.shadow.mapSize.set(2048, 2048); if (V.d1.shadow.map) { V.d1.shadow.map.dispose(); V.d1.shadow.map = null; } }
-    ui.dims = prevDims; rebuild3D(true);
+    V.rendering = false; resize3D(); ui.dims = prevDims; rebuild3D(true);
+    V.cam.position.copy(camPos); V.ctl.target.copy(camTg); V.ctl.update(); kick();
   }
   if (!url) return;
-  closeSheets();
-  const ok = await dialog(`<img src="${url}" alt="Render" style="width:100%;border-radius:10px;display:block"><p class="info" style="margin:8px 0 0">${W} × ${H} px</p>`, [{ label: 'Bağla', v: false }, { label: 'Yüklə', v: true, cls: 'pri' }]);
+  const ok = await dialog(`<img src="${url}" alt="Render" style="width:100%;border-radius:10px;display:block"><p class="info" style="margin:8px 0 0">${W} × ${H} px · ${N} keçid</p>`, [{ label: 'Bağla', v: false }, { label: 'Yüklə', v: true, cls: 'pri' }]);
   if (ok) { const blob = await (await fetch(url)).blob(); saveFile(safeName('render ' + (p.customer.name || 'layihe')) + '.jpg', blob); }
 }
 

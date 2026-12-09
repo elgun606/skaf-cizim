@@ -469,6 +469,19 @@ function renderCabArea() {
     el.innerHTML = `<div class="card empty"><b>Bu layihədə hələ şkaf yoxdur</b><span class="mut small">Şablon seçin — ölçüləri sonra dəyişəcəksiniz.</span><button type="button" class="btn pri" data-act="addCabSheet">${ICO.plus} Şkaf əlavə et</button></div>`;
     return;
   }
+  if (E.isFreeKind(c.kind)) {
+    el.innerHTML = `
+    <div class="freehead"><b class="num" id="freeDims"></b><span class="info">ümumi ölçü (en × hündürlük × dərinlik) — panellərin yerinə görə özü hesablanır</span></div>
+    <div class="line" style="margin-top:6px;min-height:40px"><span class="info">Detalların ölçüləri</span><button type="button" class="sw" role="switch" aria-checked="${ui.pdims !== false}" data-act="pdims" aria-label="Detalların ölçüləri"></button></div>
+    <div class="figbox" style="margin-top:6px"><div id="front" role="img" aria-label="Öndən və yuxarıdan görünüş"></div></div>
+    ${panesNav('free')}
+    <div class="pane" data-pane="sec"><div class="card sec" id="secEd"></div></div>
+    <div class="pane" data-pane="cons"><details class="box flat" id="consBox" open><summary>Material və yığım<span class="tag" id="consTag"></span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="cons" id="consForm"></div></details></div>
+    <div class="pane" data-pane="room">${roomBoxHTML()}</div>
+    <div class="pane" data-pane="sum"><div class="warns" id="warnBox"></div><div class="mini" id="miniBox" style="margin-top:12px"></div></div>`;
+    safeAll([freeDims, showPane, drawFront, drawRoom, renderSecEd, renderCons, renderWarn, () => renderMini(true)]);
+    return;
+  }
   if (E.isCornerKind(c.kind)) {
     el.innerHTML = `
     <div class="dims" id="dimsBox">${stepFld('c.W', 'A divarı boyu', c.W, 10, 150, 6000)}${stepFld('c.corner.W2', 'B divarı boyu', c.corner.W2, 10, 300, 4000)}${stepFld('c.H', 'Hündürlük', c.H, 10, 150, 3500)}</div>
@@ -508,7 +521,7 @@ function renderCabArea() {
 function safeAll(fns) { fns.forEach(f => { try { f(); } catch (e) { logErr(e, 'part:' + (f.name || 'fn')); console.error(e); } }); }
 /* ---------- Ölçü ekranının bölmələri (uzun siyahı əvəzinə yapışqan düymələr) ---------- */
 function panesNav(corner) {
-  const items = corner ? [['sec', 'Künc şkafı'], ['cons', 'Konstruksiya'], ['room', 'Otaq planı'], ['sum', 'Xülasə']]
+  const items = corner === 'free' ? [['sec', 'Panellər'], ['cons', 'Material'], ['room', 'Otaq planı'], ['sum', 'Xülasə']] : corner ? [['sec', 'Künc şkafı'], ['cons', 'Konstruksiya'], ['room', 'Otaq planı'], ['sum', 'Xülasə']]
     : [['sec', 'Bölmələr'], ['cons', 'Konstruksiya'], ['room', 'Otaq planı'], ['niche', 'Niş'], ['sum', 'Xülasə']];
   return `<nav class="panes" role="tablist" aria-label="Şkafın ayarları">${items.map(([v, n]) => `<button type="button" role="tab" data-act="pane" data-v="${v}" aria-selected="false">${n}${v === 'sum' ? '<span class="pbadge" id="warnBadge" hidden></span>' : ''}</button>`).join('')}</nav>`;
 }
@@ -645,7 +658,35 @@ function ray3D(e, plane) {
   const ray = new T.Raycaster(); ray.setFromCamera(m, V.cam);
   return ray.ray.intersectPlane(plane, new T.Vector3());
 }
+function pick3D(e) {
+  const T = window.THREE, el = V.r.domElement, rc = el.getBoundingClientRect();
+  const m = new T.Vector2(((e.clientX - rc.left) / rc.width) * 2 - 1, -((e.clientY - rc.top) / rc.height) * 2 + 1);
+  const ray = new T.Raycaster(); ray.setFromCamera(m, V.cam);
+  const vis = o => { for (let x = o; x; x = x.parent) if (x.visible === false) return false; return true; };
+  return ray.intersectObject(V.root, true).find(h => h.object.isMesh && h.object.userData && h.object.userData.pkey && vis(h.object));
+}
+function tap3D(e) {
+  const tp = V.tap; V.tap = null;
+  if (!tp || fDrag || !V.ok || !V.root || Math.hypot(e.clientX - tp.x, e.clientY - tp.y) > 6 || Date.now() - tp.t > 600) return;
+  const hit = pick3D(e); if (!hit) return;
+  let cid = null; for (let x = hit.object; x; x = x.parent) if (x.userData && x.userData.cabId !== undefined) cid = x.userData.cabId;
+  const pj = P(), idx = pj.cabinets.findIndex(c => c.id === cid);
+  if (idx >= 0 && idx !== ui.cab) { ui.cab = idx; ui.sec = 0; ensureCur(); renderChips(); renderCabArea(); mark3D(); }
+  openPart(hit.object.userData.pkey); if ($('#secEd')) renderSecEd();
+}
 function drag3DStart(e) {
+  if (V.ok) V.tap = { x: e.clientX, y: e.clientY, t: Date.now() };
+  if (ui.part && ui.part.startsWith('fp:') && !$('#shPart').hidden && V.ok && V.root) {
+    const hit = pick3D(e);
+    if (!hit || hit.object.userData.pkey !== ui.part) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    const T = window.THREE; let grp = hit.object; while (grp && !(grp.userData && grp.userData.cabId !== undefined)) grp = grp.parent;
+    const inv = grp ? new T.Matrix4().copy(grp.matrixWorld).invert() : new T.Matrix4();
+    const fp = C().panels.find(x => 'fp:' + x.id === ui.part); if (!fp) return;
+    const plane = new T.Plane().setFromNormalAndCoplanarPoint(new T.Vector3(0, 1, 0), hit.point);
+    fDrag = { fpMove: true, id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, plane, inv, p0: hit.point.clone().applyMatrix4(inv), x0: fp.x, z0: fp.z, fid: fp.id };
+    return;
+  }
   const sideF = ui.part && /^a?side:[LR]$/.test(ui.part) ? fitKeyOf(ui.part) : null;
   if (!ui.part || (!dragKey(ui.part) && !sideF) || $('#shPart').hidden || !V.ok || !V.root) return;
   if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -670,6 +711,17 @@ function drag3DStart(e) {
   dragStart(e, ui.part);
   if (fDrag) fDrag.plane = new T.Plane().setFromNormalAndCoplanarPoint(n, hit.point);
 }
+function fpDragMove(e) {
+  const d = fDrag;
+  if (!d.moved) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) return; d.moved = true; V.tap = null; }
+  e.preventDefault();
+  const pt = ray3D(e, d.plane); if (!pt) return;
+  const q = pt.applyMatrix4(d.inv), fp = (C().panels || []).find(x => x.id === d.fid); if (!fp) return;
+  fp.x = Math.round(d.x0 + q.x - d.p0.x); fp.z = Math.round(d.z0 + q.z - d.p0.z);
+  toast(fp.name + ': X ' + fmt(fp.x) + ' · Z ' + fmt(fp.z) + ' mm');
+  if (d.raf) return;
+  d.raf = requestAnimationFrame(() => { if (!fDrag) return; fDrag.raf = 0; afterEdit('fp.x', 'input'); });
+}
 function sideDragMove(e) {
   const d = fDrag;
   if (!d.moved) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) return; d.moved = true; }
@@ -686,6 +738,7 @@ function dragEnd(e) {
   const d = fDrag; if (!d || (e && e.pointerId !== d.id)) return;
   fDrag = null; $('#front').classList.remove('dragging');
   if (!d.moved) return;
+  if (d.fpMove) { if (d.raf) cancelAnimationFrame(d.raf); afterEdit('fp.x', 'btn'); return; }
   if (d.side) { if (d.raf) cancelAnimationFrame(d.raf); const c = C(); C().sections && (P().cabinets[ui.cab] = E.normCabinet(c, S)); afterEdit('c.fit', 'btn'); if (!$('#shPart').hidden) renderPart(); hl3D(); return; }
   if (d.raf) cancelAnimationFrame(d.raf);
   frontDragged = Date.now();
@@ -700,7 +753,7 @@ function drawFront() {
   if (!el || !c) return;
   const b = E.build(c, S);
   const W = el.clientWidth || 340;
-  const want = Math.round(Math.max(260, Math.min(window.innerHeight * 0.56, (W - 56) * (b.isCorner ? (Math.max(b.corner.W2, b.Dtot) + 60) / (b.W + 60) : b.H / b.W) + 74, 640)));
+  const want = Math.round(Math.max(260, Math.min(window.innerHeight * 0.56, (W - 56) * (b.isFree ? (b.H + b.D + Math.max(160, b.H * 0.12)) / b.W : b.isCorner ? (Math.max(b.corner.W2, b.Dtot) + 60) / (b.W + 60) : b.H / b.W) + 74, 640)));
   el.style.height = want + 'px';
   const fp = E.frontPrims(b, { sel: ui.sec, part: ui.part, hl: ui.hl ? ui.hl.keys : null, doorPick: ui.pick === 'door', partDims: ui.pdims !== false });
   fp.prims.forEach(pr => { if (pr.t === 'badge') { const sc = b.secs[+pr.s - 1]; pr.w = sc ? sc.w : 0; } });
@@ -857,7 +910,7 @@ function openPart(key) {
   $('#shPart').hidden = false;
   renderPart(); drawFront();
   // içəridəki detal seçiləndə qapılar bağlıdırsa — 3D-də görünsün deyə qapıları gizlət
-  if (ui.door === 'closed' && !info.p.kupe && info.p.mat !== 'facade' && info.p.group !== 'door' && V.ok) { ui.door = 'hidden'; try { render3DTools(); applyMode(false); } catch (e) { /* yox */ } toast('Seçilmiş detal görünsün deyə qapılar gizlədildi'); }
+  if (ui.door === 'closed' && !info.p.kupe && !info.p.free && info.p.mat !== 'facade' && info.p.group !== 'door' && V.ok) { ui.door = 'hidden'; try { render3DTools(); applyMode(false); } catch (e) { /* yox */ } toast('Seçilmiş detal görünsün deyə qapılar gizlədildi'); }
   hl3D();
   // seçilmiş detal panelin üstündə görünsün
   requestAnimationFrame(() => {
@@ -953,7 +1006,7 @@ function errLogHTML() {
     <pre style="white-space:pre-wrap;font-size:11px;max-height:220px;overflow:auto;background:var(--surf);padding:8px;border-radius:8px">${esc(l.slice(-10).map(x => x.t.slice(5, 16) + ' ' + x.w + ' ' + x.m + (x.s ? ' @ ' + x.s : '')).join('\n'))}</pre>
     <div class="row"><button type="button" class="btn" data-act="errCopy">Kopyala</button><button type="button" class="btn ghost" data-act="errClear">Təmizlə</button></div></div></details>` : '';
 }
-function renderPart() { renderPartInner(); tabify($('#partBody'), String(ui.part || '').startsWith('dr:') ? 'Siyirmə' : 'Ölçü'); }
+function renderPart() { renderPartInner(); tabify($('#partBody'), String(ui.part || '').startsWith('dr:') ? 'Siyirmə' : String(ui.part || '').startsWith('fp:') ? 'Forma' : 'Ölçü'); }
 // Paneli başlıqlara (h4.ph4) görə tablara bölür; .pinfo və .psk həmişə yuxarıda görünür, .keep — aşağıda
 function tabify(el, defLabel, key) {
   key = key || 'ptab';
@@ -984,6 +1037,7 @@ function renderPartInner() {
   if (!el) return;
   if (!info) { closeSheets(); return; }
   const { c, b, p } = info, isDr = ui.part.startsWith('dr:');
+  if (p.free) { $('#partTitle').textContent = p.name; el.innerHTML = fpEdHTML(c, b, p); drawFpSketch(p); return; }
   const M = p.matId ? E.matById(S, p.matId) : p.mat === 'facade' ? b.mats.facade : p.mat === 'back' ? b.mats.back : b.mats.body;
   if (isDr) {
     $('#partTitle').textContent = 'Siyirmə ' + (p.dj + 1) + ' · bölmə ' + (p.sec + 1);
@@ -1233,6 +1287,7 @@ function renderSecEd() {
   const c = C(), el = $('#secEd');
   if (!c || !el) return;
   const b = E.build(c, S), sc = b.secs[ui.sec], s = c.sections[ui.sec];
+  if (b.isFree) { el.innerHTML = freeEdHTML(c, b); return; }
   if (b.isCorner) { el.innerHTML = cornerEdHTML(c, b); return; }
   const autoDoors = sc.w <= 600 ? 1 : 2;
   const n = c.sections.length;
@@ -1264,6 +1319,15 @@ function renderCons() {
   if (!c || !el) return;
   const opt = sel => S.materials.map(m => `<option value="${esc(m.id)}"${m.id === sel ? ' selected' : ''}>${esc(m.name)} · ${fmt(m.t)} mm</option>`).join('');
   const seg = (k, val, items, dis, vt) => `<div class="seg" role="group">${items.map(([v, l]) => `<button type="button" data-set="${k}" data-v="${v}"${vt ? ` data-vt="${vt}"` : ''} aria-pressed="${String(val) === String(v)}"${dis && dis(v) ? ' disabled' : ''}>${l}</button>`).join('')}</div>`;
+  if (E.isFreeKind(c.kind)) {
+    el.innerHTML = `<p class="info" style="margin:0">Hər panelin materialını ayrıca seçmək olar. «Korpus» və «Fasad» seçilmiş panellər buradakı materialla kəsilir.</p>
+      <label class="fld"><span>Korpus materialı</span><select class="inp" data-k="c.body">${opt(c.body)}</select></label>
+      <label class="fld"><span>Fasad materialı (görünən panellər)</span><select class="inp" data-k="c.facade">${opt(c.facade)}</select></label>
+      <div class="fld"><span>Yığım üsulu</span><div class="seg" role="group" style="flex-wrap:wrap"><button type="button" data-set="c.join" data-v="" aria-pressed="${!c.join}">Ümumi (${E.JOINS[S.join].short})</button>${Object.keys(E.JOINS).map(j => `<button type="button" data-set="c.join" data-v="${j}" aria-pressed="${c.join === j}">${E.JOINS[j].name}</button>`).join('')}</div></div>
+      <div class="row"><button type="button" class="btn" data-act="dupCab">${ICO.copy} Kopyala</button><button type="button" class="btn danger" data-act="delCab">${ICO.trash} Sil</button></div>`;
+    $('#consTag').textContent = E.matById(S, c.body).name;
+    return;
+  }
   const isK = c.doors.type === 'sliding';
   el.innerHTML = `
     <label class="fld"><span>Şkafın adı</span><input class="inp" id="in-c-name" data-k="c.name" value="${esc(c.name)}" autocomplete="off"></label>
@@ -1422,6 +1486,88 @@ function setFit(f, v) {
   c.fit = Object.assign({ l: 'over', r: 'over', t: 'over', b: 'over', m: 'over' }, c.fit || {});
   if (f === '*') Object.keys(c.fit).forEach(k => { c.fit[k] = v; }); else c.fit[f] = v || (c.fit[f] === 'in' ? 'over' : 'in');
   afterEdit('c.fit', 'btn');
+}
+/* ---------- Sərbəst konstruksiya: panellər ---------- */
+const FP_ICO = {
+  rect: '<svg class="ico" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="1"/></svg>',
+  circle: '<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>',
+  oval: '<svg class="ico" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="10" ry="6"/></svg>',
+  dshape: '<svg class="ico" viewBox="0 0 24 24"><path d="M2 8h20a10 9 0 0 1-20 0z"/></svg>',
+  ring: '<svg class="ico" viewBox="0 0 24 24"><path d="M3 9a12 12 0 0 1 18 0l-4 3a7 7 0 0 0-10 0z"/></svg>',
+  curve: '<svg class="ico" viewBox="0 0 24 24"><path d="M3 8a13 13 0 0 1 18 0"/><path d="M5 11a10 10 0 0 1 14 0"/></svg>' };
+function freeDims() { const c = C(), el = $('#freeDims'); if (!c || !el) return; el.textContent = fmt(c.W) + ' × ' + fmt(c.H) + ' × ' + fmt(c.D) + ' mm'; }
+const fpMatName = (c, fp) => fp.mat === 'body' ? 'korpus (' + E.matById(S, c.body).name + ')' : fp.mat === 'facade' ? 'fasad (' + E.matById(S, c.facade).name + ')' : E.matById(S, fp.mat).name;
+function freeEdHTML(c, b) {
+  const rows = c.panels.map((fp, i) => { const p = b.parts.find(x => x.fp === fp.id);
+    return `<div class="mitem fprow${ui.part === 'fp:' + fp.id ? ' hl' : ''}" data-act="fpOpen" data-v="${fp.id}" role="button" tabindex="0">
+      <div class="row" style="justify-content:space-between;flex-wrap:nowrap"><b><span class="info">${i + 1}.</span> ${FP_ICO[fp.shape]} ${esc(fp.name)}</b><span class="row" style="gap:4px;flex-wrap:nowrap"><button type="button" class="iconbtn" data-act="fpDup" data-v="${fp.id}" aria-label="Kopyala">${ICO.copy}</button><button type="button" class="iconbtn" data-act="fpDel" data-v="${fp.id}" aria-label="Sil">${ICO.trash}</button></span></div>
+      <span class="info">${E.FREE_SHAPES[fp.shape]}${p ? ' · ' + fmt(p.L) + '×' + fmt(p.Wd) + ' mm' : ''}${fp.shape === 'ring' || fp.shape === 'curve' ? '' : ' · ' + E.FREE_ORIENT[fp.orient].toLowerCase()} · ${esc(fpMatName(c, fp))}</span></div>`; }).join('');
+  return `<p class="info" style="margin:0">Resepşn, TV stend, masa və s. — panelləri bir-bir əlavə edin: forması, ölçüsü, yeri və materialı ayrıca. Panelə toxunun — redaktə açılır. 3D-də panelə toxunub seçmək, seçiləni tutub sürüşdürmək olar.</p>
+    ${rows || '<p class="info">Hələ panel yoxdur.</p>'}
+    <div class="fpadd">${Object.keys(E.FREE_SHAPES).map(k => `<button type="button" class="btn" data-act="fpAdd" data-v="${k}">${FP_ICO[k]} ${E.FREE_SHAPES[k]}</button>`).join('')}</div>`;
+}
+function fpOutHTML(p) {
+  const pi = partInfo(); if (!pi) return '';
+  const M = p.matId ? E.matById(S, p.matId) : p.mat === 'facade' ? pi.b.mats.facade : pi.b.mats.body;
+  return `<b class="num">${fmt(p.L)} × ${fmt(p.Wd)} × ${fmt(M.t)}</b> mm · ${esc(M.name)}${p.ops ? '<br><span class="info">' + esc(E.opsText(p.ops)) + '</span>' : ''}`;
+}
+function drawFpSketch(p) {
+  const el = $('#fpSketch'); if (!el || !p || !p.free) return;
+  const lp = p.free.loop, us = lp.map(q => q[0]), vs = lp.map(q => q[1]), u0 = Math.min(...us), u1 = Math.max(...us), v0 = Math.min(...vs), v1 = Math.max(...vs);
+  const Wb = Math.min(420, el.clientWidth || 320), Hb = 150, k = Math.min((Wb - 20) / (u1 - u0 || 1), (Hb - 20) / (v1 - v0 || 1)), ox = (Wb - (u1 - u0) * k) / 2, oy = (Hb - (v1 - v0) * k) / 2;
+  const d = 'M' + lp.map(([u, v]) => f1(ox + (u - u0) * k) + ',' + f1(oy + (v1 - v) * k)).join('L') + 'Z';
+  el.innerHTML = `<svg width="${Wb}" height="${Hb}" viewBox="0 0 ${Wb} ${Hb}" aria-hidden="true"><path d="${d}" fill="${p.group === 'free-f' ? 'var(--front)' : 'var(--board)'}" stroke="var(--ink)" stroke-width="1.3"/></svg>`;
+}
+function fpEdHTML(c, b, p) {
+  const fp = c.panels.find(x => x.id === p.fp); if (!fp) return '';
+  const sh = fp.shape, rr = sh === 'ring' || sh === 'curve';
+  const nf = (k, label, v, min, max, unit, sub) => `<div class="line"><span>${label}${sub ? '<br><span class="info">' + sub + '</span>' : ''}</span>${mmIn('fp.' + k, v, min, max, 'in-fp-' + k, unit || 'mm', label)}</div>`;
+  const hLab = fp.orient === 'flat' ? 'Dərinlik' : 'Hündürlük';
+  let dims = '';
+  if (sh === 'rect') dims = nf('w', 'En', fp.w, 20, 6000) + nf('h', hLab, fp.h, 20, 6000) + nf('r', 'Künc radiusu', fp.r, 0, 3000, 'mm', '0 — düz künc')
+    + `<div class="row">${[[0, 'Düz'], [30, 'R30'], [100, 'R100'], [Math.min(fp.w, fp.h) / 2, 'Yarımdairə uclar']].map(([v, l]) => `<button type="button" class="btn ghost" data-act="fpSet" data-f="r" data-v="${v}" style="min-height:34px">${l}</button>`).join('')}</div>`;
+  else if (sh === 'circle') dims = nf('w', 'Diametr', fp.w, 20, 6000);
+  else if (sh === 'oval') dims = nf('w', 'En', fp.w, 20, 6000) + nf('h', hLab, fp.h, 20, 6000);
+  else if (sh === 'dshape') dims = nf('w', 'En (düz tərəf)', fp.w, 20, 6000) + nf('h', 'Qövsün dərinliyi', fp.h, 20, 6000);
+  else if (sh === 'ring') dims = nf('R2', 'Xarici radius', fp.R2, 60, 6000) + nf('R1', 'Daxili radius', fp.R1, 0, 6000) + nf('ang', 'Bucaq', fp.ang, 5, 300, '°');
+  else dims = nf('R2', 'Radius (xarici üz)', fp.R2, 60, 6000) + nf('ang', 'Bucaq', fp.ang, 5, 300, '°') + nf('h', 'Hündürlük', fp.h, 20, 3000);
+  const mats = `<option value="body"${fp.mat === 'body' ? ' selected' : ''}>Korpus — ${esc(E.matById(S, c.body).name)}</option><option value="facade"${fp.mat === 'facade' ? ' selected' : ''}>Fasad — ${esc(E.matById(S, c.facade).name)}</option>` + S.materials.map(m => `<option value="${esc(m.id)}"${fp.mat === m.id ? ' selected' : ''}>${esc(m.name)} · ${fmt(m.t)} mm</option>`).join('');
+  return `<div class="pinfo" id="fpOut">${fpOutHTML(p)}</div>
+    <div class="psk" id="fpSketch"></div>
+    <h4 class="ph4" data-tl="Forma">Forma və ölçü</h4>
+    <label class="fld"><span>Adı</span><input class="inp" data-k="fp.name" value="${esc(fp.name)}" maxlength="40"></label>
+    <div class="seg fpshape" role="group" style="flex-wrap:wrap">${Object.keys(E.FREE_SHAPES).map(k => `<button type="button" data-act="fpShape" data-v="${k}" aria-pressed="${sh === k}">${FP_ICO[k]} ${E.FREE_SHAPES[k]}</button>`).join('')}</div>
+    ${!rr ? `<div class="fld"><span>Necə durur</span><div class="seg" role="group" style="flex-wrap:wrap">${Object.keys(E.FREE_ORIENT).map(k => `<button type="button" data-act="fpSet" data-f="orient" data-v="${k}" aria-pressed="${fp.orient === k}">${E.FREE_ORIENT[k]}</button>`).join('')}</div></div>` : ''}
+    ${dims}
+    ${sh === 'curve' ? '<p class="info" style="margin:0">Əyri panel: kəsim siyahısına açılmış ölçü (qövs uzunluğu × hündürlük) düşür. Flex MDF, əyilən fanera və ya arxadan yarıq (kerf) kəsimi ilə əyilir.</p>' : ''}
+    <h4 class="ph4" data-tl="Yer">Yeri</h4>
+    <p class="info" style="margin:0">${rr ? 'X və Z — qövsün dairə mərkəzi' : 'X və Z — panelin mərkəzi'}; hündürlük — panelin alt kənarı döşəmədən.</p>
+    ${nf('x', 'X — soldan sağa', fp.x, -5000, 12000)}${nf('z', 'Z — arxadan önə', fp.z, -5000, 12000)}${nf('y', 'Hündürlük (altı)', fp.y, -5000, 12000)}
+    ${nf('rot', 'Fırlanma', fp.rot, -360, 360, '°', 'yuxarıdan baxanda')}
+    <div class="row">${[-90, -15, 15, 90].map(v => `<button type="button" class="btn ghost" data-act="fpRot" data-v="${v}" style="min-height:34px">${v > 0 ? '+' : '−'}${Math.abs(v)}°</button>`).join('')}</div>
+    <h4 class="ph4" data-tl="Material">Material və kromka</h4>
+    <label class="fld"><span>Material</span><select class="inp" data-k="fp.mat">${mats}</select></label>
+    <div class="fld"><span>Kontur kromkası</span><div class="seg" role="group" style="flex-wrap:wrap"><button type="button" data-act="fpSet" data-f="edge" data-v="-1" aria-pressed="${fp.edge === -1}">Ümumi (${ethL(S.edge.front)})</button>${[0].concat(E.EDGE_TH).map(v => `<button type="button" data-act="fpSet" data-f="edge" data-v="${v}" aria-pressed="${fp.edge === v}">${ethL(v)}</button>`).join('')}</div></div>
+    <div class="row"><button type="button" class="btn" data-act="fpDup" data-v="${fp.id}">${ICO.copy} Kopyala</button><button type="button" class="btn danger" data-act="fpDel" data-v="${fp.id}">${ICO.trash} Sil</button></div>`;
+}
+const FP_DEF = { rect: { w: 800, h: 400, r: 0 }, circle: { w: 600, h: 600 }, oval: { w: 1200, h: 700 }, dshape: { w: 1200, h: 600 }, ring: { R1: 600, R2: 900, ang: 90 }, curve: { R2: 900, ang: 90, h: 750 } };
+function fpCmd(a, t) {
+  const c = C(); if (!c || !c.panels) return;
+  const id = t.dataset.v, fp = c.panels.find(x => x.id === id) || (ui.part && c.panels.find(x => 'fp:' + x.id === ui.part));
+  if (a === 'fpOpen') { openPart('fp:' + id); renderSecEd(); return; }
+  if (a === 'fpAdd') {
+    const b = E.build(c, S), o = b.origin || { x: 0, y: 0, z: 0 }, k = t.dataset.v, d = FP_DEF[k] || {};
+    const n = E.fpanel(Object.assign({ name: E.FREE_SHAPES[k] + ' ' + (c.panels.length + 1), shape: k }, d));
+    const half = k === 'ring' || k === 'curve' ? 0 : (n.w / 2);
+    n.x = Math.round(o.x + (c.panels.length ? b.W : 0) + half + (c.panels.length ? 150 : 0)); n.z = Math.round(o.z + (c.panels.length ? b.D / 2 : 300)); n.y = k === 'curve' ? 0 : 700;
+    c.panels.push(n); afterEdit('fp.add', 'btn'); openPart('fp:' + n.id); renderSecEd(); toast(E.FREE_SHAPES[k] + ' əlavə olundu — ölçü və yerini yazın'); return;
+  }
+  if (!fp) return;
+  if (a === 'fpDup') { const n = Object.assign(E.clone(fp), { id: E.uid(), name: fp.name + ' (kopya)', x: fp.x + 100 }); c.panels.splice(c.panels.indexOf(fp) + 1, 0, n); afterEdit('fp.dup', 'btn'); openPart('fp:' + n.id); renderSecEd(); toast('Panel kopyalandı (100 mm sağa)'); return; }
+  if (a === 'fpDel') { c.panels.splice(c.panels.indexOf(fp), 1); if (ui.part === 'fp:' + fp.id) closeSheets(); afterEdit('fp.del', 'btn'); toast('Panel silindi'); return; }
+  if (a === 'fpShape') { const k = t.dataset.v; fp.shape = k; const d = FP_DEF[k]; if (k === 'circle') { fp.h = fp.w; } if (k === 'ring' || k === 'curve') { Object.assign(fp, { R2: fp.R2 || d.R2, ang: fp.ang || d.ang }); if (k === 'curve' && fp.h < 100) fp.h = d.h; } afterEdit('fp.shape', 'btn'); return; }
+  if (a === 'fpSet') { const f = t.dataset.f, v = t.dataset.v; fp[f] = f === 'orient' ? v : parseFloat(v); afterEdit('fp.' + f, 'btn'); return; }
+  if (a === 'fpRot') { let r = (fp.rot || 0) + parseFloat(t.dataset.v); while (r > 180) r -= 360; while (r < -180) r += 360; fp.rot = r; afterEdit('fp.rot', 'btn'); }
 }
 function backNote(c) {
   const m = E.mountOf(c, S), G = S.groove;
@@ -1811,6 +1957,7 @@ function init3D() {
     V.cam = new T.PerspectiveCamera(35, 1, 10, 80000);
     // seçilmiş detalı 3D-də də yuxarı-aşağı sürüşdür — OrbitControls-dan əvvəl tutulur
     r.domElement.addEventListener('pointerdown', drag3DStart, true);
+    r.domElement.addEventListener('pointerup', tap3D);
     V.ctl = new T.OrbitControls(V.cam, r.domElement);
     V.ctl.enableDamping = true; V.ctl.dampingFactor = 0.12; V.ctl.screenSpacePanning = true;
     V.ctl.maxPolarAngle = Math.PI * 0.5; V.ctl.minDistance = 250; V.ctl.maxDistance = 40000;
@@ -2014,6 +2161,17 @@ function addHandle3D(p, parent, ox, oy, oz) {
   }
   parent.add(g);
 }
+function freeMesh(p, mat) {
+  const T = window.THREE, F = p.free, sh = new T.Shape();
+  F.loop.forEach(([u, v], i) => { if (i) sh.lineTo(u, v); else sh.moveTo(u, v); });
+  const geo = new T.ExtrudeGeometry(sh, { depth: F.depth, bevelEnabled: false, curveSegments: 1 });
+  geo.translate(0, 0, -F.depth / 2);
+  if (F.plane === 'xz') geo.rotateX(Math.PI / 2); else if (F.plane === 'zy') geo.rotateY(-Math.PI / 2);
+  const m = new T.Mesh(geo, mat); m.userData.own = true; m.userData.pkey = p.key;
+  const ln = new T.LineSegments(new T.EdgesGeometry(geo, 25), V.lineMat); ln.userData.own = true; m.add(ln);
+  m.position.set(F.c.x, F.c.y, F.c.z); m.rotation.y = F.rot; m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
 function shapeMesh(p, mat) {
   const T = window.THREE, bx = p.box, o = p.ops, ax = E.partAxes(p), L = p.L, Wd = p.Wd;
   const sh = new T.Shape();
@@ -2040,6 +2198,7 @@ function cabGroup(b, withDims) {
   const drawers = {};
   b.parts.forEach(p => {
     const bx = p.box;
+    if (p.free) { g.add(freeMesh(p, p.matId ? matFor(E.matById(S, p.matId).color, 'body') : p.mat === 'facade' ? mF : mB)); return; }
     if (p.rot !== undefined) {
       let rm = p.mat === 'facade' ? mF : p.mat === 'back' ? mK : mB;
       const gm2 = p.mat === 'facade' ? b.mats.facade : null;
@@ -2147,6 +2306,12 @@ function dimLine3(g, a, b, off, text, small, pri) {
   V.labels.push({ el, g, p: P([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], 1), pri: pri || 1 });
 }
 function dims3D(g, b, mode) {
+  if (b.isFree) {
+    dimLine3(g, [0, 0, b.D], [b.W, 0, b.D], [0, 0, 150], fmt(Math.round(b.W)), false, 1);
+    dimLine3(g, [b.W, 0, b.D], [b.W, b.H, b.D], [130, 0, 0], fmt(Math.round(b.H)), false, 2);
+    if (mode === 'full') dimLine3(g, [b.W, 0, 0], [b.W, 0, b.D], [150, 0, 0], fmt(Math.round(b.D)), true, 3);
+    return;
+  }
   if (b.isCorner) {
     const K = b.corner, right = K.side === 'right', W = b.W, H = b.H, W2 = K.W2, ox = right ? W : 0, sx = right ? -1 : 1;
     if (mode !== 'full') { dimLine3(g, [0, H, 0], [W, H, 0], [0, 120, 0], fmt(W), true, 2); dimLine3(g, [ox, H, 0], [ox, H, W2], [0, 120, 0], fmt(W2), true, 2); return; }
@@ -3069,6 +3234,7 @@ function target(pre) {
     case 'pm': { const c = C(); if (!c || !ui.part) return null; if (!c.mods) c.mods = {}; return c.mods[ui.part] || (c.mods[ui.part] = { Wd: 0, L: 0, align: 'left', r: 0, corners: [false, false, false, false], holes: [], note: '' }); }
     case 'ps': { const c = C(), i = partSecIndex(); return c && i >= 0 ? c.sections[i] : null; }
     case 'pi': return partItem();
+    case 'fp': { const c = C(); if (!c || !c.panels || !ui.part) return null; return c.panels.find(x => 'fp:' + x.id === ui.part) || null; }
   }
   return null;
 }
@@ -3096,6 +3262,12 @@ function levelOf(k) {
 }
 function afterEdit(k, src) {
   const pre = k.split('.')[0];
+  if (pre === 'fp') {
+    const pj = P(); pj.cabinets[ui.cab] = E.normCabinet(pj.cabinets[ui.cab], S); touchP(); mark3D(); render3DTools();
+    safeAll([freeDims, drawFront, renderWarn, () => renderMini(true)]);
+    if (src !== 'input') { safeAll([renderPart, renderSecEd, renderTop]); } else { const pi = partInfo(); const o = $('#fpOut'); if (o && pi) o.innerHTML = fpOutHTML(pi.p); drawFpSketch(pi && pi.p); }
+    return;
+  }
   if (k === 'set.join' || k === 'set.edge.sub' || k === 'set.backMount') { touchS(); const sb = $('#shSettings .sbody') || $('#setBody').parentElement, st = sb ? sb.scrollTop : 0; renderSettings(); if (sb) sb.scrollTop = st; return; }
   if (src !== 'input' && (/^s\.items\.\d+\.(at|h|count)$/.test(k) || k === 'pi.at' || k === 'pi.from')) {
     const c = C(), sc = c && c.sections[k[0] === 'p' ? partSecIndex() : ui.sec];
@@ -3159,7 +3331,7 @@ async function act(a, t) {
       const c = E.newCabinet(kind, S, uniqueName(pr.label));
       if (E.isCornerKind(kind)) { p.layout = Object.assign({}, p.layout || {}, { type: 'L' }); c.corner.side = (p.layout.side === 'right') ? 'right' : 'left'; p.cabinets.unshift(c); ui.cab = 0; ui.sec = 0; touchP(); mark3D(); closeSheets(); setTab('olcu'); toast(pr.label + ' küncə qoyuldu'); break; }
       p.cabinets.push(c); ui.cab = p.cabinets.length - 1; ui.sec = 0;
-      touchP(); closeSheets(); setTab('olcu'); toast(pr.label + ' əlavə edildi');
+      touchP(); mark3D(); closeSheets(); setTab('olcu'); toast(pr.label + ' əlavə edildi');
       break;
     }
     case 'dupCab': { const c = cloneCab(C()); c.name = uniqueName(C().name); p.cabinets.splice(ui.cab + 1, 0, c); ui.cab++; touchP(); renderOlcu(); mark3D(); toast('Şkaf kopyalandı'); break; }
@@ -3301,6 +3473,7 @@ async function act(a, t) {
     case 'fitT': setFit(t.dataset.v); break;
     case 'fitSet': setFit(t.dataset.f, t.dataset.v); break;
     case 'fitAll': setFit('*', t.dataset.v); break;
+    case 'fpOpen': case 'fpAdd': case 'fpDup': case 'fpDel': case 'fpShape': case 'fpSet': case 'fpRot': fpCmd(a, t); break;
     case 'cncMdf': { const mdf = S.materials.find(x => /mdf/i.test(x.id + ' ' + x.name)); if (mdf) { target('pm').matId = mdf.id; afterEdit('pm.matId', 'btn'); } break; }
     case 'hingeReset': { const m = target('pm'); delete m.hingePos; delete m.hingeN; afterEdit('pm.hingePos', 'btn'); break; }
     case 'doorApplyAll': {
@@ -3380,7 +3553,7 @@ function bind() {
     const r = e.target.closest && e.target.closest('#front .pt.drag');
     if (r && (e.button === 0 || e.pointerType !== 'mouse')) dragStart(e, r.getAttribute('data-part'));
   });
-  document.addEventListener('pointermove', e => { if (fDrag) (fDrag.side ? sideDragMove(e) : dragMove(e)); }, { passive: false });
+  document.addEventListener('pointermove', e => { if (fDrag) (fDrag.side ? sideDragMove(e) : fDrag.fpMove ? fpDragMove(e) : dragMove(e)); }, { passive: false });
   document.addEventListener('pointerup', dragEnd);
   document.addEventListener('pointercancel', dragEnd);
   document.addEventListener('click', e => {

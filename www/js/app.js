@@ -471,6 +471,7 @@ function renderCabArea() {
   }
   if (E.isFreeKind(c.kind)) {
     el.innerHTML = `
+    ${c.gen ? genHTML(c) : ''}
     <div class="freehead"><b class="num" id="freeDims"></b><span class="info">ümumi ölçü (en × hündürlük × dərinlik) — panellərin yerinə görə özü hesablanır</span></div>
     <div class="line" style="margin-top:6px;min-height:40px"><span class="info">Detalların ölçüləri</span><button type="button" class="sw" role="switch" aria-checked="${ui.pdims !== false}" data-act="pdims" aria-label="Detalların ölçüləri"></button></div>
     <div class="figbox" style="margin-top:6px"><div id="front" role="img" aria-label="Öndən və yuxarıdan görünüş"></div></div>
@@ -1497,6 +1498,27 @@ const FP_ICO = {
   ring: '<svg class="ico" viewBox="0 0 24 24"><path d="M3 9a12 12 0 0 1 18 0l-4 3a7 7 0 0 0-10 0z"/></svg>',
   leg: '<svg class="ico" viewBox="0 0 24 24"><path d="M4 4h16M9 4l2 16h2l2-16"/></svg>',
   curve: '<svg class="ico" viewBox="0 0 24 24"><path d="M3 8a13 13 0 0 1 18 0"/><path d="M5 11a10 10 0 0 1 14 0"/></svg>' };
+function genThumb(g, v) {
+  const c = E.normCabinet({ kind: 'free', panels: E.genPanels(Object.assign({}, g, { v })) }, S), b = E.build(c, S), fp = E.frontPrims(b, { compact: true }), pen = svgPen();
+  layoutFront(fp, 120, 92, pen, { compact: true, scale: 0.5 });
+  return `<svg viewBox="0 0 120 92" width="120" height="92" aria-hidden="true">${pen.out.join('')}</svg>`;
+}
+function genHTML(c) {
+  const g = c.gen, G = E.GEN[g.t];
+  return `<div class="genbox"><b>${G.label}: nümunə seçin</b><div class="gens" role="group">${Object.keys(G.v).map(v => `<button type="button" class="gen" data-act="genV" data-v="${v}" aria-pressed="${g.v === v}">${genThumb(g, v)}<span>${esc(G.v[v])}</span></button>`).join('')}</div>
+    <div class="dims">${stepFld('c.gen.W', 'En', g.W, 10, 300, 6000)}${stepFld('c.gen.H', g.t === 'tv' && g.v === 'wall' ? 'Korpus hündürlüyü' : 'Hündürlük', g.H, 10, 150, 2600)}${stepFld('c.gen.D', 'Dərinlik', g.D, 10, 150, 2000)}</div>
+    <p class="info" style="margin:0">Ölçünü dəyişəndə bütün panellər nümunəyə görə yenidən qurulur.${g.edited ? ' <b>Diqqət:</b> panellərdə əl ilə etdiyiniz dəyişikliklər silinəcək.' : ''} Sonra hər paneli ayrıca dəyişmək olar.</p></div>`;
+}
+async function regenFree(force) {
+  const c = C(); if (!c || !c.gen) return;
+  if (c.gen.edited && !force) {
+    const ok = await dialog('<p>Panellər nümunəyə görə yenidən qurulsun?</p><p class="info" style="margin:0">Panellərdə əl ilə etdiyiniz dəyişikliklər silinəcək.</p>', [{ label: 'Ləğv et', v: false }, { label: 'Yenidən qur', v: true, cls: 'pri' }]);
+    if (!ok) { renderCabArea(); return; }
+  }
+  c.gen.edited = false; c.panels = E.genPanels(c.gen);
+  if (ui.part && ui.part.startsWith('fp:')) closeSheets();
+  const pj = P(); pj.cabinets[ui.cab] = E.normCabinet(c, S); touchP(); mark3D(); V.fitKey = ''; renderCabArea(); renderTop(); renderChips();
+}
 function freeDims() { const c = C(), el = $('#freeDims'); if (!c || !el) return; el.textContent = fmt(c.W) + ' × ' + fmt(c.H) + ' × ' + fmt(c.D) + ' mm'; }
 const fpMatName = (c, fp) => fp.mat === 'body' ? 'korpus (' + E.matById(S, c.body).name + ')' : fp.mat === 'facade' ? 'fasad (' + E.matById(S, c.facade).name + ')' : E.matById(S, fp.mat).name;
 function freeEdHTML(c, b) {
@@ -3292,7 +3314,9 @@ function levelOf(k) {
 }
 function afterEdit(k, src) {
   const pre = k.split('.')[0];
+  if (k.startsWith('c.gen.')) { if (src !== 'input') regenFree(); return; }
   if (pre === 'fp') {
+    { const c0 = C(); if (c0 && c0.gen && !/^fp\.(add|dup|del)$/.test(k)) c0.gen.edited = true; }
     const pj = P(); pj.cabinets[ui.cab] = E.normCabinet(pj.cabinets[ui.cab], S); touchP(); mark3D(); render3DTools();
     safeAll([freeDims, drawFront, renderWarn, () => renderMini(true)]);
     if (src !== 'input') { safeAll([renderPart, renderSecEd, renderTop]); } else { const pi = partInfo(); const o = $('#fpOut'); if (o && pi) o.innerHTML = fpOutHTML(pi.p); drawFpSketch(pi && pi.p); }
@@ -3505,6 +3529,7 @@ async function act(a, t) {
     case 'fitAll': setFit('*', t.dataset.v); break;
     case 'fpOpen': case 'fpAdd': case 'fpDup': case 'fpDel': case 'fpShape': case 'fpSet': case 'fpRot': fpCmd(a, t); break;
     case 'legStyle': { const c = C(); c.plinth.leg = Object.assign({}, c.plinth.leg || {}, { style: t.dataset.v, fin: (E.LEG_BY[t.dataset.v] || {}).fin, d: 0 }); const L0 = E.LEG_BY[t.dataset.v]; if (L0 && (c.plinth.h < L0.h[0] || c.plinth.h > L0.h[1])) c.plinth.h = Math.max(L0.h[0], Math.min(L0.h[1], c.plinth.h)); afterEdit('c.plinth.leg', 'btn'); break; }
+    case 'genV': { const c = C(); if (c && c.gen) { c.gen.v = t.dataset.v; regenFree(); } break; }
     case 'cncMdf': { const mdf = S.materials.find(x => /mdf/i.test(x.id + ' ' + x.name)); if (mdf) { target('pm').matId = mdf.id; afterEdit('pm.matId', 'btn'); } break; }
     case 'hingeReset': { const m = target('pm'); delete m.hingePos; delete m.hingeN; afterEdit('pm.hingePos', 'btn'); break; }
     case 'doorApplyAll': {
@@ -3645,7 +3670,7 @@ function bind() {
     if ((t.dataset.type || 'text') === 'num') t.value = fin(v);
     if (k.startsWith('p.layout')) { if (getPath(k) !== v) { setPath(k, v); touchP(); } const rb = $('#roomBox'); if (rb) { const o = rb.open; rb.outerHTML = roomBoxHTML(); $('#roomBox').open = o; drawRoom(); } mark3D(); return; }
     if (getPath(k) !== v) { setPath(k, v); afterEdit(k, 'change'); }
-    else if (/^s\.items\.\d+\.(at|h|count)$/.test(k) || k === 'pi.at') afterEdit(k, 'change');
+    else if (/^s\.items\.\d+\.(at|h|count)$/.test(k) || k === 'pi.at' || k.startsWith('c.gen.') || k.startsWith('fp.')) afterEdit(k, 'change');
     if (k === 'c.name') renderChips();
     if (/^c\.(trim|wall|plinth)\./.test(k) && ui.tab === 'olcu') renderCons();
     if (/^m\.\d+\.(name|t)$/.test(k) && ui.tab === 'olcu') renderCons();

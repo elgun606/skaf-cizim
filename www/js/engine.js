@@ -129,7 +129,7 @@ function normCabinet(c, S) {
     drawerType: 'internal', antresol: 0, sections: [sec()], niche: null };
   const o = Object.assign(d, isObj(c) ? clone(c) : {});
   o.W = clamp(num(o.W, 1000), 150, 6000); o.H = clamp(num(o.H, 2000), 150, 3500); o.D = clamp(num(o.D, 550), 100, 1200);
-  if (!['total', 'body'].includes(o.depthMode)) o.depthMode = 'body';
+  const legacyDepth = o.depthMode !== 'total';
   o.elev = clamp(num(o.elev), 0, 3000);
   if (!['between', 'over', 'rails'].includes(o.top)) o.top = 'between';
   if (!['between', 'under'].includes(o.bottom)) o.bottom = 'between';
@@ -177,6 +177,14 @@ function normCabinet(c, S) {
   });
   o.mods = mods;
   o.wall = o.wall === 'B' ? 'B' : 'A';
+  // Dərinlik həmişə ümumi ölçüdür (qapı/fasad və DVP daxil). Köhnə «yalnız korpus» şkaflar bir dəfə çevrilir — korpus eyni qalır
+  if (legacyDepth && S && !isCornerKind(o.kind)) {
+    try {
+      const hasFront = o.doors && (o.doors.type === 'hinged' || (o.drawerType === 'facade' && o.doors.type !== 'sliding' && (o.sections || []).some(s => s.drawers > 0)));
+      o.D = o.D + (hasFront ? matById(S, o.facade).t : 0) + (o.backType === 'dvp' ? matById(S, o.back).t : 0);
+    } catch (e) { /* materiallar yoxdursa olduğu kimi */ }
+  }
+  o.depthMode = 'total';
   if (isCornerKind(o.kind)) {
     const k = isObj(o.corner) ? o.corner : {};
     o.corner = { type: k.type === 'diag' ? 'diag' : 'L', side: k.side === 'right' ? 'right' : 'left', W2: clamp(num(k.W2, 1200), 300, 4000), D2: clamp(num(k.D2), 0, 1200),
@@ -579,7 +587,7 @@ function build(cab, S) {
       }
     }
     if (isHinged) {
-      const k = sc.s.doors >= 0 ? sc.s.doors : (sc.w <= 550 ? 1 : 2);
+      const k = sc.s.doors >= 0 ? sc.s.doors : (sc.w <= 600 ? 1 : 2);
       const ranges = [];
       if (k > 0) {
         let cur = Y0;

@@ -484,8 +484,7 @@ function renderCabArea() {
   }
   el.innerHTML = `
     <div class="dims" id="dimsBox">${stepFld('c.W', 'En', c.W, 10, 150, 6000)}${stepFld('c.H', 'Hündürlük', c.H, 10, 150, 3500)}${stepFld('c.D', 'Dərinlik', c.D, 10, 100, 1200)}</div>
-    <div class="line" style="margin-top:8px;flex-wrap:wrap"><span>Dərinlik ölçüsü</span><div class="seg" role="group" aria-label="Dərinlik necə ölçülür"><button type="button" data-set="c.depthMode" data-v="total" aria-pressed="${c.depthMode === 'total'}">Qapı daxil</button><button type="button" data-set="c.depthMode" data-v="body" aria-pressed="${c.depthMode !== 'total'}">Yalnız korpus</button></div></div>
-    <div class="info" data-out="depthinfo">${depthInfo(c)}</div>
+    <div class="info" data-out="depthinfo" style="margin-top:6px">${depthInfo(c)}</div>
     ${c.doors.type !== 'none' ? `<div class="line" style="margin-top:10px"><span class="info">Toxunanda seç</span><div class="seg" role="group" aria-label="Toxunanda seç"><button type="button" data-act="pick" data-v="part" aria-pressed="${ui.pick !== 'door'}">Detal</button><button type="button" data-act="pick" data-v="door" aria-pressed="${ui.pick === 'door'}">Qapı</button></div></div>` : ''}
     <div class="line" style="margin-top:6px;min-height:40px"><span class="info">Detalların ölçüləri</span><button type="button" class="sw" role="switch" aria-checked="${ui.pdims !== false}" data-act="pdims" aria-label="Detalların ölçüləri"></button></div>
     <div class="figbox" style="margin-top:6px"><div id="front" role="img" aria-label="Şkafın ön görünüşü"></div></div>
@@ -628,7 +627,7 @@ function depthInfo(c) {
   const parts = ['korpus ' + fmt(b.D) + ' mm'];
   if (b.extF) parts.push((b.isHinged ? 'qapı ' : 'fasad ') + fmt(b.extF));
   if (b.extB) parts.push('DVP ' + fmt(b.extB));
-  return parts.join(' + ') + ' = ümumi <b>' + fmt(b.Dtot) + ' mm</b>' + (b.isKupe ? ' · kupe qapıları korpusun içindədir' : '') + (c.depthMode === 'total' ? ' · nişin dərinliyi bundan az olmamalıdır' : '');
+  return 'Dərinlik qapı daxil: ' + parts.join(' + ') + ' = <b>' + fmt(b.Dtot) + ' mm</b>' + (b.isKupe ? ' · kupe qapıları korpusun içindədir' : '');
 }
 const ITEM_NAME = { shelf: 'Rəf', drawer: 'Siyirmə', rod: 'Asılqan borusu' };
 function itemSpan(b, it) {
@@ -1050,7 +1049,7 @@ function renderSecEd() {
   if (!c || !el) return;
   const b = E.build(c, S), sc = b.secs[ui.sec], s = c.sections[ui.sec];
   if (b.isCorner) { el.innerHTML = cornerEdHTML(c, b); return; }
-  const autoDoors = sc.w <= 550 ? 1 : 2;
+  const autoDoors = sc.w <= 600 ? 1 : 2;
   const n = c.sections.length;
   el.innerHTML = `
     <div class="row" style="justify-content:space-between;flex-wrap:nowrap">

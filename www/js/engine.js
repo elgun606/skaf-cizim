@@ -30,12 +30,13 @@ const DEFAULTS = {
     { id: 'dvp', name: 'DVP (HDF) 3 mm', t: 3, L: 2745, W: 1700, price: 22, m2: 0, color: '#f1efe9', grain: false },
   ],
   def: { body: 'ldsp-white', facade: 'ldsp-white', back: 'dvp' },
+  join: 'confirmat',
   kerf: 4, trim: 10,
   edge: { front: 2, facade: 2, thin: 0.4, drawer: 0.4, plinth: 0.4, subtract: false, sub: 'thick', extra: 30, waste: 0, pThin: 0.5, pThick: 1.5, prices: {} },
   doorGap: 3, kupeOverlap: 30, kupeDeduct: 40, kupeZone: 100,
   hingeEdge: 22, hingeOffset: 100, frameW: 60, cncStep: 100, aluDeduct: 30, aluProfileW: 20,
   slideGap: 13, underGap: 5, underGroove: 8, drawerH: 200, shelfSetback: 10, backGap: 2, railW: 100,
-  hw: { hinge: 3, slide: 14, slideUnder: 35, plinthClip: 1, hingeGlass: 7, hingeAlu: 6, cncM2: 25, glassM2: 40, mirrorM2: 50, aluM: 9, handle: 5, leg: 2, rod: 8, rodHolder: 1, support: 0.1, confirmat: 0.1, kupeSet: 70, kupeRail: 12 },
+  hw: { hinge: 3, slide: 14, slideUnder: 35, plinthClip: 1, hingeGlass: 7, hingeAlu: 6, cncM2: 25, glassM2: 40, mirrorM2: 50, aluM: 9, handle: 5, leg: 2, rod: 8, rodHolder: 1, support: 0.1, confirmat: 0.1, minifix: 0.35, dowel: 0.03, corner: 0.15, cornerScrew: 0.02, kupeSet: 70, kupeRail: 12 },
   handlePrices: {},
   std: {},
   laborPct: 40, delivery: 50,
@@ -53,8 +54,14 @@ function deepMerge(base, over) {
 }
 
 const EDGE_TH = [0.4, 0.8, 1, 2];
+// Korpusun yığım üsulu: hər birləşmə nöqtəsi üçün hansı furnitura gedir
+const JOINS = {
+  confirmat: { name: 'Konfirmat (şrup)', short: 'Konfirmat', note: 'Konfirmat 7×50: üz tərəfdə Ø7, uc tərəfdə Ø5 deşik, kənardan 50 mm.' },
+  minifix: { name: 'Minifiks', short: 'Minifiks', note: 'Minifiks: üz tərəfdə Ø15 yuva (kənardan 34 mm), uc tərəfdə Ø8 çubuq deşiyi; hər birləşməyə 1 şkant Ø8×30.' },
+  corner: { name: 'Zaqatovka + uqolnik', short: 'Uqolnik', note: 'Detallar zaqatovka kimi kəsilir, korpus metal/plastik uqolniklə yığılır — hər uqolnikə 4 şurup 4×16; deşik açılmır.' } };
 const ePK = th => String(Math.round(+th * 10));
 const edgePrice = (S, th) => { const v = S.edge.prices && S.edge.prices[ePK(th)]; return v !== undefined ? v : (+th >= 1 ? S.edge.pThick : S.edge.pThin); };
+const joinOf = (c, S) => (c && JOINS[c.join] ? c.join : JOINS[S.join] ? S.join : 'confirmat');
 function normSettings(s) {
   const out = deepMerge(DEFAULTS, s);
   if (!Array.isArray(out.materials) || !out.materials.length) out.materials = clone(DEFAULTS.materials);
@@ -75,6 +82,7 @@ function normSettings(s) {
   ['front', 'facade', 'thin', 'drawer', 'plinth'].forEach(k => { const v = +ed[k]; ed[k] = v === 0 ? 0 : (okT(v) !== null ? v : (k === 'front' || k === 'facade' ? 2 : 0.4)); });
   if (!(s && s.edge && s.edge.sub)) ed.sub = s && s.edge && s.edge.subtract ? 'thick' : 'none';
   if (!['none', 'thick', 'all'].includes(ed.sub)) ed.sub = 'none';
+  if (!JOINS[out.join]) out.join = 'confirmat';
   ed.subtract = ed.sub !== 'none';
   ed.extra = clamp(num(ed.extra, 30), 0, 200); ed.waste = clamp(num(ed.waste, 0), 0, 50);
   ed.pThin = Math.max(0, num(ed.pThin, 0.5)); ed.pThick = Math.max(0, num(ed.pThick, 1.5));
@@ -135,7 +143,7 @@ const PRESETS = {
 
 
 // Standart kimi yadda saxlanan sahələr
-const STD_KEYS = ['top', 'bottom', 'backType', 'drawerType', 'antMode', 'antJoint', 'body', 'facade', 'back', 'W', 'H', 'D', 'antresol'];
+const STD_KEYS = ['join', 'top', 'bottom', 'backType', 'drawerType', 'antMode', 'antJoint', 'body', 'facade', 'back', 'W', 'H', 'D', 'antresol'];
 function pickStd(o) {
   const r = {};
   STD_KEYS.forEach(k => { if (o[k] !== undefined && o[k] !== null && o[k] !== '') r[k] = o[k]; });
@@ -190,6 +198,7 @@ function normCabinet(c, S) {
   if (!['none', 'hinged', 'sliding'].includes(o.doors.type)) o.doors.type = 'none';
   o.doors.count = clamp(int(o.doors.count), 0, 8);
   if (!['internal', 'facade'].includes(o.drawerType)) o.drawerType = 'internal';
+  if (!JOINS[o.join]) delete o.join;
   o.slide = o.slide === 'under' ? 'under' : 'side';
   const mods = {};
   if (isObj(o.mods)) Object.keys(o.mods).slice(0, 300).forEach(k => {
@@ -595,7 +604,7 @@ function build(cab, S) {
           add(Object.assign({ key: 'dr:' + sc.s.id + ':' + j, name: 'Siyirmə ön paneli', mat: 'body', L: fw, Wd: fh, edges: [FR, FR, FR, FR], box: { x: sc.x0 + 2, y: d.y0 + 2, z: fz - t, sx: fw, sy: fh, sz: t } }, common));
         }
         const sk = (under ? 'A' : 'Y') + Lr;
-        hw.slides[sk] = (hw.slides[sk] || 0) + 1; hw.confirmat += 8;
+        hw.slides[sk] = (hw.slides[sk] || 0) + 1; hw.confirmat += 8; hw.boxConf = (hw.boxConf || 0) + 8;
       });
     }
   });
@@ -870,11 +879,17 @@ function cutList(project, S, byCab) {
     });
   }));
   // Furnitura
-  const hw = { handleList: {}, pushOpen: 0, cncArea: 0, plinthClips: 0, hingesGlass: 0, hingesAlu: 0, hinges: 0, slides: {}, handles: 0, legs: 0, rodLen: 0, rods: 0, supports: 0, confirmat: 0, backScrews: 0, kupe: [] };
+  const hw = { handleList: {}, pushOpen: 0, cncArea: 0, plinthClips: 0, hingesGlass: 0, hingesAlu: 0, hinges: 0, slides: {}, handles: 0, legs: 0, rodLen: 0, rods: 0, supports: 0, confirmat: 0, minifix: 0, dowels: 0, corners: 0, cornerScrews: 0, joins: {}, backScrews: 0, kupe: [] };
   builds.forEach((b, ci) => {
     const h = b.hw;
     hw.cncArea += h.cncArea || 0; hw.pushOpen += h.pushOpen || 0; Object.keys(h.handleList || {}).forEach(k => { const a = h.handleList[k], e = hw.handleList[k] || (hw.handleList[k] = { id: a.id, fin: a.fin, col: a.col, q: 0 }); e.q += a.q; }); hw.plinthClips += h.plinthClips || 0; hw.hingesGlass += h.hingesGlass || 0; hw.hingesAlu += h.hingesAlu || 0; hw.hinges += h.hinges; hw.handles += h.handles; hw.legs += h.legs; hw.rodLen += h.rodLen; hw.rods += h.rods;
-    hw.supports += h.supports; hw.confirmat += h.confirmat; hw.backScrews += h.backScrews;
+    hw.supports += h.supports; hw.backScrews += h.backScrews;
+    // yığım üsulu: korpus birləşmələri seçilmiş furnitura ilə, siyirmə qutuları həmişə konfirmatla
+    const jm = joinOf(b.cab, S), box = h.boxConf || 0, n = Math.max(0, h.confirmat - box);
+    hw.confirmat += box; hw.joins[jm] = (hw.joins[jm] || 0) + 1;
+    if (jm === 'minifix') { hw.minifix += n; hw.dowels += n; }
+    else if (jm === 'corner') { const k = Math.ceil(n / 2); hw.corners += k; hw.cornerScrews += k * 4; }
+    else hw.confirmat += n;
     Object.keys(h.slides).forEach(k => { hw.slides[k] = (hw.slides[k] || 0) + h.slides[k]; });
     if (h.kupeDoors) hw.kupe.push({ ci, name: b.cab.name, n: h.kupeDoors, w: b.kupe[0].w, h: b.kupe[0].h, rail: h.kupeRail, mat: b.mats.facade.name });
   });
@@ -1041,6 +1056,10 @@ function costing(project, S, cut, nests) {
   addHw('Boru tutucu', h.rods * 2, 'əd.', P.rodHolder);
   addHw('Rəf tutucu', h.supports, 'əd.', P.support);
   addHw('Konfirmat', h.confirmat, 'əd.', P.confirmat);
+  addHw('Minifiks (ekssentrik + çubuq)', h.minifix || 0, 'əd.', P.minifix);
+  addHw('Şkant Ø8×30', h.dowels || 0, 'əd.', P.dowel);
+  addHw('Uqolnik', h.corners || 0, 'əd.', P.corner);
+  addHw('Uqolnik şurupu 4×16', h.cornerScrews || 0, 'əd.', P.cornerScrew);
   const kd = h.kupe.reduce((a, k) => a + k.n, 0), kr = h.kupe.reduce((a, k) => a + k.rail * 2, 0) / 1000;
   addHw('Kupe qapı dəsti (profil, təkər)', kd, 'əd.', P.kupeSet);
   addHw('Kupe relsi (üst + alt)', kr, 'm', P.kupeRail);
@@ -1608,7 +1627,7 @@ function partAxes(p) {
   return { th, uAx, vAx, uLabel, vLabel, v0, u0 };
 }
 function slideName(k) { return (k[0] === 'A' ? 'Gizli rels (altdan) ' : k[0] === 'Y' ? 'Şarikli rels (yandan) ' : 'Siyirmə relsi ') + k.replace(/^[AY]/, '') + ' mm'; }
-const api = { EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
+const api = { JOINS, joinOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
   build, cutList, edgeCode, packMaterial, nestAll, costing, frontPrims, sheetPrims, sampleProject, matById, CAT };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

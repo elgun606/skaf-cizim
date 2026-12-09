@@ -245,6 +245,7 @@ function layoutFront(fp, Wpx, Hpx, pen, opt) {
   const hasR = fp.dims.some(d => d.side === 'right');
   const m = opt.compact ? { l: 6, r: 6, t: 6, b: 6 } : { l: 42 * s, r: (hasR ? 42 : 12) * s, t: 34 * s, b: 38 * s };
   const k = Math.min((Wpx - m.l - m.r) / fp.w, (Hpx - m.t - m.b) / fp.h);
+  opt.k = k;
   const ox = m.l + (Wpx - m.l - m.r - fp.w * k) / 2, oy = m.t + (Hpx - m.t - m.b - fp.h * k) / 2;
   const x0 = fp.x0 || 0;
   const X = x => ox + (x - x0) * k, Y = y => oy + (fp.h - y) * k;
@@ -596,7 +597,80 @@ function cornerEdHTML(c, b) {
 }
 
 
-let frontRO = null, frontW = 0;
+let frontRO = null, frontW = 0, frontK = 1, fDrag = null;
+const dragKey = k => /^(sh|dsh|dr):/.test(k || '');
+// elementi mütləq hündürlüyə (y0 — altı) qoy, «haradan ölçülür» seçimi saxlanılır
+function setItemY(b, items, i, y0) {
+  const sp = itemSpans(b, items), zb = b.innerBot, zt = b.mainTop, h = sp[i][1] - sp[i][0], it = items[i];
+  y0 = Math.max(zb, Math.min(zt - h, y0)); const y1 = y0 + h, r = v => Math.max(0, Math.round(v));
+  if (it.from === 'top') it.at = r(zt - y1);
+  else if (it.from === 'below') it.at = r(i < items.length - 1 ? y0 - sp[i + 1][1] : y0 - zb);
+  else if (it.from === 'above') it.at = r(i > 0 ? sp[i - 1][0] - y1 : zt - y1);
+  else it.at = r(y0 - zb);
+  return [y0, y1];
+}
+function dragStart(e, key) {
+  const info = partInfo(); if (!info || info.p.sec === undefined) return;
+  fDrag = { key, id: e.pointerId, y: e.clientY, moved: false, sec: info.p.sec };
+}
+function dragMove(e) {
+  const d = fDrag; if (!d || e.pointerId !== d.id) return;
+  const dy = e.clientY - d.y;
+  if (!d.moved) {
+    if (Math.abs(dy) < 6) return;
+    d.moved = true;
+    convertToManual(d.sec);
+    const it = partItem(); if (!it) { fDrag = null; return; }
+    const c = C(), s = c.sections[d.sec], b = E.build(c, S), i = s.items.indexOf(it);
+    d.item = it.id; d.y0 = itemSpans(b, s.items)[i][0]; d.y = e.clientY;
+    if (d.plane) { const pt = ray3D(e, d.plane); if (!pt) { fDrag = null; return; } d.wy = pt.y; }
+    try { e.target.setPointerCapture(e.pointerId); } catch (er) { /* yox */ }
+    $('#front').classList.add('dragging');
+    return;
+  }
+  e.preventDefault();
+  let dmm;
+  if (d.plane) { const pt = ray3D(e, d.plane); if (!pt) return; dmm = pt.y - d.wy; } else dmm = -dy / frontK;
+  const c = C(), s = c.sections[d.sec]; if (!s) return;
+  const i = s.items.findIndex(x => x.id === d.item); if (i < 0) return;
+  const b = E.build(c, S), [y0, y1] = setItemY(b, s.items, i, d.y0 + dmm);
+  if (d.raf) return;
+  d.raf = requestAnimationFrame(() => { if (!fDrag) return; fDrag.raf = 0; afterEdit('s.items.' + i + '.at', 'input'); drawFront(); hl3D(); });
+  d.txt = 'aşağıdan ' + fmt(Math.round(y0 - b.innerBot)) + ' · yuxarıdan ' + fmt(Math.round(b.mainTop - y1)) + ' mm';
+  toast(d.txt);
+}
+function ray3D(e, plane) {
+  const T = window.THREE, el = V.r.domElement, rc = el.getBoundingClientRect();
+  const m = new T.Vector2(((e.clientX - rc.left) / rc.width) * 2 - 1, -((e.clientY - rc.top) / rc.height) * 2 + 1);
+  const ray = new T.Raycaster(); ray.setFromCamera(m, V.cam);
+  return ray.ray.intersectPlane(plane, new T.Vector3());
+}
+function drag3DStart(e) {
+  if (!ui.part || !dragKey(ui.part) || $('#shPart').hidden || !V.ok || !V.root) return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  const T = window.THREE, el = V.r.domElement, rc = el.getBoundingClientRect();
+  const m = new T.Vector2(((e.clientX - rc.left) / rc.width) * 2 - 1, -((e.clientY - rc.top) / rc.height) * 2 + 1);
+  const ray = new T.Raycaster(); ray.setFromCamera(m, V.cam);
+  const hit = ray.intersectObject(V.root, true).find(h => h.object.visible !== false && h.object.userData && h.object.userData.hlOrig);
+  if (!hit) return;
+  // yalnız seçilmiş (sarı) detalın üstündən tutanda sürüşdürülür, qalan yerdə 3D adi fırlanır
+  e.stopImmediatePropagation(); e.preventDefault();
+  const n = new T.Vector3(); V.cam.getWorldDirection(n); n.y = 0; if (n.lengthSq() < 1e-6) n.set(0, 0, 1); n.normalize();
+  dragStart(e, ui.part);
+  if (fDrag) fDrag.plane = new T.Plane().setFromNormalAndCoplanarPoint(n, hit.point);
+}
+function dragEnd(e) {
+  const d = fDrag; if (!d || (e && e.pointerId !== d.id)) return;
+  fDrag = null; $('#front').classList.remove('dragging');
+  if (!d.moved) return;
+  if (d.raf) cancelAnimationFrame(d.raf);
+  frontDragged = Date.now();
+  const s = C().sections[d.sec], i = s ? s.items.findIndex(x => x.id === d.item) : -1;
+  afterEdit(i >= 0 ? 's.items.' + i + '.at' : 's.items', 'change');
+  if (!$('#shPart').hidden) renderPart();
+  renderSecEd(); drawFront(); hl3D();
+}
+let frontDragged = 0;
 function drawFront() {
   const el = $('#front'), c = C();
   if (!el || !c) return;
@@ -606,10 +680,12 @@ function drawFront() {
   el.style.height = want + 'px';
   const fp = E.frontPrims(b, { sel: ui.sec, part: ui.part, hl: ui.hl ? ui.hl.keys : null, doorPick: ui.pick === 'door', partDims: ui.pdims !== false });
   fp.prims.forEach(pr => { if (pr.t === 'badge') { const sc = b.secs[+pr.s - 1]; pr.w = sc ? sc.w : 0; } });
-  const pen = svgPen();
-  layoutFront(fp, W, want, pen, {});
+  const pen = svgPen(), lo = {};
+  layoutFront(fp, W, want, pen, lo);
   el.innerHTML = `<svg viewBox="0 0 ${W} ${want}" width="${W}" height="${want}">${pen.defs()}${pen.out.join('') + pen.hits.join('')}</svg>`;
-  frontW = W;
+  frontW = W; frontK = lo.k || 1;
+  // seçilmiş rəf / siyirməni barmaqla yuxarı-aşağı sürüşdürmək olar
+  if (ui.part && dragKey(ui.part)) $$(`#front [data-part="${CSS.escape(ui.part)}"]`).forEach(r => r.classList.add('drag'));
   if (!frontRO) frontRO = new ResizeObserver(() => { const e = $('#front'); if (e && Math.abs(e.clientWidth - frontW) > 1) drawFront(); });
   frontRO.disconnect(); frontRO.observe(el);
 }
@@ -1612,6 +1688,8 @@ function init3D() {
     V.r = r;
     V.scene = new T.Scene();
     V.cam = new T.PerspectiveCamera(35, 1, 10, 80000);
+    // seçilmiş detalı 3D-də də yuxarı-aşağı sürüşdür — OrbitControls-dan əvvəl tutulur
+    r.domElement.addEventListener('pointerdown', drag3DStart, true);
     V.ctl = new T.OrbitControls(V.cam, r.domElement);
     V.ctl.enableDamping = true; V.ctl.dampingFactor = 0.12; V.ctl.screenSpacePanning = true;
     V.ctl.maxPolarAngle = Math.PI * 0.5; V.ctl.minDistance = 250; V.ctl.maxDistance = 40000;
@@ -3160,7 +3238,15 @@ function bind() {
   const hlFrom = e => { const m = e.target.closest && e.target.closest('#secEd .mitem'); if (m && (!ui.hl || ui.hl.item !== m.dataset.item)) setHl(m.dataset.item); };
   document.addEventListener('focusin', hlFrom);
   document.addEventListener('pointerdown', hlFrom);
+  document.addEventListener('pointerdown', e => {
+    const r = e.target.closest && e.target.closest('#front .pt.drag');
+    if (r && (e.button === 0 || e.pointerType !== 'mouse')) dragStart(e, r.getAttribute('data-part'));
+  });
+  document.addEventListener('pointermove', e => { if (fDrag) dragMove(e); }, { passive: false });
+  document.addEventListener('pointerup', dragEnd);
+  document.addEventListener('pointercancel', dragEnd);
   document.addEventListener('click', e => {
+    if (Date.now() - frontDragged < 350 && e.target.closest && e.target.closest('#front')) return;
     const ptEl = e.target.closest && e.target.closest('#front [data-part]');
     if (ptEl) { openPart(ptEl.getAttribute('data-part')); return; }
     const sec = e.target.closest && e.target.closest('#front [data-sec]');

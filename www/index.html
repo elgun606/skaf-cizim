@@ -151,6 +151,10 @@ details[open]>summary .chev{transform:rotate(180deg)}
 #front svg .hit{pointer-events:all}
 #front svg .pt{pointer-events:all;cursor:pointer}
 #front .pt:hover{fill:rgba(255,198,26,.3)}
+#front .pt.drag{cursor:ns-resize;touch-action:none;fill:rgba(255,198,26,.18)}
+#front.dragging{touch-action:none;user-select:none}
+#viewer .cv canvas{touch-action:none}
+#front.dragging .pt.drag{fill:rgba(255,198,26,.35)}
 #front .hit:hover{fill:var(--sel)}
 .figcap{position:absolute;left:10px;bottom:8px;font-size:13px;color:var(--mut);pointer-events:none}
 .secbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}

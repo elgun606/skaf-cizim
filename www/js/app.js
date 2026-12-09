@@ -60,7 +60,7 @@ function saveLocal() {
   clearTimeout(tSave);
   tSave = setTimeout(() => {
     LS.set(K.p, [...projects.values()]); LS.set(K.s, S);
-    LS.set(K.u, { tab: ui.tab, cur: ui.cur, cab: ui.cab, sec: ui.sec, byCab: ui.byCab, door: ui.door, scope: ui.scope, dims: ui.dims, filter: ui.filter, openCust: ui.openCust, openCons: ui.openCons, openNiche: ui.openNiche, openRoom: ui.openRoom, pdims: ui.pdims });
+    LS.set(K.u, { tab: ui.tab, cur: ui.cur, cab: ui.cab, sec: ui.sec, byCab: ui.byCab, door: ui.door, scope: ui.scope, dims: ui.dims, filter: ui.filter, openCust: ui.openCust, openCons: ui.openCons, openNiche: ui.openNiche, openRoom: ui.openRoom, pdims: ui.pdims, pane: ui.pane });
   }, 250);
 }
 function touchP(p) { p = p || P(); p.updated = Date.now(); if (p.sample) p.sample = false; Cloud.dirty.add(p.id); REV++; saveLocal(); scheduleFlush(); }
@@ -454,31 +454,58 @@ function renderCabArea() {
     return;
   }
   if (E.isCornerKind(c.kind)) {
-    el.innerHTML = `${roomBoxHTML()}
+    el.innerHTML = `
     <div class="dims" id="dimsBox">${stepFld('c.W', 'A divarı boyu', c.W, 10, 150, 6000)}${stepFld('c.corner.W2', 'B divarı boyu', c.corner.W2, 10, 300, 4000)}${stepFld('c.H', 'Hündürlük', c.H, 10, 150, 3500)}</div>
     <div class="info" style="margin-top:6px">Ölçülər küncdən götürülür: A — arxa divar boyunca, B — yan divar boyunca. Dərinlik korpusundur, qapı ${fmt(E.matById(S, c.facade).t)} mm əlavə olunur.</div>
     <div class="figbox" style="margin-top:12px"><div id="front" role="img" aria-label="Künc şkafının üstdən görünüşü"></div></div>
-    <div class="card sec" id="secEd" style="margin-top:12px"></div>
-    <details class="box" id="consBox" style="margin-top:12px"${ui.openCons ? ' open' : ''}><summary>Konstruksiya və material<span class="tag" id="consTag"></span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="cons" id="consForm"></div></details>
-    <div class="warns" id="warnBox" style="margin-top:12px"></div>
-    <div class="mini" id="miniBox" style="margin-top:12px"></div>`;
-    drawFront(); drawRoom(); renderSecEd(); renderCons(); renderWarn(); renderMini(true);
+    ${panesNav(true)}
+    <div class="pane" data-pane="sec"><div class="card sec" id="secEd"></div></div>
+    <div class="pane" data-pane="cons"><details class="box flat" id="consBox" open><summary>Konstruksiya və material<span class="tag" id="consTag"></span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="cons" id="consForm"></div></details>
+    </div>
+    <div class="pane" data-pane="room">${roomBoxHTML()}</div>
+    <div class="pane" data-pane="sum"><div class="warns" id="warnBox"></div><div class="mini" id="miniBox" style="margin-top:12px"></div></div>`;
+    showPane(); drawFront(); drawRoom(); renderSecEd(); renderCons(); renderWarn(); renderMini(true);
     return;
   }
-  el.innerHTML = `${roomBoxHTML()}
+  el.innerHTML = `
     <div class="dims" id="dimsBox">${stepFld('c.W', 'En', c.W, 10, 150, 6000)}${stepFld('c.H', 'Hündürlük', c.H, 10, 150, 3500)}${stepFld('c.D', 'Dərinlik', c.D, 10, 100, 1200)}</div>
     <div class="line" style="margin-top:8px;flex-wrap:wrap"><span>Dərinlik ölçüsü</span><div class="seg" role="group" aria-label="Dərinlik necə ölçülür"><button type="button" data-set="c.depthMode" data-v="total" aria-pressed="${c.depthMode === 'total'}">Qapı daxil</button><button type="button" data-set="c.depthMode" data-v="body" aria-pressed="${c.depthMode !== 'total'}">Yalnız korpus</button></div></div>
     <div class="info" data-out="depthinfo">${depthInfo(c)}</div>
     ${c.doors.type !== 'none' ? `<div class="line" style="margin-top:10px"><span class="info">Toxunanda seç</span><div class="seg" role="group" aria-label="Toxunanda seç"><button type="button" data-act="pick" data-v="part" aria-pressed="${ui.pick !== 'door'}">Detal</button><button type="button" data-act="pick" data-v="door" aria-pressed="${ui.pick === 'door'}">Qapı</button></div></div>` : ''}
     <div class="line" style="margin-top:6px;min-height:40px"><span class="info">Detalların ölçüləri</span><button type="button" class="sw" role="switch" aria-checked="${ui.pdims !== false}" data-act="pdims" aria-label="Detalların ölçüləri"></button></div>
     <div class="figbox" style="margin-top:6px"><div id="front" role="img" aria-label="Şkafın ön görünüşü"></div></div>
-    <div class="secbar" style="margin-top:12px"><span class="lbl">Bölmələr<br><span class="info" style="font-weight:400">seçmək üçün cizgidə toxunun</span></span>${stepHTML('secs', c.sections.length, 1, 1, 12, 'in-secs', 'Bölmə sayı')}</div>
+    ${panesNav(false)}
+    <div class="pane" data-pane="sec">
+    <div class="secbar"><span class="lbl">Bölmələr<br><span class="info" style="font-weight:400">seçmək üçün cizgidə toxunun</span></span>${stepHTML('secs', c.sections.length, 1, 1, 12, 'in-secs', 'Bölmə sayı')}</div>
     <div class="card sec" id="secEd" style="margin-top:12px"></div>
-    <details class="box" id="consBox" style="margin-top:12px"${ui.openCons ? ' open' : ''}><summary>Konstruksiya və material<span class="tag" id="consTag"></span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="cons" id="consForm"></div></details>
-    <details class="box niche" id="nicheBox" style="margin-top:12px"${ui.openNiche ? ' open' : ''}><summary>Niş ölçüsündən hesabla<span class="tag" id="nicheTag"></span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="cons" id="nicheForm"></div></details>
-    <div class="warns" id="warnBox" style="margin-top:12px"></div>
-    <div class="mini" id="miniBox" style="margin-top:12px"></div>`;
-  drawFront(); drawRoom(); renderSecEd(); renderCons(); renderNiche(); renderWarn(); renderMini(true);
+    </div>
+    <div class="pane" data-pane="cons">
+    <details class="box flat" id="consBox" open><summary>Konstruksiya və material<span class="tag" id="consTag"></span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="cons" id="consForm"></div></details>
+    </div>
+    <div class="pane" data-pane="room">${roomBoxHTML()}</div>
+    <div class="pane" data-pane="niche">
+    <details class="box niche flat" id="nicheBox" open><summary>Niş ölçüsündən hesabla<span class="tag" id="nicheTag"></span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="cons" id="nicheForm"></div></details>
+    </div>
+    <div class="pane" data-pane="sum"><div class="warns" id="warnBox"></div><div class="mini" id="miniBox" style="margin-top:12px"></div></div>`;
+  showPane(); drawFront(); drawRoom(); renderSecEd(); renderCons(); renderNiche(); renderWarn(); renderMini(true);
+}
+/* ---------- Ölçü ekranının bölmələri (uzun siyahı əvəzinə yapışqan düymələr) ---------- */
+function panesNav(corner) {
+  const items = corner ? [['sec', 'Künc şkafı'], ['cons', 'Konstruksiya'], ['room', 'Otaq planı'], ['sum', 'Xülasə']]
+    : [['sec', 'Bölmələr'], ['cons', 'Konstruksiya'], ['room', 'Otaq planı'], ['niche', 'Niş'], ['sum', 'Xülasə']];
+  return `<nav class="panes" role="tablist" aria-label="Şkafın ayarları">${items.map(([v, n]) => `<button type="button" role="tab" data-act="pane" data-v="${v}" aria-selected="false">${n}${v === 'sum' ? '<span class="pbadge" id="warnBadge" hidden></span>' : ''}</button>`).join('')}</nav>`;
+}
+function showPane(scroll) {
+  const panes = $$('#cabArea .pane'); if (!panes.length) return;
+  if (!panes.some(x => x.dataset.pane === ui.pane)) ui.pane = 'sec';
+  panes.forEach(x => { x.hidden = x.dataset.pane !== ui.pane; });
+  $$('#cabArea .panes [data-act=pane]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.v === ui.pane)));
+  if (ui.pane === 'room') drawRoom();
+  if (scroll) {
+    const nav = $('#cabArea .panes'), main = $('#main');
+    if (nav && main) { const top = nav.getBoundingClientRect().top - main.getBoundingClientRect().top; if (top <= 1) main.scrollTop += nav.nextElementSibling ? 0 : 0; const pane = $(`#cabArea .pane[data-pane="${ui.pane}"]`); if (pane && top <= 1) main.scrollTop += pane.getBoundingClientRect().top - main.getBoundingClientRect().top - nav.offsetHeight - 4; }
+    const btn = $(`#cabArea .panes [data-v="${ui.pane}"]`); if (btn) btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
 }
 /* ---------- Otaq planı (L-forma divarlar) ---------- */
 function roomBoxHTML() {
@@ -488,7 +515,7 @@ function roomBoxHTML() {
   const wallSeg = R.isL && c && !corner ? `<div class="line"><span>Bu şkaf</span><div class="seg" role="group" aria-label="Divar"><button type="button" data-act="cabWall" data-v="A" aria-pressed="${c.wall !== 'B'}">A divarı</button><button type="button" data-act="cabWall" data-v="B" aria-pressed="${c.wall === 'B'}">B divarı</button></div></div>` : '';
   const order = c && !corner && p.cabinets.length > 1 ? `<div class="line"><span>Sırası${it ? `<br><span class="info">küncdən ${fmt(it.off)} mm</span>` : ''}</span><div class="row" style="flex-wrap:nowrap;gap:4px"><button type="button" class="btn" data-act="cabMove" data-v="-1"${ui.cab === 0 ? ' disabled' : ''}>Küncə yaxın</button><button type="button" class="btn" data-act="cabMove" data-v="1"${ui.cab >= p.cabinets.length - 1 ? ' disabled' : ''}>Küncdən uzaq</button></div></div>` : '';
   const free = (len, used) => len > 0 ? ` · <span${used > len ? ' class="warn"' : ''}>${used > len ? 'artıq ' + fmt(used - len) : 'boş ' + fmt(len - used)} mm</span>` : '';
-  return `<details class="box" id="roomBox"${ui.openRoom ? ' open' : ''}><summary>Otaq planı<span class="tag">${R.isL ? 'L-forma, ' + (R.side === 'right' ? 'sağ' : 'sol') + ' künc' : 'düz divar'}</span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="cons">
+  return `<details class="box flat" id="roomBox" open><summary>Otaq planı<span class="tag">${R.isL ? 'L-forma, ' + (R.side === 'right' ? 'sağ' : 'sol') + ' künc' : 'düz divar'}</span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="cons">
     <div class="seg" role="group" aria-label="Divarların forması"><button type="button" data-act="layout" data-v="line" aria-pressed="${mode === 'line'}"${R.isL && p.cabinets.some(x => E.isCornerKind(x.kind)) ? ' disabled' : ''}>Düz divar</button><button type="button" data-act="layout" data-v="Ll" aria-pressed="${mode === 'Ll'}">L — sol künc</button><button type="button" data-act="layout" data-v="Lr" aria-pressed="${mode === 'Lr'}">L — sağ künc</button></div>
     <div class="line"><span>${R.isL ? 'A divarının uzunluğu' : 'Divarın uzunluğu'}<br><span class="info">şkaflar ${fmt(R.usedA)} mm${free(L.A, R.usedA)}</span></span>${mmIn('p.layout.A', L.A || 0, 0, 20000, 'in-room-a', 'mm', 'A divarı')}</div>
     ${R.isL ? `<div class="line"><span>B divarının uzunluğu<br><span class="info">şkaflar ${fmt(R.usedB)} mm${free(L.B, R.usedB)}</span></span>${mmIn('p.layout.B', L.B || 0, 0, 20000, 'in-room-b', 'mm', 'B divarı')}</div>` : ''}
@@ -704,7 +731,32 @@ async function partDelete() {
   afterEdit(key, 'btn');
 }
 const CORNER_LBL = ['yuxarı sol', 'yuxarı sağ', 'aşağı sol', 'aşağı sağ'];
-function renderPart() {
+function renderPart() { renderPartInner(); tabify($('#partBody'), String(ui.part || '').startsWith('dr:') ? 'Siyirmə' : 'Ölçü'); }
+// Paneli başlıqlara (h4.ph4) görə tablara bölür; .pinfo və .psk həmişə yuxarıda görünür, .keep — aşağıda
+function tabify(el, defLabel) {
+  if (!el) return;
+  const kids = [...el.children], head = [], foot = [], groups = [];
+  let cur = null;
+  kids.forEach(k => {
+    if (k.matches('h4.ph4:not(.nt)')) { cur = { label: k.dataset.tab || k.childNodes[0].textContent.trim(), nodes: [k] }; groups.push(cur); return; }
+    if (k.classList.contains('keep')) { foot.push(k); return; }
+    if (!cur && (k.classList.contains('pinfo') || k.classList.contains('psk') || k.classList.contains('head'))) { head.push(k); return; }
+    if (!cur) { cur = { label: defLabel || 'Ölçü', nodes: [] }; groups.push(cur); }
+    cur.nodes.push(k);
+  });
+  if (groups.length < 2) return;
+  // eyni adlı qrupları birləşdir
+  const merged = []; groups.forEach(g => { const m = merged.find(x => x.label === g.label); if (m) m.nodes.push(...g.nodes); else merged.push(g); });
+  const sel = merged.some(g => g.label === ui.ptab) ? ui.ptab : merged[0].label;
+  el.classList.add('tabbed'); el.innerHTML = '';
+  head.forEach(n => el.appendChild(n));
+  const nav = document.createElement('nav'); nav.className = 'ptabs'; nav.setAttribute('role', 'tablist');
+  nav.innerHTML = merged.map(g => `<button type="button" role="tab" data-act="ptab" data-v="${esc(g.label)}" aria-selected="${g.label === sel}">${esc(g.label)}</button>`).join('');
+  el.appendChild(nav);
+  merged.forEach(g => { const d = document.createElement('div'); d.className = 'ptab'; d.dataset.tab = g.label; d.hidden = g.label !== sel; g.nodes.forEach(n => d.appendChild(n)); el.appendChild(d); });
+  foot.forEach(n => el.appendChild(n));
+}
+function renderPartInner() {
   const el = $('#partBody'), info = partInfo();
   if (!el) return;
   if (!info) { closeSheets(); return; }
@@ -720,15 +772,16 @@ function renderPart() {
     const seg = (k, val, items) => `<div class="seg" role="group">${items.map(([v, l]) => `<button type="button" data-set="${k}" data-v="${v}" aria-pressed="${String(val) === String(v)}">${l}</button>`).join('')}</div>`;
     el.innerHTML = `
       <div class="pinfo">Yuvanın hündürlüyü <b class="num">${fmt(Math.round(d.hd * 2) / 2)}</b> mm · ${esc(p.name)} <b class="num">${fmt(p.L)} × ${fmt(p.Wd)}</b></div>
-      ${p.name === 'Siyirmə fasadı' ? sizeHTML(p, (c.mods || {})[ui.part] || {}, 'Fasad') : ''}
+
       <div class="line"><span>Hündürlük</span>${manual && it ? mmIn('pi.h', it.h, 60, 800, 'in-pi-h', 'mm', 'Siyirmə hündürlüyü') : sc.fill ? '<span class="info">bölməni bərabər doldurur</span>' : mmIn('ps.dh', s.dh > 0 ? s.dh : S.drawerH, 80, 600, 'in-ps-dh', 'mm', 'Siyirmə hündürlüyü')}</div>
       ${!manual ? `<p class="info">Avto rejimdə bölmədəki siyirmələr eyni hündürlükdə olur. Hər birinə ayrı hündürlük və yer vermək üçün «Bölməni əl ilə et» basın.</p>` : ''}
       <div class="line"><span>Say</span>${manual && it ? stepHTML('pi.count', it.count, 1, 1, 12, 'in-pi-count', 'Siyirmə sayı') : stepHTML('ps.drawers', s.drawers, 1, 0, 12, 'in-ps-drawers', 'Siyirmə sayı')}</div>
       ${manual && it ? `<div class="line"><div class="seg" role="group"><button type="button" data-set="pi.from" data-v="bottom" aria-pressed="${it.from !== 'top'}">Aşağıdan</button><button type="button" data-set="pi.from" data-v="top" aria-pressed="${it.from === 'top'}">Yuxarıdan</button></div>${mmIn('pi.at', it.at, 0, 3500, 'in-pi-at', 'mm', 'Məsafə')}</div>` : ''}
       <div class="fld"><span>Rels</span>${seg('c.slide', c.slide, [['side', 'Yandan (şarikli)'], ['under', 'Altdan (gizli)']])}</div>
       ${!b.isKupe ? `<div class="fld"><span>Ön tərəf</span>${seg('c.drawerType', c.drawerType, [['internal', 'Daxili ön panel'], ['facade', 'Fasad']])}</div>` : ''}
+      ${p.name === 'Siyirmə fasadı' ? sizeHTML(p, (c.mods || {})[ui.part] || {}, 'Fasad').replace('data-tab="Ölçü"', 'data-tab="Fasad ölçüsü"') : ''}
       ${handleHTML(p, 'drawer', (c.mods || {})[ui.part] || {}, c)}
-      <h4 class="ph4">Qutunun detalları</h4>
+      <h4 class="ph4" data-tab="Qutu">Qutunun detalları</h4>
       <table><tbody>${Object.keys(agg).map(kk => { const [n, sz] = kk.split('|'); return `<tr><td>${esc(n)}</td><td class="n">${sz}</td><td class="n">${agg[kk]} əd.</td></tr>`; }).join('')}</tbody></table>
       <p class="info">${Lr ? esc(E.slideName((c.slide === 'under' ? 'A' : 'Y') + Lr)) + ' · 1 cüt' : ''}</p>
       <div class="row"><button type="button" class="btn danger" data-act="partDel">${ICO.trash} Siyirməni sil</button>${!manual ? `<button type="button" class="btn" data-act="partManual">Bölməni əl ilə et</button>` : ''}</div>`;
@@ -752,10 +805,10 @@ function renderPart() {
       ${p.thick ? `<p class="info" style="margin:0">Rəf ${fmt(p.thick)} mm-dir — qalınlıq yuxarıya doğru artır, rəfin altı yerində qalır.</p>` : ''}
       ${p.shortL ? `<div class="line sub"><span>Qısa rəfin yeri</span><div class="seg" role="group"><button type="button" data-set="pm.align" data-v="left" aria-pressed="${(m.align || 'left') === 'left'}">Sol</button><button type="button" data-set="pm.align" data-v="center" aria-pressed="${m.align === 'center'}">Orta</button><button type="button" data-set="pm.align" data-v="right" aria-pressed="${m.align === 'right'}">Sağ</button></div></div>` : ''}
       <p class="info">Tam ölçü: ${sc ? fmt(sc.w) : fmt(p.L)} × ${fmt(fullD)} mm. Kiçik yazsanız rəf qısalır — məsələn boru və ya rozetka üçün.</p>` : ''}
-    <h4 class="ph4">Oval künclər</h4>
+    <h4 class="ph4" data-tab="Emal">Oval künclər</h4>
     <div class="line"><span>Radius</span>${mmIn('pm.r', m.r || 0, 0, 1000, 'in-pm-r', 'mm', 'Radius')}</div>
     <p class="info" style="margin:0">Hansı künc oval olacaqsa, sxemdə ona toxunun.</p>
-    <h4 class="ph4">Deşiklər</h4>
+    <h4 class="ph4 nt">Deşiklər</h4>
     ${holes.map((h, i) => `<div class="hrow">
       <label class="fld"><span>Diametr</span>${mmIn('pm.holes.' + i + '.d', h.d, 1, 500, 'in-h' + i + 'd', 'mm', 'Diametr')}</label>
       <label class="fld"><span>${ax.uLabel}</span>${mmIn('pm.holes.' + i + '.u', h.u, 0, 3000, 'in-h' + i + 'u', 'mm', ax.uLabel)}</label>
@@ -769,7 +822,7 @@ function renderPart() {
 function matOpts(sel, def) { return `<option value=""${!sel ? ' selected' : ''}>Şkafın fasadı (${esc(def.name)})</option>` + S.materials.map(mm => `<option value="${esc(mm.id)}"${mm.id === sel ? ' selected' : ''}>${esc(mm.name)} · ${fmt(mm.t)} mm</option>`).join(''); }
 function sizeHTML(p, m, what) {
   const auto = p.auto || { w: p.box.sx, h: p.box.sy };
-  return `<h4 class="ph4">${what} ölçüsü${p.sizeMod ? ' <span class="info" style="font-weight:400">· əl ilə</span>' : ''}</h4>
+  return `<h4 class="ph4" data-tab="Ölçü">${what} ölçüsü${p.sizeMod ? ' <span class="info" style="font-weight:400">· əl ilə</span>' : ''}</h4>
     <div class="grid2"><label class="fld"><span>En</span>${mmIn('pm.fw', p.box.sx, 30, 3000, 'in-pm-fw', 'mm', what + ' eni')}</label><label class="fld"><span>Hündürlük</span>${mmIn('pm.fh', p.box.sy, 30, 3000, 'in-pm-fh', 'mm', what + ' hündürlüyü')}</label></div>
     <p class="info" style="margin:0">Avtomatik: ${fmt(auto.w)} × ${fmt(auto.h)} mm. ${what === 'Qapı' ? 'Dəyişəndə petlə tərəfi və alt kənar yerində qalır.' : 'Dəyişəndə alt kənar yerində qalır, en ortadan dəyişir.'} Qonşu fasada dəysə xəbərdarlıq çıxacaq.</p>
     ${p.sizeMod ? '<div class="row"><button type="button" class="btn ghost" data-act="sizeAuto">Avtomatik ölçüyə qaytar</button></div>' : ''}`;
@@ -794,18 +847,19 @@ function renderDoor(info) {
     <div class="pinfo"><b class="num">${fmt(p.box.sx)} × ${fmt(p.box.sy)}</b> mm · ${glassy ? (style === 'glass' ? 'şüşə qapı' : 'alüminium profil + şüşə') : esc(mt.name)} · petlə ${h.side === 'L' ? 'solda' : 'sağda'}</div>
     <div class="psk" id="pSketch"></div>
     ${sizeHTML(p, m, 'Qapı')}
+    <h4 class="ph4" data-tab="Görünüş">Görünüş</h4>
     <div class="fld"><span>Qapının növü</span>${seg('pm.style', style, [['flat', 'Düz'], ['cnc', 'CNC frez'], ['glass', 'Şüşə'], ['alu', 'Profil + şüşə']])}</div>
     ${!glassy ? `<label class="fld"><span>Material və tekstura</span><select class="inp" id="in-pm-mat" data-k="pm.matId">${matOpts(m.matId, b.mats.facade)}</select></label>
       ${mt.grain ? `<div class="fld"><span>Tekstura istiqaməti</span>${seg('pm.grain', m.grain || 'v', [['v', 'Şaquli ↕'], ['h', 'Üfüqi ↔']])}</div>` : '<p class="info" style="margin:0">Teksturalı material (məs. Sonoma palıd) seçsəniz istiqamət də seçiləcək.</p>'}` : ''}
     ${style === 'cnc' ? cncHTML(p, m, mt) : ''}
     ${glassy ? `<div class="fld"><span>Şüşə</span>${seg('pm.glass', m.glass || (style === 'glass' ? 'clear' : 'frosted'), [['clear', 'Şəffaf'], ['frosted', 'Matlı'], ['tinted', 'Tonlu'], ['mirror', 'Güzgü']])}</div>
       <p class="info" style="margin:0">${style === 'glass' ? 'Şüşə ölçüsü: ' + fmt(p.box.sx) + ' × ' + fmt(p.box.sy) + ' mm, 4–6 mm bərkidilmiş; şüşə qapı petləsi.' : 'Profil: ' + dec(2 * (p.box.sx + p.box.sy) / 1000, 2) + ' m · şüşə ' + fmt(p.box.sx - S.aluDeduct) + ' × ' + fmt(p.box.sy - S.aluDeduct) + ' mm (sistemə görə yoxlayın).'} LDSP kəsim siyahısına düşmür — «Şüşə və profil sifarişi»ndədir.</p>` : ''}
+    <div class="row"><button type="button" class="btn" data-act="doorApplyAll">Növ və materialı bütün qapılara tətbiq et</button></div>
     ${handleHTML(p, 'door', m, info.c)}
     <h4 class="ph4">Petlələr</h4>
     <div class="line"><span>Say</span>${stepHTML('pm.hingeN', h.n, 1, 2, 7, 'in-pm-hn', 'Petlə sayı')}</div>
     ${h.pos.map((v, i) => `<div class="line sub"><span>Petlə ${i + 1} — aşağıdan</span>${mmIn('hp.' + i, v, 40, 3000, 'in-hp-' + i, 'mm', 'Petlə ' + (i + 1))}</div>`).join('')}
     <p class="info" style="margin:0">Kasa Ø35, ${h.side === 'L' ? 'sol' : 'sağ'} kənardan ${fmt(h.edge)} mm (mərkəz). ${h.custom ? '<button type="button" class="btn ghost" data-act="hingeReset" style="min-height:32px;padding:0 8px">Standart yerlər</button>' : 'Standart: altdan və üstdən ' + fmt(S.hingeOffset) + ' mm, qalanı bərabər.'}</p>
-    <div class="row"><button type="button" class="btn" data-act="doorApplyAll">Növ və materialı bütün qapılara tətbiq et</button></div>
     ${!glassy ? genericOps(m, ax) : ''}`;
   drawSketch();
 }
@@ -828,7 +882,7 @@ function handleHTML(p, kind, m, c) {
   const types = E.HANDLE_TYPES.map(x => [x.t, x.name]).concat([['none', 'Yoxdur']]);
   const pl = p.handle && !p.handle.off ? p.handle : null;
   const seg = (k, val, items) => `<div class="seg" role="group">${items.map(([v, l]) => `<button type="button" data-set="${k}" data-v="${v}" aria-pressed="${String(val) === String(v)}">${l}</button>`).join('')}</div>`;
-  let h = `<h4 class="ph4">Tutacaq (dəstək)${m.handle ? ' <span class="info" style="font-weight:400">· bu fasad üçün</span>' : ''}</h4>
+  let h = `<h4 class="ph4" data-tab="Tutacaq">Tutacaq (dəstək)${m.handle ? ' <span class="info" style="font-weight:400">· bu fasad üçün</span>' : ''}</h4>
     <div class="pats" role="group" aria-label="Tutacağın forması">${types.map(([t, n]) => `<button type="button" class="pat hpat" data-act="hType" data-v="${t}" aria-pressed="${T === t}"><svg width="36" height="24" viewBox="0 0 36 24" fill="currentColor" aria-hidden="true">${HICO[t]}</svg><span>${esc(n)}</span></button>`).join('')}</div>`;
   if (M) {
     const models = E.HANDLES.filter(x => x.t === M.t);
@@ -858,7 +912,7 @@ function cncHTML(p, m, mt) {
   const w = p.box.sx, h = p.box.sy, lines = cur.p === 'lineH' || cur.p === 'lineV';
   const groups = [...new Set(E.CNC.map(x => x.g))];
   const ldsp = !/mdf/i.test(mt.id + ' ' + mt.name), mdf = S.materials.find(x => /mdf/i.test(x.id + ' ' + x.name));
-  return `<h4 class="ph4">CNC naxışı</h4>
+  return `<h4 class="ph4 nt">CNC naxışı</h4>
     ${groups.map(g => `<div class="pgrp"><span class="info">${g}</span><div class="pats">${E.CNC.filter(x => x.g === g).map(x => `<button type="button" class="pat" data-set="pm.cnc.p" data-v="${x.id}" aria-pressed="${cur.p === x.id}" aria-label="${esc(x.name)}">${cncSvg({ p: x.id, f: Math.min(cur.f || 60, Math.min(w, h) / 5), s: cur.s }, w, h, 54, 72)}<span>${esc(x.name)}</span></button>`).join('')}</div></div>`).join('')}
     <div class="line"><span>${lines ? 'Kənardan boşluq' : 'Kənardan məsafə'}</span>${mmIn('pm.cnc.f', lines ? (c.f || 0) : cur.f, 0, 300, 'in-pm-cf', 'mm', 'Kənardan məsafə')}</div>
     ${lines ? `<div class="line"><span>Xətlər arası addım</span>${mmIn('pm.cnc.s', cur.s, 30, 500, 'in-pm-cs', 'mm', 'Addım')}</div><p class="info" style="margin:0">0 mm — xətlər qapının bir kənarından o biri kənarına qədər gedir.</p>` : ''}
@@ -866,10 +920,10 @@ function cncHTML(p, m, mt) {
 }
 function genericOps(m, ax) {
   const holes = m.holes || [];
-  return `<h4 class="ph4">Oval künclər</h4>
+  return `<h4 class="ph4" data-tab="Emal">Oval künclər</h4>
     <div class="line"><span>Radius</span>${mmIn('pm.r', m.r || 0, 0, 1000, 'in-pm-r', 'mm', 'Radius')}</div>
     <p class="info" style="margin:0">Hansı künc oval olacaqsa, sxemdə ona toxunun.</p>
-    <h4 class="ph4">Deşiklər</h4>
+    <h4 class="ph4 nt">Deşiklər</h4>
     ${holes.map((h, i) => `<div class="hrow">
       <label class="fld"><span>Diametr</span>${mmIn('pm.holes.' + i + '.d', h.d, 1, 500, 'in-h' + i + 'd', 'mm', 'Diametr')}</label>
       <label class="fld"><span>${ax.uLabel}</span>${mmIn('pm.holes.' + i + '.u', h.u, 0, 3000, 'in-h' + i + 'u', 'mm', ax.uLabel)}</label>
@@ -1036,6 +1090,7 @@ function renderWarn() {
   if (!c || !el) return;
   const b = E.build(c, S);
   el.innerHTML = b.warn.map(w => `<div class="warn">${esc(w)}</div>`).join('');
+  const bd = $('#warnBadge'); if (bd) { const nW = (E.build(C(), S).warn || []).length; bd.hidden = !nW; bd.textContent = nW; }
 }
 let tMini = 0;
 function renderMini(now) {
@@ -2055,25 +2110,26 @@ function renderRoomSheet() {
   if (!el) return;
   const custom = !WALL_COLS.some(c => c[0].toLowerCase() === R.wall.toLowerCase());
   el.innerHTML = `
-    <div class="line"><span><b>Otağı göstər</b><br><span class="info">divarlar, döşəmə, işıq və kölgələr</span></span><button type="button" class="sw" role="switch" aria-checked="${R.on}" data-toggle="p.room.on" aria-label="Otağı göstər"></button></div>
-    <h4 class="ph4">Divarın rəngi</h4>
+    <div class="line head"><span><b>Otağı göstər</b><br><span class="info">divarlar, döşəmə, işıq və kölgələr</span></span><button type="button" class="sw" role="switch" aria-checked="${R.on}" data-toggle="p.room.on" aria-label="Otağı göstər"></button></div>
+    <h4 class="ph4" data-tab="Divar">Divarın rəngi</h4>
     <div class="fins">${WALL_COLS.map(([c, n]) => `<button type="button" class="fin" data-set="p.room.wall" data-v="${c}" aria-pressed="${R.wall.toLowerCase() === c}"><i style="background:${c}"></i>${n}</button>`).join('')}</div>
     <label class="line"><span>Öz rəngi${custom ? ' (seçilib)' : ''}</span><input type="color" class="inp" style="width:72px;padding:2px" data-k="p.room.wall" value="${esc(R.wall)}"></label>
-    <h4 class="ph4">Divarın üzlüyü</h4>
+    <h4 class="ph4 nt">Divarın üzlüyü</h4>
     <div class="seg" role="group" style="flex-wrap:wrap">${WALL_T.map(([v, n]) => `<button type="button" data-set="p.room.wallT" data-v="${v}" aria-pressed="${R.wallT === v}">${n}</button>`).join('')}</div>
     <h4 class="ph4">Döşəmə</h4>
     <div class="fins">${FLOORS.map(([v, n, c]) => `<button type="button" class="fin" data-set="p.room.floor" data-v="${v}" aria-pressed="${R.floor === v}"><i style="background:${c};border-radius:4px"></i>${n}</button>`).join('')}</div>
     <h4 class="ph4">Əşyalar</h4>
     ${[['window', 'Pəncərə'], ['plant', 'Bitki (gül)'], ['lamp', 'Döşəmə lampası'], ['rug', 'Xalça'], ['chair', 'Kreslo']].map(([k, n]) => `<div class="line"><span>${n}</span><button type="button" class="sw" role="switch" aria-checked="${!!R.objs[k]}" data-toggle="p.room.objs.${k}" aria-label="${n}"></button></div>`).join('')}
     <p class="info">Şkafların rəngi, teksturası, qapıları və tutacaqları layihədə seçdiyiniz materiallardan götürülür. Bütün şkafları birlikdə görmək üçün «Hamısı» seçin.</p>
-    <h4 class="ph4">Rakurslar (hər biri ayrıca şəkil)</h4>
+    <h4 class="ph4" data-tab="Render">Rakurslar (hər biri ayrıca şəkil)</h4>
     <div class="fins">${RVIEWS.map(([v, n]) => `<button type="button" class="fin" data-act="roomView" data-v="${v}" aria-pressed="${R.views.includes(v)}">${n}</button>`).join('')}</div>
-    <h4 class="ph4">Render keyfiyyəti</h4>
+    <h4 class="ph4 nt">Render keyfiyyəti</h4>
     <div class="seg" role="group" style="flex-wrap:wrap">${[[8, 'Sürətli'], [32, 'Yüksək'], [64, 'Ən yüksək'], [128, 'Ultra'], [256, 'Maksimum']].map(([v, n]) => `<button type="button" data-set="p.room.q" data-v="${v}" data-vt="int" aria-pressed="${R.q === v}">${n}</button>`).join('')}</div>
     <div class="seg" role="group" style="margin-top:8px">${[[1920, '1920 px'], [2400, '2400 px'], [3200, '3200 px']].map(([v, n]) => `<button type="button" data-set="p.room.px" data-v="${v}" data-vt="int" aria-pressed="${R.px === v}">${n}</button>`).join('')}</div>
     <p class="info">Yüksək keyfiyyətdə şəkil bir neçə dəfə çəkilib birləşdirilir: yumşaq kölgələr, künclərdə təbii qaralma, hamar kənarlar, metal tutacaqlarda əks olunma. «Ultra» və «Maksimum» şəkli 1,5 dəfə böyük çəkib kiçildir (əlavə kəskinlik). Kompüterdə «Maksimum» + 3 rakurs təxminən 3–6 dəqiqə çəkir.</p>
-    <div class="row"><button type="button" class="btn pri" data-act="doRender">Render — ${R.views.length} şəkil çək</button>${V.gallery ? '<button type="button" class="btn" data-act="galOpen">Son renderlər</button>' : ''}</div>
-    <p class="info">Render bitəndə hər şəkildə «AI ilə foto-real et» düyməsi olacaq — AI xidməti şəkli foto kimi yenidən çəkir.</p>`;
+    <div class="row keep"><button type="button" class="btn pri" data-act="doRender">Render — ${R.views.length} şəkil çək</button>${V.gallery ? '<button type="button" class="btn" data-act="galOpen">Son renderlər</button>' : ''}</div>
+    <p class="info keep" style="margin:0">Render bitəndə hər şəkildə «AI ilə foto-real et» düyməsi olacaq.</p>`;
+  tabify(el, 'Otaq');
 }
 // Ətraf mühit xəritəsi: işıqlı panelləri olan neytral otaq — metal və laklı səthlərdə əks olunma, yumşaq ümumi işıq
 function envMap() {
@@ -2804,6 +2860,8 @@ async function act(a, t) {
     case 'galOpen': if (V.gallery) { renderGallery(); openSheet('#shGal'); } break;
     case 'roomView': { const v = t.dataset.v, a = p.room.views.slice(), i = a.indexOf(v); if (i >= 0) { if (a.length > 1) a.splice(i, 1); } else a.push(v); p.room.views = a; touchP(); renderRoomSheet(); break; }
     case 'sizeAuto': { const m = target('pm'); if (m) { delete m.fw; delete m.fh; } afterEdit('pm.fw', 'btn'); break; }
+    case 'pane': ui.pane = t.dataset.v; saveLocal(); showPane(true); break;
+    case 'ptab': { const box = t.closest('.tabbed'); if (!box) break; ui.ptab = t.dataset.v; $$('.ptabs [data-act=ptab]', box).forEach(b => b.setAttribute('aria-selected', String(b === t))); $$('.ptab', box).forEach(g => { g.hidden = g.dataset.tab !== ui.ptab; }); t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); break; }
     case 'cncMdf': { const mdf = S.materials.find(x => /mdf/i.test(x.id + ' ' + x.name)); if (mdf) { target('pm').matId = mdf.id; afterEdit('pm.matId', 'btn'); } break; }
     case 'hingeReset': { const m = target('pm'); delete m.hingePos; delete m.hingeN; afterEdit('pm.hingePos', 'btn'); break; }
     case 'doorApplyAll': {
@@ -2880,7 +2938,7 @@ function bind() {
     const ptEl = e.target.closest && e.target.closest('#front [data-part]');
     if (ptEl) { openPart(ptEl.getAttribute('data-part')); return; }
     const sec = e.target.closest && e.target.closest('#front [data-sec]');
-    if (sec) { ui.sec = +sec.getAttribute('data-sec'); drawFront(); renderSecEd(); saveLocal(); return; }
+    if (sec) { ui.sec = +sec.getAttribute('data-sec'); if (ui.pane !== 'sec') { ui.pane = 'sec'; showPane(); } drawFront(); renderSecEd(); saveLocal(); return; }
     const t = e.target.closest('[data-act],[data-set],[data-toggle],[data-tab],[data-door],[data-scope]');
     if (!t || t.disabled) return;
     if (t.dataset.tab) { setTab(t.dataset.tab); return; }

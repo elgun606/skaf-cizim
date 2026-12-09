@@ -630,20 +630,23 @@ function depthInfo(c) {
   return 'Dərinlik qapı daxil: ' + parts.join(' + ') + ' = <b>' + fmt(b.Dtot) + ' mm</b>' + (b.isKupe ? ' · kupe qapıları korpusun içindədir' : '');
 }
 const ITEM_NAME = { shelf: 'Rəf', drawer: 'Siyirmə', rod: 'Asılqan borusu' };
-function itemSpan(b, it) {
-  const zb = b.innerBot, zt = b.mainTop, t = b.t;
-  if (it.type === 'shelf') { const y = it.from === 'top' ? zt - it.at - t : zb + it.at; return [y, y + t]; }
-  if (it.type === 'drawer') { const h = it.count * it.h, y = it.from === 'top' ? zt - it.at - h : zb + it.at; return [y, y + h]; }
-  const y = it.from === 'top' ? zt - it.at : zb + it.at; return [y, y];
+const ABL = { shelf: 'rəfdən', drawer: 'siyirmədən', rod: 'borudan' };
+function itemSpans(b, items) { return E.resolveItems(items, b.innerBot, b.mainTop, b.t); }
+function itemOther(b, items, spans, i) {
+  const [y0, y1] = spans[i], it = items[i], f = v => fmt(Math.round(v * 2) / 2);
+  const a = 'aşağıdan ' + f(y0 - b.innerBot), u = 'yuxarıdan ' + f(b.mainTop - y1);
+  return it.from === 'bottom' ? u : it.from === 'top' ? a : a + ' · ' + u;
 }
 function manualHTML(b, sc, s) {
   const zb = b.innerBot, zt = b.mainTop;
+  const spans = itemSpans(b, s.items);
   const rows = s.items.map((it, i) => {
-    const [y0, y1] = itemSpan(b, it), k = 's.items.' + i;
-    const other = it.from === 'top' ? 'aşağıdan ' + fmt(Math.round((y0 - zb) * 2) / 2) : 'yuxarıdan ' + fmt(Math.round((zt - y1) * 2) / 2);
+    const k = 's.items.' + i, other = itemOther(b, s.items, spans, i);
+    const nb = s.items[i + 1], na = s.items[i - 1];
     return `<div class="mitem">
       <div class="row" style="justify-content:space-between;flex-wrap:nowrap"><b>${ITEM_NAME[it.type]}${it.type === 'drawer' && it.count > 1 ? ' × ' + it.count : ''}</b><button type="button" class="iconbtn" data-act="delItem" data-i="${i}" aria-label="${ITEM_NAME[it.type]} sil">${ICO.trash}</button></div>
-      <div class="line"><div class="seg" role="group" aria-label="Haradan ölçülür"><button type="button" data-set="${k}.from" data-v="bottom" aria-pressed="${it.from !== 'top'}">Aşağıdan</button><button type="button" data-set="${k}.from" data-v="top" aria-pressed="${it.from === 'top'}">Yuxarıdan</button></div>${mmIn(k + '.at', it.at, 0, 3500, 'in-it-' + i + '-at', 'mm', ITEM_NAME[it.type] + ' məsafəsi')}</div>
+      <div class="seg fromseg" role="group" aria-label="Haradan ölçülür">${[['bottom', 'Aşağıdan'], ['top', 'Yuxarıdan'], ['below', nb ? 'Aşağıdakı ' + ABL[nb.type] : 'Aşağıdakından'], ['above', na ? 'Yuxarıdakı ' + ABL[na.type] : 'Yuxarıdakından']].map(([v, l]) => `<button type="button" data-act="itemFrom" data-i="${i}" data-v="${v}" aria-pressed="${it.from === v}">${l}</button>`).join('')}</div>
+      <div class="line"><span class="info">${it.from === 'below' ? (nb ? 'aşağıdakı elementin üstündən aralıq' : 'aşağıda element yoxdur — alt paneldən') : it.from === 'above' ? (na ? 'yuxarıdakı elementin altından aralıq' : 'yuxarıda element yoxdur — üst paneldən') : it.from === 'top' ? 'üst paneldən' : 'alt panelin üstündən'}</span>${mmIn(k + '.at', it.at, 0, 3500, 'in-it-' + i + '-at', 'mm', ITEM_NAME[it.type] + ' məsafəsi')}</div>
       ${it.type === 'drawer' ? `<div class="line"><span>Say</span>${stepHTML(k + '.count', it.count, 1, 1, 12, 'in-it-' + i + '-count', 'Siyirmə sayı')}</div><div class="line"><span>Hər birinin hündürlüyü</span>${mmIn(k + '.h', it.h, 60, 800, 'in-it-' + i + '-h', 'mm', 'Siyirmə hündürlüyü')}</div>` : ''}
       <div class="info" data-out="it${i}">${other}</div>
     </div>`;
@@ -660,7 +663,12 @@ function toManual(b, sc) {
   b.rods.filter(r => r.sec === sc.i).forEach(r => items.push({ type: 'rod', from: 'top', at: Math.round(zt - r.y) }));
   return items;
 }
-function sortItems(b, items) { items.sort((a, c) => itemSpan(b, c)[0] - itemSpan(b, a)[0]); }
+function sortItems(b, items) {
+  // nisbi (aşağıdakından/yuxarıdakından) elementlər varsa sıra dəyişməsin — istinadlar pozular
+  if (items.some(it => it.from === 'below' || it.from === 'above')) return;
+  const sp = itemSpans(b, items), idx = items.map((_, i) => i).sort((a, c) => sp[c][0] - sp[a][0]), copy = items.slice();
+  idx.forEach((j, k) => { items[k] = copy[j]; });
+}
 function addItem(type) {
   const c = C(), s = SC(), b = E.build(c, S), sc = b.secs[ui.sec], zb = b.innerBot, zt = b.mainTop, t = b.t;
   const blocks = sc.shelves.map(y => [y, y + t]).concat(sc.drawers.map(d => [d.y0, d.y1])).sort((a, c2) => a[0] - c2[0]);
@@ -1176,10 +1184,9 @@ function updateOuts() {
   $$('[data-out=trimtot]').forEach(e => { e.innerHTML = trimTot(c); });
   $$('[data-out=wallinfo]').forEach(e => { e.textContent = wallInfo(c); });
   const s = SC();
-  if (s && s.mode === 'manual') s.items.forEach((it, i) => {
-    const [y0, y1] = itemSpan(b, it);
-    $$(`[data-out=it${i}]`).forEach(e => { e.textContent = it.from === 'top' ? 'aşağıdan ' + fmt(Math.round((y0 - b.innerBot) * 2) / 2) : 'yuxarıdan ' + fmt(Math.round((b.mainTop - y1) * 2) / 2); });
-  });
+  if (s && s.mode === 'manual') { const sp = itemSpans(b, s.items); s.items.forEach((it, i) => {
+    $$(`[data-out=it${i}]`).forEach(e => { e.textContent = itemOther(b, s.items, sp, i); });
+  }); }
   const ct = $('#consTag'); if (ct) ct.textContent = consTag(c);
   const nr = $('#nres'); if (nr) nr.innerHTML = nicheRes(c);
   const chip = $(`#cabChips [data-i="${ui.cab}"]`);
@@ -2941,6 +2948,18 @@ async function act(a, t) {
     case 'viewRetry': renderAll(); break;
     case 'viewSafe': ui.pane = 'sec'; ui.pdims = false; ui.pick = 'part'; ui.part = null; closeSheets(); renderAll(); break;
     case 'errClear': LS.set(ERRK, []); renderSettings(); break;
+    case 'itemFrom': {
+      const c = C(), s = SC(); if (!c || !s) break;
+      const i = +t.dataset.i, v = t.dataset.v, it = s.items[i]; if (!it || it.from === v) break;
+      const b = E.build(c, S), sp = itemSpans(b, s.items), [y0, y1] = sp[i], zb = b.innerBot, zt = b.mainTop;
+      let at;
+      if (v === 'bottom') at = y0 - zb;
+      else if (v === 'top') at = zt - y1;
+      else if (v === 'below') at = i < s.items.length - 1 ? y0 - sp[i + 1][1] : y0 - zb;
+      else at = i > 0 ? sp[i - 1][0] - y1 : zt - y1;
+      it.from = v; it.at = Math.max(0, Math.round(at * 2) / 2);
+      afterEdit('s.items.' + i + '.from', 'btn'); renderSecEd(); break;
+    }
     case 'cncMdf': { const mdf = S.materials.find(x => /mdf/i.test(x.id + ' ' + x.name)); if (mdf) { target('pm').matId = mdf.id; afterEdit('pm.matId', 'btn'); } break; }
     case 'hingeReset': { const m = target('pm'); delete m.hingePos; delete m.hingeN; afterEdit('pm.hingePos', 'btn'); break; }
     case 'doorApplyAll': {

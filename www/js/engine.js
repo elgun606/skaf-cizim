@@ -205,7 +205,7 @@ function normCabinet(c, S) {
     r.mode = r.mode === 'manual' ? 'manual' : 'auto';
     r.items = (Array.isArray(r.items) ? r.items : []).filter(isObj).slice(0, 40).map(it => ({
       id: it.id || uid(), type: ['shelf', 'drawer', 'rod'].includes(it.type) ? it.type : 'shelf',
-      from: it.from === 'top' ? 'top' : 'bottom', at: clamp(num(it.at), 0, 3500),
+      from: ['top', 'below', 'above'].includes(it.from) ? it.from : 'bottom', at: clamp(num(it.at), 0, 3500),
       count: clamp(int(it.count, 1), 1, 12), h: clamp(num(it.h, 200), 60, 800) }));
     return r;
   });
@@ -423,20 +423,21 @@ function build(cab, S) {
   // Əl ilə yerləşdirmə: hər element aşağıdan (alt panelin üstündən) və ya yuxarıdan (üst paneldən / antresoldan) ölçülür
   function manualLayout(sc, zb, zt, label, ws) {
     sc.manual = true;
-    const rodYs = [], shelfIt = [];
-    sc.s.items.forEach(it => {
+    const rodYs = [], shelfIt = [], spans = resolveItems(sc.s.items, zb, zt, t);
+    const FROM = { top: 'yuxarıdan ', bottom: 'aşağıdan ', below: 'aşağıdakından ', above: 'yuxarıdakından ' };
+    sc.s.items.forEach((it, ii) => {
       const at = it.at;
       if (it.type === 'shelf') {
-        const y = it.from === 'top' ? zt - at - t : zb + at;
-        if (y < zb - 0.5 || y + t > zt + 0.5) { W1(label + ': rəf (' + (it.from === 'top' ? 'yuxarıdan ' : 'aşağıdan ') + at + ' mm) bölməyə sığmır'); return; }
+        const y = spans[ii][0];
+        if (y < zb - 0.5 || y + t > zt + 0.5) { W1(label + ': rəf (' + FROM[it.from] + at + ' mm) bölməyə sığmır'); return; }
         sc.shelves.push(r05(y)); shelfIt.push({ y: r05(y), id: it.id });
       } else if (it.type === 'drawer') {
         const cnt = it.count, h = it.h;
-        const base = it.from === 'top' ? zt - at - cnt * h : zb + at;
+        const base = spans[ii][0];
         if (base < zb - 0.5 || base + cnt * h > zt + 0.5) { W1(label + ': siyirmələr bölməyə sığmır — mövqeyi və ya hündürlüyü yoxlayın'); return; }
         for (let j = 0; j < cnt; j++) sc.drawers.push({ y0: base + j * h, y1: base + (j + 1) * h, hd: h, item: it.id });
       } else {
-        const y = it.from === 'top' ? zt - at : zb + at;
+        const y = spans[ii][0];
         if (y < zb + 60 || y > zt - 25) { W1(label + ': asılqan borusu bölməyə sığmır'); return; }
         rodYs.push(y);
       }
@@ -1530,6 +1531,29 @@ function cncPaths(c, w, h) {
   }
   return out;
 }
+
+// Əl ilə yerləşdirmədə elementlərin hündürlükləri. Siyahı yuxarıdan aşağı düzülüb:
+// bottom — alt paneldən, top — üst paneldən, below — aşağıdakı elementin üstündən, above — yuxarıdakı elementin altından
+function resolveItems(items, zb, zt, t) {
+  const H = it => it.type === 'shelf' ? t : it.type === 'drawer' ? it.count * it.h : 0;
+  const out = items.map(() => null), n = items.length;
+  for (let pass = 0; pass <= n; pass++) {
+    let changed = false;
+    items.forEach((it, i) => {
+      if (out[i]) return;
+      const h = H(it);
+      let y0 = null;
+      if (it.from === 'top') y0 = zt - it.at - h;
+      else if (it.from === 'below') { if (i === n - 1) y0 = zb + it.at; else if (out[i + 1]) y0 = out[i + 1][1] + it.at; }
+      else if (it.from === 'above') { if (i === 0) y0 = zt - it.at - h; else if (out[i - 1]) y0 = out[i - 1][0] - it.at - h; }
+      else y0 = zb + it.at;
+      if (y0 !== null) { out[i] = [y0, y0 + h]; changed = true; }
+    });
+    if (!changed) break;
+  }
+  // dairəvi istinad qalıbsa — aşağıdan say
+  return out.map((o, i) => o || [zb + items[i].at, zb + items[i].at + H(items[i])]);
+}
 function partAxes(p) {
   const bx = p.box, dims = { x: bx.sx, y: bx.sy, z: bx.sz };
   const th = ['x', 'y', 'z'].reduce((a, k) => dims[k] < dims[a] ? k : a, 'z');
@@ -1541,7 +1565,7 @@ function partAxes(p) {
   return { th, uAx, vAx, uLabel, vLabel, v0, u0 };
 }
 function slideName(k) { return (k[0] === 'A' ? 'Gizli rels (altdan) ' : k[0] === 'Y' ? 'Şarikli rels (yandan) ' : 'Siyirmə relsi ') + k.replace(/^[AY]/, '') + ' mm'; }
-const api = { isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
+const api = { resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
   build, cutList, edgeCode, packMaterial, nestAll, costing, frontPrims, sheetPrims, sampleProject, matById, CAT };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

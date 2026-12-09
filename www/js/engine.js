@@ -168,7 +168,7 @@ const PRESETS = {
 
 
 // Standart kimi yadda saxlanan sahələr
-const STD_KEYS = ['fit', 'join', 'backMount', 'top', 'bottom', 'backType', 'drawerType', 'antMode', 'antJoint', 'body', 'facade', 'back', 'W', 'H', 'D', 'antresol'];
+const STD_KEYS = ['fit', 'join', 'backMount', 'top', 'bottom', 'ltop', 'abot', 'backType', 'drawerType', 'antMode', 'antJoint', 'body', 'facade', 'back', 'W', 'H', 'D', 'antresol'];
 function pickStd(o) {
   const r = {};
   STD_KEYS.forEach(k => { if (o[k] !== undefined && o[k] !== null && o[k] !== '') r[k] = o[k]; });
@@ -299,6 +299,10 @@ function normCabinet(c, S) {
   o.antresol = clamp(num(o.antresol), 0, 1500);
   o.antMode = o.antMode === 'box' ? 'box' : 'shared';
   o.antJoint = ['full', 'lowRails', 'antRails'].includes(o.antJoint) ? o.antJoint : 'full';
+  // antresol qutusu: aşağı korpusun üstü və antresolun altı ayrıca seçilir (köhnə antJoint-dən köçürülür)
+  if (!['between', 'over', 'rails'].includes(o.ltop)) o.ltop = o.antJoint === 'lowRails' ? 'rails' : 'between';
+  if (!['between', 'under', 'rails'].includes(o.abot)) o.abot = o.antJoint === 'antRails' ? 'rails' : 'between';
+  o.antJoint = o.ltop === 'rails' ? 'lowRails' : o.abot === 'rails' ? 'antRails' : 'full';
   if (!Array.isArray(o.sections) || !o.sections.length) o.sections = [sec()];
   o.sections = o.sections.slice(0, 12).map(s => {
     const r = sec(isObj(s) ? s : {});
@@ -439,27 +443,30 @@ function build(cab, S) {
   if (cab.antMode === 'box' && cab.antresol > 0 && isKupe) W1('Kupe şkafda antresol ümumi yanlarla qurulur (qapılar tam hündürlükdədir)');
 
   // Yan panellər
-  const sideH = (antOK ? Hl : sideTop) - sideBot;
-  const sideEdges = [FR, 0, top === 'over' ? 0 : TH, bottom === 'under' ? 0 : TH];
+  const LT = antOK ? cab.ltop || 'between' : null, AB = antOK ? cab.abot || 'between' : null;
+  const sideH = (antOK ? Hl - (LT === 'over' ? t : 0) : sideTop) - sideBot;
+  const sideEdges = [FR, 0, (antOK ? LT === 'over' : top === 'over') ? 0 : TH, bottom === 'under' ? 0 : TH];
   const sideNotch = WL.bh > sideBot ? [{ c: 2, du: r05(WL.bh - sideBot + 2), dv: r05(WL.bt + 2) }] : null;
   if (sideNotch && WL.bt + 2 >= D / 2) W1('Arxa plintus çox qalındır');
   add({ key: 'side:L', notch: sideNotch, name: 'Yan panel', mat: 'body', L: sideH, Wd: D, edges: sideEdges.slice(), box: { x: 0, y: sideBot, z: 0, sx: t, sy: sideH, sz: D } });
   add({ key: 'side:R', notch: sideNotch, name: 'Yan panel', mat: 'body', L: sideH, Wd: D, edges: sideEdges.slice(), box: { x: W - t, y: sideBot, z: 0, sx: t, sy: sideH, sz: D } });
   if (antOK) {
-    const ah = sideTop - Hl, ae = [FR, 0, top === 'over' ? 0 : TH, TH], rw = Math.min(S.railW, D / 2), len = W - 2 * t;
-    add({ key: 'aside:L', name: 'Antresol yan paneli', mat: 'body', L: ah, Wd: D, edges: ae.slice(), box: { x: 0, y: Hl, z: 0, sx: t, sy: ah, sz: D } });
-    add({ key: 'aside:R', name: 'Antresol yan paneli', mat: 'body', L: ah, Wd: D, edges: ae.slice(), box: { x: W - t, y: Hl, z: 0, sx: t, sy: ah, sz: D } });
-    // birləşmə yeri: aşağı korpusun üstü və antresolun altı — görünməyən olan planka ola bilər
-    if (cab.antJoint === 'lowRails') {
+    const ay = Hl + (AB === 'under' ? t : 0), ah = sideTop - ay, ae = [FR, 0, top === 'over' ? 0 : TH, AB === 'under' ? 0 : TH], rw = Math.min(S.railW, D / 2), len = W - 2 * t;
+    add({ key: 'aside:L', name: 'Antresol yan paneli', mat: 'body', L: ah, Wd: D, edges: ae.slice(), box: { x: 0, y: ay, z: 0, sx: t, sy: ah, sz: D } });
+    add({ key: 'aside:R', name: 'Antresol yan paneli', mat: 'body', L: ah, Wd: D, edges: ae.slice(), box: { x: W - t, y: ay, z: 0, sx: t, sy: ah, sz: D } });
+    // birləşmə yeri: aşağı korpusun üstü və antresolun altı — hər biri ayrıca: yanlar arasında / üstündə-altında / planka
+    if (LT === 'rails') {
       add({ key: 'lrail:f', name: 'Üst planka (aşağı korpus)', mat: 'body', L: len, Wd: rw, box: { x: t, y: Hl - t, z: D - rw, sx: len, sy: t, sz: rw } });
       add({ key: 'lrail:b', name: 'Üst planka (aşağı korpus)', mat: 'body', L: len, Wd: rw, box: { x: t, y: Hl - t, z: 0, sx: len, sy: t, sz: rw } });
       hw.confirmat += 8;
-    } else { add({ key: 'ltop', name: 'Aşağı korpusun üstü', mat: 'body', L: len, Wd: D, edges: [FR, 0, 0, 0], box: { x: t, y: Hl - t, z: 0, sx: len, sy: t, sz: D } }); hw.confirmat += 2 * cj(D); }
-    if (cab.antJoint === 'antRails') {
+    } else if (LT === 'over') { add({ key: 'ltop', name: 'Aşağı korpusun üstü', mat: 'body', L: W, Wd: D, edges: [FR, 0, TH, TH], box: { x: 0, y: Hl - t, z: 0, sx: W, sy: t, sz: D } }); hw.confirmat += 2 * cj(D); }
+    else { add({ key: 'ltop', name: 'Aşağı korpusun üstü', mat: 'body', L: len, Wd: D, edges: [FR, 0, 0, 0], box: { x: t, y: Hl - t, z: 0, sx: len, sy: t, sz: D } }); hw.confirmat += 2 * cj(D); }
+    if (AB === 'rails') {
       add({ key: 'arail:f', name: 'Alt planka (antresol)', mat: 'body', L: len, Wd: rw, box: { x: t, y: Hl, z: D - rw, sx: len, sy: t, sz: rw } });
       add({ key: 'arail:b', name: 'Alt planka (antresol)', mat: 'body', L: len, Wd: rw, box: { x: t, y: Hl, z: 0, sx: len, sy: t, sz: rw } });
       hw.confirmat += 8;
-    } else { add({ key: 'abot', name: 'Antresol alt paneli', mat: 'body', L: len, Wd: D, edges: [FR, 0, 0, 0], box: { x: t, y: Hl, z: 0, sx: len, sy: t, sz: D } }); hw.confirmat += 2 * cj(D); }
+    } else if (AB === 'under') { add({ key: 'abot', name: 'Antresol alt paneli', mat: 'body', L: W, Wd: D, edges: [FR, 0, TH, TH], box: { x: 0, y: Hl, z: 0, sx: W, sy: t, sz: D } }); hw.confirmat += 2 * cj(D); }
+    else { add({ key: 'abot', name: 'Antresol alt paneli', mat: 'body', L: len, Wd: D, edges: [FR, 0, 0, 0], box: { x: t, y: Hl, z: 0, sx: len, sy: t, sz: D } }); hw.confirmat += 2 * cj(D); }
     hw.confirmat += 4 + 2 * Math.max(0, cab.sections.length - 1); // iki korpusu bir-birinə bağlamaq üçün
   }
 

@@ -1394,8 +1394,12 @@ function renderCons() {
     <div class="fld"><span>Divar plintusu (döşəmədə)<br><span class="info">hündürlük × qalınlıq; 0 — yoxdur</span></span>
       ${[['b', 'Arxada'], ['l', 'Solda'], ['r', 'Sağda']].map(([w, lab]) => `<div class="line sub"><span>${lab}</span><div class="row" style="flex-wrap:nowrap;gap:6px">${mmIn('c.wall.' + w + 'h', c.wall[w + 'h'], 0, 300, 'in-c-w' + w + 'h', 'mm', lab + ' plintus hündürlüyü')}<span class="mut">×</span>${mmIn('c.wall.' + w + 't', c.wall[w + 't'], 0, 60, 'in-c-w' + w + 't', 'mm', lab + ' plintus qalınlığı')}</div></div>`).join('')}
       <span class="info" data-out="wallinfo">${wallInfo(c)}</span></div>
-    <div class="fld"><span>Üst panel</span>${seg('c.top', c.top, [['between', 'Yanlar arasında'], ['over', 'Yanların üstündə'], ['rails', '2 planka']])}</div>
-    <div class="fld"><span>Alt panel</span>${seg('c.bottom', c.plinth.type === 'panel' ? 'between' : c.bottom, [['between', 'Yanlar arasında'], ['under', 'Yanların altında']], v => v === 'under' && c.plinth.type === 'panel')}</div>
+    ${c.antresol > 0 && c.antMode === 'box' && c.doors.type !== 'sliding' ? `<div class="antparts"><b>Antresol qutusu</b>
+      <div class="fld"><span>Antresolun üstü <span class="info">(şkafın ən üstü)</span></span>${seg('c.top', c.top, [['between', 'Yanlar arasında'], ['over', 'Yanların üstündə'], ['rails', '2 planka']])}</div>
+      <div class="fld"><span>Antresolun altı</span>${seg('c.abot', c.abot, [['between', 'Yanlar arasında'], ['under', 'Yanların altında'], ['rails', '2 planka']])}</div></div>
+    <div class="antparts"><b>Əsas (aşağı) korpus</b>
+      <div class="fld"><span>Əsas korpusun üstü</span>${seg('c.ltop', c.ltop, [['between', 'Yanlar arasında'], ['over', 'Yanların üstündə'], ['rails', '2 planka']])}</div>` : `<div class="fld"><span>Üst panel</span>${seg('c.top', c.top, [['between', 'Yanlar arasında'], ['over', 'Yanların üstündə'], ['rails', '2 planka']])}</div>`}
+    <div class="fld"><span>${c.antresol > 0 && c.antMode === 'box' && c.doors.type !== 'sliding' ? 'Əsas korpusun altı' : 'Alt panel'}</span>${seg('c.bottom', c.plinth.type === 'panel' ? 'between' : c.bottom, [['between', 'Yanlar arasında'], ['under', 'Yanların altında']], v => v === 'under' && c.plinth.type === 'panel')}</div>${c.antresol > 0 && c.antMode === 'box' && c.doors.type !== 'sliding' ? '</div>' : ''}
     ${c.worktop ? `<div class="fld"><span>Mətbəx səthi (stoleşnitsa)</span><div class="line"><span>Səth var</span><button type="button" class="sw" role="switch" aria-checked="${c.worktop.on}" data-toggle="c.worktop.on" aria-label="Səth var"></button></div>
       ${c.worktop.on ? `<div class="grid2"><label class="fld"><span>Qalınlıq</span>${mmIn('c.worktop.t', c.worktop.t, 10, 60, 'in-wt-t', 'mm', 'Səth qalınlığı')}</label><label class="fld"><span>Öndən çıxıntı</span>${mmIn('c.worktop.over', c.worktop.over, 0, 60, 'in-wt-o', 'mm', 'Öndən çıxıntı')}</label></div>
       <div class="seg" role="group" style="flex-wrap:wrap">${[['#d9d4cb', 'Açıq daş'], ['#f2f0ec', 'Ağ'], ['#3a3b3d', 'Qara daş'], ['#b48a5f', 'Palıd'], ['#7d6a58', 'Qoz']].map(([v, l]) => `<button type="button" data-set="c.worktop.col" data-v="${v}" aria-pressed="${c.worktop.col === v}">${l}</button>`).join('')}</div>` : ''}</div>` : ''}
@@ -1408,7 +1412,7 @@ function renderCons() {
     ${c.antresol > 0 ? `<p class="info" style="margin:0">${antInfo(c)}</p>` : ''}
     ${c.antresol > 0 && c.doors.type !== 'sliding' ? `<div class="fld sub"><span>Antresolun yığılması</span>${seg('c.antMode', c.antMode, [['shared', 'Ümumi yanlarla'], ['box', 'Ayrıca korpus']])}
       <span class="info">${c.antMode === 'box' ? 'Antresol ayrıca qutu kimi yığılır və aşağı korpusun üstünə qoyulur: öz yanları, altı, üstü və arxası olur. Daşımaq və qaldırmaq asandır.' : 'Yan panellər yerdən tavana qədər bütövdür, antresol rəfi onların arasındadır.'}</span></div>
-    ${c.antMode === 'box' ? `<div class="fld sub"><span>Birləşmə yeri<br><span class="info">görünməyən panel ensiz planka ola bilər — mətbəx alt modulunun üstü kimi</span></span>${seg('c.antJoint', c.antJoint, [['full', 'Hər ikisi tam panel'], ['lowRails', 'Aşağının üstü planka'], ['antRails', 'Antresolun altı planka']])}</div>` : ''}` : ''}
+    ${c.antMode === 'box' ? `<span class="info">Antresolun altı və əsas korpusun üstü yuxarıda ayrıca seçilir; görünməyən panel ensiz planka ola bilər — mətbəx alt modulunun üstü kimi.</span>` : ''}` : ''}
     <div class="line"><span>Montaj hündürlüyü<br><span class="info">üst modullar üçün, yerdən</span></span>${mmIn('c.elev', c.elev, 0, 3000, 'in-c-elev', 'mm', 'Montaj hündürlüyü')}</div>
     <div class="fld"><span>Dekor planka (nalıçnik, tac)<br><span class="info">şkafın yanına və üstünə; əyri divarda yerində kəsilir</span></span>
       <div class="grid3"><label class="fld"><span>Sol</span>${mmIn('c.trim.l', c.trim.l, 0, 400, 'in-c-tl', 'mm', 'Sol planka')}</label><label class="fld"><span>Sağ</span>${mmIn('c.trim.r', c.trim.r, 0, 400, 'in-c-tr', 'mm', 'Sağ planka')}</label><label class="fld"><span>Üst (tac)</span>${mmIn('c.trim.top', c.trim.top, 0, 400, 'in-c-tt', 'mm', 'Üst tac planka')}</label></div></div>
@@ -2051,7 +2055,7 @@ function renderSettings() {
 const STD_LABEL = { top: { between: 'Yanlar arasında', over: 'Yanların üstündə', rails: '2 planka' }, bottom: { between: 'Yanlar arasında', under: 'Yanların altında' },
   backType: { dvp: 'DVP', ldsp: 'LDSP', none: 'Arxalıqsız' }, backMount: { nail: 'Mismarla', groove: 'Kanala (frez)' }, drawerType: { internal: 'Daxili', facade: 'Fasadlı' }, antMode: { shared: 'Ümumi yanlarla', box: 'Ayrıca korpus' },
   join: { confirmat: 'Konfirmat (şrup)', minifix: 'Minifiks', corner: 'Zaqatovka + uqolnik' },
-  antJoint: { full: 'Hər ikisi tam panel', lowRails: 'Aşağının üstü planka', antRails: 'Antresolun altı planka' }, 'plinth.type': { panel: 'LDSP sokol', legs: 'Ayaqlar', none: 'Yoxdur' } };
+  antJoint: { full: 'Hər ikisi tam panel', lowRails: 'Aşağının üstü planka', antRails: 'Antresolun altı planka' }, ltop: { between: 'Yanlar arasında', over: 'Yanların üstündə', rails: '2 planka' }, abot: { between: 'Yanlar arasında', under: 'Yanların altında', rails: '2 planka' }, 'plinth.type': { panel: 'LDSP sokol', legs: 'Ayaqlar', none: 'Yoxdur' } };
 function stdHTML() {
   const kind = ui.stdKind && (ui.stdKind === '*' || E.PRESETS[ui.stdKind]) ? ui.stdKind : '*';
   const st = (S.std && S.std[kind]) || {}, all = (S.std && S.std['*']) || {};
@@ -2068,7 +2072,7 @@ function stdHTML() {
   return `<p class="info" style="margin:0">Burada hər mebel növü üçün standartı bir dəfə seçirsiniz — yeni şkaf əlavə edəndə özü belə yaradılır. Konkret işdə fərqli lazım olsa, həmin şkafın Konstruksiyasında dəyişirsiniz. «Dəyişmə» — şablondakı kimi qalır.</p>
     <label class="fld"><span>Hansı mebel üçün</span><select class="inp" id="std-kind">${kinds.map(([k, l]) => `<option value="${k}"${k === kind ? ' selected' : ''}>${esc(l)}${count(k) ? ' · ' + count(k) + ' standart' : ''}</option>`).join('')}</select></label>
     ${seg('join', 'Yığım üsulu')}${seg('top', 'Üst panel')}${seg('bottom', 'Alt panel')}${seg('plinth.type', 'Sokol / baza')}${num('plinth.h', 'Sokol hündürlüyü')}
-    ${seg('backType', 'Arxalıq')}${seg('backMount', 'DVP bərkidilməsi')}${seg('drawerType', 'Siyirmələr')}${num('antresol', 'Antresol hündürlüyü')}${seg('antMode', 'Antresolun yığılması')}${seg('antJoint', 'Antresol birləşməsi')}
+    ${seg('backType', 'Arxalıq')}${seg('backMount', 'DVP bərkidilməsi')}${seg('drawerType', 'Siyirmələr')}${num('antresol', 'Antresol hündürlüyü')}${seg('antMode', 'Antresolun yığılması')}${seg('ltop', 'Əsas korpusun üstü (antresol qutusu ilə)')}${seg('abot', 'Antresolun altı')}
     ${mat('body', 'Korpus materialı')}${mat('facade', 'Fasad materialı')}${mat('back', 'Arxa divar materialı')}
     <div class="grid2"><label class="fld"><span>Tutacaq</span><select class="inp" data-std="handle.id"><option value="">Dəyişmə</option>${E.HANDLES.map(h => `<option value="${h.id}"${hd.id === h.id ? ' selected' : ''}>${esc(h.name)}</option>`).join('')}</select></label>
       <label class="fld"><span>Tutacaq rəngi</span><select class="inp" data-std="handle.fin"><option value="">Dəyişmə</option>${E.FINISHES.filter(f => f.id !== 'custom').map(f => `<option value="${f.id}"${hd.fin === f.id ? ' selected' : ''}>${esc(f.name)}</option>`).join('')}</select></label></div>
@@ -3500,6 +3504,7 @@ function parseVal(t, final) {
 }
 function levelOf(k) {
   if (k === 'secs' || /^c\.(corner|doors\.type|antMode|antJoint)/.test(k)) return 'cab';
+  if (/^c\.(ltop|abot)/.test(k)) return 'cons';
   if (/^c\.(doors|drawerType|slide|plinth|top|bottom|backType|backMount|trim\.|join|fit|sideOff|obst|worktop)/.test(k)) return 'cons';
   if (/^s\./.test(k)) return 'sec';
   if (k === 'p.status') return 'status';
@@ -3703,7 +3708,7 @@ async function act(a, t) {
     case 'stdReset': { const kind = ui.stdKind || '*'; if (S.std) delete S.std[kind]; touchS(); renderSettings(); toast('Standartlar silindi'); break; }
     case 'stdFromCab': {
       const c = C(); if (!c) break; const kind = t.dataset.v === '*' ? '*' : c.kind;
-      const src = { fit: c.fit, join: c.join, backMount: c.backMount, top: c.top, bottom: c.bottom, backType: c.backType, drawerType: c.drawerType, antMode: c.antMode, antJoint: c.antJoint, body: c.body, facade: c.facade, back: c.back,
+      const src = { fit: c.fit, join: c.join, backMount: c.backMount, top: c.top, bottom: c.bottom, backType: c.backType, drawerType: c.drawerType, antMode: c.antMode, antJoint: c.antJoint, ltop: c.ltop, abot: c.abot, body: c.body, facade: c.facade, back: c.back,
         plinth: { type: c.plinth.type, h: c.plinth.h, front: c.plinth.front, sides: c.plinth.sides, setback: c.plinth.setback }, handle: c.handle };
       if (c.antresol > 0 || kind !== '*') src.antresol = c.antresol;
       S.std = S.std || {}; S.std[kind] = Object.assign({}, S.std[kind] || {}, E.pickStd(src));

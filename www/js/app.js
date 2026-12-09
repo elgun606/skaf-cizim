@@ -720,6 +720,7 @@ function renderPart() {
     const seg = (k, val, items) => `<div class="seg" role="group">${items.map(([v, l]) => `<button type="button" data-set="${k}" data-v="${v}" aria-pressed="${String(val) === String(v)}">${l}</button>`).join('')}</div>`;
     el.innerHTML = `
       <div class="pinfo">Yuvanın hündürlüyü <b class="num">${fmt(Math.round(d.hd * 2) / 2)}</b> mm · ${esc(p.name)} <b class="num">${fmt(p.L)} × ${fmt(p.Wd)}</b></div>
+      ${p.name === 'Siyirmə fasadı' ? sizeHTML(p, (c.mods || {})[ui.part] || {}, 'Fasad') : ''}
       <div class="line"><span>Hündürlük</span>${manual && it ? mmIn('pi.h', it.h, 60, 800, 'in-pi-h', 'mm', 'Siyirmə hündürlüyü') : sc.fill ? '<span class="info">bölməni bərabər doldurur</span>' : mmIn('ps.dh', s.dh > 0 ? s.dh : S.drawerH, 80, 600, 'in-ps-dh', 'mm', 'Siyirmə hündürlüyü')}</div>
       ${!manual ? `<p class="info">Avto rejimdə bölmədəki siyirmələr eyni hündürlükdə olur. Hər birinə ayrı hündürlük və yer vermək üçün «Bölməni əl ilə et» basın.</p>` : ''}
       <div class="line"><span>Say</span>${manual && it ? stepHTML('pi.count', it.count, 1, 1, 12, 'in-pi-count', 'Siyirmə sayı') : stepHTML('ps.drawers', s.drawers, 1, 0, 12, 'in-ps-drawers', 'Siyirmə sayı')}</div>
@@ -766,6 +767,13 @@ function renderPart() {
   drawSketch();
 }
 function matOpts(sel, def) { return `<option value=""${!sel ? ' selected' : ''}>Şkafın fasadı (${esc(def.name)})</option>` + S.materials.map(mm => `<option value="${esc(mm.id)}"${mm.id === sel ? ' selected' : ''}>${esc(mm.name)} · ${fmt(mm.t)} mm</option>`).join(''); }
+function sizeHTML(p, m, what) {
+  const auto = p.auto || { w: p.box.sx, h: p.box.sy };
+  return `<h4 class="ph4">${what} ölçüsü${p.sizeMod ? ' <span class="info" style="font-weight:400">· əl ilə</span>' : ''}</h4>
+    <div class="grid2"><label class="fld"><span>En</span>${mmIn('pm.fw', p.box.sx, 30, 3000, 'in-pm-fw', 'mm', what + ' eni')}</label><label class="fld"><span>Hündürlük</span>${mmIn('pm.fh', p.box.sy, 30, 3000, 'in-pm-fh', 'mm', what + ' hündürlüyü')}</label></div>
+    <p class="info" style="margin:0">Avtomatik: ${fmt(auto.w)} × ${fmt(auto.h)} mm. ${what === 'Qapı' ? 'Dəyişəndə petlə tərəfi və alt kənar yerində qalır.' : 'Dəyişəndə alt kənar yerində qalır, en ortadan dəyişir.'} Qonşu fasada dəysə xəbərdarlıq çıxacaq.</p>
+    ${p.sizeMod ? '<div class="row"><button type="button" class="btn ghost" data-act="sizeAuto">Avtomatik ölçüyə qaytar</button></div>' : ''}`;
+}
 function renderDoor(info) {
   const { c, b, p } = info, el = $('#partBody'), m = (c.mods || {})[ui.part] || {};
   const seg = (k, val, items) => `<div class="seg" role="group">${items.map(([v, l]) => `<button type="button" data-set="${k}" data-v="${v}" aria-pressed="${String(val) === String(v)}">${l}</button>`).join('')}</div>`;
@@ -785,6 +793,7 @@ function renderDoor(info) {
   el.innerHTML = `
     <div class="pinfo"><b class="num">${fmt(p.box.sx)} × ${fmt(p.box.sy)}</b> mm · ${glassy ? (style === 'glass' ? 'şüşə qapı' : 'alüminium profil + şüşə') : esc(mt.name)} · petlə ${h.side === 'L' ? 'solda' : 'sağda'}</div>
     <div class="psk" id="pSketch"></div>
+    ${sizeHTML(p, m, 'Qapı')}
     <div class="fld"><span>Qapının növü</span>${seg('pm.style', style, [['flat', 'Düz'], ['cnc', 'CNC frez'], ['glass', 'Şüşə'], ['alu', 'Profil + şüşə']])}</div>
     ${!glassy ? `<label class="fld"><span>Material və tekstura</span><select class="inp" id="in-pm-mat" data-k="pm.matId">${matOpts(m.matId, b.mats.facade)}</select></label>
       ${mt.grain ? `<div class="fld"><span>Tekstura istiqaməti</span>${seg('pm.grain', m.grain || 'v', [['v', 'Şaquli ↕'], ['h', 'Üfüqi ↔']])}</div>` : '<p class="info" style="margin:0">Teksturalı material (məs. Sonoma palıd) seçsəniz istiqamət də seçiləcək.</p>'}` : ''}
@@ -2654,7 +2663,7 @@ function afterEdit(k, src) {
   const lvl = src === 'btn' ? levelOf(k) : 'light';
   mark3D(); render3DTools();
   if (!$('#shPart').hidden && (pre === 'pm' || pre === 'ps' || pre === 'pi' || pre === 'c' || pre === 's')) {
-    const needRe = src === 'btn' || src === 'step' || k === 'pm.L' || k === 'ph.y' || k === 'pm.matId' || k === 'pm.handle.id' || k === 'pm.handle.col' || pre === 'c' || pre === 's';
+    const needRe = src === 'btn' || src === 'step' || k === 'pm.L' || k === 'pm.fw' || k === 'pm.fh' || k === 'ph.y' || k === 'pm.matId' || k === 'pm.handle.id' || k === 'pm.handle.col' || pre === 'c' || pre === 's';
     if (!needRe) { drawFront(); renderMini(); renderWarn(); drawSketch(); } else renderPart();
     if (pre === 'pm' || pre === 'ps' || pre === 'pi') { drawFront(); renderWarn(); renderMini(); updateOuts(); if (src !== 'input') renderSecEd(); return; }
   }
@@ -2794,6 +2803,7 @@ async function act(a, t) {
     case 'aiProv': { const a = aiCfg(); a.prov = t.dataset.v; LS.set(AIK, a); renderGallery(); const d = $('#galBody details'); if (d) d.open = true; break; }
     case 'galOpen': if (V.gallery) { renderGallery(); openSheet('#shGal'); } break;
     case 'roomView': { const v = t.dataset.v, a = p.room.views.slice(), i = a.indexOf(v); if (i >= 0) { if (a.length > 1) a.splice(i, 1); } else a.push(v); p.room.views = a; touchP(); renderRoomSheet(); break; }
+    case 'sizeAuto': { const m = target('pm'); if (m) { delete m.fw; delete m.fh; } afterEdit('pm.fw', 'btn'); break; }
     case 'cncMdf': { const mdf = S.materials.find(x => /mdf/i.test(x.id + ' ' + x.name)); if (mdf) { target('pm').matId = mdf.id; afterEdit('pm.matId', 'btn'); } break; }
     case 'hingeReset': { const m = target('pm'); delete m.hingePos; delete m.hingeN; afterEdit('pm.hingePos', 'btn'); break; }
     case 'doorApplyAll': {

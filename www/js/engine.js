@@ -171,6 +171,8 @@ function normCabinet(c, S) {
     if (int(m.hingeN) >= 2) r.hingeN = clamp(int(m.hingeN), 2, 7);
     if (Array.isArray(m.hingePos)) r.hingePos = m.hingePos.slice(0, 7).map(v => clamp(num(v), 0, 3000));
     if (isObj(m.handle)) r.handle = normHandle(m.handle, o.handle);
+    if (num(m.fw) > 0) r.fw = clamp(num(m.fw), 30, 3000);
+    if (num(m.fh) > 0) r.fh = clamp(num(m.fh), 30, 3000);
     mods[k] = r;
   });
   o.mods = mods;
@@ -568,9 +570,11 @@ function build(cab, S) {
           yA = j === 0 ? Y0 : d.y0;
           yB = j < m - 1 ? d.y1 : (sc.drawerShelf !== null ? sc.drawerShelf + t / 2 : mainTopFront);
         }
-        const fw = xr - xl - gap, fh = yB - yA - gap;
-        add({ key: 'dr:' + sc.s.id + ':' + j, sec: sc.i, item: d.item || null, dj: j, name: 'Siyirmə fasadı', mat: 'facade', L: fw, Wd: fh, edges: [FA, FA, FA, FA], group: 'drawer', dr: sc.i + '-' + j, Lr: 0,
-          box: { x: xl + gap / 2, y: yA + gap / 2, z: D, sx: fw, sy: fh, sz: tf } });
+        const fw0 = xr - xl - gap, fh0 = yB - yA - gap, dk = 'dr:' + sc.s.id + ':' + j, mdd = MODS[dk] || {};
+        const fw = mdd.fw > 0 ? mdd.fw : fw0, fh = mdd.fh > 0 ? mdd.fh : fh0;
+        const fp = add({ key: dk, sec: sc.i, item: d.item || null, dj: j, name: 'Siyirmə fasadı', mat: 'facade', L: fw, Wd: fh, edges: [FA, FA, FA, FA], group: 'drawer', dr: sc.i + '-' + j, Lr: 0,
+          box: { x: xl + gap / 2 + (fw0 - fw) / 2, y: yA + gap / 2, z: D, sx: fw, sy: fh, sz: tf } });
+        if (mdd.fw > 0 || mdd.fh > 0) { fp.sizeMod = true; fp.auto = { w: r05(fw0), h: r05(fh0) }; }
         occ.push([yA, yB]);
       }
     }
@@ -586,9 +590,11 @@ function build(cab, S) {
       ranges.forEach(([ya, yb, nm]) => {
         for (let j = 0; j < k; j++) {
           const span = (xr - xl) / k;
-          const dw = span - gap, dh = yb - ya - gap, dx = xl + j * span + gap / 2;
+          const dw0 = span - gap, dh0 = yb - ya - gap;
           const hinge = k === 1 ? (i < n / 2 - 0.01 ? 'L' : 'R') : (j < k / 2 ? 'L' : 'R');
           const dkey = 'door:' + sc.s.id + ':' + ranges.indexOf(ranges.find(r => r[0] === ya)) + ':' + j, md = MODS[dkey] || {};
+          // əl ilə ölçü: petlə tərəfi və alt kənar yerində qalır
+          const dw = md.fw > 0 ? md.fw : dw0, dh = md.fh > 0 ? md.fh : dh0, dx = xl + j * span + gap / 2 + (hinge === 'R' ? dw0 - dw : 0);
           const style = md.style || 'flat';
           const dp = add({ key: dkey, sec: i, name: nm, mat: 'facade', L: dh, Wd: dw, edges: [FA, FA, FA, FA], group: 'door', hinge, style,
             box: { x: dx, y: ya + gap / 2, z: D, sx: dw, sy: dh, sz: style === 'glass' ? 6 : style === 'alu' ? 20 : tf } });
@@ -605,6 +611,7 @@ function build(cab, S) {
             hw.hinges += nH;
             dp.ops = Object.assign({}, dp.ops || {}, { hinges: { side: hinge, pos: hp, edge: S.hingeEdge, d: 35 } });
           }
+          if (md.fw > 0 || md.fh > 0) { dp.sizeMod = true; dp.auto = { w: r05(dw0), h: r05(dh0) }; }
           doorsInfo.push({ sec: i, x: dx, y: ya + gap / 2, w: dw, h: dh, hinge, key: dkey, style, hinges: dp.hinges, cnc: dp.ops && dp.ops.cnc });
           if (dp.ops && dp.ops.cnc) hw.cncArea = (hw.cncArea || 0) + dw * dh / 1e6;
           if (dw > 600) W1('Qapı eni ' + Math.round(dw) + ' mm — 600 mm-dən enli qapı ağır olur, qapı sayını artırın');
@@ -726,6 +733,13 @@ function build(cab, S) {
     if (ldsp) hw.confirmat += 0;
   }
 
+  // əl ilə dəyişdirilmiş fasadlar qonşu fasadlara dəyirmi?
+  if (parts.some(p => p.sizeMod)) {
+    const fr = parts.filter(p => p.group === 'door' || p.name === 'Siyirmə fasadı');
+    const hit = (a, c) => a.box.x < c.box.x + c.box.sx - 0.5 && c.box.x < a.box.x + a.box.sx - 0.5 && a.box.y < c.box.y + c.box.sy - 0.5 && c.box.y < a.box.y + a.box.sy - 0.5;
+    fr.filter(p => p.sizeMod).forEach(p => { if (fr.some(q => q !== p && hit(p, q))) W1(p.name + ' (əl ilə ölçü ' + fmt(p.box.sx) + '×' + fmt(p.box.sy) + '): qonşu fasada dəyir'); });
+    fr.filter(p => p.sizeMod).forEach(p => { if (p.box.x < -0.5 || p.box.x + p.box.sx > W + 0.5 || p.box.y + p.box.sy > H + 0.5) W1(p.name + ': əl ilə yazılan ölçü şkafdan kənara çıxır'); });
+  }
   // tutacaqlar
   if (!isKupe) parts.forEach(p => {
     const isDoor = p.group === 'door', isDr = p.name === 'Siyirmə fasadı' || p.name === 'Siyirmə ön paneli';
@@ -1008,7 +1022,7 @@ function frontPrims(b, opt) {
     const nm = p.name, bx = p.box;
     if (p.group === 'door' || p.group === 'drawer' || p.group === 'trim' || /Arxa|dayağı/.test(nm)) return;
     if (nm === 'Üst planka' && bx.z < b.D / 2) return;
-    const selp = opt.part && opt.part === p.key, mod = p.ops || p.shortD || p.shortL || p.thick;
+    const selp = opt.part && opt.part === p.key, mod = p.ops || p.shortD || p.shortL || p.thick || p.sizeMod;
     const o = { part: p.key, sw: (nm === 'Rəf' || nm === 'Antresol rəfi') ? 0.8 : 1 };
     if (selp) { o.stroke = 'acc'; o.sw = 3; }
     rect(bx.x, bx.y, bx.sx, bx.sy, mod ? 'acc' : 'board', o);

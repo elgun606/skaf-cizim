@@ -209,6 +209,7 @@ function normCabinet(c, S) {
   o.doors.count = clamp(int(o.doors.count), 0, 8);
   if (!['internal', 'facade'].includes(o.drawerType)) o.drawerType = 'internal';
   if (!JOINS[o.join]) delete o.join;
+  o.obst = (Array.isArray(o.obst) ? o.obst : []).filter(isObj).slice(0, 10).map(b => ({ id: b.id || uid(), type: b.type === 'pipe' ? 'pipe' : 'column', x: clamp(num(b.x), -500, 6500), w: clamp(num(b.w, b.type === 'pipe' ? 50 : 400), 10, 2000), d: clamp(num(b.d, b.type === 'pipe' ? 40 : 300), 0, 1500) }));
   if (isFreeKind(o.kind)) {
     if (isObj(o.gen) && GEN[o.gen.t]) { const G = GEN[o.gen.t]; o.gen = { t: o.gen.t, v: G.v[o.gen.v] ? o.gen.v : Object.keys(G.v)[0], W: clamp(num(o.gen.W, G.def.W), 300, 6000), H: clamp(num(o.gen.H, G.def.H), 150, 2600), D: clamp(num(o.gen.D, G.def.D), 150, 2000), edited: !!o.gen.edited }; } else delete o.gen;
     o.panels = (Array.isArray(o.panels) ? o.panels : []).slice(0, 200).map(p => normFreePanel(p, S));
@@ -853,6 +854,56 @@ function build(cab, S) {
     }
   }
 
+  // Kolon və boru (riger): şkaf onların ətrafında kəsilir
+  const obst = [];
+  (cab.obst || []).forEach(ob => {
+    const wallZ = -extB, col = ob.type === 'column';
+    const r = col ? 0 : ob.w / 2 + 5, x0 = col ? ob.x - 5 : ob.x - r, x1 = col ? ob.x + ob.w + 5 : ob.x + r;
+    const zc = col ? wallZ + ob.d + 5 : wallZ + ob.d, zFar = col ? zc : zc + r;
+    obst.push({ type: ob.type, x: ob.x, w: ob.w, d: ob.d, z0: wallZ, zc, r });
+    if (x1 <= 0 || x0 >= W) return;
+    const keep = [];
+    parts.forEach(p => {
+      const bx = p.box; if (!p.key && !/Arxa divar/.test(p.name)) { keep.push(p); return; }
+      const ox0 = Math.max(bx.x, x0), ox1 = Math.min(bx.x + bx.sx, x1);
+      if (ox1 - ox0 <= 0.5 || zFar <= bx.z) { keep.push(p); return; }
+      if (/Arxa divar/.test(p.name)) {
+        // arxalıq: kolon/boru keçən zolaq çıxarılır
+        if (bx.z > zFar) { keep.push(p); return; }
+        const a = { L: p.L, Wd: bx.x < x0 ? x0 - bx.x : 0 }, c = bx.x + bx.sx > x1 ? bx.x + bx.sx - x1 : 0;
+        if (a.Wd > 30) keep.push(Object.assign({}, p, { Wd: r05(a.Wd), box: Object.assign({}, bx, { sx: a.Wd }) }));
+        if (c > 30) keep.push(Object.assign({}, p, { Wd: r05(c), box: Object.assign({}, bx, { x: x1, sx: c }) }));
+        W1('Arxa divar ' + (col ? 'kolon' : 'boru') + ' keçən yerdə kəsildi (' + fmt(Math.round(x0)) + '–' + fmt(Math.round(x1)) + ' mm)');
+        return;
+      }
+      const horiz = bx.sy < bx.sx && bx.sy < bx.sz, vert = !horiz && bx.sx < bx.sz;
+      if (vert) {
+        // yan panel / arakəsmə: arxadan qısalır
+        const dz = zFar - bx.z; if (dz >= bx.sz - 60) { W1(p.name + ': ' + (col ? 'kolon' : 'boru') + ' ilə üst-üstə düşür — yerini dəyişin'); keep.push(p); return; }
+        bx.z += dz; bx.sz -= dz; p.Wd = r05(p.Wd - dz); p.obstCut = true; keep.push(p); return;
+      }
+      if (!horiz) { keep.push(p); return; }
+      const ax = partAxes(p); if (ax.uAx !== 'x' || ax.vAx !== 'z') { keep.push(p); return; }
+      const ops = Object.assign({}, p.ops || {});
+      if (!col && zc - r > bx.z + 8) {
+        ops.holes = (ops.holes || []).concat([{ d: r05(2 * r), u: r05(ob.x - bx.x), v: r05(bx.z + bx.sz - zc), pipe: true }]);
+      } else {
+        const dv = r05(zFar - bx.z), u0 = Math.max(0, ox0 - bx.x), u1 = Math.min(p.L, ox1 - bx.x);
+        if (dv >= bx.sz - 40) {
+          if (u0 <= 1 && u1 >= p.L - 1) { W1(p.name + ': ' + (col ? 'kolon' : 'boru') + ' bütün dərinliyi tutur — detal çıxarıldı'); return; }
+          W1(p.name + ': ' + (col ? 'kolon' : 'boru') + ' üçün kəsik demək olar bütün dərinlikdədir');
+        }
+        if (u0 <= 1 && u1 >= p.L - 1) { bx.z += dv; bx.sz -= dv; p.Wd = r05(p.Wd - dv); keep.push(p); return; }
+        if (u0 <= 1) { ops.notches = (ops.notches || []).concat([{ c: 2, du: r05(u1), dv, name: cornerName(ax, 2) }]); }
+        else if (u1 >= p.L - 1) { ops.notches = (ops.notches || []).concat([{ c: 3, du: r05(p.L - u0), dv, name: cornerName(ax, 3) }]); }
+        else ops.cuts = (ops.cuts || []).concat([{ u0: r05(u0), u1: r05(u1), d: dv, why: col ? 'kolon' : 'boru' }]);
+      }
+      p.ops = ops; keep.push(p);
+    });
+    parts.length = 0; keep.forEach(p => parts.push(p));
+    rods.forEach(rd => { if (rd.x0 < x1 && rd.x1 > x0 && rd.z < zFar + 15) W1('Asılqan borusu ' + (col ? 'kolona' : 'boruya') + ' dəyir — borunu qısaldın və ya yerini dəyişin'); });
+    if (parts.some(p => /Siyirmə yanı/.test(p.name) && p.box.x < x1 && p.box.x + p.box.sx > x0 && p.box.z < zFar)) W1('Siyirmə qutusu ' + (col ? 'kolona' : 'boruya') + ' dəyir — siyirmə dərinliyini azaldın');
+  });
   // əl ilə dəyişdirilmiş fasadlar qonşu fasadlara dəyirmi?
   if (parts.some(p => p.sizeMod)) {
     const fr = parts.filter(p => p.group === 'door' || p.name === 'Siyirmə fasadı');
@@ -887,7 +938,7 @@ function build(cab, S) {
     for (let i = parts.length - 1; i >= 0; i--) if (!okPart(parts[i])) parts.splice(i, 1);
   }
   return { cab, W, H, D, Dtot, extF, extB, Wtot, Htot, trim: TR, t, tf, tb, P, Y0, pt, bottom, top, innerBot, innerTop, mainTop, antY, antBox: antOK, Hl, partD, shelfD, zPartFront,
-    backInset, zone, secs, parts, rods, kupe, doorsInfo, hw, warn, isKupe, isHinged, legs: legsPos, mats: { body: bodyM, facade: facM, back: backM } };
+    backInset, zone, secs, parts, rods, kupe, doorsInfo, hw, warn, isKupe, isHinged, legs: legsPos, obst, mats: { body: bodyM, facade: facM, back: backM } };
 }
 
 /* ---------- Kəsim siyahısı ---------- */
@@ -1178,6 +1229,8 @@ function frontPrims(b, opt) {
     fr.forEach(l => { const LF = LEG_FIN[l.fin] || {}; P.push({ t: 'poly', pts: legSil(l.style, b.P, l.d).map(([x, y]) => [l.x + x, y]).concat([[l.x + legSil(l.style, b.P, l.d)[0][0], legSil(l.style, b.P, l.d)[0][1]]]), fill: LF.color || 'metal', stroke: 'line', sw: 0.8 }); });
     if (!fr.length) { const lw = Math.min(50, W / 8); [40, W - 40 - lw].forEach(x => rect(x, 0, lw, b.P, 'metal', { stroke: 'line', sw: 0.8 })); }
   }
+  // kolon / boru
+  (b.obst || []).forEach(o => { const x = o.type === 'column' ? o.x : o.x - o.w / 2; P.push({ t: 'rect', x, y: 0, w: o.w, h: b.H + 60, fill: 'none', stroke: 'warn', sw: 1.4, dash: [7, 4] }); P.push({ t: 'text', x: x + o.w / 2, y: b.H + 70, s: (o.type === 'column' ? 'kolon ' : 'boru Ø') + fmt(o.w), size: 11, fill: 'warn', anchor: 'middle' }); });
   // asılqan
   b.rods.forEach(r => {
     P.push({ t: 'line', x1: r.x0 + 8, y1: r.y, x2: r.x1 - 8, y2: r.y, stroke: 'metal', sw: 3.2, cap: 'round' });
@@ -1332,6 +1385,7 @@ function opsText(o) {
     else a.push('tutacaq «' + hh.name + '» ' + (hh.fin || '') + (hh.inset ? ', gömmə yuva frezi ' + fmt(hh.len) + '×' + fmt(hh.th) : '') + (hh.holes.length ? ': deşik Ø5 ×' + hh.holes.length + ' — ' + hh.holes.map(([u, v]) => 'soldan ' + fmt(u) + '/altdan ' + fmt(v)).join('; ') : ''));
   }
   if (o.hinges) a.push('petlə Ø' + o.hinges.d + ' ×' + o.hinges.pos.length + ': altdan ' + o.hinges.pos.map(fmt).join(', ') + ' mm, ' + (o.hinges.side === 'L' ? 'sol' : 'sağ') + ' kənardan ' + fmt(o.hinges.edge));
+  if (o.cuts) o.cuts.forEach(c => a.push('arxa kənarda kəsik ' + fmt(c.u1 - c.u0) + '×' + fmt(c.d) + ' (soldan ' + fmt(c.u0) + ') — ' + (c.why || 'kolon') + ' üçün'));
   if (o.notches) o.notches.forEach(n => a.push((n.diag ? 'diaqonal kəsik ' : 'kəsik ') + fmt(n.du) + '×' + fmt(n.dv) + ' (' + (n.name || 'künc') + ')'));
   if (o.note) a.push(o.note);
   return a.join(', ');
@@ -1350,6 +1404,7 @@ function partOutline(L, W, ops) {
   if (N[3] && N[3].diag) P.push(['L', L, W - N[3].dv], ['L', L - N[3].du, W]);
   else if (N[3]) P.push(['L', L, W - N[3].dv], ['L', L - N[3].du, W - N[3].dv], ['L', L - N[3].du, W]);
   else { const q = R(3); P.push(['L', L, W - q]); if (q) P.push(['A', L - q, W - q, q, 0, Math.PI / 2]); }
+  (o.cuts || []).slice().sort((a, b) => b.u1 - a.u1).forEach(c => { P.push(['L', c.u1, W], ['L', c.u1, W - c.d], ['L', c.u0, W - c.d], ['L', c.u0, W]); });
   if (N[2] && N[2].diag) P.push(['L', N[2].du, W], ['L', 0, W - N[2].dv]);
   else if (N[2]) P.push(['L', N[2].du, W], ['L', N[2].du, W - N[2].dv], ['L', 0, W - N[2].dv]);
   else { const q = R(2); P.push(['L', q, W]); if (q) P.push(['A', q, W - q, q, Math.PI / 2, Math.PI]); }

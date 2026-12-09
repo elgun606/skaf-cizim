@@ -183,7 +183,7 @@ const sheetsOf = n => n.sheets.length + n.over.length;
 /* ================= Çəkmə: qələmlər ================= */
 const TOK = { line: 'ink', muted: 'mut' };
 const cssCol = c => c === 'none' ? 'none' : c[0] === '#' ? c : 'var(--' + (TOK[c] || c) + ')';
-const PAL = { glass: '#d6ecf5', ink: '#1b1c1e', board: '#e8d6b3', inner: '#ffffff', sel: '#ffffff', front: '#f5efe3', door: '#4f5964', metal: '#8a9098', dim: '#3a3c40', mut: '#66686d', acc: '#ffc61a', accink: '#1b1c1e', chip: '#ffffff', waste: '#f1ede5', hatch: '#dcd5c7',
+const PAL = { warn: '#c42b1c', glass: '#d6ecf5', ink: '#1b1c1e', board: '#e8d6b3', inner: '#ffffff', sel: '#ffffff', front: '#f5efe3', door: '#4f5964', metal: '#8a9098', dim: '#3a3c40', mut: '#66686d', acc: '#ffc61a', accink: '#1b1c1e', chip: '#ffffff', waste: '#f1ede5', hatch: '#dcd5c7',
   'cat-carcass': '#e8d6b3', 'cat-shelf': '#f2e5c9', 'cat-front': '#cfe0ec', 'cat-drawer': '#dfeacf', 'cat-back': '#e6d2b8', 'cat-plinth': '#ddd6ca' };
 const palCol = c => c && c[0] === '#' ? c : PAL[TOK[c] || c] || '#000';
 const f1 = v => Math.round(v * 10) / 10;
@@ -1348,6 +1348,7 @@ function renderCons() {
     <div class="fld"><span>Üst panel</span>${seg('c.top', c.top, [['between', 'Yanlar arasında'], ['over', 'Yanların üstündə'], ['rails', '2 planka']])}</div>
     <div class="fld"><span>Alt panel</span>${seg('c.bottom', c.plinth.type === 'panel' ? 'between' : c.bottom, [['between', 'Yanlar arasında'], ['under', 'Yanların altında']], v => v === 'under' && c.plinth.type === 'panel')}</div>
     ${fitHTML(c)}
+    ${obstHTML(c)}
     <div class="fld"><span>Arxalıq</span>${seg('c.backType', c.backType, [['dvp', 'DVP'], ['ldsp', 'LDSP'], ['none', 'Arxalıqsız']])}</div>
     ${c.backType === 'dvp' ? `<div class="fld"><span>DVP necə bərkidilir</span><div class="seg" role="group" style="flex-wrap:wrap"><button type="button" data-set="c.backMount" data-v="" aria-pressed="${!c.backMount}">Ümumi (${S.backMount === 'groove' ? 'kanal' : 'mismar'})</button><button type="button" data-set="c.backMount" data-v="nail" aria-pressed="${c.backMount === 'nail'}">Mismarla vurulur</button><button type="button" data-set="c.backMount" data-v="groove" aria-pressed="${c.backMount === 'groove'}">Frezlə kanala salınır</button></div></div>` : ''}
     <p class="info" style="margin:0">${backNote(c)}</p>
@@ -1606,6 +1607,13 @@ function legPickHTML(c) {
     <div class="fld sub"><span>Rəngi</span><div class="seg" role="group" style="flex-wrap:wrap">${Object.keys(E.LEG_FIN).map(k => `<button type="button" data-set="c.plinth.leg.fin" data-v="${k}" aria-pressed="${L.fin === k}">${E.LEG_FIN[k].name}</button>`).join('')}</div></div>
     <div class="grid2"><label class="fld"><span>Diametr / en</span>${mmIn('c.plinth.leg.d', L.d || cur.d, 10, 120, 'in-leg-d', 'mm', 'Ayaq diametri')}</label><label class="fld"><span>Sayı (0 — özü)</span>${mmIn('c.plinth.leg.n', L.n || 0, 0, 12, 'in-leg-n', 'əd.', 'Ayaq sayı')}</label></div>
     <p class="info" style="margin:0">«${esc(cur.name)}» — adətən ${cur.h[0]}–${cur.h[1]} mm, ${fmt((S.legPrices || {})[cur.id] !== undefined ? S.legPrices[cur.id] : cur.id === 'std' ? S.hw.leg : cur.price)} ₼/əd.</p>`;
+}
+function obstHTML(c) {
+  const L = c.obst || [];
+  return `<div class="fld"><span>Kolon / boru (riger)<br><span class="info">şkaf bunların ətrafında kəsilir: rəf, üst/alt panel arxadan kəsilir, arxalıq bölünür, arakəsmə qısalır</span></span>
+    ${L.map((o, i) => `<div class="obrow"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><div class="seg" role="group"><button type="button" data-set="c.obst.${i}.type" data-v="column" aria-pressed="${o.type === 'column'}">Kolon</button><button type="button" data-set="c.obst.${i}.type" data-v="pipe" aria-pressed="${o.type === 'pipe'}">Boru</button></div><button type="button" class="iconbtn" data-act="obstDel" data-i="${i}" aria-label="Sil">${ICO.trash}</button></div>
+      <div class="grid3"><label class="fld"><span>${o.type === 'column' ? 'Soldan (sol kənarı)' : 'Soldan (mərkəzi)'}</span>${mmIn('c.obst.' + i + '.x', o.x, -500, 6500, 'in-ob-x' + i, 'mm', 'Soldan')}</label><label class="fld"><span>${o.type === 'column' ? 'En' : 'Diametr'}</span>${mmIn('c.obst.' + i + '.w', o.w, 10, 2000, 'in-ob-w' + i, 'mm', 'En')}</label><label class="fld"><span>${o.type === 'column' ? 'Divardan çıxır' : 'Divardan (mərkəzi)'}</span>${mmIn('c.obst.' + i + '.d', o.d, 0, 1500, 'in-ob-d' + i, 'mm', 'Divardan')}</label></div></div>`).join('')}
+    <div class="row"><button type="button" class="btn ghost" data-act="obstAdd" data-v="column">${ICO.plus} Kolon</button><button type="button" class="btn ghost" data-act="obstAdd" data-v="pipe">${ICO.plus} Boru (riger)</button></div></div>`;
 }
 function backNote(c) {
   const m = E.mountOf(c, S), G = S.groove;
@@ -2278,7 +2286,7 @@ function cabGroup(b, withDims) {
       V.dyn.push({ k: 'door', o: pivot, sign: left ? -1 : 1, cur: 0, tg: 0 });
       return;
     }
-    const shaped = p.ops && (p.ops.r || p.ops.holes || p.ops.notches);
+    const shaped = p.ops && (p.ops.r || p.ops.holes || p.ops.notches || p.ops.cuts);
     let mesh = null;
     if (shaped) { try { mesh = shapeMesh(p, mat); } catch (e) { mesh = null; } }
     if (mesh) { mesh.userData.pkey = p.key; mesh.userData.pdr = p.dr; }
@@ -2315,6 +2323,12 @@ function cabGroup(b, withDims) {
       mesh.position.set(bx.x + bx.sx / 2, bx.y + bx.sy / 2, bx.z + bx.sz / 2);
       g.add(mesh);
     }
+  });
+  (b.obst || []).forEach(o => {
+    const m = matFor(o.type === 'column' ? '#cfc9bf' : '#b9bec4', o.type === 'column' ? 'body' : 'metal'), hh = b.H + 300;
+    const geo = o.type === 'column' ? new T.BoxGeometry(o.w, hh, o.d) : new T.CylinderGeometry(o.w / 2, o.w / 2, hh, 20);
+    const mesh = new T.Mesh(geo, m); mesh.userData.own = true; mesh.castShadow = true;
+    mesh.position.set(o.type === 'column' ? o.x + o.w / 2 : o.x, hh / 2, o.type === 'column' ? o.z0 + o.d / 2 : o.zc); g.add(mesh);
   });
   if (b.pt === 'legs' && b.P > 0) (b.legs || []).forEach(l => { const m = legMesh(l.style, l.h, l.d, l.fin, b.mats.body.color); m.position.set(l.x, 0, l.z); g.add(m); });
   (b.cornerRods || []).forEach(r => {
@@ -3307,7 +3321,7 @@ function parseVal(t, final) {
 }
 function levelOf(k) {
   if (k === 'secs' || /^c\.(corner|doors\.type|antMode|antJoint)/.test(k)) return 'cab';
-  if (/^c\.(doors|drawerType|slide|plinth|top|bottom|backType|backMount|trim\.|join|fit|sideOff)/.test(k)) return 'cons';
+  if (/^c\.(doors|drawerType|slide|plinth|top|bottom|backType|backMount|trim\.|join|fit|sideOff|obst)/.test(k)) return 'cons';
   if (/^s\./.test(k)) return 'sec';
   if (k === 'p.status') return 'status';
   return 'light';
@@ -3530,6 +3544,8 @@ async function act(a, t) {
     case 'fpOpen': case 'fpAdd': case 'fpDup': case 'fpDel': case 'fpShape': case 'fpSet': case 'fpRot': fpCmd(a, t); break;
     case 'legStyle': { const c = C(); c.plinth.leg = Object.assign({}, c.plinth.leg || {}, { style: t.dataset.v, fin: (E.LEG_BY[t.dataset.v] || {}).fin, d: 0 }); const L0 = E.LEG_BY[t.dataset.v]; if (L0 && (c.plinth.h < L0.h[0] || c.plinth.h > L0.h[1])) c.plinth.h = Math.max(L0.h[0], Math.min(L0.h[1], c.plinth.h)); afterEdit('c.plinth.leg', 'btn'); break; }
     case 'genV': { const c = C(); if (c && c.gen) { c.gen.v = t.dataset.v; regenFree(); } break; }
+    case 'obstAdd': { const c = C(); c.obst = (c.obst || []).concat([{ id: E.uid(), type: t.dataset.v, x: Math.round(c.W / 2), w: t.dataset.v === 'pipe' ? 50 : 400, d: t.dataset.v === 'pipe' ? 40 : 300 }]); afterEdit('c.obst', 'btn'); break; }
+    case 'obstDel': { const c = C(); c.obst.splice(+t.dataset.i, 1); afterEdit('c.obst', 'btn'); break; }
     case 'cncMdf': { const mdf = S.materials.find(x => /mdf/i.test(x.id + ' ' + x.name)); if (mdf) { target('pm').matId = mdf.id; afterEdit('pm.matId', 'btn'); } break; }
     case 'hingeReset': { const m = target('pm'); delete m.hingePos; delete m.hingeN; afterEdit('pm.hingePos', 'btn'); break; }
     case 'doorApplyAll': {

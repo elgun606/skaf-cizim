@@ -30,7 +30,7 @@ const DEFAULTS = {
     { id: 'dvp', name: 'DVP (HDF) 3 mm', t: 3, L: 2745, W: 1700, price: 22, m2: 0, color: '#f1efe9', grain: false },
   ],
   def: { body: 'ldsp-white', facade: 'ldsp-white', back: 'dvp' },
-  join: 'confirmat',
+  join: 'confirmat', legPrices: {},
   backMount: 'nail', groove: { off: 16, d: 8, w: 4, gap: 1 },
   kerf: 4, trim: 10,
   edge: { front: 2, facade: 2, thin: 0.4, drawer: 0.4, plinth: 0.4, subtract: false, sub: 'thick', extra: 30, waste: 0, pThin: 0.5, pThick: 1.5, prices: {} },
@@ -196,6 +196,7 @@ function normCabinet(c, S) {
   o.plinth.setback = clamp(num(o.plinth.setback), 0, 200);
   o.plinth.sides = ['none', 'left', 'right', 'both'].includes(o.plinth.sides) ? o.plinth.sides : 'none';
   o.plinth.mat = ['body', 'facade'].includes(o.plinth.mat) ? o.plinth.mat : null;
+  { const lg = isObj(o.plinth.leg) ? o.plinth.leg : {}; o.plinth.leg = { style: LEG_BY[lg.style] ? lg.style : 'std', fin: LEG_FIN[lg.fin] ? lg.fin : (LEG_BY[lg.style] || LEGS[0]).fin, d: clamp(num(lg.d, 0), 0, 120), n: clamp(int(lg.n), 0, 12) }; }
   o.wall = Object.assign({ bh: 0, bt: 15, lh: 0, lt: 15, rh: 0, rt: 15 }, isObj(o.wall) ? o.wall : {});
   ['bh', 'lh', 'rh'].forEach(k => { o.wall[k] = clamp(num(o.wall[k]), 0, 300); });
   ['bt', 'lt', 'rt'].forEach(k => { o.wall[k] = clamp(num(o.wall[k], 15), 0, 60); });
@@ -784,7 +785,15 @@ function build(cab, S) {
   [['l', WL.lh, WL.lt, 'Sol'], ['r', WL.rh, WL.rt, 'Sağ']].forEach(([k, h, tt, nm]) => {
     if (h > 0 && sideBot < h && !(TR[k] > 0)) W1(nm + ' divarda plintus var — yan panel ona dəyir: şkafı ' + fmt(tt) + ' mm aralı qoyun və ' + nm.toLowerCase() + ' planka verin');
   });
-  if (pt === 'legs') hw.legs = W <= 1000 ? 4 : W <= 2000 ? 6 : 8;
+  const legsPos = [];
+  if (pt === 'legs') {
+    const LG = cab.plinth.leg || { style: 'std' }, LS = LEG_BY[LG.style] || LEGS[0], ld = LG.d > 0 ? LG.d : LS.d;
+    const nRow = LG.n >= 2 ? Math.round(LG.n / 2) : (W <= 1000 ? 2 : W <= 2000 ? 3 : 4), ins = Math.max(35, ld / 2 + 15);
+    const zs = [ins, D - ins];
+    for (let i = 0; i < nRow; i++) zs.forEach(z => legsPos.push({ x: nRow === 1 ? W / 2 : ins + (W - 2 * ins) * i / (nRow - 1), z, h: P, d: ld, style: LS.id, fin: LG.fin }));
+    hw.legs = legsPos.length; hw.legStyle = LS.id;
+    if (P < LS.h[0] || P > LS.h[1]) W1('«' + LS.name + '» ayaq adətən ' + LS.h[0] + '–' + LS.h[1] + ' mm olur (indi ' + fmt(P) + ')');
+  }
 
   // Arxa divar
   if (cab.backType !== 'none') {
@@ -877,7 +886,7 @@ function build(cab, S) {
     for (let i = parts.length - 1; i >= 0; i--) if (!okPart(parts[i])) parts.splice(i, 1);
   }
   return { cab, W, H, D, Dtot, extF, extB, Wtot, Htot, trim: TR, t, tf, tb, P, Y0, pt, bottom, top, innerBot, innerTop, mainTop, antY, antBox: antOK, Hl, partD, shelfD, zPartFront,
-    backInset, zone, secs, parts, rods, kupe, doorsInfo, hw, warn, isKupe, isHinged, mats: { body: bodyM, facade: facM, back: backM } };
+    backInset, zone, secs, parts, rods, kupe, doorsInfo, hw, warn, isKupe, isHinged, legs: legsPos, mats: { body: bodyM, facade: facM, back: backM } };
 }
 
 /* ---------- Kəsim siyahısı ---------- */
@@ -899,6 +908,7 @@ function cutList(project, S, byCab) {
   builds.forEach((b, ci) => {
     b.kupe.forEach((k, j) => { if (k.fill !== 'ldsp') orders.push({ ci, name: 'Kupe qapı ' + (j + 1) + ' doldurması', cab: b.cab.name, kind: 'kupe', glass: k.fill === 'mirror' ? 'mirror' : 'clear', w: k.w, h: k.h, gw: r05(k.w - S.aluDeduct), gh: r05(k.h - S.aluDeduct), prof: 0, hinges: 0 }); });
     b.parts.forEach(p => {
+      if (p.leg) return;
       if (p.noCut) { orders.push(Object.assign({ ci, name: p.name, cab: b.cab.name }, p.order, { hinges: p.hinges ? p.hinges.n : 0 })); return; }
       const M = p.matId ? matById(S, p.matId) : p.mat === 'body' ? b.mats.body : p.mat === 'facade' ? b.mats.facade : b.mats.back;
       if (!groups.has(M.id)) groups.set(M.id, { mat: M, rows: new Map() });
@@ -935,7 +945,7 @@ function cutList(project, S, byCab) {
   const hw = { handleList: {}, pushOpen: 0, cncArea: 0, plinthClips: 0, hingesGlass: 0, hingesAlu: 0, hinges: 0, slides: {}, handles: 0, legs: 0, rodLen: 0, rods: 0, supports: 0, confirmat: 0, minifix: 0, dowels: 0, corners: 0, cornerScrews: 0, joins: {}, backScrews: 0, kupe: [] };
   builds.forEach((b, ci) => {
     const h = b.hw;
-    hw.cncArea += h.cncArea || 0; hw.pushOpen += h.pushOpen || 0; Object.keys(h.handleList || {}).forEach(k => { const a = h.handleList[k], e = hw.handleList[k] || (hw.handleList[k] = { id: a.id, fin: a.fin, col: a.col, q: 0 }); e.q += a.q; }); hw.plinthClips += h.plinthClips || 0; hw.hingesGlass += h.hingesGlass || 0; hw.hingesAlu += h.hingesAlu || 0; hw.hinges += h.hinges; hw.hingeKinds = hw.hingeKinds || { full: 0, half: 0, inset: 0 }; Object.keys(h.hingeKinds || {}).forEach(k => { hw.hingeKinds[k] += h.hingeKinds[k]; }); hw.handles += h.handles; hw.legs += h.legs; hw.rodLen += h.rodLen; hw.rods += h.rods;
+    hw.cncArea += h.cncArea || 0; hw.pushOpen += h.pushOpen || 0; Object.keys(h.handleList || {}).forEach(k => { const a = h.handleList[k], e = hw.handleList[k] || (hw.handleList[k] = { id: a.id, fin: a.fin, col: a.col, q: 0 }); e.q += a.q; }); hw.plinthClips += h.plinthClips || 0; hw.hingesGlass += h.hingesGlass || 0; hw.hingesAlu += h.hingesAlu || 0; hw.legList = hw.legList || {}; (b.legs || []).concat(b.freeLegs || []).forEach(l => { const k = l.style + '|' + l.fin + '|' + Math.round(l.h); const e = hw.legList[k] || (hw.legList[k] = { style: l.style, fin: l.fin, h: Math.round(l.h), q: 0 }); e.q++; }); hw.hinges += h.hinges; hw.hingeKinds = hw.hingeKinds || { full: 0, half: 0, inset: 0 }; Object.keys(h.hingeKinds || {}).forEach(k => { hw.hingeKinds[k] += h.hingeKinds[k]; }); hw.handles += h.handles; hw.legs += h.legs; hw.rodLen += h.rodLen; hw.rods += h.rods;
     hw.supports += h.supports; hw.backScrews += h.backScrews; hw.hProfile = (hw.hProfile || 0) + (h.hProfile || 0);
     { const bm = mountOf(b.cab, S); hw.mounts = hw.mounts || {}; hw.mounts[bm] = (hw.mounts[bm] || 0) + 1; if (bm === 'groove') hw.grooveM = (hw.grooveM || 0) + b.parts.reduce((a, p) => a + (p.ops && p.ops.groove ? p.L : 0), 0) / 1000; }
     // yığım üsulu: korpus birləşmələri seçilmiş furnitura ilə, siyirmə qutuları həmişə konfirmatla
@@ -1106,7 +1116,9 @@ function costing(project, S, cut, nests) {
   addHw('Gizli rels (altdan)', pairs('A'), 'cüt', P.slideUnder);
   Object.keys(h.handleList || {}).forEach(k => { const a = h.handleList[k], M = HANDLE_BY[a.id]; if (!M || !a.q) return; addHw('Tutacaq: ' + M.name + ', ' + (FIN_BY[a.fin] || FINISHES[0]).name.toLowerCase(), a.q, M.full ? 'əd.' : 'əd.', handlePrice(S, a.id, a.fin)); });
   addHw('Push-to-open mexanizmi', h.pushOpen, 'əd.', handlePrice(S, 'push', 'chrome'));
-  addHw('Ayaq', h.legs, 'əd.', P.leg);
+  { const ll = Object.values(h.legList || {}), cnt = ll.reduce((a, l) => a + l.q, 0);
+    ll.forEach(l => { const L0 = LEG_BY[l.style] || LEGS[0]; addHw('Ayaq «' + L0.name + '» ' + l.h + ' mm, ' + (LEG_FIN[l.fin] || {}).name, l.q, 'əd.', l.style === 'std' ? P.leg : ((S.legPrices || {})[l.style] !== undefined ? S.legPrices[l.style] : L0.price)); });
+    if (h.legs > cnt) addHw('Ayaq', h.legs - cnt, 'əd.', P.leg); }
   addHw('Sokol klipsi', h.plinthClips, 'əd.', P.plinthClip);
   addHw('Asılqan borusu', h.rodLen / 1000, 'm', P.rod);
   addHw('Boru tutucu', h.rods * 2, 'əd.', P.rodHolder);
@@ -1161,9 +1173,9 @@ function frontPrims(b, opt) {
   b.parts.forEach(p => { if (p.name === 'Yan planka (nalıçnik)' || p.name === 'Üst tac planka') rect(p.box.x, p.box.y, p.box.sx, p.box.sy, 'front', opt.part === p.key ? { sw: 3, stroke: 'acc', part: p.key } : { sw: 1, part: p.key }); });
   // ayaqlar
   if (b.pt === 'legs' && b.P > 0 && !b.parts.some(q => q.name === 'Sokol (ön)')) {
-    const lw = Math.min(50, W / 8);
-    const xs = [40, W - 40 - lw];
-    xs.forEach(x => rect(x, 0, lw, b.P, 'metal', { stroke: 'line', sw: 0.8 }));
+    const fr = (b.legs || []).filter(l => l.z > b.D / 2);
+    fr.forEach(l => { const LF = LEG_FIN[l.fin] || {}; P.push({ t: 'poly', pts: legSil(l.style, b.P, l.d).map(([x, y]) => [l.x + x, y]).concat([[l.x + legSil(l.style, b.P, l.d)[0][0], legSil(l.style, b.P, l.d)[0][1]]]), fill: LF.color || 'metal', stroke: 'line', sw: 0.8 }); });
+    if (!fr.length) { const lw = Math.min(50, W / 8); [40, W - 40 - lw].forEach(x => rect(x, 0, lw, b.P, 'metal', { stroke: 'line', sw: 0.8 })); }
   }
   // asılqan
   b.rods.forEach(r => {
@@ -1380,6 +1392,43 @@ const FINISHES = [
   { id: 'champagne', name: 'Şampan', color: '#d6c39a', k: 1.2 }, { id: 'custom', name: 'Öz rəngi', color: '#9a7b5c', k: 1.1 },
 ];
 const FIN_BY = Object.fromEntries(FINISHES.map(f => [f.id, f]));
+// Mebel ayaqları: forma, standart diametr, qiymət (₼/əd.), uyğun hündürlük
+const LEGS = [
+  { id: 'std', name: 'Tənzimlənən (plastik/metal)', d: 40, price: 2, fin: 'chrome', h: [60, 150] },
+  { id: 'square', name: 'Düz kvadrat', d: 45, price: 6, fin: 'oak', h: [60, 400] },
+  { id: 'round', name: 'Düz silindr', d: 40, price: 5, fin: 'black', h: [60, 400] },
+  { id: 'taper', name: 'Uzun konus (retro)', d: 45, price: 8, fin: 'oak', h: [120, 450] },
+  { id: 'cabriole', name: 'Ceyran ayaq (kabriol)', d: 55, price: 15, fin: 'walnut', h: [100, 450] },
+  { id: 'turned', name: 'Bəzəkli (torna)', d: 60, price: 12, fin: 'walnut', h: [80, 450] },
+  { id: 'bun', name: 'Kürə (bun)', d: 80, price: 6, fin: 'white', h: [50, 120] },
+  { id: 'hairpin', name: 'Metal hairpin', d: 60, price: 9, fin: 'black', h: [100, 720] },
+  { id: 'frame', name: 'Metal çərçivə (П)', d: 30, price: 25, fin: 'black', h: [100, 720] }];
+const LEG_BY = Object.fromEntries(LEGS.map(l => [l.id, l]));
+// ayağın yarım profili (radius, hündürlük) — torna/silindr formaları üçün; null — xüsusi forma
+function legHalf(style, h, d) {
+  const r = d / 2, Y = f => f * h;
+  if (style === 'std') return [[0, 0], [r, 0], [r, Y(0.12)], [r * 0.75, Y(0.18)], [r * 0.75, h], [0, h]];
+  if (style === 'round') return [[0, 0], [r, 0], [r, h], [0, h]];
+  if (style === 'taper') return [[0, 0], [r * 0.45, 0], [r * 0.55, Y(0.05)], [r, h], [0, h]];
+  if (style === 'bun') { const out = [[0, 0]]; for (let i = 0; i <= 12; i++) { const a = -Math.PI / 2 + Math.PI * i / 12; out.push([Math.max(0.5, r * Math.cos(a)), h / 2 + h / 2 * Math.sin(a)]); } out.push([0, h]); return out; }
+  if (style === 'turned') return [[0, 0], [r * 0.55, 0], [r * 0.7, Y(0.05)], [r * 0.45, Y(0.12)], [r * 0.4, Y(0.28)], [r * 0.95, Y(0.42)], [r, Y(0.47)], [r * 0.95, Y(0.52)], [r * 0.42, Y(0.64)], [r * 0.55, Y(0.74)], [r * 0.42, Y(0.8)], [r * 0.85, Y(0.84)], [r * 0.85, h], [0, h]];
+  return null;
+}
+// ayağın öndən siluyeti (x — mərkəzdən, y — döşəmədən)
+function legSil(style, h, d) {
+  const hf = legHalf(style, h, d);
+  if (hf) return hf.map(([x, y]) => [x, y]).concat(hf.slice().reverse().map(([x, y]) => [-x, y]));
+  if (style === 'cabriole') {
+    const K = [[0, 0.1, 0.6], [0.05, 0, 0.5], [0.15, -0.15, 0.32], [0.35, -0.08, 0.42], [0.55, 0.08, 0.6], [0.75, 0.24, 0.95], [0.88, 0.2, 1.05], [1, 0, 1]];
+    const R = K.map(([f, c, w]) => [(c + w / 2) * d, f * h]), L = K.map(([f, c, w]) => [(c - w / 2) * d, f * h]).reverse();
+    return R.concat(L);
+  }
+  if (style === 'square') return [[-d * 0.35, 0], [d * 0.35, 0], [d / 2, h], [-d / 2, h]];
+  if (style === 'hairpin') return [[-d * 0.05, 0], [d * 0.05, 0], [d / 2, h], [d * 0.4, h], [0, d * 0.2], [-d * 0.4, h], [-d / 2, h]];
+  return [[-d / 2, 0], [d / 2, 0], [d / 2, h], [-d / 2, h]];
+}
+const LEG_FIN = { chrome: { name: 'Xrom', color: '#c9ced3', metal: true }, black: { name: 'Qara', color: '#26282c', metal: true }, gold: { name: 'Qızılı', color: '#c9a54c', metal: true }, white: { name: 'Ağ', color: '#f3f2ee' },
+  oak: { name: 'Palıd', color: '#b48a5f' }, walnut: { name: 'Qoz', color: '#6b4a32' }, wenge: { name: 'Venge', color: '#3d2b22' }, body: { name: 'Korpus rəngi', color: null } };
 const HPOS = ['auto', 'top', 'center', 'bottom', 'mm'];
 function normHandle(h, def) {
   const o = isObj(h) ? h : {}, d = def || {};
@@ -1423,7 +1472,7 @@ function placeHandle(hd, kind, w, h, open, floorY, cab) {
    Yerli koordinat (sol künc): künc x=0,z=0; A divarı x oxu boyunca, B divarı z oxu boyunca (önə doğru).
    Sağ künc üçün hər şey x = W − x ilə güzgülənir. */
 /* ================= Sərbəst konstruksiya: resepşn, TV stend, masa ================= */
-const FREE_SHAPES = { rect: 'Düzbucaqlı', circle: 'Dairə', oval: 'Oval', dshape: 'Yarımoval', ring: 'Qövs (halqa)', curve: 'Əyri panel' };
+const FREE_SHAPES = { rect: 'Düzbucaqlı', circle: 'Dairə', oval: 'Oval', dshape: 'Yarımoval', ring: 'Qövs (halqa)', curve: 'Əyri panel', leg: 'Ayaq' };
 const FREE_ORIENT = { flat: 'Üfüqi', front: 'Şaquli — öndən', side: 'Şaquli — yandan' };
 function isFreeKind(k) { return !!(PRESETS[k] && PRESETS[k].free); }
 function fpanel(o) { return Object.assign({ id: uid(), name: 'Panel', shape: 'rect', w: 600, h: 400, r: 0, R1: 600, R2: 900, ang: 90, mat: 'body', x: 0, y: 0, z: 0, orient: 'flat', rot: 0, edge: -1 }, o || {}); }
@@ -1471,7 +1520,8 @@ function normFreePanel(p, S) {
   ['x', 'y', 'z'].forEach(k => { o[k] = clamp(num(o[k]), -5000, 12000); });
   o.rot = clamp(num(o.rot), -360, 360);
   o.edge = +o.edge === -1 ? -1 : (+o.edge === 0 || EDGE_TH.includes(+o.edge)) ? +o.edge : -1;
-  if (o.shape === 'ring' || o.shape === 'curve') o.orient = 'flat';
+  if (o.shape === 'ring' || o.shape === 'curve' || o.shape === 'leg') o.orient = 'flat';
+  o.leg = LEG_BY[o.leg] ? o.leg : 'taper'; o.fin = LEG_FIN[o.fin] ? o.fin : (LEG_BY[o.leg].fin);
   o.id = typeof o.id === 'string' && o.id ? o.id.slice(0, 40) : uid();
   return o;
 }
@@ -1507,7 +1557,16 @@ function buildFree(cab, S) {
   const bodyM = matById(S, cab.body), facM = matById(S, cab.facade), backM = matById(S, cab.back);
   const parts = [], hw = { handleList: {}, pushOpen: 0, cncArea: 0, plinthClips: 0, hingesGlass: 0, hingesAlu: 0, hinges: 0, hingeKinds: { full: 0, half: 0, inset: 0 }, slides: {}, handles: 0, legs: 0, rodLen: 0, rods: 0, supports: 0, confirmat: 0, backScrews: 0, kupeDoors: 0, kupeRail: 0 };
   const rad = d => d * Math.PI / 180;
+  const legsPos = [];
   (cab.panels || []).forEach(fp => {
+    if (fp.shape === 'leg') {
+      const d = Math.min(fp.w, 200), N = 24, loop = []; for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2; loop.push([d / 2 * Math.cos(a), d / 2 * Math.sin(a)]); }
+      const F = { loop, plane: 'xz', depth: fp.h, c: { x: fp.x, y: fp.y + fp.h / 2, z: fp.z }, rot: rad(fp.rot) };
+      parts.push({ key: 'fp:' + fp.id, fp: fp.id, name: fp.name, leg: { style: fp.leg, fin: fp.fin, h: fp.h, d }, noCut: true, mat: 'body', L: fp.h, Wd: d, edges: [0, 0, 0, 0], free: F, group: 'free',
+        box: { x: fp.x - d / 2, y: fp.y, z: fp.z - d / 2, sx: d, sy: fp.h, sz: d } });
+      legsPos.push({ fp: fp.id, style: fp.leg, fin: fp.fin, h: fp.h });
+      return;
+    }
     const M = fp.mat === 'body' ? bodyM : fp.mat === 'facade' ? facM : matById(S, fp.mat), t = M.t;
     const loop = freeOutline(fp, t), curve = fp.shape === 'curve', ring = fp.shape === 'ring';
     const plane = curve || ring || fp.orient === 'flat' ? 'xz' : fp.orient === 'front' ? 'xy' : 'zy';
@@ -1546,7 +1605,7 @@ function buildFree(cab, S) {
   if (parts.length) W1('Sərbəst konstruksiya: furnitura təxminidir, birləşmələri yerində yoxlayın');
   return { cab, W, H, D, Dtot: D, extF: 0, extB: 0, Wtot: W, Htot: H, trim: { l: 0, r: 0, top: 0 }, t: bodyM.t, tf: facM.t, tb: backM.t, P: 0, Y0: 0, pt: 'none', bottom: 'between', top: 'between',
     innerBot: 0, innerTop: H, mainTop: H, antY: null, partD: D, shelfD: D, zPartFront: D, backInset: 0, zone: 0, secs: [], parts, rods: [], kupe: [], doorsInfo: [],
-    hw, warn, isKupe: false, isHinged: false, isFree: true, origin: { x: mnx, y: mny, z: mnz }, mats: { body: bodyM, facade: facM, back: backM } };
+    hw: Object.assign(hw, { legs: legsPos.length }), legs: [], freeLegs: legsPos, warn, isKupe: false, isHinged: false, isFree: true, origin: { x: mnx, y: mny, z: mnz }, mats: { body: bodyM, facade: facM, back: backM } };
 }
 // Sərbəst konstruksiyanın çertyoju: yuxarıda öndən görünüş, altda yuxarıdan (plan)
 function freePrims(b, opt) {
@@ -1559,6 +1618,7 @@ function freePrims(b, opt) {
   // öndən: arxadakılar əvvəl çəkilir
   order.forEach(i => {
     const p = b.parts[i], F = p.free, xf = freeXf(F), pts = [];
+    if (p.leg) { const sil = legSil(p.leg.style, p.leg.h, p.leg.d), cx = F.c.x, y0 = F.c.y - p.leg.h / 2 + D + gap; const LF = LEG_FIN[p.leg.fin] || {}; P.push({ t: 'poly', pts: sil.map(([x, y]) => [cx + x, y0 + y]).concat([[cx + sil[0][0], y0 + sil[0][1]]]), fill: LF.color || 'metal', stroke: 'line', sw: 0.8 }); P.push({ t: 'rect', x: p.box.x, y: p.box.y + D + gap, w: p.box.sx, h: p.box.sy, fill: 'none', stroke: 'none', part: p.key }); return; }
     F.loop.forEach(([u, v]) => { const a = xf(u, v, -F.depth / 2), c = xf(u, v, F.depth / 2); pts.push([a[0], a[1] + D + gap], [c[0], c[1] + D + gap]); });
     const hl = opt && ((opt.part && opt.part === p.key) || (opt.hl && opt.hl.includes(p.key)));
     const h = hull(pts); P.push({ t: 'poly', pts: h.concat([h[0]]), fill: hl ? 'sel' : p.group === 'free-f' ? 'front' : 'board', stroke: hl ? 'acc' : 'line', sw: hl ? 2 : 1 });
@@ -1850,7 +1910,7 @@ function partAxes(p) {
   return { th, uAx, vAx, uLabel, vLabel, v0, u0 };
 }
 function slideName(k) { return (k[0] === 'A' ? 'Gizli rels (altdan) ' : k[0] === 'Y' ? 'Şarikli rels (yandan) ' : 'Siyirmə relsi ') + k.replace(/^[AY]/, '') + ' mm'; }
-const api = { FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
+const api = { legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
   build, cutList, edgeCode, packMaterial, nestAll, costing, frontPrims, sheetPrims, sampleProject, matById, CAT };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

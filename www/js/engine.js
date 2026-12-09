@@ -576,8 +576,16 @@ function build(cab, S) {
   secs.forEach(sc => {
     const s = sc.s, ws = sc.w, label = 'Bölmə ' + (sc.i + 1);
     if (antY !== null && !antOK) {
-      add({ key: 'ant:' + s.id, sec: sc.i, name: 'Antresol rəfi', mat: 'body', L: ws, Wd: partD, edges: [FR, 0, 0, 0], box: { x: sc.x0, y: antY, z: backInset, sx: ws, sy: t, sz: partD } });
-      hw.confirmat += 2 * cj(partD);
+      if (cab.abot === 'rails') {
+        // antresolun altı açıq: yalnız ön və arxa planka (qapılar arasında bölücü)
+        const rw = Math.min(S.railW, partD / 2);
+        add({ key: 'ant:' + s.id, sec: sc.i, name: 'Antresol plankası', mat: 'body', L: ws, Wd: rw, edges: [FR, 0, 0, 0], box: { x: sc.x0, y: antY, z: backInset + partD - rw, sx: ws, sy: t, sz: rw } });
+        add({ key: 'antb:' + s.id, sec: sc.i, name: 'Antresol plankası', mat: 'body', L: ws, Wd: rw, edges: [0, 0, 0, 0], box: { x: sc.x0, y: antY, z: backInset, sx: ws, sy: t, sz: rw } });
+        hw.confirmat += 4;
+      } else {
+        add({ key: 'ant:' + s.id, sec: sc.i, name: 'Antresol rəfi', mat: 'body', L: ws, Wd: partD, edges: [FR, 0, 0, 0], box: { x: sc.x0, y: antY, z: backInset, sx: ws, sy: t, sz: partD } });
+        hw.confirmat += 2 * cj(partD);
+      }
     }
     const zb = innerBot, zt = mainTop;
     if (s.mode === 'manual') manualLayout(sc, zb, zt, label, ws);

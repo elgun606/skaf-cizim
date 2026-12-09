@@ -1257,7 +1257,9 @@ function renderCons() {
       <span class="info" data-out="wallinfo">${wallInfo(c)}</span></div>
     <div class="fld"><span>Üst panel</span>${seg('c.top', c.top, [['between', 'Yanlar arasında'], ['over', 'Yanların üstündə'], ['rails', '2 planka']])}</div>
     <div class="fld"><span>Alt panel</span>${seg('c.bottom', c.plinth.type === 'panel' ? 'between' : c.bottom, [['between', 'Yanlar arasında'], ['under', 'Yanların altında']], v => v === 'under' && c.plinth.type === 'panel')}</div>
-    <div class="fld"><span>Arxa divar</span>${seg('c.backType', c.backType, [['dvp', 'DVP mıxlanır'], ['ldsp', 'LDSP'], ['none', 'Yoxdur']])}</div>
+    <div class="fld"><span>Arxalıq</span>${seg('c.backType', c.backType, [['dvp', 'DVP'], ['ldsp', 'LDSP'], ['none', 'Arxalıqsız']])}</div>
+    ${c.backType === 'dvp' ? `<div class="fld"><span>DVP necə bərkidilir</span><div class="seg" role="group" style="flex-wrap:wrap"><button type="button" data-set="c.backMount" data-v="" aria-pressed="${!c.backMount}">Ümumi (${S.backMount === 'groove' ? 'kanal' : 'mismar'})</button><button type="button" data-set="c.backMount" data-v="nail" aria-pressed="${c.backMount === 'nail'}">Mismarla vurulur</button><button type="button" data-set="c.backMount" data-v="groove" aria-pressed="${c.backMount === 'groove'}">Frezlə kanala salınır</button></div></div>` : ''}
+    <p class="info" style="margin:0">${backNote(c)}</p>
     <div class="line"><span>Antresol hündürlüyü<br><span class="info">0 — antresol yoxdur</span></span>${mmIn('c.antresol', c.antresol, 0, 1500, 'in-c-ant', 'mm', 'Antresol')}</div>
     ${c.antresol > 0 && c.doors.type !== 'sliding' ? `<div class="fld sub"><span>Antresolun yığılması</span>${seg('c.antMode', c.antMode, [['shared', 'Ümumi yanlarla'], ['box', 'Ayrıca korpus']])}
       <span class="info">${c.antMode === 'box' ? 'Antresol ayrıca qutu kimi yığılır və aşağı korpusun üstünə qoyulur: öz yanları, altı, üstü və arxası olur. Daşımaq və qaldırmaq asandır.' : 'Yan panellər yerdən tavana qədər bütövdür, antresol rəfi onların arasındadır.'}</span></div>
@@ -1351,6 +1353,13 @@ function updateOuts() {
 }
 
 /* ================= Kəsim siyahısı ================= */
+function backNote(c) {
+  const m = E.mountOf(c, S), G = S.groove;
+  if (m === 'none') return 'Arxalıq yoxdur — şkaf divara bərkidilir, dərinlik tam korpusa gedir.';
+  if (m === 'confirmat') return 'LDSP arxalıq yanların arasına oturur, konfirmatla bərkidilir; rəf və arakəsmələr ' + fmt(E.matById(S, c.body).t) + ' mm qısalır.';
+  if (m === 'groove') return 'Yan, üst və alt panellərdə ' + fmt(G.w) + '×' + fmt(G.d) + ' mm kanal açılır (arxa kənardan ' + fmt(G.off) + ' mm). DVP kanala salınır, mismar lazım deyil; rəf və arakəsmələr ' + fmt(G.off + E.matById(S, c.back).t) + ' mm qısalır.';
+  return 'DVP korpusun arxasına mismarla (və ya şurupla) vurulur, hər ~15 sm-dən bir; DVP qalınlığı ümumi dərinliyə daxildir.';
+}
 function joinNote(cut) {
   const js = Object.keys((cut && cut.hw && cut.hw.joins) || {});
   if (!js.length) return '';
@@ -1401,7 +1410,9 @@ function renderKesim() {
   add('Şkant Ø8×30 (təxmini)', hw.dowels ? '~' + hw.dowels + ' əd.' : '');
   add('Uqolnik (təxmini)', hw.corners ? '~' + hw.corners + ' əd.' : '');
   add('Uqolnik şurupu 4×16', hw.cornerScrews ? '~' + hw.cornerScrews + ' əd.' : '');
-  add('DVP şurupu (təxmini)', hw.backScrews ? '~' + hw.backScrews + ' əd.' : '');
+  add('DVP mismarı / şurupu (təxmini)', hw.backScrews ? '~' + hw.backScrews + ' əd.' : '');
+  add('Arxalıq kanalı (frez)', hw.grooveM ? dec(hw.grooveM, 1) + ' m' : '');
+  add('H-profil (arxalıq birləşməsi)', hw.hProfile ? dec(hw.hProfile / 1000, 2) + ' m' : '');
   const edgeRows = eks.map(k => `<tr><td>Kromka ${k.replace('.', ',')} mm</td><td class="n">${dec(ed[k], 1)} m</td></tr>`).join('');
   const kupe = hw.kupe.map(k => `<tr><td>${esc(k.name)}</td><td class="n">${k.n} əd.</td><td class="n">${fmt(k.w)} × ${fmt(k.h)}</td><td class="n">${dec(k.rail / 1000, 2)} m</td></tr>`).join('');
   el.innerHTML = `
@@ -1574,6 +1585,8 @@ function renderSettings() {
     <button type="button" class="btn" data-act="addMat">${ICO.plus} Material əlavə et</button>
     <div class="fld"><span>Yığım üsulu<br><span class="info">bütün şkaflar üçün; hər şkafda ayrıca dəyişmək olar</span></span><div class="seg" role="group" style="flex-wrap:wrap">${Object.keys(E.JOINS).map(j => `<button type="button" data-set="set.join" data-v="${j}" aria-pressed="${S.join === j}">${E.JOINS[j].name}</button>`).join('')}</div></div>
     <p class="info" style="margin:0">${esc(E.JOINS[S.join].note)}</p>
+    <div class="fld"><span>DVP arxalığın bərkidilməsi<br><span class="info">bütün şkaflar üçün; hər şkafda ayrıca dəyişmək olar</span></span><div class="seg" role="group" style="flex-wrap:wrap"><button type="button" data-set="set.backMount" data-v="nail" aria-pressed="${S.backMount === 'nail'}">Mismarla vurulur</button><button type="button" data-set="set.backMount" data-v="groove" aria-pressed="${S.backMount === 'groove'}">Frezlə kanala salınır</button></div></div>
+    <div class="grid2">${setNum('set.groove.off', 'Kanal arxa kənardan', S.groove.off, 'mm', 4, 60)}${setNum('set.groove.d', 'Kanalın dərinliyi', S.groove.d, 'mm', 3, 14)}${setNum('set.groove.w', 'Kanalın eni (frez)', S.groove.w, 'mm', 2, 12)}${setNum('set.groove.gap', 'Kanalda boşluq', S.groove.gap, 'mm', 0, 4)}</div>
     <div class="grid3"><label class="fld"><span>Yeni şkaf: korpus</span><select class="inp" id="s-dbody" data-k="set.def.body">${opts(S.def.body)}</select></label><label class="fld"><span>fasad</span><select class="inp" id="s-dfac" data-k="set.def.facade">${opts(S.def.facade)}</select></label><label class="fld"><span>arxa</span><select class="inp" id="s-dback" data-k="set.def.back">${opts(S.def.back)}</select></label></div>
     <h3>Kəsim</h3>
     <div class="grid2">${setNum('set.kerf', 'Mişar qalınlığı', S.kerf, 'mm', 0, 10)}${setNum('set.trim', 'Listin kənar kəsimi', S.trim, 'mm', 0, 50)}</div>
@@ -1603,7 +1616,7 @@ function renderSettings() {
       ${setNum('set.hw.hinge', 'Petlə', H.hinge, '₼', 0, 1000)}${setNum('set.hw.slide', 'Şarikli rels (cüt)', H.slide, '₼', 0, 1000)}${setNum('set.hw.slideUnder', 'Gizli rels (cüt)', H.slideUnder, '₼', 0, 1000)}
       ${setNum('set.hw.hingeGlass', 'Şüşə qapı petləsi', H.hingeGlass, '₼', 0, 1000)}${setNum('set.hw.hingeAlu', 'Profil qapı petləsi', H.hingeAlu, '₼', 0, 1000)}${setNum('set.hw.cncM2', 'CNC frez, 1 m² fasad', H.cncM2, '₼', 0, 10000)}${setNum('set.hw.glassM2', 'Şüşə, 1 m²', H.glassM2, '₼', 0, 10000)}${setNum('set.hw.mirrorM2', 'Güzgü, 1 m²', H.mirrorM2, '₼', 0, 10000)}${setNum('set.hw.aluM', 'Alüminium profil, 1 m', H.aluM, '₼', 0, 1000)}${setNum('set.hw.plinthClip', 'Sokol klipsi', H.plinthClip, '₼', 0, 100)}${setNum('set.hw.leg', 'Ayaq', H.leg, '₼', 0, 1000)}
       ${setNum('set.hw.rod', 'Asılqan borusu, 1 m', H.rod, '₼', 0, 1000)}${setNum('set.hw.rodHolder', 'Boru tutucu', H.rodHolder, '₼', 0, 1000)}
-      ${setNum('set.hw.support', 'Rəf tutucu', H.support, '₼', 0, 100)}${setNum('set.hw.confirmat', 'Konfirmat', H.confirmat, '₼', 0, 100)}${setNum('set.hw.minifix', 'Minifiks', H.minifix, '₼', 0, 100)}${setNum('set.hw.dowel', 'Şkant', H.dowel, '₼', 0, 100)}${setNum('set.hw.corner', 'Uqolnik', H.corner, '₼', 0, 100)}${setNum('set.hw.cornerScrew', 'Uqolnik şurupu', H.cornerScrew, '₼', 0, 100)}
+      ${setNum('set.hw.support', 'Rəf tutucu', H.support, '₼', 0, 100)}${setNum('set.hw.confirmat', 'Konfirmat', H.confirmat, '₼', 0, 100)}${setNum('set.hw.backNail', 'DVP mismarı', H.backNail, '₼', 0, 100)}${setNum('set.hw.grooveM', 'Kanal frezi, 1 m', H.grooveM, '₼', 0, 100)}${setNum('set.hw.hProfileM', 'H-profil, 1 m', H.hProfileM, '₼', 0, 100)}${setNum('set.hw.minifix', 'Minifiks', H.minifix, '₼', 0, 100)}${setNum('set.hw.dowel', 'Şkant', H.dowel, '₼', 0, 100)}${setNum('set.hw.corner', 'Uqolnik', H.corner, '₼', 0, 100)}${setNum('set.hw.cornerScrew', 'Uqolnik şurupu', H.cornerScrew, '₼', 0, 100)}
       ${setNum('set.hw.kupeSet', 'Kupe qapı dəsti', H.kupeSet, '₼', 0, 10000)}${setNum('set.hw.kupeRail', 'Kupe relsi, 1 m', H.kupeRail, '₼', 0, 1000)}
     </div>
     <details class="box" style="margin-top:12px"><summary>Tutacaq qiymətləri (${E.HANDLES.length} model)<svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
@@ -1620,7 +1633,7 @@ function renderSettings() {
 }
 /* ---------- Standartlar: hər mebel növü üçün yadda qalan ayarlar ---------- */
 const STD_LABEL = { top: { between: 'Yanlar arasında', over: 'Yanların üstündə', rails: '2 planka' }, bottom: { between: 'Yanlar arasında', under: 'Yanların altında' },
-  backType: { dvp: 'DVP mıxlanır', ldsp: 'LDSP', none: 'Yoxdur' }, drawerType: { internal: 'Daxili', facade: 'Fasadlı' }, antMode: { shared: 'Ümumi yanlarla', box: 'Ayrıca korpus' },
+  backType: { dvp: 'DVP', ldsp: 'LDSP', none: 'Arxalıqsız' }, backMount: { nail: 'Mismarla', groove: 'Kanala (frez)' }, drawerType: { internal: 'Daxili', facade: 'Fasadlı' }, antMode: { shared: 'Ümumi yanlarla', box: 'Ayrıca korpus' },
   join: { confirmat: 'Konfirmat (şrup)', minifix: 'Minifiks', corner: 'Zaqatovka + uqolnik' },
   antJoint: { full: 'Hər ikisi tam panel', lowRails: 'Aşağının üstü planka', antRails: 'Antresolun altı planka' }, 'plinth.type': { panel: 'LDSP sokol', legs: 'Ayaqlar', none: 'Yoxdur' } };
 function stdHTML() {
@@ -1639,7 +1652,7 @@ function stdHTML() {
   return `<p class="info" style="margin:0">Burada hər mebel növü üçün standartı bir dəfə seçirsiniz — yeni şkaf əlavə edəndə özü belə yaradılır. Konkret işdə fərqli lazım olsa, həmin şkafın Konstruksiyasında dəyişirsiniz. «Dəyişmə» — şablondakı kimi qalır.</p>
     <label class="fld"><span>Hansı mebel üçün</span><select class="inp" id="std-kind">${kinds.map(([k, l]) => `<option value="${k}"${k === kind ? ' selected' : ''}>${esc(l)}${count(k) ? ' · ' + count(k) + ' standart' : ''}</option>`).join('')}</select></label>
     ${seg('join', 'Yığım üsulu')}${seg('top', 'Üst panel')}${seg('bottom', 'Alt panel')}${seg('plinth.type', 'Sokol / baza')}${num('plinth.h', 'Sokol hündürlüyü')}
-    ${seg('backType', 'Arxa divar')}${seg('drawerType', 'Siyirmələr')}${num('antresol', 'Antresol hündürlüyü')}${seg('antMode', 'Antresolun yığılması')}${seg('antJoint', 'Antresol birləşməsi')}
+    ${seg('backType', 'Arxalıq')}${seg('backMount', 'DVP bərkidilməsi')}${seg('drawerType', 'Siyirmələr')}${num('antresol', 'Antresol hündürlüyü')}${seg('antMode', 'Antresolun yığılması')}${seg('antJoint', 'Antresol birləşməsi')}
     ${mat('body', 'Korpus materialı')}${mat('facade', 'Fasad materialı')}${mat('back', 'Arxa divar materialı')}
     <div class="grid2"><label class="fld"><span>Tutacaq</span><select class="inp" data-std="handle.id"><option value="">Dəyişmə</option>${E.HANDLES.map(h => `<option value="${h.id}"${hd.id === h.id ? ' selected' : ''}>${esc(h.name)}</option>`).join('')}</select></label>
       <label class="fld"><span>Tutacaq rəngi</span><select class="inp" data-std="handle.fin"><option value="">Dəyişmə</option>${E.FINISHES.filter(f => f.id !== 'custom').map(f => `<option value="${f.id}"${hd.fin === f.id ? ' selected' : ''}>${esc(f.name)}</option>`).join('')}</select></label></div>
@@ -2893,7 +2906,9 @@ async function buildShopPdf() {
   if (hw.dowels) rows.push(['Şkant Ø8×30 (təxmini)', '~' + hw.dowels + ' əd.']);
   if (hw.corners) rows.push(['Uqolnik (təxmini)', '~' + hw.corners + ' əd.']);
   if (hw.cornerScrews) rows.push(['Uqolnik şurupu 4×16', '~' + hw.cornerScrews + ' əd.']);
-  if (hw.backScrews) rows.push(['DVP şurupu (təxmini)', '~' + hw.backScrews + ' əd.']);
+  if (hw.backScrews) rows.push(['DVP mismarı / şurupu (təxmini)', '~' + hw.backScrews + ' əd.']);
+  if (hw.grooveM) rows.push(['Arxalıq kanalı (frez)', dec(hw.grooveM, 1) + ' m']);
+  if (hw.hProfile) rows.push(['H-profil (arxalıq birləşməsi)', dec(hw.hProfile / 1000, 2) + ' m']);
   pTable(doc, [{ h: 'Ad', w: 0.6 }, { h: 'Miqdar', w: 0.4, a: 'r' }], rows);
   if (hw.kupe.length) {
     pH2(doc, 'Kupe qapıları — profil sifarişi üçün');
@@ -3004,14 +3019,14 @@ function parseVal(t, final) {
 }
 function levelOf(k) {
   if (k === 'secs' || /^c\.(corner|doors\.type|antMode|antJoint)/.test(k)) return 'cab';
-  if (/^c\.(doors|drawerType|slide|plinth\.|top|bottom|backType|trim\.|join)/.test(k)) return 'cons';
+  if (/^c\.(doors|drawerType|slide|plinth\.|top|bottom|backType|backMount|trim\.|join)/.test(k)) return 'cons';
   if (/^s\./.test(k)) return 'sec';
   if (k === 'p.status') return 'status';
   return 'light';
 }
 function afterEdit(k, src) {
   const pre = k.split('.')[0];
-  if (k === 'set.join' || k === 'set.edge.sub') { touchS(); const sb = $('#shSettings .sbody') || $('#setBody').parentElement, st = sb ? sb.scrollTop : 0; renderSettings(); if (sb) sb.scrollTop = st; return; }
+  if (k === 'set.join' || k === 'set.edge.sub' || k === 'set.backMount') { touchS(); const sb = $('#shSettings .sbody') || $('#setBody').parentElement, st = sb ? sb.scrollTop : 0; renderSettings(); if (sb) sb.scrollTop = st; return; }
   if (src !== 'input' && (/^s\.items\.\d+\.(at|h|count)$/.test(k) || k === 'pi.at' || k === 'pi.from')) {
     const c = C(), sc = c && c.sections[k[0] === 'p' ? partSecIndex() : ui.sec];
     if (sc && sc.mode === 'manual' && sortItems(E.build(c, S), sc.items)) { afterEdit('s.items', 'btn'); return; }
@@ -3198,7 +3213,7 @@ async function act(a, t) {
     case 'stdReset': { const kind = ui.stdKind || '*'; if (S.std) delete S.std[kind]; touchS(); renderSettings(); toast('Standartlar silindi'); break; }
     case 'stdFromCab': {
       const c = C(); if (!c) break; const kind = t.dataset.v === '*' ? '*' : c.kind;
-      const src = { join: c.join, top: c.top, bottom: c.bottom, backType: c.backType, drawerType: c.drawerType, antMode: c.antMode, antJoint: c.antJoint, body: c.body, facade: c.facade, back: c.back,
+      const src = { join: c.join, backMount: c.backMount, top: c.top, bottom: c.bottom, backType: c.backType, drawerType: c.drawerType, antMode: c.antMode, antJoint: c.antJoint, body: c.body, facade: c.facade, back: c.back,
         plinth: { type: c.plinth.type, h: c.plinth.h, front: c.plinth.front, sides: c.plinth.sides, setback: c.plinth.setback }, handle: c.handle };
       if (c.antresol > 0 || kind !== '*') src.antresol = c.antresol;
       S.std = S.std || {}; S.std[kind] = Object.assign({}, S.std[kind] || {}, E.pickStd(src));

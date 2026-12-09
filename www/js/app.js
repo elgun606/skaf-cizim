@@ -604,7 +604,7 @@ function manualHTML(b, sc, s) {
       <div class="info" data-out="it${i}">${other}</div>
     </div>`;
   }).join('');
-  return `<p class="info" style="margin:0">Aşağıdan — alt panelin üstündən; yuxarıdan — ${b.antY !== null ? 'antresol rəfindən' : 'üst paneldən'}. Bölmənin iç hündürlüyü ${fmt(Math.round(zt - zb))} mm.</p>
+  return `<p class="info" style="margin:0">Aşağıdan — alt panelin üstündən; yuxarıdan — ${b.antBox ? 'aşağı korpusun üstündən' : b.antY !== null ? 'antresol rəfindən' : 'üst paneldən'}. Bölmənin iç hündürlüyü ${fmt(Math.round(zt - zb))} mm.</p>
     ${rows || '<p class="info">Hələ element yoxdur — aşağıdan əlavə edin.</p>'}
     <div class="row"><button type="button" class="btn" data-act="addItem" data-v="shelf">${ICO.plus} Rəf</button><button type="button" class="btn" data-act="addItem" data-v="drawer">${ICO.plus} Siyirmə</button><button type="button" class="btn" data-act="addItem" data-v="rod">${ICO.plus} Asılqan</button></div>`;
 }
@@ -976,6 +976,9 @@ function renderCons() {
     <div class="fld"><span>Alt panel</span>${seg('c.bottom', c.plinth.type === 'panel' ? 'between' : c.bottom, [['between', 'Yanlar arasında'], ['under', 'Yanların altında']], v => v === 'under' && c.plinth.type === 'panel')}</div>
     <div class="fld"><span>Arxa divar</span>${seg('c.backType', c.backType, [['dvp', 'DVP mıxlanır'], ['ldsp', 'LDSP'], ['none', 'Yoxdur']])}</div>
     <div class="line"><span>Antresol hündürlüyü<br><span class="info">0 — antresol yoxdur</span></span>${mmIn('c.antresol', c.antresol, 0, 1500, 'in-c-ant', 'mm', 'Antresol')}</div>
+    ${c.antresol > 0 && c.doors.type !== 'sliding' ? `<div class="fld sub"><span>Antresolun yığılması</span>${seg('c.antMode', c.antMode, [['shared', 'Ümumi yanlarla'], ['box', 'Ayrıca korpus']])}
+      <span class="info">${c.antMode === 'box' ? 'Antresol ayrıca qutu kimi yığılır və aşağı korpusun üstünə qoyulur: öz yanları, altı, üstü və arxası olur. Daşımaq və qaldırmaq asandır.' : 'Yan panellər yerdən tavana qədər bütövdür, antresol rəfi onların arasındadır.'}</span></div>
+    ${c.antMode === 'box' ? `<div class="fld sub"><span>Birləşmə yeri<br><span class="info">görünməyən panel ensiz planka ola bilər — mətbəx alt modulunun üstü kimi</span></span>${seg('c.antJoint', c.antJoint, [['full', 'Hər ikisi tam panel'], ['lowRails', 'Aşağının üstü planka'], ['antRails', 'Antresolun altı planka']])}</div>` : ''}` : ''}
     <div class="line"><span>Montaj hündürlüyü<br><span class="info">üst modullar üçün, yerdən</span></span>${mmIn('c.elev', c.elev, 0, 3000, 'in-c-elev', 'mm', 'Montaj hündürlüyü')}</div>
     <div class="fld"><span>Dekor planka (nalıçnik, tac)<br><span class="info">şkafın yanına və üstünə; əyri divarda yerində kəsilir</span></span>
       <div class="grid3"><label class="fld"><span>Sol</span>${mmIn('c.trim.l', c.trim.l, 0, 400, 'in-c-tl', 'mm', 'Sol planka')}</label><label class="fld"><span>Sağ</span>${mmIn('c.trim.r', c.trim.r, 0, 400, 'in-c-tr', 'mm', 'Sağ planka')}</label><label class="fld"><span>Üst (tac)</span>${mmIn('c.trim.top', c.trim.top, 0, 400, 'in-c-tt', 'mm', 'Üst tac planka')}</label></div></div>
@@ -2635,7 +2638,7 @@ function parseVal(t, final) {
   return n;
 }
 function levelOf(k) {
-  if (k === 'secs' || /^c\.(corner|doors\.type)/.test(k)) return 'cab';
+  if (k === 'secs' || /^c\.(corner|doors\.type|antMode|antJoint)/.test(k)) return 'cab';
   if (/^c\.(doors|drawerType|slide|plinth\.|top|bottom|backType|trim\.)/.test(k)) return 'cons';
   if (/^s\./.test(k)) return 'sec';
   if (k === 'p.status') return 'status';

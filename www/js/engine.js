@@ -184,6 +184,8 @@ function normCabinet(c, S) {
   }
   o.handle = normHandle(o.handle);
   o.antresol = clamp(num(o.antresol), 0, 1500);
+  o.antMode = o.antMode === 'box' ? 'box' : 'shared';
+  o.antJoint = ['full', 'lowRails', 'antRails'].includes(o.antJoint) ? o.antJoint : 'full';
   if (!Array.isArray(o.sections) || !o.sections.length) o.sections = [sec()];
   o.sections = o.sections.slice(0, 12).map(s => {
     const r = sec(isObj(s) ? s : {});
@@ -308,13 +310,41 @@ function build(cab, S) {
   const zPartFront = backInset + partD;
   if (partD < 150) W1('Dərinlik çox kiçikdir');
 
+  // Antresol ayrıca korpus kimi: aşağı korpus Hl-ə qədər, antresol qutusu Hl..H (öz yanları, altı, üstü, arxası)
+  const antBox = cab.antMode === 'box' && cab.antresol > 0 && !isKupe;
+  let Hl = H;
+  if (antBox) {
+    Hl = H - cab.antresol - 2 * t;
+    if (Hl - innerBot < 300) W1('Antresol hündürlüyü çox böyükdür — ayrıca korpus kimi qurula bilmir');
+  }
+  const antOK = antBox && Hl - innerBot >= 300;
+  if (!antOK) Hl = H;
+  if (cab.antMode === 'box' && cab.antresol > 0 && isKupe) W1('Kupe şkafda antresol ümumi yanlarla qurulur (qapılar tam hündürlükdədir)');
+
   // Yan panellər
-  const sideH = sideTop - sideBot;
+  const sideH = (antOK ? Hl : sideTop) - sideBot;
   const sideEdges = [FR, 0, top === 'over' ? 0 : TH, bottom === 'under' ? 0 : TH];
   const sideNotch = WL.bh > sideBot ? [{ c: 2, du: r05(WL.bh - sideBot + 2), dv: r05(WL.bt + 2) }] : null;
   if (sideNotch && WL.bt + 2 >= D / 2) W1('Arxa plintus çox qalındır');
   add({ key: 'side:L', notch: sideNotch, name: 'Yan panel', mat: 'body', L: sideH, Wd: D, edges: sideEdges.slice(), box: { x: 0, y: sideBot, z: 0, sx: t, sy: sideH, sz: D } });
   add({ key: 'side:R', notch: sideNotch, name: 'Yan panel', mat: 'body', L: sideH, Wd: D, edges: sideEdges.slice(), box: { x: W - t, y: sideBot, z: 0, sx: t, sy: sideH, sz: D } });
+  if (antOK) {
+    const ah = sideTop - Hl, ae = [FR, 0, top === 'over' ? 0 : TH, TH], rw = Math.min(S.railW, D / 2), len = W - 2 * t;
+    add({ key: 'aside:L', name: 'Antresol yan paneli', mat: 'body', L: ah, Wd: D, edges: ae.slice(), box: { x: 0, y: Hl, z: 0, sx: t, sy: ah, sz: D } });
+    add({ key: 'aside:R', name: 'Antresol yan paneli', mat: 'body', L: ah, Wd: D, edges: ae.slice(), box: { x: W - t, y: Hl, z: 0, sx: t, sy: ah, sz: D } });
+    // birləşmə yeri: aşağı korpusun üstü və antresolun altı — görünməyən olan planka ola bilər
+    if (cab.antJoint === 'lowRails') {
+      add({ key: 'lrail:f', name: 'Üst planka (aşağı korpus)', mat: 'body', L: len, Wd: rw, box: { x: t, y: Hl - t, z: D - rw, sx: len, sy: t, sz: rw } });
+      add({ key: 'lrail:b', name: 'Üst planka (aşağı korpus)', mat: 'body', L: len, Wd: rw, box: { x: t, y: Hl - t, z: 0, sx: len, sy: t, sz: rw } });
+      hw.confirmat += 8;
+    } else { add({ key: 'ltop', name: 'Aşağı korpusun üstü', mat: 'body', L: len, Wd: D, edges: [FR, 0, 0, 0], box: { x: t, y: Hl - t, z: 0, sx: len, sy: t, sz: D } }); hw.confirmat += 2 * cj(D); }
+    if (cab.antJoint === 'antRails') {
+      add({ key: 'arail:f', name: 'Alt planka (antresol)', mat: 'body', L: len, Wd: rw, box: { x: t, y: Hl, z: D - rw, sx: len, sy: t, sz: rw } });
+      add({ key: 'arail:b', name: 'Alt planka (antresol)', mat: 'body', L: len, Wd: rw, box: { x: t, y: Hl, z: 0, sx: len, sy: t, sz: rw } });
+      hw.confirmat += 8;
+    } else { add({ key: 'abot', name: 'Antresol alt paneli', mat: 'body', L: len, Wd: D, edges: [FR, 0, 0, 0], box: { x: t, y: Hl, z: 0, sx: len, sy: t, sz: D } }); hw.confirmat += 2 * cj(D); }
+    hw.confirmat += 4 + 2 * Math.max(0, cab.sections.length - 1); // iki korpusu bir-birinə bağlamaq üçün
+  }
 
   // Üst
   if (top === 'rails') {
@@ -364,14 +394,17 @@ function build(cab, S) {
     cx += ew + t;
   });
 
+  const partH = antOK ? Hl - t - innerBot : innerH;
   for (let i = 0; i < n - 1; i++) {
-    add({ key: 'part:' + i, sec: i, name: 'Arakəsmə', mat: 'body', L: innerH, Wd: partD, edges: [FR, 0, 0, 0], box: { x: secs[i].ex1, y: innerBot, z: backInset, sx: t, sy: innerH, sz: partD } });
+    add({ key: 'part:' + i, sec: i, name: 'Arakəsmə', mat: 'body', L: partH, Wd: partD, edges: [FR, 0, 0, 0], box: { x: secs[i].ex1, y: innerBot, z: backInset, sx: t, sy: partH, sz: partD } });
     hw.confirmat += 2 * cj(partD);
+    if (antOK) { add({ key: 'apart:' + i, sec: i, name: 'Antresol arakəsməsi', mat: 'body', L: cab.antresol, Wd: partD, edges: [FR, 0, 0, 0], box: { x: secs[i].ex1, y: Hl + t, z: backInset, sx: t, sy: cab.antresol, sz: partD } }); hw.confirmat += 2 * cj(partD); }
   }
 
   // Antresol
   let antY = null, mainTop = innerTop;
-  if (cab.antresol > 0) {
+  if (antOK) { antY = Hl; mainTop = Hl - t; }
+  else if (cab.antresol > 0) {
     if (cab.antresol > innerH - 300) W1('Antresol hündürlüyü çox böyükdür — nəzərə alınmadı');
     else { antY = innerTop - cab.antresol - t; mainTop = antY; }
   }
@@ -416,7 +449,7 @@ function build(cab, S) {
   }
   secs.forEach(sc => {
     const s = sc.s, ws = sc.w, label = 'Bölmə ' + (sc.i + 1);
-    if (antY !== null) {
+    if (antY !== null && !antOK) {
       add({ key: 'ant:' + s.id, sec: sc.i, name: 'Antresol rəfi', mat: 'body', L: ws, Wd: partD, edges: [FR, 0, 0, 0], box: { x: sc.x0, y: antY, z: backInset, sx: ws, sy: t, sz: partD } });
       hw.confirmat += 2 * cj(partD);
     }
@@ -517,7 +550,7 @@ function build(cab, S) {
 
   // Fasadlar: petləli qapılar və fasadlı siyirmələr
   const gap = S.doorGap, fy1 = H;
-  const mainTopFront = antY !== null ? antY + t / 2 : fy1;
+  const antSplit = antOK ? Hl : antY !== null ? antY + t / 2 : fy1, mainTopFront = antSplit;
   const doorsInfo = [];
   secs.forEach((sc, i) => {
     const xl = i === 0 ? 0 : sc.ex0 - t / 2, xr = i === n - 1 ? W : sc.ex1 + t / 2;
@@ -549,7 +582,7 @@ function build(cab, S) {
         occ.sort((a, c) => a[0] - c[0]).forEach(([a, c]) => { if (a - cur > 100) ranges.push([cur, a, 'Qapı']); cur = Math.max(cur, c); });
         if (mainTopFront - cur > 100) ranges.push([cur, mainTopFront, 'Qapı']);
       }
-      if (k > 0 && antY !== null) ranges.push([antY + t / 2, fy1, 'Antresol qapısı']);
+      if (k > 0 && antY !== null) ranges.push([antSplit, fy1, 'Antresol qapısı']);
       ranges.forEach(([ya, yb, nm]) => {
         for (let j = 0; j < k; j++) {
           const span = (xr - xl) / k;
@@ -655,7 +688,8 @@ function build(cab, S) {
     const fits = (w, h) => M.grain ? (h <= M.L && w <= M.W) : ((w <= M.L && h <= M.W) || (w <= M.W && h <= M.L));
     const g = ldsp ? 0 : S.backGap;
     const X0 = ldsp ? t : g, X1 = ldsp ? W - t : W - g;
-    const y0 = ldsp ? innerBot : Y0 + g, y1 = ldsp ? innerTop : H - g;
+    const yRanges = antOK ? [[ldsp ? innerBot : Y0 + g, ldsp ? Hl - t : Hl - g], [ldsp ? Hl + t : Hl + g, ldsp ? innerTop : H - g]] : [[ldsp ? innerBot : Y0 + g, ldsp ? innerTop : H - g]];
+    yRanges.forEach(([y0, y1]) => {
     const hh = y1 - y0;
     const joints = secs.slice(0, -1).map(sc => sc.ex1 + t / 2);
     const bounds = [X0, ...joints, X1];
@@ -688,6 +722,7 @@ function build(cab, S) {
         });
       }
     });
+    });
     if (ldsp) hw.confirmat += 0;
   }
 
@@ -717,12 +752,12 @@ function build(cab, S) {
     W1('Bəzi detallar bu ölçüyə sığmır — ölçüləri və bölmə sayını yoxlayın');
     for (let i = parts.length - 1; i >= 0; i--) if (!okPart(parts[i])) parts.splice(i, 1);
   }
-  return { cab, W, H, D, Dtot, extF, extB, Wtot, Htot, trim: TR, t, tf, tb, P, Y0, pt, bottom, top, innerBot, innerTop, mainTop, antY, partD, shelfD, zPartFront,
+  return { cab, W, H, D, Dtot, extF, extB, Wtot, Htot, trim: TR, t, tf, tb, P, Y0, pt, bottom, top, innerBot, innerTop, mainTop, antY, antBox: antOK, Hl, partD, shelfD, zPartFront,
     backInset, zone, secs, parts, rods, kupe, doorsInfo, hw, warn, isKupe, isHinged, mats: { body: bodyM, facade: facM, back: backM } };
 }
 
 /* ---------- Kəsim siyahısı ---------- */
-const ORDER = ['Yan panel', 'Üst panel', 'Alt panel', 'Arakəsmə', 'Antresol rəfi', 'Rəf', 'Üst planka', 'Sokol', 'Sokol (ön)', 'Sokol (yan)', 'Sokol dayağı',
+const ORDER = ['Yan panel', 'Antresol yan paneli', 'Üst panel', 'Aşağı korpusun üstü', 'Antresol alt paneli', 'Alt panel', 'Arakəsmə', 'Antresol arakəsməsi', 'Antresol rəfi', 'Üst planka (aşağı korpus)', 'Alt planka (antresol)', 'Rəf', 'Üst planka', 'Sokol', 'Sokol (ön)', 'Sokol (yan)', 'Sokol dayağı',
   'Arxa divar (LDSP)', 'Yan planka (nalıçnik)', 'Üst tac planka', 'Bərkitmə planka', 'Qapı', 'Antresol qapısı', 'Siyirmə fasadı', 'Siyirmə ön paneli', 'Siyirmə yanı', 'Siyirmə ön/arxa', 'Siyirmə arxası (gizli rels)', 'Arxa divar', 'Siyirmə dibi', 'Siyirmə dibi (kanala)'];
 const CAT = name => /Qapı|fasad|nalıçnik|tac/.test(name) ? 'front' : /Siyirmə/.test(name) ? 'drawer' : /Arxa/.test(name) ? 'back' : /Rəf/.test(name) ? 'shelf' : /Sokol|planka/.test(name) ? 'plinth' : 'carcass';
 
@@ -1003,7 +1038,7 @@ function frontPrims(b, opt) {
       const marks = [];
       sc.shelves.forEach(y => { const sp = b.parts.find(q => q.name === 'Rəf' && q.sec === sc.i && Math.abs(q.box.y - y) < 0.5); marks.push([y, y + (sp ? sp.box.sy : t)]); });
       if (sc.drawerShelf !== null) marks.push([sc.drawerShelf, sc.drawerShelf + t]);
-      if (b.antY !== null) marks.push([b.antY, b.antY + t]);
+      if (b.antY !== null) marks.push(b.antBox ? [b.antY - t, b.antY + t] : [b.antY, b.antY + t]);
       sc.drawers.forEach(d => marks.push([d.y0, d.y1]));
       marks.sort((a, c) => a[0] - c[0]);
       let y = b.innerBot;
@@ -1068,8 +1103,10 @@ function frontPrims(b, opt) {
       if (p.group === 'door') return;
       if (nm === 'Siyirmə fasadı' || nm === 'Siyirmə ön paneli') P.push({ t: 'plabel', x: bx.x, y: bx.y, w: bx.sx, h: bx.sy, s: lab(p), pri: 2, kind: 'front' });
       else if (nm === 'Rəf' || nm === 'Antresol rəfi') P.push({ t: 'plabel', x: bx.x, y: bx.y, w: bx.sx, h: bx.sy, s: lab(p), pri: 3, kind: 'above' });
-      else if (nm === 'Yan panel' || nm === 'Arakəsmə' || nm === 'Yan planka (nalıçnik)') P.push({ t: 'plabel', x: bx.x, y: bx.y, w: bx.sx, h: bx.sy, s: lab(p), pri: 4, kind: 'side', pref: bx.x + bx.sx / 2 < half ? 'r' : 'l' });
+      else if (nm === 'Yan panel' || nm === 'Arakəsmə' || nm === 'Yan planka (nalıçnik)' || nm === 'Antresol yan paneli' || nm === 'Antresol arakəsməsi') P.push({ t: 'plabel', x: bx.x, y: bx.y, w: bx.sx, h: bx.sy, s: lab(p), pri: 4, kind: 'side', pref: bx.x + bx.sx / 2 < half ? 'r' : 'l' });
       else if (nm === 'Üst panel' || nm === 'Üst tac planka' || (nm === 'Üst planka' && bx.z >= b.D / 2)) P.push({ t: 'plabel', x: bx.x, y: bx.y, w: bx.sx, h: bx.sy, s: lab(p), pri: 4, kind: 'below' });
+      else if (nm === 'Aşağı korpusun üstü' || nm === 'Üst planka (aşağı korpus)') P.push({ t: 'plabel', x: bx.x, y: bx.y, w: bx.sx, h: bx.sy, s: lab(p), pri: 4, kind: 'below' });
+      else if (nm === 'Antresol alt paneli' || nm === 'Alt planka (antresol)') P.push({ t: 'plabel', x: bx.x, y: bx.y, w: bx.sx, h: bx.sy, s: lab(p), pri: 4, kind: 'above' });
       else if (nm === 'Alt panel') P.push({ t: 'plabel', x: bx.x, y: bx.y, w: bx.sx, h: bx.sy, s: lab(p), pri: 4, kind: 'above' });
       else if ((nm === 'Sokol' || nm === 'Sokol (ön)') && bx.sx > bx.sz) P.push({ t: 'plabel', x: bx.x, y: bx.y, w: bx.sx, h: bx.sy, s: lab(p), pri: 5, kind: 'in' });
     });

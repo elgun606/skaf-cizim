@@ -56,13 +56,14 @@ function ensureCur() {
   ui.sec = c ? Math.max(0, Math.min(ui.sec, c.sections.length - 1)) : 0;
 }
 let tSave = 0;
-function saveLocal() {
+function saveNow() {
   clearTimeout(tSave);
-  tSave = setTimeout(() => {
-    LS.set(K.p, [...projects.values()]); LS.set(K.s, S);
-    LS.set(K.u, { tab: ui.tab, cur: ui.cur, cab: ui.cab, sec: ui.sec, byCab: ui.byCab, door: ui.door, scope: ui.scope, dims: ui.dims, filter: ui.filter, openCust: ui.openCust, openCons: ui.openCons, openNiche: ui.openNiche, openRoom: ui.openRoom, pdims: ui.pdims, pane: ui.pane });
-  }, 250);
+  LS.set(K.p, [...projects.values()]); LS.set(K.s, S);
+  const m = document.getElementById('main');
+  LS.set(K.u, { tab: ui.tab, cur: ui.cur, cab: ui.cab, sec: ui.sec, byCab: ui.byCab, door: ui.door, scope: ui.scope, dims: ui.dims, filter: ui.filter, openCust: ui.openCust, openCons: ui.openCons, openNiche: ui.openNiche, openRoom: ui.openRoom, pdims: ui.pdims, pane: ui.pane, ptab: ui.ptab, pick: ui.pick,
+    part: $('#shPart') && !$('#shPart').hidden ? ui.part : null, scroll: m ? m.scrollTop : 0 });
 }
+function saveLocal() { clearTimeout(tSave); tSave = setTimeout(saveNow, 250); }
 function touchP(p) { p = p || P(); p.updated = Date.now(); if (p.sample) p.sample = false; Cloud.dirty.add(p.id); REV++; saveLocal(); scheduleFlush(); }
 function touchS() { S.updated = Date.now(); Cloud.sDirty = true; REV++; saveLocal(); scheduleFlush(); }
 
@@ -731,6 +732,45 @@ async function partDelete() {
   afterEdit(key, 'btn');
 }
 const CORNER_LBL = ['yuxarı sol', 'yuxarı sağ', 'aşağı sol', 'aşağı sağ'];
+
+/* ================= Qoruyucu: xəta olanda ekran ağarmasın ================= */
+const ERRK = 'skaf.errors';
+function logErr(e, where) {
+  try {
+    const l = LS.get(ERRK) || [];
+    l.push({ t: new Date().toISOString(), w: where || '', m: String((e && (e.message || e.reason)) || e).slice(0, 300), s: String((e && e.stack) || '').split('\n').slice(0, 4).join(' | ').slice(0, 600), tab: ui.tab, pane: ui.pane, part: ui.part });
+    LS.set(ERRK, l.slice(-30));
+  } catch (x) { /* yox */ }
+}
+let recovering = 0;
+function recover(e, where) {
+  logErr(e, where);
+  console.error(e);
+  if (Date.now() - recovering < 1500) return;
+  recovering = Date.now();
+  try {
+    const v = document.querySelector('.view:not([hidden])'), ca = $('#cabArea');
+    const blank = !v || !v.innerText.trim() || (ui.tab === 'olcu' && ca && !ca.innerText.trim());
+    if (blank || where === 'render') { renderAll(); }
+    toast('Kiçik xəta baş verdi — iş yadda saxlanıb, davam edə bilərsiniz');
+  } catch (x) { logErr(x, 'recover'); }
+}
+function installGuards() {
+  window.addEventListener('error', ev => recover(ev.error || ev.message, 'error'));
+  window.addEventListener('unhandledrejection', ev => recover(ev.reason, 'promise'));
+  // bağlananda / arxa plana keçəndə dərhal yadda saxla
+  window.addEventListener('pagehide', saveNow);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
+  window.addEventListener('beforeunload', saveNow);
+  let st = 0; const m = $('#main'); if (m) m.addEventListener('scroll', () => { clearTimeout(st); st = setTimeout(saveLocal, 400); }, { passive: true });
+}
+function errLogHTML() {
+  const l = LS.get(ERRK) || [];
+  return l.length ? `<details class="box"><summary>Xəta jurnalı (${l.length})<svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="cons">
+    <p class="info">Proqramda nəsə düz işləməyəndə burada qeyd olunur. Problemi bildirəndə «Kopyala» basıb mətni göndərin.</p>
+    <pre style="white-space:pre-wrap;font-size:11px;max-height:220px;overflow:auto;background:var(--surf);padding:8px;border-radius:8px">${esc(l.slice(-10).map(x => x.t.slice(5, 16) + ' ' + x.w + ' ' + x.m + (x.s ? ' @ ' + x.s : '')).join('\n'))}</pre>
+    <div class="row"><button type="button" class="btn" data-act="errCopy">Kopyala</button><button type="button" class="btn ghost" data-act="errClear">Təmizlə</button></div></div></details>` : '';
+}
 function renderPart() { renderPartInner(); tabify($('#partBody'), String(ui.part || '').startsWith('dr:') ? 'Siyirmə' : 'Ölçü'); }
 // Paneli başlıqlara (h4.ph4) görə tablara bölür; .pinfo və .psk həmişə yuxarıda görünür, .keep — aşağıda
 function tabify(el, defLabel) {
@@ -1362,6 +1402,7 @@ function renderSettings() {
       ${setNum('set.hw.support', 'Rəf tutucu', H.support, '₼', 0, 100)}${setNum('set.hw.confirmat', 'Konfirmat', H.confirmat, '₼', 0, 100)}
       ${setNum('set.hw.kupeSet', 'Kupe qapı dəsti', H.kupeSet, '₼', 0, 10000)}${setNum('set.hw.kupeRail', 'Kupe relsi, 1 m', H.kupeRail, '₼', 0, 1000)}
     </div>
+    ${errLogHTML()}
     <details class="box" style="margin-top:12px"><summary>Tutacaq qiymətləri (${E.HANDLES.length} model)<svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
       <p class="info">Xrom üçün qiymət. Qızılı və bürünc +30%, şampan +20%, qara və qrafit +5% hesablanır.</p>
       <div class="grid2">${E.HANDLES.map(x => setNum('set.handlePrices.' + x.id, x.name, (S.handlePrices && S.handlePrices[x.id] != null) ? S.handlePrices[x.id] : x.price, '₼', 0, 10000)).join('')}</div></details>
@@ -1446,6 +1487,9 @@ function init3D() {
     V.scene.add(new T.HemisphereLight(0xffffff, 0x8f8a80, 0.82));
     const d1 = new T.DirectionalLight(0xffffff, 0.78); d1.position.set(-0.55, 1.1, 1); V.scene.add(d1); V.d1 = d1; V.hemi = V.scene.children[0];
     r.shadowMap.type = T.PCFSoftShadowMap;
+    // qrafika kartı yaddaşı itirsə (çox ağır render və s.) — ekranı ağartma, sakitcə bərpa et
+    r.domElement.addEventListener('webglcontextlost', ev => { ev.preventDefault(); V.lost = true; logErr(new Error('WebGL context lost'), 'gl'); try { msg3D('3D qrafika bərpa olunur…'); } catch (x) { /* yox */ } }, false);
+    r.domElement.addEventListener('webglcontextrestored', () => { V.lost = false; try { msg3D(''); } catch (x) { /* yox */ } V.fitKey = ''; matCache.forEach(m => { m.needsUpdate = true; }); V.dirty = true; kick(); }, false);
     const d2 = new T.DirectionalLight(0xffffff, 0.28); d2.position.set(1, 0.35, -0.7); V.scene.add(d2);
     V.lineMat = new T.LineBasicMaterial({ color: 0x26272a, transparent: true, opacity: 0.38 });
     V.dimMat = new T.LineBasicMaterial({ color: 0xc79100 });
@@ -1920,7 +1964,7 @@ function stepDyn() {
 }
 function kick() { if (!V.ok) return; V.need = true; if (!V.running) { V.running = true; requestAnimationFrame(tick); } }
 function tick() {
-  if (!V.ok || $('#viewer').hidden || V.rendering) { V.running = false; return; }
+  if (!V.ok || $('#viewer').hidden || V.rendering || V.lost) { V.running = false; return; }
   const moved = V.ctl.update();
   const anim = stepDyn();
   V.r.render(V.scene, V.cam);
@@ -2862,6 +2906,8 @@ async function act(a, t) {
     case 'sizeAuto': { const m = target('pm'); if (m) { delete m.fw; delete m.fh; } afterEdit('pm.fw', 'btn'); break; }
     case 'pane': ui.pane = t.dataset.v; saveLocal(); showPane(true); break;
     case 'ptab': { const box = t.closest('.tabbed'); if (!box) break; ui.ptab = t.dataset.v; $$('.ptabs [data-act=ptab]', box).forEach(b => b.setAttribute('aria-selected', String(b === t))); $$('.ptab', box).forEach(g => { g.hidden = g.dataset.tab !== ui.ptab; }); t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); break; }
+    case 'errCopy': { const txt = JSON.stringify(LS.get(ERRK) || [], null, 1); try { await navigator.clipboard.writeText(txt); toast('Kopyalandı'); } catch (e) { toast('Kopyalamaq olmadı'); } break; }
+    case 'errClear': LS.set(ERRK, []); renderSettings(); break;
     case 'cncMdf': { const mdf = S.materials.find(x => /mdf/i.test(x.id + ' ' + x.name)); if (mdf) { target('pm').matId = mdf.id; afterEdit('pm.matId', 'btn'); } break; }
     case 'hingeReset': { const m = target('pm'); delete m.hingePos; delete m.hingeN; afterEdit('pm.hingePos', 'btn'); break; }
     case 'doorApplyAll': {
@@ -3029,8 +3075,15 @@ function start(hot) {
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !/^(localhost|127\.)/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});
   ensureCur();
   bind();
-  setTab(ui.tab || 'olcu');
+  installGuards();
+  const restorePart = ui.part, restoreScroll = ui.scroll || 0; ui.part = null;
+  try { setTab(ui.tab || 'olcu'); } catch (e) { logErr(e); ui.tab = 'olcu'; ui.pane = 'sec'; setTab('olcu'); }
   renderTop();
+  // son yerə qayıt: açıq detal paneli və ekranın sürüşmə yeri
+  requestAnimationFrame(() => {
+    const m = $('#main'); if (m && restoreScroll) m.scrollTop = restoreScroll;
+    if (restorePart && ui.tab === 'olcu') { try { openPart(restorePart); } catch (e) { /* detal artıq yoxdur */ } }
+  });
   initCloud();
   getDL();
   setTimeout(() => { loadThree().catch(() => {}); }, 1500);

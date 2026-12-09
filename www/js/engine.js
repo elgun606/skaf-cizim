@@ -147,7 +147,7 @@ const PRESETS = {
 
 
 // Standart kimi yadda saxlanan sahələr
-const STD_KEYS = ['join', 'backMount', 'top', 'bottom', 'backType', 'drawerType', 'antMode', 'antJoint', 'body', 'facade', 'back', 'W', 'H', 'D', 'antresol'];
+const STD_KEYS = ['fit', 'join', 'backMount', 'top', 'bottom', 'backType', 'drawerType', 'antMode', 'antJoint', 'body', 'facade', 'back', 'W', 'H', 'D', 'antresol'];
 function pickStd(o) {
   const r = {};
   STD_KEYS.forEach(k => { if (o[k] !== undefined && o[k] !== null && o[k] !== '') r[k] = o[k]; });
@@ -203,6 +203,8 @@ function normCabinet(c, S) {
   o.doors.count = clamp(int(o.doors.count), 0, 8);
   if (!['internal', 'facade'].includes(o.drawerType)) o.drawerType = 'internal';
   if (!JOINS[o.join]) delete o.join;
+  { const f = isObj(o.fit) ? o.fit : {}, ok = v => v === 'in' ? 'in' : 'over'; o.fit = { l: ok(f.l), r: ok(f.r), t: ok(f.t), b: ok(f.b), m: ok(f.m) }; }
+  { const so = isObj(o.sideOff) ? o.sideOff : {}; o.sideOff = { l: clamp(num(so.l), -40, 150), r: clamp(num(so.r), -40, 150) }; }
   if (!['nail', 'groove'].includes(o.backMount)) delete o.backMount;
   o.slide = o.slide === 'under' ? 'under' : 'side';
   const mods = {};
@@ -615,12 +617,32 @@ function build(cab, S) {
     }
   });
 
+  // Qapı ilə korpusun birləşməsi: 'over' — qapı panelin üstünə oturur (nakladnoy), 'in' — panelin içinə (vkladnoy), panel fasad qədər irəli çıxır
+  const FIT = (hasFront && !isKupe && cab.fit) ? cab.fit : { l: 'over', r: 'over', t: 'over', b: 'over', m: 'over' };
+  const SOFF = cab.sideOff || { l: 0, r: 0 };
+  if (hasFront && !isKupe) {
+    const ext = (p, d) => { if (!d) return; p.Wd = r05(p.Wd + d); p.box.sz = r05(p.box.sz + d); p.fitExt = r05((p.fitExt || 0) + d); };
+    parts.forEach(p => {
+      if (!p.key) return;
+      if (/^a?side:L$/.test(p.key) && FIT.l === 'in') ext(p, tf + SOFF.l);
+      else if (/^a?side:R$/.test(p.key) && FIT.r === 'in') ext(p, tf + SOFF.r);
+      else if (p.key === 'top' && FIT.t === 'in') ext(p, tf);
+      else if (p.key === 'rail:f' && FIT.t === 'in') { p.box.z += tf; }
+      else if (p.key === 'bottom' && FIT.b === 'in') ext(p, tf);
+      else if (/^a?part:/.test(p.key) && FIT.m === 'in') ext(p, tf);
+    });
+    if ((FIT.l === 'in' && SOFF.l < 0) || (FIT.r === 'in' && SOFF.r < 0)) W1('Yan panel qapıdan geri çəkilib — qapının kənarı yandan görünəcək');
+  }
   // Fasadlar: petləli qapılar və fasadlı siyirmələr
-  const gap = S.doorGap, fy1 = H;
+  const gap = S.doorGap, fy1 = FIT.t === 'in' ? innerTop - gap / 2 : H;
+  const yBot = FIT.b === 'in' ? innerBot + gap / 2 : Y0;
+  hw.hingeKinds = { full: 0, half: 0, inset: 0 };
   const antSplit = antOK ? Hl : antY !== null ? antY + t / 2 : fy1, mainTopFront = antSplit;
   const doorsInfo = [];
   secs.forEach((sc, i) => {
-    const xl = i === 0 ? 0 : sc.ex0 - t / 2, xr = i === n - 1 ? W : sc.ex1 + t / 2;
+    const xl = i === 0 ? (FIT.l === 'in' ? sc.x0 + gap / 2 : 0) : (FIT.m === 'in' ? sc.x0 + gap / 2 : sc.ex0 - t / 2);
+    const xr = i === n - 1 ? (FIT.r === 'in' ? sc.x1 - gap / 2 : W) : (FIT.m === 'in' ? sc.x1 - gap / 2 : sc.ex1 + t / 2);
+    const edgeKind = side => { const outer = side === 'L' ? i === 0 : i === n - 1, f = outer ? FIT[side === 'L' ? 'l' : 'r'] : FIT.m; return f === 'in' ? 'inset' : outer ? 'full' : 'half'; };
     sc.xl = xl; sc.xr = xr;
     const occ = [];
     if (sc.drawerFacade && sc.drawers.length) {
@@ -629,10 +651,10 @@ function build(cab, S) {
         const d = sc.drawers[j];
         let yA, yB;
         if (sc.manual) {
-          yA = d.y0 - innerBot < 1 ? Y0 : d.y0;
+          yA = d.y0 - innerBot < 1 ? yBot : d.y0;
           yB = zt - d.y1 < 1 ? mainTopFront : d.y1;
         } else {
-          yA = j === 0 ? Y0 : d.y0;
+          yA = j === 0 ? yBot : d.y0;
           yB = j < m - 1 ? d.y1 : (sc.drawerShelf !== null ? sc.drawerShelf + t / 2 : mainTopFront);
         }
         const fw0 = xr - xl - gap, fh0 = yB - yA - gap, dk = 'dr:' + sc.s.id + ':' + j, mdd = MODS[dk] || {};
@@ -647,7 +669,7 @@ function build(cab, S) {
       const k = sc.s.doors >= 0 ? sc.s.doors : (sc.w <= 600 ? 1 : 2);
       const ranges = [];
       if (k > 0) {
-        let cur = Y0;
+        let cur = yBot;
         occ.sort((a, c) => a[0] - c[0]).forEach(([a, c]) => { if (a - cur > 100) ranges.push([cur, a, 'Qapı']); cur = Math.max(cur, c); });
         if (mainTopFront - cur > 100) ranges.push([cur, mainTopFront, 'Qapı']);
       }
@@ -673,7 +695,7 @@ function build(cab, S) {
             dp.order = { kind: style, glass: md.glass || (style === 'glass' ? 'clear' : 'frosted'), w: dw, h: dh, gw: r05(gw), gh: r05(gh), prof: style === 'alu' ? 2 * (dw + dh) / 1000 : 0 };
             if (style === 'glass') hw.hingesGlass = (hw.hingesGlass || 0) + nH; else hw.hingesAlu = (hw.hingesAlu || 0) + nH;
           } else {
-            hw.hinges += nH;
+            hw.hinges += nH; dp.hingeKind = edgeKind(hinge); hw.hingeKinds[dp.hingeKind] += nH;
             dp.ops = Object.assign({}, dp.ops || {}, { hinges: { side: hinge, pos: hp, edge: S.hingeEdge, d: 35 } });
           }
           if (md.fw > 0 || md.fh > 0) { dp.sizeMod = true; dp.auto = { w: r05(dw0), h: r05(dh0) }; }
@@ -900,7 +922,7 @@ function cutList(project, S, byCab) {
   const hw = { handleList: {}, pushOpen: 0, cncArea: 0, plinthClips: 0, hingesGlass: 0, hingesAlu: 0, hinges: 0, slides: {}, handles: 0, legs: 0, rodLen: 0, rods: 0, supports: 0, confirmat: 0, minifix: 0, dowels: 0, corners: 0, cornerScrews: 0, joins: {}, backScrews: 0, kupe: [] };
   builds.forEach((b, ci) => {
     const h = b.hw;
-    hw.cncArea += h.cncArea || 0; hw.pushOpen += h.pushOpen || 0; Object.keys(h.handleList || {}).forEach(k => { const a = h.handleList[k], e = hw.handleList[k] || (hw.handleList[k] = { id: a.id, fin: a.fin, col: a.col, q: 0 }); e.q += a.q; }); hw.plinthClips += h.plinthClips || 0; hw.hingesGlass += h.hingesGlass || 0; hw.hingesAlu += h.hingesAlu || 0; hw.hinges += h.hinges; hw.handles += h.handles; hw.legs += h.legs; hw.rodLen += h.rodLen; hw.rods += h.rods;
+    hw.cncArea += h.cncArea || 0; hw.pushOpen += h.pushOpen || 0; Object.keys(h.handleList || {}).forEach(k => { const a = h.handleList[k], e = hw.handleList[k] || (hw.handleList[k] = { id: a.id, fin: a.fin, col: a.col, q: 0 }); e.q += a.q; }); hw.plinthClips += h.plinthClips || 0; hw.hingesGlass += h.hingesGlass || 0; hw.hingesAlu += h.hingesAlu || 0; hw.hinges += h.hinges; hw.hingeKinds = hw.hingeKinds || { full: 0, half: 0, inset: 0 }; Object.keys(h.hingeKinds || {}).forEach(k => { hw.hingeKinds[k] += h.hingeKinds[k]; }); hw.handles += h.handles; hw.legs += h.legs; hw.rodLen += h.rodLen; hw.rods += h.rods;
     hw.supports += h.supports; hw.backScrews += h.backScrews; hw.hProfile = (hw.hProfile || 0) + (h.hProfile || 0);
     { const bm = mountOf(b.cab, S); hw.mounts = hw.mounts || {}; hw.mounts[bm] = (hw.mounts[bm] || 0) + 1; if (bm === 'groove') hw.grooveM = (hw.grooveM || 0) + b.parts.reduce((a, p) => a + (p.ops && p.ops.groove ? p.L : 0), 0) / 1000; }
     // yığım üsulu: korpus birləşmələri seçilmiş furnitura ilə, siyirmə qutuları həmişə konfirmatla
@@ -1054,7 +1076,9 @@ function costing(project, S, cut, nests) {
   const h = cut.hw, P = S.hw;
   const hwl = [];
   const addHw = (name, q, u, unit) => { if (q > 0) hwl.push({ k: 'hw', name, q, u, unit, sum: q * unit }); };
-  addHw('Petlə (menteşə)', h.hinges, 'əd.', P.hinge);
+  { const hk = h.hingeKinds || {}, tot = (hk.full || 0) + (hk.half || 0) + (hk.inset || 0);
+    if (tot && tot === h.hinges) { addHw('Petlə nakladnoy', hk.full, 'əd.', P.hinge); addHw('Petlə yarım-nakladnoy', hk.half, 'əd.', P.hinge); addHw('Petlə vkladnoy', hk.inset, 'əd.', P.hinge); }
+    else addHw('Petlə (menteşə)', h.hinges, 'əd.', P.hinge); }
   addHw('Şüşə qapı petləsi', h.hingesGlass, 'əd.', P.hingeGlass);
   addHw('Profil qapı petləsi', h.hingesAlu, 'əd.', P.hingeAlu);
   if (h.cncArea > 0) addHw('CNC frez (fasad naxışı)', Math.round(h.cncArea * 100) / 100, 'm²', P.cncM2 || 0);

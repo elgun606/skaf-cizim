@@ -646,7 +646,8 @@ function ray3D(e, plane) {
   return ray.ray.intersectPlane(plane, new T.Vector3());
 }
 function drag3DStart(e) {
-  if (!ui.part || !dragKey(ui.part) || $('#shPart').hidden || !V.ok || !V.root) return;
+  const sideF = ui.part && /^a?side:[LR]$/.test(ui.part) ? fitKeyOf(ui.part) : null;
+  if (!ui.part || (!dragKey(ui.part) && !sideF) || $('#shPart').hidden || !V.ok || !V.root) return;
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   const T = window.THREE, el = V.r.domElement, rc = el.getBoundingClientRect();
   const m = new T.Vector2(((e.clientX - rc.left) / rc.width) * 2 - 1, -((e.clientY - rc.top) / rc.height) * 2 + 1);
@@ -656,13 +657,36 @@ function drag3DStart(e) {
   // yalnız seçilmiş (sarı) detalın üstündən tutanda sürüşdürülür, qalan yerdə 3D adi fırlanır
   e.stopImmediatePropagation(); e.preventDefault();
   const n = new T.Vector3(); V.cam.getWorldDirection(n); n.y = 0; if (n.lengthSq() < 1e-6) n.set(0, 0, 1); n.normalize();
+  if (sideF) {
+    // yan paneli önə-arxaya: üfüqi müstəvi, şkafın öz koordinatında z
+    let grp = hit.object; while (grp && !(grp.userData && grp.userData.cabId !== undefined && grp.parent && !grp.parent.userData.cabId)) grp = grp.parent;
+    const c = C(), b = E.build(c, S), tf = b.mats.facade.t;
+    const ext0 = c.fit[sideF] === 'in' ? tf + (c.sideOff[sideF] || 0) : 0;
+    const plane = new T.Plane().setFromNormalAndCoplanarPoint(new T.Vector3(0, 1, 0), hit.point);
+    const loc = p => (grp ? grp.worldToLocal(p.clone()) : p);
+    fDrag = { side: sideF, id: e.pointerId, y: e.clientY, x: e.clientX, moved: false, plane, loc, z0: loc(hit.point).z, ext0, tf };
+    return;
+  }
   dragStart(e, ui.part);
   if (fDrag) fDrag.plane = new T.Plane().setFromNormalAndCoplanarPoint(n, hit.point);
+}
+function sideDragMove(e) {
+  const d = fDrag;
+  if (!d.moved) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) return; d.moved = true; }
+  e.preventDefault();
+  const pt = ray3D(e, d.plane); if (!pt) return;
+  const ext = Math.round(d.ext0 + (d.loc(pt).z - d.z0));
+  const c = C(); c.fit = Object.assign({}, c.fit); c.sideOff = Object.assign({ l: 0, r: 0 }, c.sideOff);
+  if (ext < d.tf * 0.5) { c.fit[d.side] = 'over'; c.sideOff[d.side] = 0; } else { c.fit[d.side] = 'in'; c.sideOff[d.side] = Math.max(-40, Math.min(150, ext - Math.round(d.tf))); }
+  toast(c.fit[d.side] === 'in' ? FIT_N[d.side] + ': qapı içində, qapıdan ' + (c.sideOff[d.side] >= 0 ? 'öndə ' : 'geridə ') + fmt(Math.abs(c.sideOff[d.side])) + ' mm' : FIT_N[d.side] + ': qapı üstündə');
+  if (d.raf) return;
+  d.raf = requestAnimationFrame(() => { if (!fDrag) return; fDrag.raf = 0; afterEdit('c.sideOff', 'input'); });
 }
 function dragEnd(e) {
   const d = fDrag; if (!d || (e && e.pointerId !== d.id)) return;
   fDrag = null; $('#front').classList.remove('dragging');
   if (!d.moved) return;
+  if (d.side) { if (d.raf) cancelAnimationFrame(d.raf); const c = C(); C().sections && (P().cabinets[ui.cab] = E.normCabinet(c, S)); afterEdit('c.fit', 'btn'); if (!$('#shPart').hidden) renderPart(); hl3D(); return; }
   if (d.raf) cancelAnimationFrame(d.raf);
   frontDragged = Date.now();
   const s = C().sections[d.sec], i = s ? s.items.findIndex(x => x.id === d.item) : -1;
@@ -1004,7 +1028,7 @@ function renderPartInner() {
       ${p.thick ? `<p class="info" style="margin:0">Rəf ${fmt(p.thick)} mm-dir — qalınlıq yuxarıya doğru artır, rəfin altı yerində qalır.</p>` : ''}
       ${p.shortL ? `<div class="line sub"><span>Qısa rəfin yeri</span><div class="seg" role="group"><button type="button" data-set="pm.align" data-v="left" aria-pressed="${(m.align || 'left') === 'left'}">Sol</button><button type="button" data-set="pm.align" data-v="center" aria-pressed="${m.align === 'center'}">Orta</button><button type="button" data-set="pm.align" data-v="right" aria-pressed="${m.align === 'right'}">Sağ</button></div></div>` : ''}
       <p class="info">Tam ölçü: ${sc ? fmt(sc.w) : fmt(p.L)} × ${fmt(fullD)} mm. Kiçik yazsanız rəf qısalır — məsələn boru və ya rozetka üçün.</p>` : ''}
-    ${edgeEdHTML(p, m, ax)}
+    ${fitPartHTML({ p, c, b })}${edgeEdHTML(p, m, ax)}
     <h4 class="ph4" data-tl="Emal">Oval künclər</h4>
     <div class="line"><span>Radius</span>${mmIn('pm.r', m.r || 0, 0, 1000, 'in-pm-r', 'mm', 'Radius')}</div>
     <p class="info" style="margin:0">Hansı künc oval olacaqsa, sxemdə ona toxunun.</p>
@@ -1139,7 +1163,7 @@ function edgeEdHTML(p, m, ax) {
 function genericOps(m, ax) {
   const holes = m.holes || [];
   const pi0 = partInfo();
-  return `${pi0 ? edgeEdHTML(pi0.p, m, ax) : ''}<h4 class="ph4" data-tl="Emal">Oval künclər</h4>
+  return `${pi0 ? fitPartHTML(pi0) + edgeEdHTML(pi0.p, m, ax) : ''}<h4 class="ph4" data-tl="Emal">Oval künclər</h4>
     <div class="line"><span>Radius</span>${mmIn('pm.r', m.r || 0, 0, 1000, 'in-pm-r', 'mm', 'Radius')}</div>
     <p class="info" style="margin:0">Hansı künc oval olacaqsa, sxemdə ona toxunun.</p>
     <h4 class="ph4 nt">Deşiklər</h4>
@@ -1257,6 +1281,7 @@ function renderCons() {
       <span class="info" data-out="wallinfo">${wallInfo(c)}</span></div>
     <div class="fld"><span>Üst panel</span>${seg('c.top', c.top, [['between', 'Yanlar arasında'], ['over', 'Yanların üstündə'], ['rails', '2 planka']])}</div>
     <div class="fld"><span>Alt panel</span>${seg('c.bottom', c.plinth.type === 'panel' ? 'between' : c.bottom, [['between', 'Yanlar arasında'], ['under', 'Yanların altında']], v => v === 'under' && c.plinth.type === 'panel')}</div>
+    ${fitHTML(c)}
     <div class="fld"><span>Arxalıq</span>${seg('c.backType', c.backType, [['dvp', 'DVP'], ['ldsp', 'LDSP'], ['none', 'Arxalıqsız']])}</div>
     ${c.backType === 'dvp' ? `<div class="fld"><span>DVP necə bərkidilir</span><div class="seg" role="group" style="flex-wrap:wrap"><button type="button" data-set="c.backMount" data-v="" aria-pressed="${!c.backMount}">Ümumi (${S.backMount === 'groove' ? 'kanal' : 'mismar'})</button><button type="button" data-set="c.backMount" data-v="nail" aria-pressed="${c.backMount === 'nail'}">Mismarla vurulur</button><button type="button" data-set="c.backMount" data-v="groove" aria-pressed="${c.backMount === 'groove'}">Frezlə kanala salınır</button></div></div>` : ''}
     <p class="info" style="margin:0">${backNote(c)}</p>
@@ -1353,6 +1378,51 @@ function updateOuts() {
 }
 
 /* ================= Kəsim siyahısı ================= */
+/* ---------- Qapı ilə korpusun birləşməsi (nakladnoy / vkladnoy) ---------- */
+const FIT_N = { l: 'Sol yan', r: 'Sağ yan', t: 'Üst', b: 'Alt', m: 'Arakəsmələr' };
+function fitHTML(c) {
+  const b = E.build(c, S);
+  if (!(c.doors.type === 'hinged' || (c.drawerType === 'facade' && c.doors.type !== 'sliding' && c.sections.some(s => s.drawers > 0)))) return '';
+  const F = c.fit, n = b.secs.length, tf = b.mats.facade.t;
+  // ön görünüş sxemi: panelə toxun — qapı onun üstünə və ya içinə
+  const VW = 300, VH = 190, k = Math.min((VW - 40) / b.W, (VH - 30) / b.H), ox = (VW - b.W * k) / 2, oy = 10;
+  const X = x => ox + x * k, Y = y => oy + (b.H - y) * k, tt = Math.max(5, b.t * k);
+  const on = f => F[f] === 'in';
+  const pan = (f, x, y, w, h) => `<rect class="fitp${on(f) ? ' in' : ''}" data-act="fitT" data-v="${f}" x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" rx="1.5"><title>${FIT_N[f]}: ${on(f) ? 'qapı içində' : 'qapı üstündə'}</title></rect>`;
+  let svg = '';
+  b.parts.filter(p => p.group === 'door' || p.group === 'drawer').forEach(p => { svg += `<rect x="${f1(X(p.box.x))}" y="${f1(Y(p.box.y + p.box.sy))}" width="${f1(p.box.sx * k)}" height="${f1(p.box.sy * k)}" fill="var(--front)" stroke="var(--ink)" stroke-width=".8" opacity=".85" pointer-events="none"/>`; });
+  svg = pan('l', X(0) - 3, Y(b.H), tt + 3, b.H * k) + pan('r', X(b.W) - tt, Y(b.H), tt + 3, b.H * k) + pan('t', X(0), Y(b.H) - 3, b.W * k, tt + 3) + pan('b', X(0), Y(b.Y0 + b.t), b.W * k, tt + 3)
+    + b.secs.slice(0, -1).map(sc => pan('m', X(sc.ex1) - 2, Y(b.innerTop), tt + 4, (b.innerTop - b.innerBot) * k)).join('') + svg;
+  // yuxarıdan görünüş: yan panel və qapı
+  const plan = side => { const inn = on(side), off = (c.sideOff || {})[side] || 0, sd = 34 + (inn ? 8 + off / 3 : 0);
+    return `<svg width="120" height="64" viewBox="0 0 120 64" aria-hidden="true"><rect x="${side === 'l' ? 14 : 96}" y="6" width="10" height="${f1(sd)}" fill="${inn ? 'var(--acc)' : 'var(--board)'}" stroke="var(--ink)"/><rect x="${inn ? (side === 'l' ? 26 : 8) : (side === 'l' ? 12 : 6)}" y="${inn ? f1(6 + sd - 8 - off / 3) : 42}" width="${inn ? 86 : 102}" height="7" fill="var(--front)" stroke="var(--ink)"/><text x="60" y="60" text-anchor="middle" font-size="9" fill="var(--mut)">yuxarıdan</text></svg>`; };
+  const sideRow = f => `<div class="fitrow"><div><b>${FIT_N[f]}</b><div class="seg" role="group"><button type="button" data-act="fitSet" data-f="${f}" data-v="over" aria-pressed="${!on(f)}">Qapı üstündə</button><button type="button" data-act="fitSet" data-f="${f}" data-v="in" aria-pressed="${on(f)}">Qapı içində</button></div>
+    ${on(f) ? `<div class="line sub"><span>Qapıdan öndə<br><span class="info">+ irəli, − geri</span></span>${mmIn('c.sideOff.' + f, (c.sideOff || {})[f] || 0, -40, 150, 'in-so-' + f, 'mm', FIT_N[f] + ' öndə')}</div>` : ''}</div>${plan(f)}</div>`;
+  const hk = b.hw.hingeKinds || {};
+  return `<div class="fld fitbox"><span>Qapı ilə korpusun birləşməsi<br><span class="info">sxemdə panelə toxunun — qapı onun üstünə oturur və ya içinə girir (panel ${fmt(tf)} mm irəli çıxır)</span></span>
+    <svg class="fitsvg" viewBox="0 0 ${VW} ${VH}" width="100%" role="group" aria-label="Qapı birləşməsi sxemi">${svg}</svg>
+    <div class="fitleg"><span><i class="sw0"></i>qapı üstündə (nakladnoy)</span><span><i class="sw1"></i>qapı içində (vkladnoy)</span></div>
+    ${sideRow('l')}${sideRow('r')}
+    <div class="seg fitseg" role="group">${['t', 'b'].concat(n > 1 ? ['m'] : []).map(f => `<button type="button" data-act="fitT" data-v="${f}" aria-pressed="${on(f)}">${FIT_N[f]}: ${on(f) ? 'içində' : 'üstündə'}</button>`).join('')}</div>
+    <div class="row"><button type="button" class="btn ghost" data-act="fitAll" data-v="over">Hamısı üstündə</button><button type="button" class="btn ghost" data-act="fitAll" data-v="in">Hamısı içində</button></div>
+    <p class="info" style="margin:0">Petlə: ${[['full', 'nakladnoy'], ['half', 'yarım-nakladnoy (ümumi arakəsmə)'], ['inset', 'vkladnoy']].filter(([k2]) => hk[k2]).map(([k2, l]) => l + ' ×' + hk[k2]).join(', ') || '—'}. ${on('m') ? 'Arakəsmələr irəli çıxır, qapılar aralarında.' : n > 1 ? 'Qonşu qapılar ümumi arakəsmənin üstünə yarı-yarı oturur.' : ''}</p></div>`;
+}
+const fitKeyOf = k => /^a?side:L$/.test(k || '') ? 'l' : /^a?side:R$/.test(k || '') ? 'r' : k === 'top' || k === 'rail:f' ? 't' : k === 'bottom' ? 'b' : /^a?part:/.test(k || '') ? 'm' : null;
+function fitPartHTML(info) {
+  const f = fitKeyOf(info.p.key), c = info.c, b = info.b;
+  if (!f || !b.parts.some(p => p.group === 'door' || p.group === 'drawer')) return '';
+  const inn = c.fit[f] === 'in';
+  return `<h4 class="ph4" data-tl="Qapıya görə">Qapı ilə birləşmə</h4>
+    <div class="seg" role="group"><button type="button" data-act="fitSet" data-f="${f}" data-v="over" aria-pressed="${!inn}">Qapı üstündə (nakladnoy)</button><button type="button" data-act="fitSet" data-f="${f}" data-v="in" aria-pressed="${inn}">Qapı içində (vkladnoy)</button></div>
+    ${inn && (f === 'l' || f === 'r') ? `<div class="line"><span>Qapıdan öndə<br><span class="info">+ irəli, − geri</span></span>${mmIn('c.sideOff.' + f, c.sideOff[f] || 0, -40, 150, 'in-pso-' + f, 'mm', 'Qapıdan öndə')}</div>` : ''}
+    <p class="info" style="margin:0">${inn ? 'Panel fasad qalınlığı (' + fmt(b.mats.facade.t) + ' mm)' + ((f === 'l' || f === 'r') && c.sideOff[f] ? (c.sideOff[f] > 0 ? ' + ' : ' − ') + fmt(Math.abs(c.sideOff[f])) + ' mm' : '') + ' irəli çıxır, qapı onun içinə girir.' : 'Qapı panelin ön kənarını örtür.'}${f === 'l' || f === 'r' ? ' 3D-də bu paneli tutub önə-arxaya çəkmək olar.' : ''}</p>`;
+}
+function setFit(f, v) {
+  const c = C(); if (!c) return;
+  c.fit = Object.assign({ l: 'over', r: 'over', t: 'over', b: 'over', m: 'over' }, c.fit || {});
+  if (f === '*') Object.keys(c.fit).forEach(k => { c.fit[k] = v; }); else c.fit[f] = v || (c.fit[f] === 'in' ? 'over' : 'in');
+  afterEdit('c.fit', 'btn');
+}
 function backNote(c) {
   const m = E.mountOf(c, S), G = S.groove;
   if (m === 'none') return 'Arxalıq yoxdur — şkaf divara bərkidilir, dərinlik tam korpusa gedir.';
@@ -1395,7 +1465,7 @@ function renderKesim() {
   const hw = A.cut.hw;
   const hwRows = [];
   const add = (n, v) => { if (v) hwRows.push(`<tr><td>${n}</td><td class="n">${v}</td></tr>`); };
-  add('Petlə (menteşə)', hw.hinges ? hw.hinges + ' əd.' : '');
+  { const hk = hw.hingeKinds || {}; add('Petlə (menteşə)', hw.hinges ? hw.hinges + ' əd.' + ([['full', 'nakladnoy'], ['half', 'yarım-nakl.'], ['inset', 'vkladnoy']].some(([k]) => hk[k]) ? ' — ' + [['full', 'nakladnoy'], ['half', 'yarım-nakl.'], ['inset', 'vkladnoy']].filter(([k]) => hk[k]).map(([k, l]) => l + ' ' + hk[k]).join(', ') : '') : ''); }
   add('Şüşə qapı petləsi', hw.hingesGlass ? hw.hingesGlass + ' əd.' : '');
   add('Profil qapı petləsi', hw.hingesAlu ? hw.hingesAlu + ' əd.' : '');
   Object.keys(hw.slides).sort().forEach(L => add(E.slideName(L), hw.slides[L] + ' cüt'));
@@ -3019,7 +3089,7 @@ function parseVal(t, final) {
 }
 function levelOf(k) {
   if (k === 'secs' || /^c\.(corner|doors\.type|antMode|antJoint)/.test(k)) return 'cab';
-  if (/^c\.(doors|drawerType|slide|plinth\.|top|bottom|backType|backMount|trim\.|join)/.test(k)) return 'cons';
+  if (/^c\.(doors|drawerType|slide|plinth\.|top|bottom|backType|backMount|trim\.|join|fit|sideOff)/.test(k)) return 'cons';
   if (/^s\./.test(k)) return 'sec';
   if (k === 'p.status') return 'status';
   return 'light';
@@ -3213,7 +3283,7 @@ async function act(a, t) {
     case 'stdReset': { const kind = ui.stdKind || '*'; if (S.std) delete S.std[kind]; touchS(); renderSettings(); toast('Standartlar silindi'); break; }
     case 'stdFromCab': {
       const c = C(); if (!c) break; const kind = t.dataset.v === '*' ? '*' : c.kind;
-      const src = { join: c.join, backMount: c.backMount, top: c.top, bottom: c.bottom, backType: c.backType, drawerType: c.drawerType, antMode: c.antMode, antJoint: c.antJoint, body: c.body, facade: c.facade, back: c.back,
+      const src = { fit: c.fit, join: c.join, backMount: c.backMount, top: c.top, bottom: c.bottom, backType: c.backType, drawerType: c.drawerType, antMode: c.antMode, antJoint: c.antJoint, body: c.body, facade: c.facade, back: c.back,
         plinth: { type: c.plinth.type, h: c.plinth.h, front: c.plinth.front, sides: c.plinth.sides, setback: c.plinth.setback }, handle: c.handle };
       if (c.antresol > 0 || kind !== '*') src.antresol = c.antresol;
       S.std = S.std || {}; S.std[kind] = Object.assign({}, S.std[kind] || {}, E.pickStd(src));
@@ -3228,6 +3298,9 @@ async function act(a, t) {
       mm.edges = cur; afterEdit('pm.edges', 'btn'); break;
     }
     case 'pEdgeReset': { const mm = target('pm'); if (mm) delete mm.edges; afterEdit('pm.edges', 'btn'); break; }
+    case 'fitT': setFit(t.dataset.v); break;
+    case 'fitSet': setFit(t.dataset.f, t.dataset.v); break;
+    case 'fitAll': setFit('*', t.dataset.v); break;
     case 'cncMdf': { const mdf = S.materials.find(x => /mdf/i.test(x.id + ' ' + x.name)); if (mdf) { target('pm').matId = mdf.id; afterEdit('pm.matId', 'btn'); } break; }
     case 'hingeReset': { const m = target('pm'); delete m.hingePos; delete m.hingeN; afterEdit('pm.hingePos', 'btn'); break; }
     case 'doorApplyAll': {
@@ -3307,7 +3380,7 @@ function bind() {
     const r = e.target.closest && e.target.closest('#front .pt.drag');
     if (r && (e.button === 0 || e.pointerType !== 'mouse')) dragStart(e, r.getAttribute('data-part'));
   });
-  document.addEventListener('pointermove', e => { if (fDrag) dragMove(e); }, { passive: false });
+  document.addEventListener('pointermove', e => { if (fDrag) (fDrag.side ? sideDragMove(e) : dragMove(e)); }, { passive: false });
   document.addEventListener('pointerup', dragEnd);
   document.addEventListener('pointercancel', dragEnd);
   document.addEventListener('click', e => {

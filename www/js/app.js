@@ -1689,6 +1689,8 @@ function renderKesim() {
       <button type="button" class="btn pri" data-act="copyCut">${ICO.copy} Mətni kopyala</button>
       <button type="button" class="btn" data-act="pdfShop">${ICO.file} PDF — sex üçün</button>
       <button type="button" class="btn" data-act="csv">${ICO.down} CSV (Excel)</button>
+      <button type="button" class="btn" data-act="dxf" data-v="parts" title="Hər detalın konturu, deşiklər, petlə kasaları, kanal və CNC frez — laylara bölünüb">${ICO.down} DXF — detallar (CNC)</button>
+      <button type="button" class="btn" data-act="dxf" data-v="sheets" title="List xəritəsi: detallar listin üstündə yerləşdirilib">${ICO.down} DXF — list xəritəsi (CNC)</button>
     </div>
     <div class="row" style="justify-content:space-between"><div class="seg" role="group" aria-label="Siyahının görünüşü"><button type="button" data-act="byCab" data-v="0" aria-pressed="${!ui.byCab}">Birləşdirilmiş</button><button type="button" data-act="byCab" data-v="1" aria-pressed="${ui.byCab}">Şkaflar üzrə</button></div><span class="info">Uzunluq × en, mm${S.edge.sub === 'all' ? ' · bütün kromka çıxılıb' : S.edge.sub === 'thick' ? ' · 1 mm+ kromka çıxılıb' : ' · hazır ölçü'}</span></div>
     ${tables}
@@ -3574,6 +3576,7 @@ async function act(a, t) {
     case 'byCab': ui.byCab = t.dataset.v === '1'; saveLocal(); renderKesim(); break;
     case 'copyCut': copyText(cutText()); break;
     case 'copyQuote': copyText(quoteText()); break;
+    case 'dxf': { saveFile((t.dataset.v === 'sheets' ? 'CNC list ' : 'CNC detallar ') + fileBase() + '.dxf', E.dxfExport(P(), S, t.dataset.v)); toast('DXF hazırdır — laylar: CUT, DRILL, HINGE, HANDLE, GROOVE, CNC'); break; }
     case 'csv': saveFile('Kesim ' + fileBase() + '.csv', csvText()); break;
     case 'pdfShop': makePdf('shop', t); break;
     case 'pdfCustomer': makePdf('customer', t); break;

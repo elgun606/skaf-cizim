@@ -967,7 +967,7 @@ function cutList(project, S, byCab) {
       const g = groups.get(M.id);
       const cs = cutSize(p, S);
       const key = [byCab ? ci : '', p.name, p.L, p.Wd, p.edges.join(','), p.contour ? p.contour.th + ':' + Math.round(p.contour.len) : '', p.ops ? JSON.stringify(p.ops) : ''].join('|');
-      if (!g.rows.has(key)) g.rows.set(key, { name: p.name, L: p.L, W: p.Wd, cL: cs.L, cW: cs.W, qty: 0, edges: p.edges.slice(), cabs: {}, ci: byCab ? ci : -1, cat: CAT(p.name), ops: p.ops || null, contour: p.contour || null });
+      if (!g.rows.has(key)) g.rows.set(key, { name: p.name, L: p.L, W: p.Wd, cL: cs.L, cW: cs.W, qty: 0, edges: p.edges.slice(), cabs: {}, ci: byCab ? ci : -1, cat: CAT(p.name), ops: p.ops || null, contour: p.contour || null, sample: p });
       const r = g.rows.get(key);
       r.qty++; r.cabs[ci] = (r.cabs[ci] || 0) + 1;
     });
@@ -1761,6 +1761,79 @@ function freePrims(b, opt) {
   dims.push({ side: 'right', a: 0, b: D, at: W, s: fmt(Math.round(D)), lvl: 0 });
   return { prims: P, dims, w: W, h: hgt, x0: 0, plan: true };
 }
+/* ================= CNC üçün DXF (R12, mm) ================= */
+// Laylar: CUT — kontur, DRILL — deşiklər, HINGE — petlə kasası Ø35, HANDLE — tutacaq deşikləri, GROOVE — kanal, CNC — fasad frezi, TEXT — yazılar, SHEET — list
+function partGeom(r, S) {
+  const p = r.sample || {}, o = r.ops || {}, L = r.cL, W = r.cW, out = { contour: [], circles: [], lines: [], polys: [] };
+  const sub = v => { const m = S.edge.sub || 'none'; return m === 'all' ? (+v || 0) : m === 'thick' && v >= 1 ? v : 0; };
+  const du = p.contour ? sub(p.contour.th) : sub((p.edges || [])[2]), dv = p.contour ? sub(p.contour.th) : sub((p.edges || [])[0]);
+  if (p.free && !p.free.curve && p.free.loop) {
+    const us = p.free.loop.map(q => q[0]), vs = p.free.loop.map(q => q[1]), u0 = Math.min(...us), v0 = Math.min(...vs), su = L / ((Math.max(...us) - u0) || 1), sv = W / ((Math.max(...vs) - v0) || 1);
+    out.polys.push({ layer: 'CUT', pts: p.free.loop.map(([u, v]) => [(u - u0) * su, (v - v0) * sv]), closed: true });
+  } else out.contour = partOutline(L, W, o);
+  (o.holes || []).forEach(h => out.circles.push({ layer: 'DRILL', x: h.u - du, y: h.v - dv, r: h.d / 2 }));
+  const face = p.box && p.box.sx !== undefined ? (() => { const ax = partAxes(p), dw = p.box.sx, dh = p.box.sy; return (px, py) => { const uv = ax.uAx === 'y' ? [py, px] : [px, dh - py]; return [uv[0] - du, uv[1] - dv]; }; })() : null;
+  if (o.hinges && face) o.hinges.pos.forEach(py => { const dw = p.box.sx, px = o.hinges.side === 'L' ? o.hinges.edge : dw - o.hinges.edge, [x, y] = face(px, py); out.circles.push({ layer: 'HINGE', x, y, r: (o.hinges.d || 35) / 2 }); });
+  if (o.handle && o.handle.holes && face) o.handle.holes.forEach(([hu, hv]) => { const [x, y] = face(hu, hv); out.circles.push({ layer: 'HANDLE', x, y, r: 2.5 }); });
+  if (o.cnc && face) cncPaths(o.cnc, p.box.sx, p.box.sy).forEach(pp => out.polys.push({ layer: 'CNC', pts: pp.pts.map(([px, py]) => face(px, py)), closed: pp.closed }));
+  if (o.groove) { const yv = W - o.groove.off; out.lines.push({ layer: 'GROOVE', a: [0, yv], b: [L, yv] }, { layer: 'GROOVE', a: [0, yv - o.groove.w], b: [L, yv - o.groove.w] }); }
+  return out;
+}
+function dxfExport(project, S, mode) {
+  const cut = cutList(project, S), E = [], f = v => (Math.round(v * 1000) / 1000).toString();
+  const LAY = { CUT: 7, DRILL: 1, HINGE: 3, HANDLE: 6, GROOVE: 5, CNC: 4, TEXT: 8, SHEET: 8 };
+  const ent = (type, layer, kv) => { E.push('0', type, '8', layer); kv.forEach(([k, v]) => E.push(String(k), typeof v === 'number' ? f(v) : String(v))); };
+  const line = (layer, a, b) => ent('LINE', layer, [[10, a[0]], [20, a[1]], [30, 0], [11, b[0]], [21, b[1]], [31, 0]]);
+  const circle = (layer, c, r) => ent('CIRCLE', layer, [[10, c[0]], [20, c[1]], [30, 0], [40, r]]);
+  const text = (c, h, s) => ent('TEXT', 'TEXT', [[10, c[0]], [20, c[1]], [30, 0], [40, h], [1, String(s).replace(/[\r\n]/g, ' ')]]);
+  // detalı yerləşdir: (u, v) -> X, Y; v=0 detalın ön kənarı yuxarıda qalır (güzgü), rot — 90° fırlanma
+  const place = (r, ox, oy, rot) => {
+    const L = r.cL, W = r.cW, T = (u, v) => { const x = u, y = W - v; return rot ? [ox + y, oy + x] : [ox + x, oy + y]; };
+    const g = partGeom(r, S);
+    let cur = null;
+    g.contour.forEach(c => {
+      if (c[0] === 'M') cur = [c[1], c[2]];
+      else if (c[0] === 'L') { line('CUT', T(cur[0], cur[1]), T(c[1], c[2])); cur = [c[1], c[2]]; }
+      else { const [, cx, cy, rr, a0, a1] = c, e0 = [cx + rr * Math.cos(a0), cy + rr * Math.sin(a0)], e1 = [cx + rr * Math.cos(a1), cy + rr * Math.sin(a1)], C = T(cx, cy);
+        const ang = q => { const P = T(q[0], q[1]); return Math.atan2(P[1] - C[1], P[0] - C[0]) * 180 / Math.PI; };
+        if (cur && Math.hypot(cur[0] - e0[0], cur[1] - e0[1]) > 0.01) line('CUT', T(cur[0], cur[1]), T(e0[0], e0[1]));
+        const s0 = ang(e1), s1 = ang(e0); ent('ARC', 'CUT', [[10, C[0]], [20, C[1]], [30, 0], [40, rr], [50, rot ? s1 : s0], [51, rot ? s0 : s1]]); cur = e1; }
+    });
+    if (g.contour.length && cur) { const st = g.contour[0]; if (Math.hypot(cur[0] - st[1], cur[1] - st[2]) > 0.01) line('CUT', T(cur[0], cur[1]), T(st[1], st[2])); }
+    g.polys.forEach(pl => { for (let i = 1; i < pl.pts.length; i++) line(pl.layer, T(...pl.pts[i - 1]), T(...pl.pts[i])); if (pl.closed && pl.pts.length > 2) line(pl.layer, T(...pl.pts[pl.pts.length - 1]), T(...pl.pts[0])); });
+    g.circles.forEach(c => circle(c.layer, T(c.x, c.y), c.r));
+    g.lines.forEach(l => line(l.layer, T(...l.a), T(...l.b)));
+    const ctr = T(L / 2, W / 2), th = Math.max(8, Math.min(30, Math.min(L, W) / 8));
+    text([ctr[0] - th * 3, ctr[1]], th, r.no + '. ' + r.name);
+    text([ctr[0] - th * 3, ctr[1] - th * 1.6], th * 0.7, fmt(r.cL) + 'x' + fmt(r.cW) + (r.ops && r.ops.groove ? ' kanal ' + fmt(r.ops.groove.w) + 'x' + fmt(r.ops.groove.d) : ''));
+  };
+  if (mode === 'sheets') {
+    const nests = nestAll(cut, S); let oy = 0;
+    cut.groups.forEach((g, gi) => {
+      const N = nests[gi], M = g.mat; if (!N) return; const byNo = {}; g.rows.forEach(r => { byNo[r.no] = r; });
+      let ox = 0;
+      text([0, oy + M.W + 60], 40, M.name + ' ' + fmt(M.t) + ' mm — ' + N.sheets.length + ' list');
+      N.sheets.forEach((sh, si) => {
+        [[0, 0, M.L, 0], [M.L, 0, M.L, M.W], [M.L, M.W, 0, M.W], [0, M.W, 0, 0]].forEach(([a, b, c, d]) => line('SHEET', [ox + a, oy + b], [ox + c, oy + d]));
+        text([ox, oy - 50], 30, 'List ' + (si + 1) + ' / ' + N.sheets.length);
+        sh.placed.forEach(pc => { const r = byNo[pc.no]; if (r) place(r, ox + pc.x, oy + pc.y, pc.rot); });
+        ox += M.L + 300;
+      });
+      oy += M.W + 500;
+    });
+  } else {
+    let ox = 0, oy = 0, rowH = 0; const maxW = 6000;
+    cut.groups.forEach(g => {
+      text([0, oy + 40], 40, g.mat.name + ' ' + fmt(g.mat.t) + ' mm'); oy += 120;
+      g.rows.forEach(r => { for (let q = 0; q < r.qty; q++) { if (ox + r.cL > maxW && ox > 0) { ox = 0; oy += rowH + 80; rowH = 0; } place(r, ox, oy, false); ox += r.cL + 80; rowH = Math.max(rowH, r.cW); } });
+      ox = 0; oy += rowH + 300; rowH = 0;
+    });
+  }
+  const layers = Object.keys(LAY).map(n => ['0', 'LAYER', '2', n, '70', '0', '62', String(LAY[n]), '6', 'CONTINUOUS']).flat();
+  return ['0', 'SECTION', '2', 'HEADER', '9', '$INSUNITS', '70', '4', '0', 'ENDSEC',
+    '0', 'SECTION', '2', 'TABLES', '0', 'TABLE', '2', 'LAYER', '70', String(Object.keys(LAY).length), ...layers, '0', 'ENDTAB', '0', 'ENDSEC',
+    '0', 'SECTION', '2', 'ENTITIES', ...E, '0', 'ENDSEC', '0', 'EOF'].join('\r\n');
+}
 function isCornerKind(k) { return typeof k === 'string' && /^corner/.test(k); }
 function buildCorner(cab, S) {
   const warn = [], W1 = m => { if (!warn.includes(m)) warn.push(m); };
@@ -2029,7 +2102,7 @@ function partAxes(p) {
   return { th, uAx, vAx, uLabel, vLabel, v0, u0 };
 }
 function slideName(k) { return (k[0] === 'A' ? 'Gizli rels (altdan) ' : k[0] === 'Y' ? 'Şarikli rels (yandan) ' : 'Siyirmə relsi ') + k.replace(/^[AY]/, '') + ' mm'; }
-const api = { GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
+const api = { dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
   build, cutList, edgeCode, packMaterial, nestAll, costing, frontPrims, sheetPrims, sampleProject, matById, CAT };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

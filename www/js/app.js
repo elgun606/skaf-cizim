@@ -183,7 +183,7 @@ const sheetsOf = n => n.sheets.length + n.over.length;
 /* ================= Çəkmə: qələmlər ================= */
 const TOK = { line: 'ink', muted: 'mut' };
 const cssCol = c => c === 'none' ? 'none' : c[0] === '#' ? c : 'var(--' + (TOK[c] || c) + ')';
-const PAL = { warn: '#c42b1c', glass: '#d6ecf5', ink: '#1b1c1e', board: '#e8d6b3', inner: '#ffffff', sel: '#ffffff', front: '#f5efe3', door: '#4f5964', metal: '#8a9098', dim: '#3a3c40', mut: '#66686d', acc: '#ffc61a', accink: '#1b1c1e', chip: '#ffffff', waste: '#f1ede5', hatch: '#dcd5c7',
+const PAL = { stone: '#d9d4cb', warn: '#c42b1c', glass: '#d6ecf5', ink: '#1b1c1e', board: '#e8d6b3', inner: '#ffffff', sel: '#ffffff', front: '#f5efe3', door: '#4f5964', metal: '#8a9098', dim: '#3a3c40', mut: '#66686d', acc: '#ffc61a', accink: '#1b1c1e', chip: '#ffffff', waste: '#f1ede5', hatch: '#dcd5c7',
   'cat-carcass': '#e8d6b3', 'cat-shelf': '#f2e5c9', 'cat-front': '#cfe0ec', 'cat-drawer': '#dfeacf', 'cat-back': '#e6d2b8', 'cat-plinth': '#ddd6ca' };
 const palCol = c => c && c[0] === '#' ? c : PAL[TOK[c] || c] || '#000';
 const f1 = v => Math.round(v * 10) / 10;
@@ -500,6 +500,7 @@ function renderCabArea() {
   }
   el.innerHTML = `
     <div class="dims" id="dimsBox">${stepFld('c.W', 'En', c.W, 10, 150, 6000)}${stepFld('c.H', 'Hündürlük', c.H, 10, 150, 3500)}${stepFld('c.D', 'Dərinlik', c.D, 10, 100, 1200)}</div>
+    ${kitchenChips(c)}
     <div class="info" data-out="depthinfo" style="margin-top:6px">${depthInfo(c)}</div>
     ${c.doors.type !== 'none' ? `<div class="line" style="margin-top:10px"><span class="info">Toxunanda seç</span><div class="seg" role="group" aria-label="Toxunanda seç"><button type="button" data-act="pick" data-v="part" aria-pressed="${ui.pick !== 'door'}">Detal</button><button type="button" data-act="pick" data-v="door" aria-pressed="${ui.pick === 'door'}">Qapı</button></div></div>` : ''}
     <div class="line" style="margin-top:6px;min-height:40px"><span class="info">Detalların ölçüləri</span><button type="button" class="sw" role="switch" aria-checked="${ui.pdims !== false}" data-act="pdims" aria-label="Detalların ölçüləri"></button></div>
@@ -1395,6 +1396,9 @@ function renderCons() {
       <span class="info" data-out="wallinfo">${wallInfo(c)}</span></div>
     <div class="fld"><span>Üst panel</span>${seg('c.top', c.top, [['between', 'Yanlar arasında'], ['over', 'Yanların üstündə'], ['rails', '2 planka']])}</div>
     <div class="fld"><span>Alt panel</span>${seg('c.bottom', c.plinth.type === 'panel' ? 'between' : c.bottom, [['between', 'Yanlar arasında'], ['under', 'Yanların altında']], v => v === 'under' && c.plinth.type === 'panel')}</div>
+    ${c.worktop ? `<div class="fld"><span>Mətbəx səthi (stoleşnitsa)</span><div class="line"><span>Səth var</span><button type="button" class="sw" role="switch" aria-checked="${c.worktop.on}" data-toggle="c.worktop.on" aria-label="Səth var"></button></div>
+      ${c.worktop.on ? `<div class="grid2"><label class="fld"><span>Qalınlıq</span>${mmIn('c.worktop.t', c.worktop.t, 10, 60, 'in-wt-t', 'mm', 'Səth qalınlığı')}</label><label class="fld"><span>Öndən çıxıntı</span>${mmIn('c.worktop.over', c.worktop.over, 0, 60, 'in-wt-o', 'mm', 'Öndən çıxıntı')}</label></div>
+      <div class="seg" role="group" style="flex-wrap:wrap">${[['#d9d4cb', 'Açıq daş'], ['#f2f0ec', 'Ağ'], ['#3a3b3d', 'Qara daş'], ['#b48a5f', 'Palıd'], ['#7d6a58', 'Qoz']].map(([v, l]) => `<button type="button" data-set="c.worktop.col" data-v="${v}" aria-pressed="${c.worktop.col === v}">${l}</button>`).join('')}</div>` : ''}</div>` : ''}
     ${fitHTML(c)}
     ${obstHTML(c)}
     <div class="fld"><span>Arxalıq</span>${seg('c.backType', c.backType, [['dvp', 'DVP'], ['ldsp', 'LDSP'], ['none', 'Arxalıqsız']])}</div>
@@ -1667,6 +1671,15 @@ function obstHTML(c) {
         ? `<div class="grid2">${f(i, 'y', 'Altı döşəmədən', o.y, 0, 4000)}${f(i, 'd', 'Divardan çıxır', o.d, 0, 1500)}${f(i, 'x', 'Soldan başlayır', o.x, -500, 6500)}${f(i, 'w', 'Uzunluğu', o.w, 10, 7000)}</div>`
         : `<div class="grid3">${f(i, 'x', o.type === 'column' ? 'Soldan (sol kənarı)' : 'Soldan (mərkəzi)', o.x, -500, 6500)}${f(i, 'w', o.type === 'column' ? 'En' : 'Diametr', o.w, 10, 2000)}${f(i, 'd', o.type === 'column' ? 'Divardan çıxır' : 'Divardan (mərkəzi)', o.d, 0, 1500)}</div>`}</div>`).join('')}
     <div class="row"><button type="button" class="btn ghost" data-act="obstAdd" data-v="column">${ICO.plus} Kolon</button><button type="button" class="btn ghost" data-act="obstAdd" data-v="beam">${ICO.plus} Riger (kiriş)</button><button type="button" class="btn ghost" data-act="obstAdd" data-v="pipe">${ICO.plus} Boru</button></div></div>`;
+}
+// Mətbəx modulu: standart ölçülər bir toxunuşla
+function kitchenChips(c) {
+  const kt = E.kitchenOf(c), K = kt && E.KSTD[kt]; if (!K) return '';
+  const row = (k, lab, list, cur) => `<div class="kchips"><span>${lab}</span>${list.map(v => `<button type="button" class="chip${Math.round(cur) === v ? ' on' : ''}" data-act="kstd" data-f="${k}" data-v="${v}">${v}</button>`).join('')}</div>`;
+  const wt = c.worktop && c.worktop.on ? c.worktop.t : 0;
+  return `<div class="kstd"><b>Mətbəx ${K.name} — standart ölçülər</b>
+    ${row('W', 'En', K.W, c.W)}${row('H', kt === 'base' ? 'Hündürlük (səthsiz)' : 'Hündürlük', K.H, c.H)}${row('D', 'Dərinlik', K.D, c.D)}${K.elevStd ? row('elev', 'Altı yerdən', K.elevStd, c.elev) : ''}
+    <span class="info">${kt === 'base' ? 'Korpus 720 + ayaq 100–150 mm; səthlə (' + (wt || 38) + ' mm) ' + fmt(c.H + (wt || 0)) + ' mm. Dərinlik qapı daxil; səth ' + fmt(c.D + ((c.worktop || {}).over || 20)) + ' mm.' : kt === 'wall' ? 'Üst modul səthdən 550–650 mm yuxarı asılır; dərinlik 300–350 mm.' : 'Penal: soba, soyuducu, mikrodalğalı üçün; hündürlük üst modulların üstü ilə bir səviyyədə.'}</span></div>`;
 }
 function backNote(c) {
   const m = E.mountOf(c, S), G = S.groove;
@@ -2457,6 +2470,7 @@ function cabGroup(b, withDims) {
       g.add(mesh);
     }
   });
+  if (b.worktop) { const wt = b.worktop, m = new T.Mesh(new T.BoxGeometry(wt.W, wt.t, wt.D), matFor(wt.col || '#d9d4cb', 'body')); m.userData.own = true; m.castShadow = true; m.receiveShadow = true; m.position.set(wt.W / 2, b.H + wt.t / 2, wt.D / 2 - (b.extB || 0)); g.add(m); }
   (b.obst || []).forEach(o => {
     if (o.type === 'beam') { const hh = Math.max(200, b.H + 200 - o.y), mesh = new T.Mesh(new T.BoxGeometry(o.w, hh, o.d), matFor('#cfc9bf', 'body')); mesh.userData.own = true; mesh.castShadow = true; mesh.position.set(o.x + o.w / 2, o.y + hh / 2, o.z0 + o.d / 2); g.add(mesh); return; }
     const m = matFor(o.type === 'column' ? '#cfc9bf' : '#b9bec4', o.type === 'column' ? 'body' : 'metal'), hh = b.H + 300;
@@ -3478,7 +3492,7 @@ function parseVal(t, final) {
 }
 function levelOf(k) {
   if (k === 'secs' || /^c\.(corner|doors\.type|antMode|antJoint)/.test(k)) return 'cab';
-  if (/^c\.(doors|drawerType|slide|plinth|top|bottom|backType|backMount|trim\.|join|fit|sideOff|obst)/.test(k)) return 'cons';
+  if (/^c\.(doors|drawerType|slide|plinth|top|bottom|backType|backMount|trim\.|join|fit|sideOff|obst|worktop)/.test(k)) return 'cons';
   if (/^s\./.test(k)) return 'sec';
   if (k === 'p.status') return 'status';
   return 'light';
@@ -3501,6 +3515,7 @@ function afterEdit(k, src) {
   if (pre === 'set' || pre === 'm') touchS();
   else {
     if (pre === 'c' || pre === 's' || pre === 'pm' || pre === 'ps' || pre === 'pi') { const p = P(); if (p.cabinets[ui.cab]) p.cabinets[ui.cab] = E.normCabinet(p.cabinets[ui.cab], S); }
+    { const c0 = C(); if (src !== 'input' && c0 && c0.kfix && /^c\.(W|H|D|elev)$/.test(k)) { const K = E.KSTD[E.kitchenOf(c0)]; toast('Mətbəx ' + K.name + ': standart hədd ' + (k === 'c.elev' ? K.elev : K[k.slice(2) + 'r']).join('–') + ' mm'); setTimeout(() => { renderCabArea(); renderChips(); }, 0); } }
     touchP();
   }
   const lvl = src === 'btn' ? levelOf(k) : 'light';
@@ -3704,6 +3719,7 @@ async function act(a, t) {
     case 'obstAdd': { const c = C(), ty = t.dataset.v; c.obst = (c.obst || []).concat([ty === 'beam' ? { id: E.uid(), type: 'beam', x: 0, w: c.W, d: 250, y: Math.max(0, c.H - 250) } : { id: E.uid(), type: ty, x: Math.round(c.W / 2), w: ty === 'pipe' ? 50 : 400, d: ty === 'pipe' ? 40 : 300 }]); afterEdit('c.obst', 'btn'); break; }
     case 'obstDel': { const c = C(); c.obst.splice(+t.dataset.i, 1); afterEdit('c.obst', 'btn'); break; }
     case 'secSplit': { const c = C(), b = E.build(c, S), sc = b.secs[ui.sec]; if (sc) splitSection(ui.sec, sc.x0 + sc.w / 2); break; }
+    case 'kstd': { const c = C(), f = t.dataset.f; c[f] = +t.dataset.v; afterEdit('c.' + f, 'btn'); renderCabArea(); break; }
     case 'cncMdf': { const mdf = S.materials.find(x => /mdf/i.test(x.id + ' ' + x.name)); if (mdf) { target('pm').matId = mdf.id; afterEdit('pm.matId', 'btn'); } break; }
     case 'hingeReset': { const m = target('pm'); delete m.hingePos; delete m.hingeN; afterEdit('pm.hingePos', 'btn'); break; }
     case 'doorApplyAll': {

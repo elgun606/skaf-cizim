@@ -430,7 +430,8 @@ function build(cab, S) {
   const antBox = cab.antMode === 'box' && cab.antresol > 0 && !isKupe;
   let Hl = H;
   if (antBox) {
-    Hl = H - cab.antresol - 2 * t;
+    // antresol — xarici hündürlük: şkafın üstündən antresolun altına qədər (yanların ölçüsü üst panelin növündən asılıdır)
+    Hl = H - cab.antresol;
     if (Hl - innerBot < 300) W1('Antresol hündürlüyü çox böyükdür — ayrıca korpus kimi qurula bilmir');
   }
   const antOK = antBox && Hl - innerBot >= 300;
@@ -514,7 +515,7 @@ function build(cab, S) {
   for (let i = 0; i < n - 1; i++) {
     add({ key: 'part:' + i, sec: i, name: 'Arakəsmə', mat: 'body', L: partH, Wd: partD, edges: [FR, 0, 0, 0], box: { x: secs[i].ex1, y: innerBot, z: backInset, sx: t, sy: partH, sz: partD } });
     hw.confirmat += 2 * cj(partD);
-    if (antOK) { add({ key: 'apart:' + i, sec: i, name: 'Antresol arakəsməsi', mat: 'body', L: cab.antresol, Wd: partD, edges: [FR, 0, 0, 0], box: { x: secs[i].ex1, y: Hl + t, z: backInset, sx: t, sy: cab.antresol, sz: partD } }); hw.confirmat += 2 * cj(partD); }
+    if (antOK) { add({ key: 'apart:' + i, sec: i, name: 'Antresol arakəsməsi', mat: 'body', L: innerTop - Hl - t, Wd: partD, edges: [FR, 0, 0, 0], box: { x: secs[i].ex1, y: Hl + t, z: backInset, sx: t, sy: innerTop - Hl - t, sz: partD } }); hw.confirmat += 2 * cj(partD); }
   }
 
   // Antresol
@@ -522,7 +523,8 @@ function build(cab, S) {
   if (antOK) { antY = Hl; mainTop = Hl - t; }
   else if (cab.antresol > 0) {
     if (cab.antresol > innerH - 300) W1('Antresol hündürlüyü çox böyükdür — nəzərə alınmadı');
-    else { antY = innerTop - cab.antresol - t; mainTop = antY; }
+    else if (cab.antresol < 2 * t + 100) W1('Antresol çox alçaqdır — içi ' + fmt(cab.antresol - 2 * t) + ' mm qalır');
+    else { antY = H - cab.antresol; mainTop = antY; }
   }
 
   const facadeDr = cab.drawerType === 'facade' && !isKupe;

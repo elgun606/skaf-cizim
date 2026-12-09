@@ -1404,7 +1404,8 @@ function renderCons() {
     <div class="fld"><span>Arxalıq</span>${seg('c.backType', c.backType, [['dvp', 'DVP'], ['ldsp', 'LDSP'], ['none', 'Arxalıqsız']])}</div>
     ${c.backType === 'dvp' ? `<div class="fld"><span>DVP necə bərkidilir</span><div class="seg" role="group" style="flex-wrap:wrap"><button type="button" data-set="c.backMount" data-v="" aria-pressed="${!c.backMount}">Ümumi (${S.backMount === 'groove' ? 'kanal' : 'mismar'})</button><button type="button" data-set="c.backMount" data-v="nail" aria-pressed="${c.backMount === 'nail'}">Mismarla vurulur</button><button type="button" data-set="c.backMount" data-v="groove" aria-pressed="${c.backMount === 'groove'}">Frezlə kanala salınır</button></div></div>` : ''}
     <p class="info" style="margin:0">${backNote(c)}</p>
-    <div class="line"><span>Antresol hündürlüyü<br><span class="info">0 — antresol yoxdur</span></span>${mmIn('c.antresol', c.antresol, 0, 1500, 'in-c-ant', 'mm', 'Antresol')}</div>
+    <div class="line"><span>Antresol hündürlüyü<br><span class="info">xarici: şkafın üstündən antresolun altına qədər · 0 — yoxdur</span></span>${mmIn('c.antresol', c.antresol, 0, 1500, 'in-c-ant', 'mm', 'Antresol')}</div>
+    ${c.antresol > 0 ? `<p class="info" style="margin:0">${antInfo(c)}</p>` : ''}
     ${c.antresol > 0 && c.doors.type !== 'sliding' ? `<div class="fld sub"><span>Antresolun yığılması</span>${seg('c.antMode', c.antMode, [['shared', 'Ümumi yanlarla'], ['box', 'Ayrıca korpus']])}
       <span class="info">${c.antMode === 'box' ? 'Antresol ayrıca qutu kimi yığılır və aşağı korpusun üstünə qoyulur: öz yanları, altı, üstü və arxası olur. Daşımaq və qaldırmaq asandır.' : 'Yan panellər yerdən tavana qədər bütövdür, antresol rəfi onların arasındadır.'}</span></div>
     ${c.antMode === 'box' ? `<div class="fld sub"><span>Birləşmə yeri<br><span class="info">görünməyən panel ensiz planka ola bilər — mətbəx alt modulunun üstü kimi</span></span>${seg('c.antJoint', c.antJoint, [['full', 'Hər ikisi tam panel'], ['lowRails', 'Aşağının üstü planka'], ['antRails', 'Antresolun altı planka']])}</div>` : ''}` : ''}
@@ -1680,6 +1681,13 @@ function kitchenChips(c) {
   return `<div class="kstd"><b>Mətbəx ${K.name} — standart ölçülər</b>
     ${row('W', 'En', K.W, c.W)}${row('H', kt === 'base' ? 'Hündürlük (səthsiz)' : 'Hündürlük', K.H, c.H)}${row('D', 'Dərinlik', K.D, c.D)}${K.elevStd ? row('elev', 'Altı yerdən', K.elevStd, c.elev) : ''}
     <span class="info">${kt === 'base' ? 'Korpus 720 + ayaq 100–150 mm; səthlə (' + (wt || 38) + ' mm) ' + fmt(c.H + (wt || 0)) + ' mm. Dərinlik qapı daxil; səth ' + fmt(c.D + ((c.worktop || {}).over || 20)) + ' mm.' : kt === 'wall' ? 'Üst modul səthdən 550–650 mm yuxarı asılır; dərinlik 300–350 mm.' : 'Penal: soba, soyuducu, mikrodalğalı üçün; hündürlük üst modulların üstü ilə bir səviyyədə.'}</span></div>`;
+}
+function antInfo(c) {
+  const b = E.build(c, S), t = b.t, A = c.antresol;
+  if (!(b.antBox || b.antY !== null)) return '';
+  const inner = A - 2 * t;
+  if (b.antBox) { const as = b.parts.find(p => p.key === 'aside:L'); return 'Antresol qutusu ' + fmt(A) + ' mm: yanlar ' + fmt(as ? as.L : A) + ' mm' + (c.top === 'over' ? ' (üst panel ' + fmt(t) + ' mm yanların üstündə)' : '') + ', alt və üst panel ' + fmt(t) + ' mm, içi ' + fmt(inner) + ' mm. Aşağı korpus ' + fmt(c.H - A) + ' mm.'; }
+  return 'Antresol ' + fmt(A) + ' mm: antresol rəfi ' + fmt(t) + ' + iç ' + fmt(inner) + ' + üst panel ' + fmt(t) + ' mm.';
 }
 function backNote(c) {
   const m = E.mountOf(c, S), G = S.groove;

@@ -835,7 +835,8 @@ function errLogHTML() {
 }
 function renderPart() { renderPartInner(); tabify($('#partBody'), String(ui.part || '').startsWith('dr:') ? 'Siyirmə' : 'Ölçü'); }
 // Paneli başlıqlara (h4.ph4) görə tablara bölür; .pinfo və .psk həmişə yuxarıda görünür, .keep — aşağıda
-function tabify(el, defLabel) {
+function tabify(el, defLabel, key) {
+  key = key || 'ptab';
   if (!el) return;
   const kids = [...el.children], head = [], foot = [], groups = [];
   let cur = null;
@@ -849,8 +850,8 @@ function tabify(el, defLabel) {
   if (groups.length < 2) return;
   // eyni adlı qrupları birləşdir
   const merged = []; groups.forEach(g => { const m = merged.find(x => x.label === g.label); if (m) m.nodes.push(...g.nodes); else merged.push(g); });
-  const sel = merged.some(g => g.label === ui.ptab) ? ui.ptab : merged[0].label;
-  el.classList.add('tabbed'); el.innerHTML = '';
+  const sel = merged.some(g => g.label === ui[key]) ? ui[key] : merged[0].label;
+  el.classList.add('tabbed'); el.dataset.tkey = key; el.innerHTML = '';
   head.forEach(n => el.appendChild(n));
   const nav = document.createElement('nav'); nav.className = 'ptabs'; nav.setAttribute('role', 'tablist');
   nav.innerHTML = merged.map(g => `<button type="button" role="tab" data-act="ptab" data-v="${esc(g.label)}" aria-selected="${g.label === sel}">${esc(g.label)}</button>`).join('');
@@ -1154,6 +1155,8 @@ function renderCons() {
     <label class="fld"><span>Korpus materialı</span><select class="inp" id="in-c-body" data-k="c.body">${opt(c.body)}</select></label>
     <label class="fld"><span>Fasad və qapı materialı</span><select class="inp" id="in-c-fac" data-k="c.facade">${opt(c.facade)}</select></label>
     <label class="fld"><span>Arxa divar və siyirmə dibi</span><select class="inp" id="in-c-back" data-k="c.back">${opt(c.back)}</select></label>
+    <div class="stdbox"><b>Bu ayarlar hər dəfə lazımdır?</b><span class="info">Üst/alt panel, sokol, arxa divar, siyirmə növü, antresol, materiallar və tutacaq yadda qalır — yeni şkaflar belə yaradılacaq. Ölçülər yadda saxlanmır.</span>
+      <div class="row"><button type="button" class="btn" data-act="stdFromCab" data-v="kind">«${esc((E.PRESETS[c.kind] || {}).label || 'Bu növ')}» üçün standart et</button><button type="button" class="btn ghost" data-act="stdFromCab" data-v="*">Bütün şkaflar üçün</button></div></div>
     <div class="row"><button type="button" class="btn" data-act="dupCab">${ICO.copy} Kopyala</button><button type="button" class="btn danger" data-act="delCab">${ICO.trash} Sil</button></div>`;
   $('#consTag').textContent = consTag(c);
 }
@@ -1431,7 +1434,8 @@ function renderSettings() {
   const segS = (k, val, items) => `<div class="seg" role="group">${items.map(([v, l]) => `<button type="button" data-set="${k}" data-v="${v}" data-vt="num" aria-pressed="${+val === +v}">${l}</button>`).join('')}</div>`;
   const H = S.hw;
   $('#setBody').innerHTML = `
-    <p class="note">Qiymətlər nümunədir — öz qiymətlərinizi yazın. Ayarlar bütün layihələrə aiddir.</p>
+    <p class="note head">Ayarlar bütün layihələrə aiddir. Qiymətlər nümunədir — öz qiymətlərinizi yazın.</p>
+    <h4 class="ph4 tabmark" data-tl="Əsas">Əsas</h4>
     <h3>Sex</h3>
     <div class="grid2"><label class="fld"><span>Sexin adı</span><input class="inp" id="s-shop" data-k="set.shop.name" value="${esc(S.shop.name)}" placeholder="PDF başlığında görünür"></label><label class="fld"><span>Telefon</span><input class="inp" id="s-phone" type="tel" data-k="set.shop.phone" value="${esc(S.shop.phone)}"></label></div>
     <h3>Materiallar</h3>
@@ -1449,6 +1453,9 @@ function renderSettings() {
     <div class="fld"><span>Qapı və fasadlar</span>${segS('set.edge.facade', S.edge.facade, [[0.4, '0,4 mm'], [1, '1 mm'], [2, '2 mm']])}</div>
     <div class="line"><span>Kəsim ölçüsündən qalın kromkanı çıx</span><button type="button" class="sw" role="switch" aria-checked="${S.edge.subtract}" data-toggle="set.edge.subtract" aria-label="Kəsim ölçüsündən qalın kromkanı çıx"></button></div>
     <div class="grid2">${setNum('set.edge.pThick', 'Qalın kromka, 1 m', S.edge.pThick, '₼', 0, 100)}${setNum('set.edge.pThin', 'Nazik kromka, 1 m', S.edge.pThin, '₼', 0, 100)}</div>
+    <h4 class="ph4 tabmark" data-tl="Standartlar">Standartlar</h4>
+    ${stdHTML()}
+    <h4 class="ph4 tabmark" data-tl="Qapı və siyirmə">Qapı və siyirmə</h4>
     <h3>Qapı, siyirmə, rəf</h3>
     <div class="grid2">
       ${setNum('set.doorGap', 'Qapılar arası boşluq', S.doorGap, 'mm', 0, 10)}${setNum('set.hingeEdge', 'Petlə kasası kənardan', S.hingeEdge, 'mm', 10, 50)}${setNum('set.hingeOffset', 'Petlə altdan/üstdən', S.hingeOffset, 'mm', 40, 300)}${setNum('set.frameW', 'CNC naxışı kənardan', S.frameW, 'mm', 10, 200)}${setNum('set.cncStep', 'CNC xətləri arası addım', S.cncStep, 'mm', 30, 500)}${setNum('set.aluDeduct', 'Profil: şüşə qapıdan kiçik', S.aluDeduct, 'mm', 0, 120)}${setNum('set.shelfSetback', 'Rəf öndən geri', S.shelfSetback, 'mm', 0, 100)}
@@ -1457,6 +1464,7 @@ function renderSettings() {
       ${setNum('set.drawerH', 'Siyirmə hündürlüyü', S.drawerH, 'mm', 80, 600)}${setNum('set.backGap', 'DVP kənardan içəri', S.backGap, 'mm', 0, 20)}
       ${setNum('set.railW', 'Üst planka eni', S.railW, 'mm', 50, 200)}
     </div>
+    <h4 class="ph4 tabmark" data-tl="Qiymətlər">Qiymətlər</h4>
     <h3>Furnitura qiymətləri</h3>
     <div class="grid2">
       ${setNum('set.hw.hinge', 'Petlə', H.hinge, '₼', 0, 1000)}${setNum('set.hw.slide', 'Şarikli rels (cüt)', H.slide, '₼', 0, 1000)}${setNum('set.hw.slideUnder', 'Gizli rels (cüt)', H.slideUnder, '₼', 0, 1000)}
@@ -1465,15 +1473,56 @@ function renderSettings() {
       ${setNum('set.hw.support', 'Rəf tutucu', H.support, '₼', 0, 100)}${setNum('set.hw.confirmat', 'Konfirmat', H.confirmat, '₼', 0, 100)}
       ${setNum('set.hw.kupeSet', 'Kupe qapı dəsti', H.kupeSet, '₼', 0, 10000)}${setNum('set.hw.kupeRail', 'Kupe relsi, 1 m', H.kupeRail, '₼', 0, 1000)}
     </div>
-    ${errLogHTML()}
     <details class="box" style="margin-top:12px"><summary>Tutacaq qiymətləri (${E.HANDLES.length} model)<svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
       <p class="info">Xrom üçün qiymət. Qızılı və bürünc +30%, şampan +20%, qara və qrafit +5% hesablanır.</p>
       <div class="grid2">${E.HANDLES.map(x => setNum('set.handlePrices.' + x.id, x.name, (S.handlePrices && S.handlePrices[x.id] != null) ? S.handlePrices[x.id] : x.price, '₼', 0, 10000)).join('')}</div></details>
     <h3>Qiymət</h3>
     <div class="grid2">${setNum('set.laborPct', 'İşçilik', S.laborPct, '%', 0, 500)}${setNum('set.delivery', 'Çatdırılma', S.delivery, '₼', 0, 100000)}</div>
+    <h4 class="ph4 tabmark" data-tl="Məlumat">Məlumat</h4>
     <h3>Məlumat</h3>
     <div class="row"><button type="button" class="btn" data-act="exportJson">${ICO.down} Yedək faylı</button><button type="button" class="btn" data-act="importJson">Yedəkdən bərpa et</button><button type="button" class="btn" data-act="newSample">Nümunə layihə</button></div>
-    <p class="info syncNote">${SYNC_TXT[Cloud.state]}</p>`;
+    <p class="info syncNote">${SYNC_TXT[Cloud.state]}</p>
+    ${errLogHTML()}`;
+  tabify($('#setBody'), 'Əsas', 'stab');
+}
+/* ---------- Standartlar: hər mebel növü üçün yadda qalan ayarlar ---------- */
+const STD_LABEL = { top: { between: 'Yanlar arasında', over: 'Yanların üstündə', rails: '2 planka' }, bottom: { between: 'Yanlar arasında', under: 'Yanların altında' },
+  backType: { dvp: 'DVP mıxlanır', ldsp: 'LDSP', none: 'Yoxdur' }, drawerType: { internal: 'Daxili', facade: 'Fasadlı' }, antMode: { shared: 'Ümumi yanlarla', box: 'Ayrıca korpus' },
+  antJoint: { full: 'Hər ikisi tam panel', lowRails: 'Aşağının üstü planka', antRails: 'Antresolun altı planka' }, 'plinth.type': { panel: 'LDSP sokol', legs: 'Ayaqlar', none: 'Yoxdur' } };
+function stdHTML() {
+  const kind = ui.stdKind && (ui.stdKind === '*' || E.PRESETS[ui.stdKind]) ? ui.stdKind : '*';
+  const st = (S.std && S.std[kind]) || {}, all = (S.std && S.std['*']) || {};
+  const tpl = kind === '*' ? null : E.normCabinet(Object.assign({ kind }, E.PRESETS[kind].make()), S);
+  const get = f => f.split('.').reduce((o, k) => (o && o[k] !== undefined ? o[k] : undefined), st);
+  const hint = f => { const v = kind !== '*' && f.split('.').reduce((o, k) => (o && o[k] !== undefined ? o[k] : undefined), all); return v !== undefined && v !== '' ? 'ümumi standart: ' + ((STD_LABEL[f] || {})[v] || v) : tpl ? 'şablonda: ' + ((STD_LABEL[f] || {})[f.split('.').reduce((o, k) => o && o[k], tpl)] || f.split('.').reduce((o, k) => o && o[k], tpl)) : 'şablonda olduğu kimi'; };
+  const seg = (f, label) => { const v = get(f), items = Object.entries(STD_LABEL[f]);
+    return `<div class="fld"><span>${label}<br><span class="info">${v === undefined ? hint(f) : 'standart seçilib'}</span></span><div class="seg" role="group" style="flex-wrap:wrap"><button type="button" data-act="stdSet" data-f="${f}" data-v="" aria-pressed="${v === undefined}">Dəyişmə</button>${items.map(([k, l]) => `<button type="button" data-act="stdSet" data-f="${f}" data-v="${k}" aria-pressed="${v === k}">${l}</button>`).join('')}</div></div>`; };
+  const mat = (f, label) => { const v = get(f); return `<label class="fld"><span>${label}</span><select class="inp" data-std="${f}"><option value="">Dəyişmə (${esc(hint(f))})</option>${S.materials.map(m => `<option value="${esc(m.id)}"${v === m.id ? ' selected' : ''}>${esc(m.name)} · ${fmt(m.t)} mm</option>`).join('')}</select></label>`; };
+  const num = (f, label) => { const v = get(f); return `<div class="line"><span>${label}<br><span class="info">${v === undefined ? 'boş — ' + hint(f) : 'standart'}</span></span><div class="inpmm" data-u="mm"><input class="inp" inputmode="decimal" data-std="${f}" value="${v === undefined ? '' : fin(v)}" placeholder="—"></div></div>`; };
+  const hd = get('handle') || {};
+  const kinds = [['*', 'Bütün şkaflar']].concat(Object.keys(E.PRESETS).map(k => [k, E.PRESETS[k].label]));
+  const count = k => Object.keys((S.std && S.std[k]) || {}).length;
+  return `<p class="info" style="margin:0">Burada hər mebel növü üçün standartı bir dəfə seçirsiniz — yeni şkaf əlavə edəndə özü belə yaradılır. Konkret işdə fərqli lazım olsa, həmin şkafın Konstruksiyasında dəyişirsiniz. «Dəyişmə» — şablondakı kimi qalır.</p>
+    <label class="fld"><span>Hansı mebel üçün</span><select class="inp" id="std-kind">${kinds.map(([k, l]) => `<option value="${k}"${k === kind ? ' selected' : ''}>${esc(l)}${count(k) ? ' · ' + count(k) + ' standart' : ''}</option>`).join('')}</select></label>
+    ${seg('top', 'Üst panel')}${seg('bottom', 'Alt panel')}${seg('plinth.type', 'Sokol / baza')}${num('plinth.h', 'Sokol hündürlüyü')}
+    ${seg('backType', 'Arxa divar')}${seg('drawerType', 'Siyirmələr')}${num('antresol', 'Antresol hündürlüyü')}${seg('antMode', 'Antresolun yığılması')}${seg('antJoint', 'Antresol birləşməsi')}
+    ${mat('body', 'Korpus materialı')}${mat('facade', 'Fasad materialı')}${mat('back', 'Arxa divar materialı')}
+    <div class="grid2"><label class="fld"><span>Tutacaq</span><select class="inp" data-std="handle.id"><option value="">Dəyişmə</option>${E.HANDLES.map(h => `<option value="${h.id}"${hd.id === h.id ? ' selected' : ''}>${esc(h.name)}</option>`).join('')}</select></label>
+      <label class="fld"><span>Tutacaq rəngi</span><select class="inp" data-std="handle.fin"><option value="">Dəyişmə</option>${E.FINISHES.filter(f => f.id !== 'custom').map(f => `<option value="${f.id}"${hd.fin === f.id ? ' selected' : ''}>${esc(f.name)}</option>`).join('')}</select></label></div>
+    <div class="grid3">${['W', 'H', 'D'].map(f => `<label class="fld"><span>${{ W: 'En', H: 'Hündürlük', D: 'Dərinlik' }[f]}</span><div class="inpmm" data-u="mm"><input class="inp" inputmode="decimal" data-std="${f}" value="${get(f) === undefined ? '' : fin(get(f))}" placeholder="${tpl ? fmt(tpl[f]) : '—'}"></div></label>`).join('')}</div>
+    ${count(kind) ? `<div class="row"><button type="button" class="btn ghost" data-act="stdReset">Bu növün standartlarını sil</button></div>` : ''}`;
+}
+function stdPut(f, v) {
+  const kind = ui.stdKind && (ui.stdKind === '*' || E.PRESETS[ui.stdKind]) ? ui.stdKind : '*';
+  S.std = S.std || {}; const st = S.std[kind] = S.std[kind] || {};
+  const ks = f.split('.'); let o = st;
+  for (let i = 0; i < ks.length - 1; i++) { o = o[ks[i]] = (o[ks[i]] && typeof o[ks[i]] === 'object') ? o[ks[i]] : {}; }
+  if (v === '' || v === undefined || v === null) delete o[ks[ks.length - 1]]; else o[ks[ks.length - 1]] = v;
+  if (st.plinth && !Object.keys(st.plinth).length) delete st.plinth;
+  if (st.handle && !Object.keys(st.handle).length) delete st.handle;
+  if (st.handle && !st.handle.id) { const fin0 = st.handle.fin; st.handle = Object.assign({ id: 'bar-128' }, st.handle); if (!fin0) delete st.handle.fin; }
+  if (!Object.keys(st).length) delete S.std[kind];
+  S = E.normSettings(S); touchS();
 }
 
 /* ================= Şablonlar ================= */
@@ -2983,7 +3032,7 @@ async function act(a, t) {
     case 'roomView': { const v = t.dataset.v, a = p.room.views.slice(), i = a.indexOf(v); if (i >= 0) { if (a.length > 1) a.splice(i, 1); } else a.push(v); p.room.views = a; touchP(); renderRoomSheet(); break; }
     case 'sizeAuto': { const m = target('pm'); if (m) { delete m.fw; delete m.fh; } afterEdit('pm.fw', 'btn'); break; }
     case 'pane': ui.pane = t.dataset.v; saveLocal(); showPane(true); break;
-    case 'ptab': { const box = t.closest('.tabbed'); if (!box) break; ui.ptab = t.dataset.v; $$('.ptabs [data-act=ptab]', box).forEach(b => b.setAttribute('aria-selected', String(b === t))); $$('.ptab', box).forEach(g => { g.hidden = g.dataset.ptab !== ui.ptab; }); t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); break; }
+    case 'ptab': { const box = t.closest('.tabbed'); if (!box) break; ui[box.dataset.tkey || 'ptab'] = t.dataset.v; $$('.ptabs [data-act=ptab]', box).forEach(b => b.setAttribute('aria-selected', String(b === t))); $$('.ptab', box).forEach(g => { g.hidden = g.dataset.ptab !== t.dataset.v; }); t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); break; }
     case 'errCopy': { const txt = JSON.stringify(LS.get(ERRK) || [], null, 1); try { await navigator.clipboard.writeText(txt); toast('Kopyalandı'); } catch (e) { toast('Kopyalamaq olmadı'); } break; }
     case 'viewRetry': renderAll(); break;
     case 'viewSafe': ui.pane = 'sec'; ui.pdims = false; ui.pick = 'part'; ui.part = null; closeSheets(); renderAll(); break;
@@ -2999,6 +3048,18 @@ async function act(a, t) {
       else at = i > 0 ? sp[i - 1][0] - y1 : zt - y1;
       it.from = v; it.at = Math.max(0, Math.round(at * 2) / 2);
       afterEdit('s.items.' + i + '.from', 'btn'); renderSecEd(); break;
+    }
+    case 'stdSet': stdPut(t.dataset.f, t.dataset.v); renderSettings(); break;
+    case 'stdReset': { const kind = ui.stdKind || '*'; if (S.std) delete S.std[kind]; touchS(); renderSettings(); toast('Standartlar silindi'); break; }
+    case 'stdFromCab': {
+      const c = C(); if (!c) break; const kind = t.dataset.v === '*' ? '*' : c.kind;
+      const src = { top: c.top, bottom: c.bottom, backType: c.backType, drawerType: c.drawerType, antMode: c.antMode, antJoint: c.antJoint, body: c.body, facade: c.facade, back: c.back,
+        plinth: { type: c.plinth.type, h: c.plinth.h, front: c.plinth.front, sides: c.plinth.sides, setback: c.plinth.setback }, handle: c.handle };
+      if (c.antresol > 0 || kind !== '*') src.antresol = c.antresol;
+      S.std = S.std || {}; S.std[kind] = Object.assign({}, S.std[kind] || {}, E.pickStd(src));
+      S = E.normSettings(S); touchS();
+      toast(kind === '*' ? 'Yadda saxlandı — bütün yeni şkaflar belə yaradılacaq' : 'Yadda saxlandı — yeni «' + (E.PRESETS[kind] || {}).label + '» belə yaradılacaq');
+      break;
     }
     case 'cncMdf': { const mdf = S.materials.find(x => /mdf/i.test(x.id + ' ' + x.name)); if (mdf) { target('pm').matId = mdf.id; afterEdit('pm.matId', 'btn'); } break; }
     case 'hingeReset': { const m = target('pm'); delete m.hingePos; delete m.hingeN; afterEdit('pm.hingePos', 'btn'); break; }
@@ -3114,6 +3175,13 @@ function bind() {
   document.addEventListener('change', e => {
     const t = e.target;
     if (t.id === 'fileIn') { importFile(t.files && t.files[0]); t.value = ''; return; }
+    if (t.id === 'std-kind') { ui.stdKind = t.value; renderSettings(); return; }
+    if (t.dataset && t.dataset.std) {
+      const f = t.dataset.std, raw = String(t.value).trim();
+      let v = raw;
+      if (/^(W|H|D|antresol|plinth\.h)$/.test(f)) { v = raw === '' ? '' : parseFloat(raw.replace(',', '.')); if (raw !== '' && !(v >= 0)) v = ''; }
+      stdPut(f, v); renderSettings(); return;
+    }
     if (t.dataset && t.dataset.ai) { const a = aiCfg(); a[t.dataset.ai] = t.dataset.ai === 'strength' ? (parseFloat(String(t.value).replace(',', '.')) || 0.7) : t.value.trim(); LS.set(AIK, a); return; }
     const k = t.dataset && t.dataset.k;
     if (!k) return;

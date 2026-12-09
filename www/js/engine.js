@@ -27,7 +27,7 @@ const DEFAULTS = {
     { id: 'ldsp-sonoma', name: 'LDSP Sonoma palıd', t: 18, L: 2800, W: 2070, price: 120, m2: 0, color: '#cfa676', grain: true },
     { id: 'ldsp-anthr', name: 'LDSP Antrasit', t: 18, L: 2800, W: 2070, price: 120, m2: 0, color: '#4d5157', grain: false },
     { id: 'mdf-paint', name: 'MDF fasad (boyalı)', t: 18, L: 2800, W: 2070, price: 0, m2: 90, color: '#e4ddd0', grain: false },
-    { id: 'dvp', name: 'DVP (HDF) 3 mm', t: 3, L: 2745, W: 1700, price: 22, m2: 0, color: '#b48a5f', grain: false },
+    { id: 'dvp', name: 'DVP (HDF) 3 mm', t: 3, L: 2745, W: 1700, price: 22, m2: 0, color: '#f1efe9', grain: false },
   ],
   def: { body: 'ldsp-white', facade: 'ldsp-white', back: 'dvp' },
   kerf: 4, trim: 10,
@@ -37,6 +37,7 @@ const DEFAULTS = {
   slideGap: 13, underGap: 5, underGroove: 8, drawerH: 200, shelfSetback: 10, backGap: 2, railW: 100,
   hw: { hinge: 3, slide: 14, slideUnder: 35, plinthClip: 1, hingeGlass: 7, hingeAlu: 6, cncM2: 25, glassM2: 40, mirrorM2: 50, aluM: 9, handle: 5, leg: 2, rod: 8, rodHolder: 1, support: 0.1, confirmat: 0.1, kupeSet: 70, kupeRail: 12 },
   handlePrices: {},
+  std: {},
   laborPct: 40, delivery: 50,
 };
 
@@ -60,8 +61,12 @@ function normSettings(s) {
     r.price = Math.max(0, num(r.price)); r.m2 = Math.max(0, num(r.m2));
     if (!/^#[0-9a-f]{6}$/i.test(r.color)) r.color = '#e6e1d8';
     r.grain = !!r.grain; r.name = String(r.name).slice(0, 60);
+    if (r.id === 'dvp' && r.color.toLowerCase() === '#b48a5f') r.color = '#f1efe9'; // arxa divar ağ laminatlıdır
     return r;
   });
+  // Hər mebel növü üçün standartlar: '*' — bütün şkaflar, digərləri — şablon adı
+  const std = isObj(out.std) ? out.std : {}; out.std = {};
+  Object.keys(std).forEach(k => { if ((k === '*' || PRESETS[k]) && isObj(std[k])) out.std[k] = pickStd(std[k]); });
   for (const k of ['body', 'facade', 'back']) {
     if (!out.materials.find(m => m.id === out.def[k])) out.def[k] = (k === 'back' ? (out.materials.find(m => m.t <= 6) || out.materials[0]) : out.materials[0]).id;
   }
@@ -115,10 +120,31 @@ const PRESETS = {
     sections: [sec({ shelves: 3 })] }) },
 };
 
+
+// Standart kimi yadda saxlanan sahələr
+const STD_KEYS = ['top', 'bottom', 'backType', 'drawerType', 'antMode', 'antJoint', 'body', 'facade', 'back', 'W', 'H', 'D', 'antresol'];
+function pickStd(o) {
+  const r = {};
+  STD_KEYS.forEach(k => { if (o[k] !== undefined && o[k] !== null && o[k] !== '') r[k] = o[k]; });
+  if (isObj(o.plinth)) { const pl = {}; ['type', 'h', 'front', 'sides', 'setback'].forEach(k => { if (o.plinth[k] !== undefined && o.plinth[k] !== '') pl[k] = o.plinth[k]; }); if (Object.keys(pl).length) r.plinth = pl; }
+  if (isObj(o.handle)) r.handle = clone(o.handle);
+  ['W', 'H', 'D', 'antresol'].forEach(k => { if (r[k] !== undefined) { const v = num(r[k]); if (v > 0 || (k === 'antresol' && v === 0)) r[k] = v; else delete r[k]; } });
+  return r;
+}
+function applyStd(c, st) {
+  if (!isObj(st)) return c;
+  Object.keys(st).forEach(k => {
+    if (k === 'plinth') c.plinth = Object.assign({}, c.plinth || {}, st.plinth);
+    else if (k === 'handle') c.handle = clone(st.handle);
+    else c[k] = clone(st[k]);
+  });
+  return c;
+}
 function newCabinet(kind, S, name) {
   const p = PRESETS[kind] || PRESETS.blank;
   const c = Object.assign({ id: uid(), kind, name: name || p.label, elev: 0, depthMode: 'total',
     body: S.def.body, facade: S.def.facade, back: S.def.back, niche: null }, p.make());
+  if (S.std) { applyStd(c, S.std['*']); applyStd(c, S.std[kind]); }
   return normCabinet(c, S);
 }
 
@@ -1565,7 +1591,7 @@ function partAxes(p) {
   return { th, uAx, vAx, uLabel, vLabel, v0, u0 };
 }
 function slideName(k) { return (k[0] === 'A' ? 'Gizli rels (altdan) ' : k[0] === 'Y' ? 'Şarikli rels (yandan) ' : 'Siyirmə relsi ') + k.replace(/^[AY]/, '') + ' mm'; }
-const api = { resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
+const api = { STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
   build, cutList, edgeCode, packMaterial, nestAll, costing, frontPrims, sheetPrims, sampleProject, matById, CAT };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

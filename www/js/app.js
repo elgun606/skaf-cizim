@@ -390,6 +390,7 @@ function renderTop() {
   $('#pTitle').textContent = p.customer.name || 'Adsız layihə';
   const st = E.STATUSES.find(s => s.id === p.status);
   $('#pSub').textContent = [st ? st.label : '', p.cabinets.length + ' şkaf', p.summary ? money(p.summary.final) : ''].filter(Boolean).join(' · ');
+  try { renderCustSummary(); } catch (e) { /* yox */ }
 }
 const TABS = ['olcu', '3d', 'kesim', 'xerite', 'hesab'];
 function setTab(t) {
@@ -443,7 +444,6 @@ function renderCustSummary() {
 function renderCust() {
   const p = P(), c = p.customer;
   renderCustSummary();
-  $('#custBox').open = !!ui.openCust;
   $('#custForm').innerHTML = `
     <label class="fld"><span>Ad, soyad</span><input class="inp" id="f-cname" data-k="p.customer.name" value="${esc(c.name)}" autocomplete="off" placeholder="Müştərinin adı"></label>
     <div class="grid2">
@@ -457,7 +457,7 @@ function renderCust() {
 }
 function renderChips() {
   const p = P();
-  $('#cabChips').innerHTML = p.cabinets.map((c, i) => `<button type="button" class="chip" data-act="cab" data-i="${i}" aria-pressed="${i === ui.cab}"><b>${esc(c.name)}</b><span>${fmt(c.W)}×${fmt(c.H)}×${fmt(c.D)}</span></button>`).join('')
+  $('#cabChips').innerHTML = p.cabinets.map((c, i) => `<span class="chipw"><button type="button" class="chip" data-act="cab" data-i="${i}" aria-pressed="${i === ui.cab}"><b>${esc(c.name)}</b><span>${fmt(c.W)}×${fmt(c.H)}×${fmt(c.D)}</span></button><button type="button" class="chipx" data-act="delCabI" data-i="${i}" aria-label="${esc(c.name)} — sil" title="Sil">×</button></span>`).join('')
     + `<button type="button" class="chip add" data-act="addCabSheet">${ICO.plus} Şkaf</button>`;
 }
 const stepHTML = (k, v, step, min, max, id, label) => `<div class="step" data-k="${k}" data-step="${step}" data-min="${min}" data-max="${max}"><button type="button" data-act="dec" aria-label="${label} azalt">−</button><input id="${id}" inputmode="numeric" data-k="${k}" data-type="num" data-min="${min}" data-max="${max}" value="${fin(v)}" aria-label="${label}"><button type="button" data-act="inc" aria-label="${label} artır">+</button></div>`;
@@ -1380,6 +1380,7 @@ function newProject() {
   touchP(p);
   closeSheets();
   setTab('olcu');
+  renderCust(); openSheet('#shCust');
   openTpl();
 }
 
@@ -1448,7 +1449,7 @@ function openTpl() {
 
 /* ================= Vərəqələr, dialoq, bildiriş ================= */
 function openSheet(id) {
-  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal'].forEach(s => { $(s).hidden = s !== id; });
+  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust'].forEach(s => { $(s).hidden = s !== id; });
   if (ui.part) { ui.part = null; drawFront(); }
   $('#scrim').hidden = false;
   if (id === '#shProjects') renderProjects();
@@ -1458,7 +1459,7 @@ function openSheet(id) {
 }
 function closeSheets() {
   const wasSettings = !$('#shSettings').hidden;
-  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal'].forEach(s => { $(s).hidden = true; });
+  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust'].forEach(s => { $(s).hidden = true; });
   $('#scrim').hidden = true;
   if (ui.part) { ui.part = null; drawFront(); }
   if (wasSettings) { S = E.normSettings(S); const p = P(); p.cabinets = p.cabinets.map(c => E.normCabinet(c, S)); REV++; saveLocal(); renderAll(); }
@@ -2839,6 +2840,17 @@ async function act(a, t) {
       break;
     }
     case 'dupCab': { const c = cloneCab(C()); c.name = uniqueName(C().name); p.cabinets.splice(ui.cab + 1, 0, c); ui.cab++; touchP(); renderOlcu(); mark3D(); toast('Şkaf kopyalandı'); break; }
+    case 'delCabI': {
+      const i = +t.dataset.i, cb = p.cabinets[i]; if (!cb) break;
+      const ok = await dialog(`<p><b>${esc(cb.name)}</b> (${fmt(cb.W)}×${fmt(cb.H)}×${fmt(cb.D)}) silinsin?</p><p class="info" style="margin:0">Bu şkafın bütün detalları kəsim siyahısından çıxacaq.</p>`, [{ label: 'Ləğv et', v: false }, { label: 'OK', v: true, cls: 'pri' }]);
+      if (!ok) break;
+      p.cabinets.splice(i, 1);
+      if (ui.cab > i || ui.cab >= p.cabinets.length) ui.cab = Math.max(0, ui.cab - 1);
+      ui.sec = 0; ui.part = null; closeSheets();
+      touchP(); ensureCur(); renderOlcu(); mark3D(); renderTop(); placeViewer(); toast('«' + cb.name + '» silindi');
+      break;
+    }
+    case 'custOpen': renderCust(); openSheet('#shCust'); setTimeout(() => { const f = $('#f-cname'); if (f && !f.value) f.focus(); }, 60); break;
     case 'delCab': {
       const ok = await dialog(`<p><b>${esc(C().name)}</b> silinsin?</p>`, [{ label: 'Ləğv et', v: false }, { label: 'Sil', v: true, cls: 'pri' }]);
       if (!ok) break;
@@ -3060,8 +3072,7 @@ function bind() {
   });
   document.addEventListener('toggle', e => {
     const id = e.target && e.target.id;
-    if (id === 'custBox') ui.openCust = e.target.open;
-    else if (id === 'consBox') ui.openCons = e.target.open;
+    if (id === 'consBox') ui.openCons = e.target.open;
     else if (id === 'nicheBox') ui.openNiche = e.target.open;
     else if (id === 'roomBox') { ui.openRoom = e.target.open; if (ui.openRoom) drawRoom(); }
     else return;

@@ -119,6 +119,7 @@ td.n{font-stretch:88%;font-variant-numeric:tabular-nums;white-space:nowrap;text-
   <header class="top">
     <button class="iconbtn" id="btnProjects" data-act="openProjects" aria-label="Layihələr"><svg class="ico" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h11"/></svg></button>
     <div class="ttl"><b id="pTitle">Şkaf Cızım</b><span id="pSub">Yüklənir…</span></div>
+    <button type="button" class="custpill" id="custPill" data-act="custOpen" aria-label="Müştəri məlumatı"><span class="who"><b id="custName">Müştəri</b><span id="custLine"></span></span><span class="status" id="custStatus"></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg></button>
     <span class="sync" id="sync" data-s="local" role="img" aria-label="Yalnız bu cihazda saxlanılır"></span>
     <button class="iconbtn" data-act="openSettings" aria-label="Ayarlar"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg></button>
   </header>
@@ -183,6 +184,16 @@ details.flat>summary{display:none}
 .ptabs{position:sticky;top:-14px;z-index:4;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:8px 16px;background:var(--bg);border-bottom:1px solid var(--rule)}
 .ptab{display:flex;flex-direction:column;gap:12px}
 .verr{margin:12px;border:1.5px solid var(--acc)}.verr pre{white-space:pre-wrap;font-size:12px;background:var(--surf);padding:8px;border-radius:8px;max-height:180px;overflow:auto;margin:0 0 8px}
+.custpill{flex:0 1 auto;min-width:0;max-width:min(520px,46vw);display:flex;align-items:center;gap:10px;padding:6px 10px 6px 12px;border:1px solid var(--rule);border-radius:12px;background:var(--surf);color:var(--ink);font:inherit;text-align:left;cursor:pointer;min-height:44px}
+.custpill .who{display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.custpill .who b{display:none}
+.custpill .who span{font-size:14px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.custpill .ico{width:18px;height:18px;flex:none;color:var(--mut)}
+@media (max-width:640px){.custpill{max-width:42vw;padding:4px 8px;gap:6px}.custpill .who b{display:none}.custpill .status{display:none}}
+.chipw{position:relative;display:inline-flex;flex:none}
+.chipw .chip{padding-right:34px}
+.chipx{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:28px;height:28px;border-radius:8px;border:0;background:transparent;color:var(--mut);font:inherit;font-size:18px;line-height:1;cursor:pointer;display:grid;place-items:center}
+.chipx:hover{background:var(--rule);color:var(--ink)}
 .pgrp{display:flex;flex-direction:column;gap:4px}
 .pats{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:thin}
 .pat{flex:0 0 auto;width:74px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 4px;border:1px solid var(--rule);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:12px;line-height:1.15;text-align:center;cursor:pointer}
@@ -215,10 +226,6 @@ details.flat>summary{display:none}
       <div class="olcu">
         <div class="col-edit">
           <p class="note" id="sampleNote" hidden>Bu nümunə layihədir. Öz sifarişiniz üçün yuxarıdakı menyudan «Yeni layihə» seçin.</p>
-          <details class="card cust" id="custBox">
-            <summary><div class="who"><b id="custName">Müştəri</b><span id="custLine"></span></div><span class="status" id="custStatus"></span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
-            <div class="form" id="custForm"></div>
-          </details>
           <div class="chips" id="cabChips" role="toolbar" aria-label="Şkaflar"></div>
           <div id="cabArea"></div>
         </div>
@@ -401,6 +408,10 @@ details.flat>summary{display:none}
 <aside class="sheet bottom" id="shTpl" hidden aria-label="Şablon seçin">
   <div class="sh-h"><h2>Yeni şkaf</h2><button class="iconbtn" data-act="closeSheets" aria-label="Bağla"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="sh-b"><div class="tpls" id="tplGrid"></div></div>
+</aside>
+<aside class="sheet full" id="shCust" hidden aria-label="Müştəri">
+  <div class="sh-h"><h2>Müştəri və sifariş</h2><button class="iconbtn" data-act="closeSheets" aria-label="Bağla"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="sh-b"><div class="form" id="custForm"></div></div>
 </aside>
 <aside class="sheet full" id="shGal" hidden aria-label="Render şəkilləri">
   <div class="sh-h"><h2>Render şəkilləri</h2><button class="iconbtn" data-act="closeSheets" aria-label="Bağla"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>

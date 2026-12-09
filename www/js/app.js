@@ -436,10 +436,8 @@ function renderOlcu() {
 }
 function renderCustSummary() {
   const p = P(), c = p.customer;
-  $('#custName').textContent = c.name || 'Müştəri məlumatı';
-  $('#custLine').textContent = [c.phone, c.address].filter(Boolean).join(' · ') || 'Ad, telefon, ünvan';
-  const st = E.STATUSES.find(s => s.id === p.status);
-  const se = $('#custStatus'); se.className = 'status st-' + p.status; se.textContent = st ? st.label : '';
+  const t = $('#btnCustTitle') || document.querySelector('.top .ttl');
+  if (t) t.title = [c.name, c.phone, c.address].filter(Boolean).join(' · ') || 'Müştəri məlumatını yazın';
 }
 function renderCust() {
   const p = P(), c = p.customer;

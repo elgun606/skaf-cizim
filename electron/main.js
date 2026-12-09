@@ -26,7 +26,8 @@ function createWindow() {
     if (reloads <= 3) setTimeout(() => { if (!win.isDestroyed()) win.reload(); }, 400);
   });
   win.webContents.on('unresponsive', () => logCrash('unresponsive'));
-  win.webContents.on('console-message', (e, level, message) => { if (level >= 3) logCrash('console: ' + String(message).slice(0, 500)); });
+  // Electron 35+: məlumat hadisə obyektinin içindədir (köhnə arqumentlər artıq istifadə olunmur)
+  win.webContents.on('console-message', ev => { if (ev && ev.level === 'error') logCrash('console: ' + String(ev.message).slice(0, 500) + (ev.sourceId ? ' @' + ev.sourceId + ':' + ev.lineNumber : '')); });
 }
 // Qrafika prosesi çöksə: jurnal; 2-dən çox olsa növbəti açılışda GPU-suz rejim
 app.on('child-process-gone', (e, d) => {

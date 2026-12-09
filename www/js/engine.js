@@ -1031,7 +1031,7 @@ function frontPrims(b, opt) {
     const nm = p.name, bx = p.box;
     if (p.group === 'door' || p.group === 'drawer' || p.group === 'trim' || /Arxa|dayağı/.test(nm)) return;
     if (nm === 'Üst planka' && bx.z < b.D / 2) return;
-    const selp = opt.part && opt.part === p.key, mod = p.ops || p.shortD || p.shortL || p.thick || p.sizeMod;
+    const selp = (opt.part && opt.part === p.key) || (opt.hl && p.key && opt.hl.includes(p.key)), mod = p.ops || p.shortD || p.shortL || p.thick || p.sizeMod;
     const o = { part: p.key, sw: (nm === 'Rəf' || nm === 'Antresol rəfi') ? 0.8 : 1 };
     if (selp) { o.stroke = 'acc'; o.sw = 3; }
     rect(bx.x, bx.y, bx.sx, bx.sy, mod ? 'acc' : 'board', o);

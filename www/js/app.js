@@ -604,7 +604,7 @@ function drawFront() {
   const W = el.clientWidth || 340;
   const want = Math.round(Math.max(260, Math.min(window.innerHeight * 0.56, (W - 56) * (b.isCorner ? (Math.max(b.corner.W2, b.Dtot) + 60) / (b.W + 60) : b.H / b.W) + 74, 640)));
   el.style.height = want + 'px';
-  const fp = E.frontPrims(b, { sel: ui.sec, part: ui.part, doorPick: ui.pick === 'door', partDims: ui.pdims !== false });
+  const fp = E.frontPrims(b, { sel: ui.sec, part: ui.part, hl: ui.hl ? ui.hl.keys : null, doorPick: ui.pick === 'door', partDims: ui.pdims !== false });
   fp.prims.forEach(pr => { if (pr.t === 'badge') { const sc = b.secs[+pr.s - 1]; pr.w = sc ? sc.w : 0; } });
   const pen = svgPen();
   layoutFront(fp, W, want, pen, {});
@@ -631,6 +631,41 @@ function depthInfo(c) {
 }
 const ITEM_NAME = { shelf: 'Rəf', drawer: 'Siyirmə', rod: 'Asılqan borusu' };
 const ABL = { shelf: 'rəfdən', drawer: 'siyirmədən', rod: 'borudan' };
+
+/* ---------- Seçilən elementi 3D-də və cizgidə rəngləmək ---------- */
+function hlKeysFor(itemId) {
+  const c = C(); if (!c || !itemId) return null;
+  const b = E.build(c, S), s = SC(), sc = b.secs[ui.sec];
+  if (!s || !sc) return null;
+  const i = s.items.findIndex(x => x.id === itemId); if (i < 0) return null;
+  const it = s.items[i], keys = [];
+  if (it.type === 'shelf') keys.push('sh:' + itemId);
+  else if (it.type === 'drawer') {
+    b.parts.forEach(p => { if (p.item === itemId && p.key) keys.push(p.key); });
+    var drs = [...new Set(b.parts.filter(p => p.item === itemId && p.dr).map(p => p.dr))];
+  }
+  const rods = it.type === 'rod' ? [{ sec: sc.i, y: itemSpans(b, s.items)[i][0], cab: c.id }] : [];
+  return { item: itemId, keys, rods, drs: typeof drs !== 'undefined' ? drs : [], cab: c.id };
+}
+function setHl(itemId) {
+  ui.hl = itemId ? hlKeysFor(itemId) : null;
+  $$('#secEd .mitem').forEach(m => m.classList.toggle('hl', !!ui.hl && m.dataset.item === ui.hl.item));
+  try { drawFront(); } catch (e) { /* yox */ }
+  hl3D();
+}
+function hl3D() {
+  if (!V.ok || !V.root) return;
+  const T = window.THREE, H = ui.hl, keys = new Set(H ? H.keys : []), rods = H ? H.rods : [];
+  if (!V.hlMat) V.hlMat = new T.MeshStandardMaterial({ color: new T.Color('#f5b400').convertSRGBToLinear(), emissive: new T.Color('#5a3c00'), emissiveIntensity: 0.55, roughness: 0.5 });
+  V.root.traverse(o => {
+    if (!o.isMesh) return;
+    const u = o.userData;
+    const on = !!H && ((u.pkey && keys.has(u.pkey)) || (u.pdr && H.drs.includes(u.pdr) && o.parent && o.parent.userData.cabId === H.cab) || (u.rodY !== undefined && rods.some(r => r.sec === u.rodSec && Math.abs(r.y - u.rodY) < 0.6 && (!u.rodCab || u.rodCab === r.cab))));
+    if (on && !u.hlOrig) { u.hlOrig = o.material; o.material = V.hlMat; }
+    else if (!on && u.hlOrig) { o.material = u.hlOrig; delete u.hlOrig; }
+  });
+  V.dirty = true; kick();
+}
 function itemSpans(b, items) { return E.resolveItems(items, b.innerBot, b.mainTop, b.t); }
 function itemOther(b, items, spans, i) {
   const [y0, y1] = spans[i], it = items[i], f = v => fmt(Math.round(v * 2) / 2);
@@ -643,7 +678,7 @@ function manualHTML(b, sc, s) {
   const rows = s.items.map((it, i) => {
     const k = 's.items.' + i, other = itemOther(b, s.items, spans, i);
     const nb = s.items[i + 1], na = s.items[i - 1];
-    return `<div class="mitem">
+    return `<div class="mitem${ui.hl && ui.hl.item === it.id ? ' hl' : ''}" data-item="${it.id}">
       <div class="row" style="justify-content:space-between;flex-wrap:nowrap"><b>${ITEM_NAME[it.type]}${it.type === 'drawer' && it.count > 1 ? ' × ' + it.count : ''}</b><button type="button" class="iconbtn" data-act="delItem" data-i="${i}" aria-label="${ITEM_NAME[it.type]} sil">${ICO.trash}</button></div>
       <div class="seg fromseg" role="group" aria-label="Haradan ölçülür">${[['bottom', 'Aşağıdan'], ['top', 'Yuxarıdan'], ['below', nb ? 'Aşağıdakı ' + ABL[nb.type] : 'Aşağıdakından'], ['above', na ? 'Yuxarıdakı ' + ABL[na.type] : 'Yuxarıdakından']].map(([v, l]) => `<button type="button" data-act="itemFrom" data-i="${i}" data-v="${v}" aria-pressed="${it.from === v}">${l}</button>`).join('')}</div>
       <div class="line"><span class="info">${it.from === 'below' ? (nb ? 'aşağıdakı elementin üstündən aralıq' : 'aşağıda element yoxdur — alt paneldən') : it.from === 'above' ? (na ? 'yuxarıdakı elementin altından aralıq' : 'yuxarıda element yoxdur — üst paneldən') : it.from === 'top' ? 'üst paneldən' : 'alt panelin üstündən'}</span>${mmIn(k + '.at', it.at, 0, 3500, 'in-it-' + i + '-at', 'mm', ITEM_NAME[it.type] + ' məsafəsi')}</div>
@@ -1053,6 +1088,7 @@ function secInfo(b, sc) {
   return a.join(' · ');
 }
 function renderSecEd() {
+  if (ui.hl) { const s0 = SC(); ui.hl = s0 && s0.mode === 'manual' && s0.items.some(x => x.id === ui.hl.item) ? hlKeysFor(ui.hl.item) : null; if (!ui.hl) setTimeout(hl3D, 0); }
   const c = C(), el = $('#secEd');
   if (!c || !el) return;
   const b = E.build(c, S), sc = b.secs[ui.sec], s = c.sections[ui.sec];
@@ -1761,6 +1797,7 @@ function cabGroup(b, withDims) {
     const shaped = p.ops && (p.ops.r || p.ops.holes || p.ops.notches);
     let mesh = null;
     if (shaped) { try { mesh = shapeMesh(p, mat); } catch (e) { mesh = null; } }
+    if (mesh) { mesh.userData.pkey = p.key; mesh.userData.pdr = p.dr; }
     if (mesh) {
       if (p.group === 'door') {
         const pivot = new T.Group(), left = p.hinge === 'L';
@@ -1771,12 +1808,13 @@ function cabGroup(b, withDims) {
         V.dyn.push({ k: 'door', o: pivot, sign: left ? -1 : 1, cur: 0, tg: 0 });
       } else if (p.dr) {
         let dg = drawers[p.dr];
-        if (!dg) { dg = drawers[p.dr] = new T.Group(); dg.userData.depth = 0; g.add(dg); V.dyn.push({ k: 'drawer', o: dg, cur: 0, tg: 0 }); }
+        if (!dg) { dg = drawers[p.dr] = new T.Group(); dg.userData.depth = 0; dg.userData.cabId = b.cab && b.cab.id; g.add(dg); V.dyn.push({ k: 'drawer', o: dg, cur: 0, tg: 0 }); }
         dg.add(mesh); addHandle3D(p, dg, 0, 0, 0);
       } else g.add(mesh);
       return;
     }
     mesh = boxMesh(bx.sx, bx.sy, bx.sz, mat);
+    mesh.userData.pkey = p.key; mesh.userData.pdr = p.dr;
     if (p.group === 'door') {
       const pivot = new T.Group(), left = p.hinge === 'L';
       pivot.position.set(left ? bx.x : bx.x + bx.sx, bx.y + bx.sy / 2, bx.z);
@@ -1785,7 +1823,7 @@ function cabGroup(b, withDims) {
       V.dyn.push({ k: 'door', o: pivot, sign: left ? -1 : 1, cur: 0, tg: 0 });
     } else if (p.dr) {
       let dg = drawers[p.dr];
-      if (!dg) { dg = drawers[p.dr] = new T.Group(); dg.userData.depth = 0; g.add(dg); V.dyn.push({ k: 'drawer', o: dg, cur: 0, tg: 0 }); }
+      if (!dg) { dg = drawers[p.dr] = new T.Group(); dg.userData.depth = 0; dg.userData.cabId = b.cab && b.cab.id; g.add(dg); V.dyn.push({ k: 'drawer', o: dg, cur: 0, tg: 0 }); }
       dg.userData.depth = Math.max(dg.userData.depth, p.Lr || 0);
       mesh.position.set(bx.x + bx.sx / 2, bx.y + bx.sy / 2, bx.z + bx.sz / 2);
       dg.add(mesh); addHandle3D(p, dg, 0, 0, 0);
@@ -1810,6 +1848,7 @@ function cabGroup(b, withDims) {
     const len = r.x1 - r.x0 - 6;
     const cyl = new T.Mesh(new T.CylinderGeometry(12, 12, len, 18), matFor('#c3c8cf', 'metal'));
     cyl.rotation.z = Math.PI / 2; cyl.position.set((r.x0 + r.x1) / 2, r.y, r.z);
+    cyl.userData.rodY = r.y; cyl.userData.rodSec = r.sec; cyl.userData.rodCab = b.cab && b.cab.id;
     g.add(cyl);
   });
   if (b.kupe.length) {
@@ -1910,6 +1949,7 @@ function rebuild3D(instant) {
   });
   if (multi && ui.dims && LY) runDims3D(V.root, LY);
   V.scene.add(V.root);
+  if (ui.hl) { try { hl3D(); } catch (e) { /* yox */ } }
   const box = new T.Box3().setFromObject(V.root), ctr = box.getCenter(new T.Vector3()), size = box.getSize(new T.Vector3());
   V.root.position.x -= ctr.x; V.root.position.z -= ctr.z;
   const RM = p.room || {}, roomOn = !!RM.on && !V.noRoom;
@@ -2833,7 +2873,7 @@ async function act(a, t) {
     case 'openSettings': openSheet('#shSettings'); break;
     case 'closeSheets': closeSheets(); break;
     case 'tab': setTab(t.dataset.t); break;
-    case 'cab': ui.cab = +t.dataset.i; ui.sec = 0; ensureCur(); renderChips(); renderCabArea(); mark3D(); render3DTools(); saveLocal(); break;
+    case 'cab': ui.hl = null; ui.cab = +t.dataset.i; ui.sec = 0; ensureCur(); renderChips(); renderCabArea(); mark3D(); render3DTools(); saveLocal(); break;
     case 'addCabSheet': openTpl(); break;
     case 'addCab': {
       const kind = t.dataset.kind, pr = E.PRESETS[kind];
@@ -3032,6 +3072,9 @@ async function act(a, t) {
 }
 
 function bind() {
+  const hlFrom = e => { const m = e.target.closest && e.target.closest('#secEd .mitem'); if (m && (!ui.hl || ui.hl.item !== m.dataset.item)) setHl(m.dataset.item); };
+  document.addEventListener('focusin', hlFrom);
+  document.addEventListener('pointerdown', hlFrom);
   document.addEventListener('click', e => {
     const ptEl = e.target.closest && e.target.closest('#front [data-part]');
     if (ptEl) { openPart(ptEl.getAttribute('data-part')); return; }

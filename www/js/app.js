@@ -1004,6 +1004,7 @@ function renderPartInner() {
       ${p.thick ? `<p class="info" style="margin:0">Rəf ${fmt(p.thick)} mm-dir — qalınlıq yuxarıya doğru artır, rəfin altı yerində qalır.</p>` : ''}
       ${p.shortL ? `<div class="line sub"><span>Qısa rəfin yeri</span><div class="seg" role="group"><button type="button" data-set="pm.align" data-v="left" aria-pressed="${(m.align || 'left') === 'left'}">Sol</button><button type="button" data-set="pm.align" data-v="center" aria-pressed="${m.align === 'center'}">Orta</button><button type="button" data-set="pm.align" data-v="right" aria-pressed="${m.align === 'right'}">Sağ</button></div></div>` : ''}
       <p class="info">Tam ölçü: ${sc ? fmt(sc.w) : fmt(p.L)} × ${fmt(fullD)} mm. Kiçik yazsanız rəf qısalır — məsələn boru və ya rozetka üçün.</p>` : ''}
+    ${edgeEdHTML(p, m, ax)}
     <h4 class="ph4" data-tl="Emal">Oval künclər</h4>
     <div class="line"><span>Radius</span>${mmIn('pm.r', m.r || 0, 0, 1000, 'in-pm-r', 'mm', 'Radius')}</div>
     <p class="info" style="margin:0">Hansı künc oval olacaqsa, sxemdə ona toxunun.</p>
@@ -1117,9 +1118,28 @@ function cncHTML(p, m, mt) {
     ${lines ? `<div class="line"><span>Xətlər arası addım</span>${mmIn('pm.cnc.s', cur.s, 30, 500, 'in-pm-cs', 'mm', 'Addım')}</div><p class="info" style="margin:0">0 mm — xətlər qapının bir kənarından o biri kənarına qədər gedir.</p>` : ''}
     ${ldsp ? `<p class="info" style="margin:0">CNC frez adətən MDF fasadda edilir.${mdf ? ` <button type="button" class="btn ghost" data-act="cncMdf" style="min-height:32px;padding:0 8px">${esc(mdf.name)} seç</button>` : ''}</p>` : ''}`;
 }
+/* ---------- PVC kromka: detalın hər tərəfi üçün seçim ---------- */
+const EOPP = { 'ön': 'arxa', 'arxa': 'ön', 'sol': 'sağ', 'sağ': 'sol', 'üst': 'alt', 'alt': 'üst' };
+const ethL = v => v ? String(v).replace('.', ',') : 'Yox';
+function edgeEdHTML(p, m, ax) {
+  if (!p || p.kupe || p.noCut || p.style === 'glass' || p.style === 'alu') return '';
+  const e = p.edges || [0, 0, 0, 0], own = Array.isArray(m.edges);
+  const names = ['Uzun tərəf · ' + ax.v0, 'Uzun tərəf · ' + (EOPP[ax.v0] || 'arxa'), 'Qısa tərəf · ' + ax.u0, 'Qısa tərəf · ' + (EOPP[ax.u0] || 'o biri')];
+  const lens = [p.L, p.L, p.Wd, p.Wd];
+  const opts = [0].concat(E.EDGE_TH);
+  const meter = e.reduce((a, v, i) => a + (v ? (lens[i] + S.edge.extra) * (1 + S.edge.waste / 100) : 0), 0) / 1000;
+  const cost = e.reduce((a, v, i) => a + (v ? (lens[i] + S.edge.extra) * (1 + S.edge.waste / 100) / 1000 * E.edgePrice(S, v) : 0), 0);
+  const subM = S.edge.sub, sub = v => subM === 'all' ? v : subM === 'thick' && v >= 1 ? v : 0;
+  const cL = Math.round((p.L - sub(e[2]) - sub(e[3])) * 2) / 2, cW = Math.round((p.Wd - sub(e[0]) - sub(e[1])) * 2) / 2;
+  return `<h4 class="ph4" data-tl="Kromka">PVC kromka${own ? ' <span class="info" style="font-weight:400">· bu detal üçün</span>' : ''}</h4>
+    ${names.map((nm, i) => `<div class="fld"><span>${esc(nm)} <span class="info">${fmt(lens[i])} mm</span></span><div class="seg" role="group" aria-label="${esc(nm)}">${opts.map(v => `<button type="button" data-act="pEdge" data-i="${i}" data-v="${v}" aria-pressed="${+e[i] === v}">${ethL(v)}</button>`).join('')}</div></div>`).join('')}
+    <div class="row"><button type="button" class="btn ghost" data-act="pEdgeAll" data-v="2">Hamısı 2 mm</button><button type="button" class="btn ghost" data-act="pEdgeAll" data-v="1">Hamısı 1 mm</button><button type="button" class="btn ghost" data-act="pEdgeAll" data-v="0.4">Hamısı 0,4</button>${own ? '<button type="button" class="btn ghost" data-act="pEdgeReset">Standarta qaytar</button>' : ''}</div>
+    <p class="info" style="margin:0">Sərfiyyat: <b>${dec(meter, 2)} m</b> · ${dec(cost, 2)} ₼ (hər kənara ${fmt(S.edge.extra)} mm ehtiyat${S.edge.waste ? ', +' + fmt(S.edge.waste) + '% itki' : ''}). Kəsim ölçüsü: <b>${fmt(cL)} × ${fmt(cW)}</b> mm${subM === 'none' ? ' (kromka çıxılmır)' : subM === 'thick' ? ' (1 mm və qalın kromka çıxılır)' : ' (bütün kromka çıxılır)'}.</p>`;
+}
 function genericOps(m, ax) {
   const holes = m.holes || [];
-  return `<h4 class="ph4" data-tl="Emal">Oval künclər</h4>
+  const pi0 = partInfo();
+  return `${pi0 ? edgeEdHTML(pi0.p, m, ax) : ''}<h4 class="ph4" data-tl="Emal">Oval künclər</h4>
     <div class="line"><span>Radius</span>${mmIn('pm.r', m.r || 0, 0, 1000, 'in-pm-r', 'mm', 'Radius')}</div>
     <p class="info" style="margin:0">Hansı künc oval olacaqsa, sxemdə ona toxunun.</p>
     <h4 class="ph4 nt">Deşiklər</h4>
@@ -1386,7 +1406,7 @@ function renderKesim() {
       <button type="button" class="btn" data-act="pdfShop">${ICO.file} PDF — sex üçün</button>
       <button type="button" class="btn" data-act="csv">${ICO.down} CSV (Excel)</button>
     </div>
-    <div class="row" style="justify-content:space-between"><div class="seg" role="group" aria-label="Siyahının görünüşü"><button type="button" data-act="byCab" data-v="0" aria-pressed="${!ui.byCab}">Birləşdirilmiş</button><button type="button" data-act="byCab" data-v="1" aria-pressed="${ui.byCab}">Şkaflar üzrə</button></div><span class="info">Uzunluq × en, mm${S.edge.subtract ? ' · kromka qalınlığı çıxılıb' : ' · hazır ölçü'}</span></div>
+    <div class="row" style="justify-content:space-between"><div class="seg" role="group" aria-label="Siyahının görünüşü"><button type="button" data-act="byCab" data-v="0" aria-pressed="${!ui.byCab}">Birləşdirilmiş</button><button type="button" data-act="byCab" data-v="1" aria-pressed="${ui.byCab}">Şkaflar üzrə</button></div><span class="info">Uzunluq × en, mm${S.edge.sub === 'all' ? ' · bütün kromka çıxılıb' : S.edge.sub === 'thick' ? ' · 1 mm+ kromka çıxılıb' : ' · hazır ölçü'}</span></div>
     ${tables}
     <div class="two">
       <div><h2 class="h2">Kromka</h2><table><tbody>${edgeRows || '<tr><td>—</td></tr>'}</tbody></table></div>
@@ -1394,7 +1414,7 @@ function renderKesim() {
     </div>
     ${A.cut.orders.length ? `<h2 class="h2">Şüşə, güzgü və profil sifarişi</h2><div class="scroll"><table><thead><tr><th>Detal</th><th>Növ</th><th class="r">Qapı</th><th class="r">Şüşə</th><th class="r">Profil</th></tr></thead><tbody>${A.cut.orders.map(o => `<tr><td>${esc(o.name)}<br><span class="info">${esc(o.cab)}</span></td><td>${{ glass: 'şüşə qapı', alu: 'profil + şüşə', kupe: 'kupe doldurma' }[o.kind]} · ${GLN[o.glass]}</td><td class="n">${fmt(o.w)} × ${fmt(o.h)}</td><td class="n">${fmt(o.gw)} × ${fmt(o.gh)}</td><td class="n">${o.prof ? dec(o.prof, 2) + ' m' : '—'}</td></tr>`).join('')}</tbody></table></div>` : ''}
     ${kupe ? `<h2 class="h2">Kupe qapıları — profil sifarişi üçün</h2><div class="scroll"><table><thead><tr><th>Şkaf</th><th class="r">Say</th><th class="r">En × hündürlük</th><th class="r">Rels (üst və alt, hərəsi)</th></tr></thead><tbody>${kupe}</tbody></table></div>` : ''}
-    <p class="legend">Kromka: U — uzun tərəf, Q — qısa tərəf. Qalın xətt ${dec(S.edge.front, S.edge.front % 1 ? 1 : 0)} mm, nazik xətt ${dec(S.edge.thin, 1)} mm. Uzunluq tekstura boyunca götürülür. Kromka metrajına hər kənar üçün 3 sm ehtiyat əlavə olunub.</p>`;
+    <p class="legend">Kromka: U — uzun tərəf, Q — qısa tərəf. Qalın xətt — 1 mm və qalın, nazik xətt — 0,4/0,8 mm kromka. Uzunluq tekstura boyunca götürülür. Kromka metrajına hər kənar üçün ${fmt(S.edge.extra)} mm ehtiyat${S.edge.waste ? ' və ' + fmt(S.edge.waste) + '% itki' : ''} əlavə olunub.</p>`;
 }
 
 /* ================= Xəritə ================= */
@@ -1544,11 +1564,15 @@ function renderSettings() {
     <div class="grid3"><label class="fld"><span>Yeni şkaf: korpus</span><select class="inp" id="s-dbody" data-k="set.def.body">${opts(S.def.body)}</select></label><label class="fld"><span>fasad</span><select class="inp" id="s-dfac" data-k="set.def.facade">${opts(S.def.facade)}</select></label><label class="fld"><span>arxa</span><select class="inp" id="s-dback" data-k="set.def.back">${opts(S.def.back)}</select></label></div>
     <h3>Kəsim</h3>
     <div class="grid2">${setNum('set.kerf', 'Mişar qalınlığı', S.kerf, 'mm', 0, 10)}${setNum('set.trim', 'Listin kənar kəsimi', S.trim, 'mm', 0, 50)}</div>
-    <h3>Kromka</h3>
-    <div class="fld"><span>Korpusun ön kənarları</span>${segS('set.edge.front', S.edge.front, [[0.4, '0,4 mm'], [1, '1 mm'], [2, '2 mm']])}</div>
-    <div class="fld"><span>Qapı və fasadlar</span>${segS('set.edge.facade', S.edge.facade, [[0.4, '0,4 mm'], [1, '1 mm'], [2, '2 mm']])}</div>
-    <div class="line"><span>Kəsim ölçüsündən qalın kromkanı çıx</span><button type="button" class="sw" role="switch" aria-checked="${S.edge.subtract}" data-toggle="set.edge.subtract" aria-label="Kəsim ölçüsündən qalın kromkanı çıx"></button></div>
-    <div class="grid2">${setNum('set.edge.pThick', 'Qalın kromka, 1 m', S.edge.pThick, '₼', 0, 100)}${setNum('set.edge.pThin', 'Nazik kromka, 1 m', S.edge.pThin, '₼', 0, 100)}</div>
+    <h4 class="ph4 tabmark" data-tl="Kromka">Kromka</h4>
+    <h3>PVC kromka</h3>
+    <p class="info" style="margin:0">PVC kromka qalınlığı hər detal növü üçün. Konkret detalda fərqli lazımdırsa — detala basın, «Kromka» bölməsində hər tərəfi ayrıca seçin.</p>
+    ${[['front', 'Korpusun ön kənarları', 'yan, rəf, arakəsmə'], ['facade', 'Qapı və fasadlar', 'dörd tərəfi'], ['thin', 'Görünən yan kənarlar', 'üst/alt panelin yan ucları'], ['drawer', 'Siyirmə qutusu', 'yan və ön/arxa'], ['plinth', 'Sokol', 'üst kənar']].map(([k, l, d]) =>
+      `<div class="fld"><span>${l}<br><span class="info">${d}</span></span>${segS('set.edge.' + k, S.edge[k], (k === 'front' || k === 'facade' ? [] : [[0, 'Yox']]).concat(E.EDGE_TH.map(v => [v, ethL(v) + ' mm'])))}</div>`).join('')}
+    <div class="fld"><span>Kəsim ölçüsündən kromkanı çıx</span><div class="seg" role="group" style="flex-wrap:wrap">${[['none', 'Çıxma'], ['thick', '1 mm və qalın'], ['all', 'Hamısını (0,4 də)']].map(([v, l]) => `<button type="button" data-set="set.edge.sub" data-v="${v}" aria-pressed="${S.edge.sub === v}">${l}</button>`).join('')}</div></div>
+    <p class="info" style="margin:0">${S.edge.sub === 'none' ? 'Kəsim siyahısında hazır ölçü yazılır — sex kromkanı özü nəzərə alır.' : 'Məsələn 600 mm qapı, 4 tərəfi 2 mm: kəsim ' + (600 - 4) + ' mm olur.'}</p>
+    <div class="grid2">${setNum('set.edge.extra', 'Hər kənara ehtiyat', S.edge.extra, 'mm', 0, 200)}${setNum('set.edge.waste', 'Əlavə itki', S.edge.waste, '%', 0, 50)}</div>
+    <div class="grid2">${E.EDGE_TH.map(v => setNum('set.edge.prices.' + E.ePK(v), 'Kromka ' + ethL(v) + ' mm, 1 m', S.edge.prices[E.ePK(v)], '₼', 0, 100)).join('')}</div>
     <h4 class="ph4 tabmark" data-tl="Standartlar">Standartlar</h4>
     ${stdHTML()}
     <h4 class="ph4 tabmark" data-tl="Qapı və siyirmə">Qapı və siyirmə</h4>
@@ -2857,7 +2881,7 @@ async function buildShopPdf() {
     pH2(doc, 'Kupe qapıları — profil sifarişi üçün');
     pTable(doc, [{ h: 'Şkaf', w: 0.4 }, { h: 'Say', w: 0.12, a: 'r' }, { h: 'En × hündürlük', w: 0.26, a: 'r' }, { h: 'Rels, hərəsi', w: 0.22, a: 'r' }], hw.kupe.map(k => [k.name, k.n + ' əd.', fmt(k.w) + ' × ' + fmt(k.h), dec(k.rail / 1000, 2) + ' m']));
   }
-  pText(doc, 'U — uzun tərəf, Q — qısa tərəf. Ölçülər: uzunluq × en, mm; uzunluq tekstura boyunca. ' + (S.edge.subtract ? 'Kəsim ölçülərindən qalın kromka çıxılıb.' : 'Ölçülər hazır detalındır (kromka daxil).'), { size: 21, color: '#66686d' });
+  pText(doc, 'U — uzun tərəf, Q — qısa tərəf. Ölçülər: uzunluq × en, mm; uzunluq tekstura boyunca. ' + (S.edge.sub === 'all' ? 'Kəsim ölçülərindən bütün kromka çıxılıb.' : S.edge.sub === 'thick' ? 'Kəsim ölçülərindən 1 mm və qalın kromka çıxılıb.' : 'Ölçülər hazır detalındır (kromka daxil).') + ' Kromka metrajına hər kənara ' + fmt(S.edge.extra) + ' mm ehtiyat əlavə olunub.', { size: 21, color: '#66686d' });
   A.nests.forEach(n => {
     const M = n.mat;
     const avail = PG.h - PG.m - 30 - (PG.m + 128) - 70;
@@ -3163,6 +3187,13 @@ async function act(a, t) {
       toast(kind === '*' ? 'Yadda saxlandı — bütün yeni şkaflar belə yaradılacaq' : 'Yadda saxlandı — yeni «' + (E.PRESETS[kind] || {}).label + '» belə yaradılacaq');
       break;
     }
+    case 'pEdge': case 'pEdgeAll': {
+      const info = partInfo(); if (!info) break;
+      const mm = target('pm'), cur = (Array.isArray(mm.edges) ? mm.edges : info.p.edges).slice();
+      if (a === 'pEdge') cur[+t.dataset.i] = +t.dataset.v; else cur.fill(+t.dataset.v);
+      mm.edges = cur; afterEdit('pm.edges', 'btn'); break;
+    }
+    case 'pEdgeReset': { const mm = target('pm'); if (mm) delete mm.edges; afterEdit('pm.edges', 'btn'); break; }
     case 'cncMdf': { const mdf = S.materials.find(x => /mdf/i.test(x.id + ' ' + x.name)); if (mdf) { target('pm').matId = mdf.id; afterEdit('pm.matId', 'btn'); } break; }
     case 'hingeReset': { const m = target('pm'); delete m.hingePos; delete m.hingeN; afterEdit('pm.hingePos', 'btn'); break; }
     case 'doorApplyAll': {

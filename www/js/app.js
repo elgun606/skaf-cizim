@@ -673,20 +673,21 @@ function itemOther(b, items, spans, i) {
   return it.from === 'bottom' ? u : it.from === 'top' ? a : a + ' · ' + u;
 }
 function manualHTML(b, sc, s) {
+  if (sortItems(b, s.items)) { const c = C(); c.sections[sc.i] = s; b = E.build(c, S); touchP(); }
   const zb = b.innerBot, zt = b.mainTop;
   const spans = itemSpans(b, s.items);
   const rows = s.items.map((it, i) => {
     const k = 's.items.' + i, other = itemOther(b, s.items, spans, i);
     const nb = s.items[i + 1], na = s.items[i - 1];
     return `<div class="mitem${ui.hl && ui.hl.item === it.id ? ' hl' : ''}" data-item="${it.id}">
-      <div class="row" style="justify-content:space-between;flex-wrap:nowrap"><b>${ITEM_NAME[it.type]}${it.type === 'drawer' && it.count > 1 ? ' × ' + it.count : ''}</b><button type="button" class="iconbtn" data-act="delItem" data-i="${i}" aria-label="${ITEM_NAME[it.type]} sil">${ICO.trash}</button></div>
+      <div class="row" style="justify-content:space-between;flex-wrap:nowrap"><b><span class="info">${i + 1}.</span> ${ITEM_NAME[it.type]}${it.type === 'drawer' && it.count > 1 ? ' × ' + it.count : ''}</b><button type="button" class="iconbtn" data-act="delItem" data-i="${i}" aria-label="${ITEM_NAME[it.type]} sil">${ICO.trash}</button></div>
       <div class="seg fromseg" role="group" aria-label="Haradan ölçülür">${[['bottom', 'Aşağıdan'], ['top', 'Yuxarıdan'], ['below', nb ? 'Aşağıdakı ' + ABL[nb.type] : 'Aşağıdakından'], ['above', na ? 'Yuxarıdakı ' + ABL[na.type] : 'Yuxarıdakından']].map(([v, l]) => `<button type="button" data-act="itemFrom" data-i="${i}" data-v="${v}" aria-pressed="${it.from === v}">${l}</button>`).join('')}</div>
       <div class="line"><span class="info">${it.from === 'below' ? (nb ? 'aşağıdakı elementin üstündən aralıq' : 'aşağıda element yoxdur — alt paneldən') : it.from === 'above' ? (na ? 'yuxarıdakı elementin altından aralıq' : 'yuxarıda element yoxdur — üst paneldən') : it.from === 'top' ? 'üst paneldən' : 'alt panelin üstündən'}</span>${mmIn(k + '.at', it.at, 0, 3500, 'in-it-' + i + '-at', 'mm', ITEM_NAME[it.type] + ' məsafəsi')}</div>
       ${it.type === 'drawer' ? `<div class="line"><span>Say</span>${stepHTML(k + '.count', it.count, 1, 1, 12, 'in-it-' + i + '-count', 'Siyirmə sayı')}</div><div class="line"><span>Hər birinin hündürlüyü</span>${mmIn(k + '.h', it.h, 60, 800, 'in-it-' + i + '-h', 'mm', 'Siyirmə hündürlüyü')}</div>` : ''}
       <div class="info" data-out="it${i}">${other}</div>
     </div>`;
   }).join('');
-  return `<p class="info" style="margin:0">Aşağıdan — alt panelin üstündən; yuxarıdan — ${b.antBox ? 'aşağı korpusun üstündən' : b.antY !== null ? 'antresol rəfindən' : 'üst paneldən'}. Bölmənin iç hündürlüyü ${fmt(Math.round(zt - zb))} mm.</p>
+  return `<p class="info" style="margin:0">Siyahı yuxarıdan aşağı düzülür — ən üstdəki element 1-ci. Aşağıdan — alt panelin üstündən; yuxarıdan — ${b.antBox ? 'aşağı korpusun üstündən' : b.antY !== null ? 'antresol rəfindən' : 'üst paneldən'}. Bölmənin iç hündürlüyü ${fmt(Math.round(zt - zb))} mm.</p>
     ${rows || '<p class="info">Hələ element yoxdur — aşağıdan əlavə edin.</p>'}
     <div class="row"><button type="button" class="btn" data-act="addItem" data-v="shelf">${ICO.plus} Rəf</button><button type="button" class="btn" data-act="addItem" data-v="drawer">${ICO.plus} Siyirmə</button><button type="button" class="btn" data-act="addItem" data-v="rod">${ICO.plus} Asılqan</button></div>`;
 }
@@ -699,10 +700,22 @@ function toManual(b, sc) {
   return items;
 }
 function sortItems(b, items) {
-  // nisbi (aşağıdakından/yuxarıdakından) elementlər varsa sıra dəyişməsin — istinadlar pozular
-  if (items.some(it => it.from === 'below' || it.from === 'above')) return;
-  const sp = itemSpans(b, items), idx = items.map((_, i) => i).sort((a, c) => sp[c][0] - sp[a][0]), copy = items.slice();
+  // siyahı həmişə yuxarıdan aşağı: ən üstdəki element birinci yazılır
+  if (!items || items.length < 2) return false;
+  const sp = itemSpans(b, items), zb = b.innerBot, zt = b.mainTop;
+  const mid = i => (sp[i][0] + sp[i][1]) / 2;
+  const idx = items.map((_, i) => i).sort((a, c) => (mid(c) - mid(a)) || (a - c));
+  if (idx.every((j, k) => j === k)) return false;
+  const copy = items.slice(), nsp = idx.map(j => sp[j]);
   idx.forEach((j, k) => { items[k] = copy[j]; });
+  // nisbi (aşağıdakından/yuxarıdakından) elementlər yerində qalsın — məsafə yeni qonşuya görə yenidən hesablanır
+  const r = v => Math.max(0, Math.round(v * 2) / 2);
+  items.forEach((it, k) => {
+    const [y0, y1] = nsp[k];
+    if (it.from === 'below') it.at = r(k < items.length - 1 ? y0 - nsp[k + 1][1] : y0 - zb);
+    else if (it.from === 'above') it.at = r(k > 0 ? nsp[k - 1][0] - y1 : zt - y1);
+  });
+  return true;
 }
 function addItem(type) {
   const c = C(), s = SC(), b = E.build(c, S), sc = b.secs[ui.sec], zb = b.innerBot, zt = b.mainTop, t = b.t;
@@ -2871,6 +2884,10 @@ function levelOf(k) {
 }
 function afterEdit(k, src) {
   const pre = k.split('.')[0];
+  if (src !== 'input' && (/^s\.items\.\d+\.(at|h|count)$/.test(k) || k === 'pi.at' || k === 'pi.from')) {
+    const c = C(), sc = c && c.sections[k[0] === 'p' ? partSecIndex() : ui.sec];
+    if (sc && sc.mode === 'manual' && sortItems(E.build(c, S), sc.items)) { afterEdit('s.items', 'btn'); return; }
+  }
   if (pre === 'set' || pre === 'm') touchS();
   else {
     if (pre === 'c' || pre === 's' || pre === 'pm' || pre === 'ps' || pre === 'pi') { const p = P(); if (p.cabinets[ui.cab]) p.cabinets[ui.cab] = E.normCabinet(p.cabinets[ui.cab], S); }
@@ -3193,6 +3210,7 @@ function bind() {
     if ((t.dataset.type || 'text') === 'num') t.value = fin(v);
     if (k.startsWith('p.layout')) { if (getPath(k) !== v) { setPath(k, v); touchP(); } const rb = $('#roomBox'); if (rb) { const o = rb.open; rb.outerHTML = roomBoxHTML(); $('#roomBox').open = o; drawRoom(); } mark3D(); return; }
     if (getPath(k) !== v) { setPath(k, v); afterEdit(k, 'change'); }
+    else if (/^s\.items\.\d+\.(at|h|count)$/.test(k) || k === 'pi.at') afterEdit(k, 'change');
     if (k === 'c.name') renderChips();
     if (/^c\.(trim|wall|plinth)\./.test(k) && ui.tab === 'olcu') renderCons();
     if (/^m\.\d+\.(name|t)$/.test(k) && ui.tab === 'olcu') renderCons();

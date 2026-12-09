@@ -246,6 +246,7 @@ function layoutFront(fp, Wpx, Hpx, pen, opt) {
   const m = opt.compact ? { l: 6, r: 6, t: 6, b: 6 } : { l: 42 * s, r: (hasR ? 42 : 12) * s, t: 34 * s, b: 38 * s };
   const k = Math.min((Wpx - m.l - m.r) / fp.w, (Hpx - m.t - m.b) / fp.h);
   opt.k = k;
+  opt.ox = m.l + (Wpx - m.l - m.r - fp.w * k) / 2; opt.x0 = fp.x0 || 0;
   const ox = m.l + (Wpx - m.l - m.r - fp.w * k) / 2, oy = m.t + (Hpx - m.t - m.b - fp.h * k) / 2;
   const x0 = fp.x0 || 0;
   const X = x => ox + (x - x0) * k, Y = y => oy + (fp.h - y) * k;
@@ -506,6 +507,7 @@ function renderCabArea() {
     ${panesNav(false)}
     <div class="pane" data-pane="sec">
     <div class="secbar"><span class="lbl">Bölmələr<br><span class="info" style="font-weight:400">seçmək üçün cizgidə toxunun</span></span>${stepHTML('secs', c.sections.length, 1, 1, 12, 'in-secs', 'Bölmə sayı')}</div>
+    <div class="row" style="margin-top:8px;align-items:center"><button type="button" class="btn ghost" data-act="secSplit" style="min-height:36px">${ICO.plus} Seçilmiş bölməni ikiyə böl</button><span class="info" style="flex:1;min-width:180px">və ya çertyojda bölməyə <b>iki dəfə toxunun</b> — həmin yerdən bölünür. Arakəsməyə toxunub seçin, sonra <b>sağa-sola sürüşdürün</b>.</span></div>
     <div class="card sec" id="secEd" style="margin-top:12px"></div>
     </div>
     <div class="pane" data-pane="cons">
@@ -611,8 +613,8 @@ function cornerEdHTML(c, b) {
 }
 
 
-let frontRO = null, frontW = 0, frontK = 1, fDrag = null;
-const dragKey = k => /^(sh|dsh|dr):/.test(k || '');
+let frontRO = null, frontW = 0, frontK = 1, frontOX = 0, frontX0 = 0, fDrag = null;
+const dragKey = k => /^(sh|dsh|dr|part|apart):/.test(k || '');
 // elementi mütləq hündürlüyə (y0 — altı) qoy, «haradan ölçülür» seçimi saxlanılır
 function setItemY(b, items, i, y0) {
   const sp = itemSpans(b, items), zb = b.innerBot, zt = b.mainTop, h = sp[i][1] - sp[i][0], it = items[i];
@@ -625,10 +627,44 @@ function setItemY(b, items, i, y0) {
 }
 function dragStart(e, key) {
   const info = partInfo(); if (!info || info.p.sec === undefined) return;
+  if (/^a?part:/.test(key)) {
+    const i = info.p.sec, b = info.b; if (!b.secs[i + 1]) return;
+    fDrag = { part: true, key, id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, sec: i, w0: b.secs[i].w, w1: b.secs[i + 1].w };
+    return;
+  }
   fDrag = { key, id: e.pointerId, y: e.clientY, moved: false, sec: info.p.sec };
+}
+// arakəsməni sağa-sola: qonşu iki bölmənin eni dəyişir
+function partDragMove(e) {
+  const d = fDrag;
+  if (!d.moved) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) return; d.moved = true; V.tap = null; try { e.target.setPointerCapture(e.pointerId); } catch (er) { /* yox */ } $('#front').classList.add('dragging'); }
+  e.preventDefault();
+  let dmm;
+  if (d.plane) { const pt = ray3D(e, d.plane); if (!pt) return; dmm = pt.clone().applyMatrix4(d.inv).x - d.lx; } else dmm = (e.clientX - d.x) / frontK;
+  const tot = d.w0 + d.w1, a = Math.round(Math.max(100, Math.min(tot - 100, d.w0 + dmm)));
+  const c = C(), s0 = c.sections[d.sec], s1 = c.sections[d.sec + 1]; if (!s0 || !s1) return;
+  s0.w = a; s1.w = Math.round((tot - a) * 2) / 2;
+  toast('Bölmə ' + (d.sec + 1) + ': ' + fmt(s0.w) + ' mm · bölmə ' + (d.sec + 2) + ': ' + fmt(s1.w) + ' mm');
+  if (d.raf) return;
+  d.raf = requestAnimationFrame(() => { if (!fDrag) return; fDrag.raf = 0; afterEdit('s.w', 'input'); drawFront(); });
+}
+// bölməni verilmiş yerdən (şkafın solundan, mm) ikiyə böl
+function splitSection(si, xmm) {
+  const c = C(); if (!c || E.isFreeKind(c.kind) || E.isCornerKind(c.kind)) return;
+  if (c.sections.length >= 12) { toast('Ən çox 12 bölmə'); return; }
+  const b = E.build(c, S), sc = b.secs[si]; if (!sc) return;
+  const left = Math.round(xmm - sc.x0 - b.t / 2), right = Math.round((sc.w - left - b.t) * 2) / 2;
+  if (left < 100 || right < 100) { toast('Bölmə çox dardır — 100 mm-dən az qalır'); return; }
+  const s0 = c.sections[si], s1 = E.clone(s0); s1.id = E.uid(); s1.items = []; if (s1.mode === 'manual') { s1.mode = 'auto'; }
+  s0.w = left; s1.w = right;
+  c.sections.splice(si + 1, 0, s1);
+  P().cabinets[ui.cab] = E.normCabinet(c, S); ui.sec = si;
+  touchP(); mark3D(); renderChips(); renderCabArea(); renderTop();
+  toast('Bölmə ikiyə bölündü: ' + fmt(left) + ' + ' + fmt(right) + ' mm — arakəsməni seçib sürüşdürə bilərsiniz');
 }
 function dragMove(e) {
   const d = fDrag; if (!d || e.pointerId !== d.id) return;
+  if (d.part) return partDragMove(e);
   const dy = e.clientY - d.y;
   if (!d.moved) {
     if (Math.abs(dy) < 6) return;
@@ -688,6 +724,17 @@ function drag3DStart(e) {
     fDrag = { fpMove: true, id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, plane, inv, p0: hit.point.clone().applyMatrix4(inv), x0: fp.x, z0: fp.z, fid: fp.id };
     return;
   }
+  if (ui.part && /^a?part:/.test(ui.part) && !$('#shPart').hidden && V.ok && V.root) {
+    const hit = pick3D(e);
+    if (hit && hit.object.userData.pkey === ui.part) {
+      e.stopImmediatePropagation(); e.preventDefault();
+      const T = window.THREE; let grp = hit.object; while (grp && !(grp.userData && grp.userData.cabId !== undefined)) grp = grp.parent;
+      const inv = grp ? new T.Matrix4().copy(grp.matrixWorld).invert() : new T.Matrix4();
+      dragStart(e, ui.part);
+      if (fDrag && fDrag.part) { fDrag.plane = new T.Plane().setFromNormalAndCoplanarPoint(new T.Vector3(0, 1, 0), hit.point); fDrag.inv = inv; fDrag.lx = hit.point.clone().applyMatrix4(inv).x; }
+      return;
+    }
+  }
   const sideF = ui.part && /^a?side:[LR]$/.test(ui.part) ? fitKeyOf(ui.part) : null;
   if (!ui.part || (!dragKey(ui.part) && !sideF) || $('#shPart').hidden || !V.ok || !V.root) return;
   if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -739,6 +786,7 @@ function dragEnd(e) {
   const d = fDrag; if (!d || (e && e.pointerId !== d.id)) return;
   fDrag = null; $('#front').classList.remove('dragging');
   if (!d.moved) return;
+  if (d.part) { if (d.raf) cancelAnimationFrame(d.raf); frontDragged = Date.now(); afterEdit('s.w', 'btn'); renderSecEd(); drawFront(); hl3D(); return; }
   if (d.fpMove) { if (d.raf) cancelAnimationFrame(d.raf); afterEdit('fp.x', 'btn'); return; }
   if (d.side) { if (d.raf) cancelAnimationFrame(d.raf); const c = C(); C().sections && (P().cabinets[ui.cab] = E.normCabinet(c, S)); afterEdit('c.fit', 'btn'); if (!$('#shPart').hidden) renderPart(); hl3D(); return; }
   if (d.raf) cancelAnimationFrame(d.raf);
@@ -761,7 +809,7 @@ function drawFront() {
   const pen = svgPen(), lo = {};
   layoutFront(fp, W, want, pen, lo);
   el.innerHTML = `<svg viewBox="0 0 ${W} ${want}" width="${W}" height="${want}">${pen.defs()}${pen.out.join('') + pen.hits.join('')}</svg>`;
-  frontW = W; frontK = lo.k || 1;
+  frontW = W; frontK = lo.k || 1; frontOX = lo.ox || 0; frontX0 = lo.x0 || 0;
   // seçilmiş rəf / siyirməni barmaqla yuxarı-aşağı sürüşdürmək olar
   if (ui.part && dragKey(ui.part)) $$(`#front [data-part="${CSS.escape(ui.part)}"]`).forEach(r => r.classList.add('drag'));
   if (!frontRO) frontRO = new ResizeObserver(() => { const e = $('#front'); if (e && Math.abs(e.clientWidth - frontW) > 1) drawFront(); });
@@ -1477,7 +1525,7 @@ function fitHTML(c) {
 const fitKeyOf = k => /^a?side:L$/.test(k || '') ? 'l' : /^a?side:R$/.test(k || '') ? 'r' : k === 'top' || k === 'rail:f' ? 't' : k === 'bottom' ? 'b' : /^a?part:/.test(k || '') ? 'm' : null;
 function fitPartHTML(info) {
   const f = fitKeyOf(info.p.key), c = info.c, b = info.b;
-  if (!f || !b.parts.some(p => p.group === 'door' || p.group === 'drawer')) return '';
+  if (!f || b.isKupe || !b.parts.some(p => p.group === 'door' || p.group === 'drawer')) return '';
   const inn = c.fit[f] === 'in';
   return `<h4 class="ph4" data-tl="Qapıya görə">Qapı ilə birləşmə</h4>
     <div class="seg" role="group"><button type="button" data-act="fitSet" data-f="${f}" data-v="over" aria-pressed="${!inn}">Qapı üstündə (nakladnoy)</button><button type="button" data-act="fitSet" data-f="${f}" data-v="in" aria-pressed="${inn}">Qapı içində (vkladnoy)</button></div>
@@ -3548,6 +3596,7 @@ async function act(a, t) {
     case 'genV': { const c = C(); if (c && c.gen) { c.gen.v = t.dataset.v; regenFree(); } break; }
     case 'obstAdd': { const c = C(); c.obst = (c.obst || []).concat([{ id: E.uid(), type: t.dataset.v, x: Math.round(c.W / 2), w: t.dataset.v === 'pipe' ? 50 : 400, d: t.dataset.v === 'pipe' ? 40 : 300 }]); afterEdit('c.obst', 'btn'); break; }
     case 'obstDel': { const c = C(); c.obst.splice(+t.dataset.i, 1); afterEdit('c.obst', 'btn'); break; }
+    case 'secSplit': { const c = C(), b = E.build(c, S), sc = b.secs[ui.sec]; if (sc) splitSection(ui.sec, sc.x0 + sc.w / 2); break; }
     case 'cncMdf': { const mdf = S.materials.find(x => /mdf/i.test(x.id + ' ' + x.name)); if (mdf) { target('pm').matId = mdf.id; afterEdit('pm.matId', 'btn'); } break; }
     case 'hingeReset': { const m = target('pm'); delete m.hingePos; delete m.hingeN; afterEdit('pm.hingePos', 'btn'); break; }
     case 'doorApplyAll': {
@@ -3628,6 +3677,23 @@ function bind() {
     const r = e.target.closest && e.target.closest('#front .pt.drag');
     if (r && (e.button === 0 || e.pointerType !== 'mouse')) dragStart(e, r.getAttribute('data-part'));
   });
+  // çertyojda iki dəfə toxunmaq — bölməni həmin yerdən böl (birinci toxunuşun yeri götürülür)
+  let tapA = null;
+  document.addEventListener('pointerdown', e => {
+    const now = Date.now();
+    if (tapA && now - tapA.t < 420 && Math.hypot(e.clientX - tapA.x, e.clientY - tapA.y) < 30) {
+      const a = tapA; tapA = null; e.preventDefault();
+      setTimeout(() => { if (ui.part) closeSheets(); splitSection(a.si, a.xmm); }, 0);
+      return;
+    }
+    tapA = null;
+    if (!(e.target.closest && e.target.closest('#front')) || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const c = C(); if (!c || E.isFreeKind(c.kind) || E.isCornerKind(c.kind)) return;
+    const svg = $('#front svg'); if (!svg) return; const rc = svg.getBoundingClientRect();
+    const xmm = (e.clientX - rc.left - frontOX) / frontK + frontX0, b = E.build(c, S);
+    const si = b.secs.findIndex(sc => xmm >= sc.x0 && xmm <= sc.x1); if (si < 0) return;
+    tapA = { t: now, x: e.clientX, y: e.clientY, xmm, si };
+  }, true);
   document.addEventListener('pointermove', e => { if (fDrag) (fDrag.side ? sideDragMove(e) : fDrag.fpMove ? fpDragMove(e) : dragMove(e)); }, { passive: false });
   document.addEventListener('pointerup', dragEnd);
   document.addEventListener('pointercancel', dragEnd);

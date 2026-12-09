@@ -209,7 +209,10 @@ function normCabinet(c, S) {
   o.doors.count = clamp(int(o.doors.count), 0, 8);
   if (!['internal', 'facade'].includes(o.drawerType)) o.drawerType = 'internal';
   if (!JOINS[o.join]) delete o.join;
-  o.obst = (Array.isArray(o.obst) ? o.obst : []).filter(isObj).slice(0, 10).map(b => ({ id: b.id || uid(), type: b.type === 'pipe' ? 'pipe' : 'column', x: clamp(num(b.x), -500, 6500), w: clamp(num(b.w, b.type === 'pipe' ? 50 : 400), 10, 2000), d: clamp(num(b.d, b.type === 'pipe' ? 40 : 300), 0, 1500) }));
+  o.obst = (Array.isArray(o.obst) ? o.obst : []).filter(isObj).slice(0, 10).map(b => { const ty = ['pipe', 'beam'].includes(b.type) ? b.type : 'column';
+    const r = { id: b.id || uid(), type: ty, x: clamp(num(b.x), -500, 6500), w: clamp(num(b.w, ty === 'pipe' ? 50 : ty === 'beam' ? (o.W || 2000) : 400), 10, ty === 'beam' ? 7000 : 2000), d: clamp(num(b.d, ty === 'pipe' ? 40 : ty === 'beam' ? 250 : 300), 0, 1500) };
+    if (ty === 'beam') r.y = clamp(num(b.y, (o.H || 2400) - 250), 0, 4000);
+    return r; });
   if (isFreeKind(o.kind)) {
     if (isObj(o.gen) && GEN[o.gen.t]) { const G = GEN[o.gen.t]; o.gen = { t: o.gen.t, v: G.v[o.gen.v] ? o.gen.v : Object.keys(G.v)[0], W: clamp(num(o.gen.W, G.def.W), 300, 6000), H: clamp(num(o.gen.H, G.def.H), 150, 2600), D: clamp(num(o.gen.D, G.def.D), 150, 2000), edited: !!o.gen.edited }; } else delete o.gen;
     o.panels = (Array.isArray(o.panels) ? o.panels : []).slice(0, 200).map(p => normFreePanel(p, S));
@@ -854,9 +857,57 @@ function build(cab, S) {
     }
   }
 
-  // Kolon və boru (riger): şkaf onların ətrafında kəsilir
+  // Kolon (şaquli beton), riger / kiriş (tavan altında üfüqi beton) və boru: şkaf onların ətrafında kəsilir
   const obst = [];
+  // Riger: divar boyu, döşəmədən y hündürlükdən yuxarıda, divardan d qədər çıxır — korpusun yuxarı-arxa hissəsi kəsilir
+  const beamCut = ob => {
+    const wallZ = -extB, x0 = ob.x - 5, x1 = ob.x + ob.w + 5, yb = ob.y - 5, zFar = wallZ + ob.d + 5;
+    obst.push({ type: 'beam', x: ob.x, w: ob.w, d: ob.d, y: ob.y, z0: wallZ });
+    if (x1 <= 0 || x0 >= W || yb >= H) return;
+    if (zFar >= D - 5) W1('Riger qapıya qədər çıxır — şkafın hündürlüyünü rigerin altına qədər azaldın');
+    const keep = [];
+    parts.forEach(p => {
+      const bx = p.box;
+      const ox0 = Math.max(bx.x, x0), ox1 = Math.min(bx.x + bx.sx, x1);
+      if (ox1 - ox0 <= 0.5 || zFar <= bx.z || bx.y + bx.sy <= yb) { keep.push(p); return; }
+      if (/Arxa divar/.test(p.name)) {
+        if (bx.z > zFar) { keep.push(p); return; }
+        const segs = [];
+        if (bx.x < x0) segs.push([bx.x, x0, bx.y + bx.sy]);
+        segs.push([Math.max(bx.x, x0), Math.min(bx.x + bx.sx, x1), Math.min(bx.y + bx.sy, yb - 2)]);
+        if (bx.x + bx.sx > x1) segs.push([x1, bx.x + bx.sx, bx.y + bx.sy]);
+        segs.forEach(([a, b, top]) => { const w = b - a, h = top - bx.y; if (w > 30 && h > 30) keep.push(Object.assign({}, p, { L: r05(h), Wd: r05(w), box: Object.assign({}, bx, { x: a, sx: w, sy: h }) })); });
+        W1('Arxa divar riger altında kəsildi (' + fmt(Math.round(ob.y)) + ' mm hündürlüyə qədər)');
+        return;
+      }
+      const ax = partAxes(p), horiz = ax.th === 'y', vert = ax.th === 'x';
+      if (horiz) {
+        // riger səviyyəsindəki üst panel / rəf — arxadan kəsilir
+        if (bx.y + bx.sy <= yb) { keep.push(p); return; }
+        if (ax.uAx !== 'x' || ax.vAx !== 'z') { keep.push(p); return; }
+        const ops = Object.assign({}, p.ops || {}), dv = r05(zFar - bx.z), u0 = Math.max(0, ox0 - bx.x), u1 = Math.min(p.L, ox1 - bx.x);
+        if (dv >= bx.sz - 40) { if (u0 <= 1 && u1 >= p.L - 1) { W1(p.name + ': riger bütün dərinliyi tutur — detal çıxarıldı'); return; } W1(p.name + ': riger üçün kəsik demək olar bütün dərinlikdədir'); }
+        if (u0 <= 1 && u1 >= p.L - 1) { bx.z += dv; bx.sz -= dv; p.Wd = r05(p.Wd - dv); p.obstCut = true; keep.push(p); return; }
+        if (u0 <= 1) ops.notches = (ops.notches || []).concat([{ c: 2, du: r05(u1), dv, name: cornerName(ax, 2) }]);
+        else if (u1 >= p.L - 1) ops.notches = (ops.notches || []).concat([{ c: 3, du: r05(p.L - u0), dv, name: cornerName(ax, 3) }]);
+        else ops.cuts = (ops.cuts || []).concat([{ u0: r05(u0), u1: r05(u1), d: dv, why: 'riger' }]);
+        p.ops = ops; keep.push(p); return;
+      }
+      if (vert && ax.uAx === 'y' && ax.vAx === 'z') {
+        // yan panel / arakəsmə: yuxarı-arxa küncü riger ölçüsündə kəsilir
+        const du = r05(bx.y + bx.sy - yb), dv = r05(zFar - bx.z);
+        if (du >= bx.sy - 40) { bx.z += dv; bx.sz -= dv; p.Wd = r05(p.Wd - dv); keep.push(p); return; }
+        if (dv >= bx.sz - 40) W1(p.name + ': riger bütün dərinliyi tutur — şkafı rigerin altına qədər alçaldın');
+        p.ops = Object.assign({}, p.ops || {}, { notches: ((p.ops || {}).notches || []).concat([{ c: 3, du, dv, name: cornerName(ax, 3) + ' — riger' }]) });
+        keep.push(p); return;
+      }
+      keep.push(p);
+    });
+    parts.length = 0; keep.forEach(p => parts.push(p));
+    rods.forEach(rd => { if (rd.x0 < x1 && rd.x1 > x0 && rd.y > yb - 40 && rd.z < zFar + 15) W1('Asılqan borusu rigerə dəyir — borunu aşağı salın'); });
+  };
   (cab.obst || []).forEach(ob => {
+    if (ob.type === 'beam') return beamCut(ob);
     const wallZ = -extB, col = ob.type === 'column';
     const r = col ? 0 : ob.w / 2 + 5, x0 = col ? ob.x - 5 : ob.x - r, x1 = col ? ob.x + ob.w + 5 : ob.x + r;
     const zc = col ? wallZ + ob.d + 5 : wallZ + ob.d, zFar = col ? zc : zc + r;
@@ -1230,7 +1281,7 @@ function frontPrims(b, opt) {
     if (!fr.length) { const lw = Math.min(50, W / 8); [40, W - 40 - lw].forEach(x => rect(x, 0, lw, b.P, 'metal', { stroke: 'line', sw: 0.8 })); }
   }
   // kolon / boru
-  (b.obst || []).forEach(o => { const x = o.type === 'column' ? o.x : o.x - o.w / 2; P.push({ t: 'rect', x, y: 0, w: o.w, h: b.H + 60, fill: 'none', stroke: 'warn', sw: 1.4, dash: [7, 4] }); P.push({ t: 'text', x: x + o.w / 2, y: b.H + 70, s: (o.type === 'column' ? 'kolon ' : 'boru Ø') + fmt(o.w), size: 11, fill: 'warn', anchor: 'middle' }); });
+  (b.obst || []).forEach(o => { if (o.type === 'beam') { P.push({ t: 'rect', x: o.x, y: o.y, w: o.w, h: Math.max(60, b.H + 60 - o.y), fill: 'none', stroke: 'warn', sw: 1.4, dash: [7, 4] }); P.push({ t: 'text', x: o.x + o.w / 2, y: b.H + 70, s: 'riger (kiriş) — döşəmədən ' + fmt(o.y) + ', divardan ' + fmt(o.d), size: 11, fill: 'warn', anchor: 'middle' }); return; } const x = o.type === 'column' ? o.x : o.x - o.w / 2; P.push({ t: 'rect', x, y: 0, w: o.w, h: b.H + 60, fill: 'none', stroke: 'warn', sw: 1.4, dash: [7, 4] }); P.push({ t: 'text', x: x + o.w / 2, y: b.H + 70, s: (o.type === 'column' ? 'kolon ' : 'boru Ø') + fmt(o.w), size: 11, fill: 'warn', anchor: 'middle' }); });
   // asılqan
   b.rods.forEach(r => {
     P.push({ t: 'line', x1: r.x0 + 8, y1: r.y, x2: r.x1 - 8, y2: r.y, stroke: 'metal', sw: 3.2, cap: 'round' });

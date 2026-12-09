@@ -1656,12 +1656,17 @@ function legPickHTML(c) {
     <div class="grid2"><label class="fld"><span>Diametr / en</span>${mmIn('c.plinth.leg.d', L.d || cur.d, 10, 120, 'in-leg-d', 'mm', 'Ayaq diametri')}</label><label class="fld"><span>Sayı (0 — özü)</span>${mmIn('c.plinth.leg.n', L.n || 0, 0, 12, 'in-leg-n', 'əd.', 'Ayaq sayı')}</label></div>
     <p class="info" style="margin:0">«${esc(cur.name)}» — adətən ${cur.h[0]}–${cur.h[1]} mm, ${fmt((S.legPrices || {})[cur.id] !== undefined ? S.legPrices[cur.id] : cur.id === 'std' ? S.hw.leg : cur.price)} ₼/əd.</p>`;
 }
+const OBST = { column: { n: 'Kolon', d: 'şaquli beton sütun' }, beam: { n: 'Riger (kiriş)', d: 'tavan altında üfüqi beton' }, pipe: { n: 'Boru', d: 'su / qaz / isitmə borusu' } };
 function obstHTML(c) {
   const L = c.obst || [];
-  return `<div class="fld"><span>Kolon / boru (riger)<br><span class="info">şkaf bunların ətrafında kəsilir: rəf, üst/alt panel arxadan kəsilir, arxalıq bölünür, arakəsmə qısalır</span></span>
-    ${L.map((o, i) => `<div class="obrow"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><div class="seg" role="group"><button type="button" data-set="c.obst.${i}.type" data-v="column" aria-pressed="${o.type === 'column'}">Kolon</button><button type="button" data-set="c.obst.${i}.type" data-v="pipe" aria-pressed="${o.type === 'pipe'}">Boru</button></div><button type="button" class="iconbtn" data-act="obstDel" data-i="${i}" aria-label="Sil">${ICO.trash}</button></div>
-      <div class="grid3"><label class="fld"><span>${o.type === 'column' ? 'Soldan (sol kənarı)' : 'Soldan (mərkəzi)'}</span>${mmIn('c.obst.' + i + '.x', o.x, -500, 6500, 'in-ob-x' + i, 'mm', 'Soldan')}</label><label class="fld"><span>${o.type === 'column' ? 'En' : 'Diametr'}</span>${mmIn('c.obst.' + i + '.w', o.w, 10, 2000, 'in-ob-w' + i, 'mm', 'En')}</label><label class="fld"><span>${o.type === 'column' ? 'Divardan çıxır' : 'Divardan (mərkəzi)'}</span>${mmIn('c.obst.' + i + '.d', o.d, 0, 1500, 'in-ob-d' + i, 'mm', 'Divardan')}</label></div></div>`).join('')}
-    <div class="row"><button type="button" class="btn ghost" data-act="obstAdd" data-v="column">${ICO.plus} Kolon</button><button type="button" class="btn ghost" data-act="obstAdd" data-v="pipe">${ICO.plus} Boru (riger)</button></div></div>`;
+  const f = (i, k, lab, v, min, max) => `<label class="fld"><span>${lab}</span>${mmIn('c.obst.' + i + '.' + k, v, min, max, 'in-ob-' + k + i, 'mm', lab)}</label>`;
+  return `<div class="fld"><span>Kolon, riger, boru<br><span class="info">şkaf bunların ətrafında kəsilir: kolon — rəf və panellər arxadan kəsilir, arakəsmə qısalır; riger — yan panellərin yuxarı-arxa küncü, üst panel və arxalıq kəsilir</span></span>
+    ${L.map((o, i) => `<div class="obrow"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><div class="seg" role="group" style="flex-wrap:wrap">${Object.keys(OBST).map(k => `<button type="button" data-set="c.obst.${i}.type" data-v="${k}" aria-pressed="${o.type === k}">${OBST[k].n}</button>`).join('')}</div><button type="button" class="iconbtn" data-act="obstDel" data-i="${i}" aria-label="Sil">${ICO.trash}</button></div>
+      <span class="info">${OBST[o.type].d}</span>
+      ${o.type === 'beam'
+        ? `<div class="grid2">${f(i, 'y', 'Altı döşəmədən', o.y, 0, 4000)}${f(i, 'd', 'Divardan çıxır', o.d, 0, 1500)}${f(i, 'x', 'Soldan başlayır', o.x, -500, 6500)}${f(i, 'w', 'Uzunluğu', o.w, 10, 7000)}</div>`
+        : `<div class="grid3">${f(i, 'x', o.type === 'column' ? 'Soldan (sol kənarı)' : 'Soldan (mərkəzi)', o.x, -500, 6500)}${f(i, 'w', o.type === 'column' ? 'En' : 'Diametr', o.w, 10, 2000)}${f(i, 'd', o.type === 'column' ? 'Divardan çıxır' : 'Divardan (mərkəzi)', o.d, 0, 1500)}</div>`}</div>`).join('')}
+    <div class="row"><button type="button" class="btn ghost" data-act="obstAdd" data-v="column">${ICO.plus} Kolon</button><button type="button" class="btn ghost" data-act="obstAdd" data-v="beam">${ICO.plus} Riger (kiriş)</button><button type="button" class="btn ghost" data-act="obstAdd" data-v="pipe">${ICO.plus} Boru</button></div></div>`;
 }
 function backNote(c) {
   const m = E.mountOf(c, S), G = S.groove;
@@ -2375,6 +2380,7 @@ function cabGroup(b, withDims) {
     }
   });
   (b.obst || []).forEach(o => {
+    if (o.type === 'beam') { const hh = Math.max(200, b.H + 200 - o.y), mesh = new T.Mesh(new T.BoxGeometry(o.w, hh, o.d), matFor('#cfc9bf', 'body')); mesh.userData.own = true; mesh.castShadow = true; mesh.position.set(o.x + o.w / 2, o.y + hh / 2, o.z0 + o.d / 2); g.add(mesh); return; }
     const m = matFor(o.type === 'column' ? '#cfc9bf' : '#b9bec4', o.type === 'column' ? 'body' : 'metal'), hh = b.H + 300;
     const geo = o.type === 'column' ? new T.BoxGeometry(o.w, hh, o.d) : new T.CylinderGeometry(o.w / 2, o.w / 2, hh, 20);
     const mesh = new T.Mesh(geo, m); mesh.userData.own = true; mesh.castShadow = true;
@@ -3594,7 +3600,7 @@ async function act(a, t) {
     case 'fpOpen': case 'fpAdd': case 'fpDup': case 'fpDel': case 'fpShape': case 'fpSet': case 'fpRot': fpCmd(a, t); break;
     case 'legStyle': { const c = C(); c.plinth.leg = Object.assign({}, c.plinth.leg || {}, { style: t.dataset.v, fin: (E.LEG_BY[t.dataset.v] || {}).fin, d: 0 }); const L0 = E.LEG_BY[t.dataset.v]; if (L0 && (c.plinth.h < L0.h[0] || c.plinth.h > L0.h[1])) c.plinth.h = Math.max(L0.h[0], Math.min(L0.h[1], c.plinth.h)); afterEdit('c.plinth.leg', 'btn'); break; }
     case 'genV': { const c = C(); if (c && c.gen) { c.gen.v = t.dataset.v; regenFree(); } break; }
-    case 'obstAdd': { const c = C(); c.obst = (c.obst || []).concat([{ id: E.uid(), type: t.dataset.v, x: Math.round(c.W / 2), w: t.dataset.v === 'pipe' ? 50 : 400, d: t.dataset.v === 'pipe' ? 40 : 300 }]); afterEdit('c.obst', 'btn'); break; }
+    case 'obstAdd': { const c = C(), ty = t.dataset.v; c.obst = (c.obst || []).concat([ty === 'beam' ? { id: E.uid(), type: 'beam', x: 0, w: c.W, d: 250, y: Math.max(0, c.H - 250) } : { id: E.uid(), type: ty, x: Math.round(c.W / 2), w: ty === 'pipe' ? 50 : 400, d: ty === 'pipe' ? 40 : 300 }]); afterEdit('c.obst', 'btn'); break; }
     case 'obstDel': { const c = C(); c.obst.splice(+t.dataset.i, 1); afterEdit('c.obst', 'btn'); break; }
     case 'secSplit': { const c = C(), b = E.build(c, S), sc = b.secs[ui.sec]; if (sc) splitSection(ui.sec, sc.x0 + sc.w / 2); break; }
     case 'cncMdf': { const mdf = S.materials.find(x => /mdf/i.test(x.id + ' ' + x.name)); if (mdf) { target('pm').matId = mdf.id; afterEdit('pm.matId', 'btn'); } break; }

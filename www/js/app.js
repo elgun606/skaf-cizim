@@ -656,11 +656,15 @@ function setHl(itemId) {
 function hl3D() {
   if (!V.ok || !V.root) return;
   const T = window.THREE, H = ui.hl, keys = new Set(H ? H.keys : []), rods = H ? H.rods : [];
+  // detal panelində seçilmiş detal da 3D-də rənglənsin
+  const pk = ui.part && !$('#shPart').hidden ? ui.part : null, curCab = pk && C() ? C().id : null;
+  const cabOf = o => { for (let x = o; x; x = x.parent) if (x.userData && x.userData.cabId !== undefined) return x.userData.cabId; return null; };
   if (!V.hlMat) V.hlMat = new T.MeshStandardMaterial({ color: new T.Color('#f5b400').convertSRGBToLinear(), emissive: new T.Color('#5a3c00'), emissiveIntensity: 0.55, roughness: 0.5 });
   V.root.traverse(o => {
     if (!o.isMesh) return;
     const u = o.userData;
-    const on = !!H && ((u.pkey && keys.has(u.pkey)) || (u.pdr && H.drs.includes(u.pdr) && o.parent && o.parent.userData.cabId === H.cab) || (u.rodY !== undefined && rods.some(r => r.sec === u.rodSec && Math.abs(r.y - u.rodY) < 0.6 && (!u.rodCab || u.rodCab === r.cab))));
+    const onPart = !!pk && u.pkey === pk && (!curCab || cabOf(o) === curCab);
+    const on = onPart || !!H && ((u.pkey && keys.has(u.pkey)) || (u.pdr && H.drs.includes(u.pdr) && o.parent && o.parent.userData.cabId === H.cab) || (u.rodY !== undefined && rods.some(r => r.sec === u.rodSec && Math.abs(r.y - u.rodY) < 0.6 && (!u.rodCab || u.rodCab === r.cab))));
     if (on && !u.hlOrig) { u.hlOrig = o.material; o.material = V.hlMat; }
     else if (!on && u.hlOrig) { o.material = u.hlOrig; delete u.hlOrig; }
   });
@@ -752,6 +756,9 @@ function openPart(key) {
   $('#scrim').hidden = true;
   $('#shPart').hidden = false;
   renderPart(); drawFront();
+  // içəridəki detal seçiləndə qapılar bağlıdırsa — 3D-də görünsün deyə qapıları gizlət
+  if (ui.door === 'closed' && !info.p.kupe && info.p.mat !== 'facade' && info.p.group !== 'door' && V.ok) { ui.door = 'hidden'; try { render3DTools(); applyMode(false); } catch (e) { /* yox */ } toast('Seçilmiş detal görünsün deyə qapılar gizlədildi'); }
+  hl3D();
   // seçilmiş detal panelin üstündə görünsün
   requestAnimationFrame(() => {
     const hitEl = $(`#front [data-part="${CSS.escape(key)}"]`), main = $('#main');
@@ -1552,7 +1559,7 @@ function openTpl() {
 /* ================= Vərəqələr, dialoq, bildiriş ================= */
 function openSheet(id) {
   ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust'].forEach(s => { $(s).hidden = s !== id; });
-  if (ui.part) { ui.part = null; drawFront(); }
+  if (ui.part) { ui.part = null; drawFront(); hl3D(); }
   $('#scrim').hidden = false;
   if (id === '#shProjects') renderProjects();
   if (id === '#shSettings') renderSettings();
@@ -1563,7 +1570,7 @@ function closeSheets() {
   const wasSettings = !$('#shSettings').hidden;
   ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust'].forEach(s => { $(s).hidden = true; });
   $('#scrim').hidden = true;
-  if (ui.part) { ui.part = null; drawFront(); }
+  if (ui.part) { ui.part = null; drawFront(); hl3D(); }
   if (wasSettings) { S = E.normSettings(S); const p = P(); p.cabinets = p.cabinets.map(c => E.normCabinet(c, S)); REV++; saveLocal(); renderAll(); }
 }
 let dlgRes = null;
@@ -1829,7 +1836,7 @@ function shapeMesh(p, mat) {
   return mesh;
 }
 function cabGroup(b, withDims) {
-  const T = window.THREE, g = new T.Group();
+  const T = window.THREE, g = new T.Group(); g.userData.cabId = b.cab && b.cab.id;
   const mB = matFor(b.mats.body.color, 'body'), mF = matFor(b.mats.facade.color, V.hq && /MDF|lak|boya|akril|glyanes/i.test(b.mats.facade.name) ? 'lacq' : 'body'), mK = matFor(b.mats.back.color, 'back');
   const drawers = {};
   b.parts.forEach(p => {
@@ -2011,7 +2018,7 @@ function rebuild3D(instant) {
   });
   if (multi && ui.dims && LY) runDims3D(V.root, LY);
   V.scene.add(V.root);
-  if (ui.hl) { try { hl3D(); } catch (e) { /* yox */ } }
+  if (ui.hl || ui.part) { try { hl3D(); } catch (e) { /* yox */ } }
   const box = new T.Box3().setFromObject(V.root), ctr = box.getCenter(new T.Vector3()), size = box.getSize(new T.Vector3());
   V.root.position.x -= ctr.x; V.root.position.z -= ctr.z;
   const RM = p.room || {}, roomOn = !!RM.on && !V.noRoom;

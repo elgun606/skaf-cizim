@@ -402,11 +402,25 @@ function setTab(t) {
   saveLocal();
 }
 function renderView() {
-  if (ui.tab === 'olcu') renderOlcu();
-  else if (ui.tab === 'kesim') renderKesim();
-  else if (ui.tab === 'xerite') renderXerite();
-  else if (ui.tab === 'hesab') renderHesab();
-  render3DTools();
+  const fn = { olcu: renderOlcu, kesim: renderKesim, xerite: renderXerite, hesab: renderHesab }[ui.tab];
+  try { if (fn) fn(); } catch (e) { viewError(e, ui.tab); }
+  try { render3DTools(); } catch (e) { logErr(e, '3dtools'); }
+}
+// Ekran hissəsi çəkilə bilməsə: ağ ekran əvəzinə xətanın mətni və çıxış yolları
+function viewError(e, where) {
+  logErr(e, 'view:' + where);
+  console.error(e);
+  const host = where === 'olcu' ? $('#cabArea') : $('#v-' + where);
+  if (!host) return;
+  const msg = String((e && e.message) || e), st = String((e && e.stack) || '').split('\n').slice(1, 3).join(' ').replace(/https?:\/\/[^ )]*\/js\//g, '').slice(0, 220);
+  const box = document.createElement('div');
+  box.className = 'card verr';
+  box.innerHTML = `<b>Bu hissəni göstərmək olmadı</b>
+    <p class="info" style="margin:6px 0">Məlumatlarınız yerindədir. Aşağıdakı mətni kopyalayıb göndərin ki, səbəbini düzəldim.</p>
+    <pre>${esc(where + ': ' + msg + (st ? '\n' + st : ''))}</pre>
+    <div class="row"><button type="button" class="btn pri" data-act="errCopy">Xətanı kopyala</button><button type="button" class="btn" data-act="viewRetry">Yenidən cəhd et</button>${where === 'olcu' ? '<button type="button" class="btn" data-act="viewSafe">Sadə görünüşə keç</button>' : ''}<button type="button" class="btn ghost" data-tab="olcu">Ölçüyə qayıt</button></div>`;
+  if (where === 'olcu') { host.innerHTML = ''; host.appendChild(box); }
+  else { const old = host.querySelector('.verr'); if (old) old.remove(); host.prepend(box); }
 }
 
 /* ================= Ölçü ================= */
@@ -465,7 +479,7 @@ function renderCabArea() {
     </div>
     <div class="pane" data-pane="room">${roomBoxHTML()}</div>
     <div class="pane" data-pane="sum"><div class="warns" id="warnBox"></div><div class="mini" id="miniBox" style="margin-top:12px"></div></div>`;
-    showPane(); drawFront(); drawRoom(); renderSecEd(); renderCons(); renderWarn(); renderMini(true);
+    safeAll([showPane, drawFront, drawRoom, renderSecEd, renderCons, renderWarn, () => renderMini(true)]);
     return;
   }
   el.innerHTML = `
@@ -488,8 +502,10 @@ function renderCabArea() {
     <details class="box niche flat" id="nicheBox" open><summary>Niş ölçüsündən hesabla<span class="tag" id="nicheTag"></span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="cons" id="nicheForm"></div></details>
     </div>
     <div class="pane" data-pane="sum"><div class="warns" id="warnBox"></div><div class="mini" id="miniBox" style="margin-top:12px"></div></div>`;
-  showPane(); drawFront(); drawRoom(); renderSecEd(); renderCons(); renderNiche(); renderWarn(); renderMini(true);
+  safeAll([showPane, drawFront, drawRoom, renderSecEd, renderCons, renderNiche, renderWarn, () => renderMini(true)]);
 }
+// bir hissə xəta versə, qalanları yenə çəkilsin
+function safeAll(fns) { fns.forEach(f => { try { f(); } catch (e) { logErr(e, 'part:' + (f.name || 'fn')); console.error(e); } }); }
 /* ---------- Ölçü ekranının bölmələri (uzun siyahı əvəzinə yapışqan düymələr) ---------- */
 function panesNav(corner) {
   const items = corner ? [['sec', 'Künc şkafı'], ['cons', 'Konstruksiya'], ['room', 'Otaq planı'], ['sum', 'Xülasə']]
@@ -509,7 +525,8 @@ function showPane(scroll) {
   }
 }
 /* ---------- Otaq planı (L-forma divarlar) ---------- */
-function roomBoxHTML() {
+function roomBoxHTML() { try { return roomBoxHTMLInner(); } catch (e) { logErr(e, 'roomBox'); return '<div class="info">Otaq planını göstərmək olmadı.</div>'; } }
+function roomBoxHTMLInner() {
   const p = P(), c = C(), L = p.layout || { type: 'line', side: 'left' }, R = E.computeLayout(p, S);
   const mode = R.isL ? (R.side === 'right' ? 'Lr' : 'Ll') : 'line', corner = c && E.isCornerKind(c.kind);
   const it = c ? R.items.find(x => x.i === ui.cab) : null;
@@ -752,10 +769,11 @@ function recover(e, where) {
     const v = document.querySelector('.view:not([hidden])'), ca = $('#cabArea');
     const blank = !v || !v.innerText.trim() || (ui.tab === 'olcu' && ca && !ca.innerText.trim());
     if (blank || where === 'render') { renderAll(); }
-    toast('Kiçik xəta baş verdi — iş yadda saxlanıb, davam edə bilərsiniz');
+    toast('Kiçik xəta baş verdi — iş yadda saxlanıb. Ayarlar → Xəta jurnalı');
   } catch (x) { logErr(x, 'recover'); }
 }
 function installGuards() {
+  window.__skaf = { viewError, renderAll, logErr };
   window.addEventListener('error', ev => recover(ev.error || ev.message, 'error'));
   window.addEventListener('unhandledrejection', ev => recover(ev.reason, 'promise'));
   // bağlananda / arxa plana keçəndə dərhal yadda saxla
@@ -2907,6 +2925,8 @@ async function act(a, t) {
     case 'pane': ui.pane = t.dataset.v; saveLocal(); showPane(true); break;
     case 'ptab': { const box = t.closest('.tabbed'); if (!box) break; ui.ptab = t.dataset.v; $$('.ptabs [data-act=ptab]', box).forEach(b => b.setAttribute('aria-selected', String(b === t))); $$('.ptab', box).forEach(g => { g.hidden = g.dataset.tab !== ui.ptab; }); t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); break; }
     case 'errCopy': { const txt = JSON.stringify(LS.get(ERRK) || [], null, 1); try { await navigator.clipboard.writeText(txt); toast('Kopyalandı'); } catch (e) { toast('Kopyalamaq olmadı'); } break; }
+    case 'viewRetry': renderAll(); break;
+    case 'viewSafe': ui.pane = 'sec'; ui.pdims = false; ui.pick = 'part'; ui.part = null; closeSheets(); renderAll(); break;
     case 'errClear': LS.set(ERRK, []); renderSettings(); break;
     case 'cncMdf': { const mdf = S.materials.find(x => /mdf/i.test(x.id + ' ' + x.name)); if (mdf) { target('pm').matId = mdf.id; afterEdit('pm.matId', 'btn'); } break; }
     case 'hingeReset': { const m = target('pm'); delete m.hingePos; delete m.hingeN; afterEdit('pm.hingePos', 'btn'); break; }

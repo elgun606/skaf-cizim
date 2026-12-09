@@ -1687,6 +1687,84 @@ function edgeGlyph(e) {
 }
 const GLN = { clear: 'şəffaf', frosted: 'matlı', tinted: 'tonlu', mirror: 'güzgü' };
 function emptyHTML() { return `<div class="empty"><b>Hələ şkaf yoxdur</b><button type="button" class="btn pri" data-act="addCabSheet">${ICO.plus} Şkaf əlavə et</button></div>`; }
+/* ---------- Formalı detallar: mişar (formatkəsən) üçün ölçülü eskiz ---------- */
+const OPP = { 'ön': 'arxa', 'arxa': 'ön', 'sol': 'sağ', 'sağ': 'sol', 'üst': 'alt', 'alt': 'üst' };
+const isShaped = r => !!(r.ops && (r.ops.notches || r.ops.cuts || r.ops.r || r.ops.shape || (r.ops.holes && r.ops.holes.some(h => h.pipe))));
+// eskiz: mm koordinatında (X — uzunluq, Y — en, aşağı doğru), kontur + ölçü xətləri + tərəf adları
+function shapeDraw(r) {
+  const L = r.cL, W = r.cW, o = r.ops || {}, smp = r.sample || {}, it = [];
+  const ax = smp.box ? E.partAxes(smp) : { uAx: 'x', vAx: 'z', u0: 'sol', v0: 'ön' };
+  let pts = [];
+  if (smp.free && !smp.free.curve && smp.free.loop) {
+    const lp = smp.free.loop, us = lp.map(q => q[0]), vs = lp.map(q => q[1]), u0 = Math.min(...us), v0 = Math.min(...vs), su = L / ((Math.max(...us) - u0) || 1), sv = W / ((Math.max(...vs) - v0) || 1);
+    pts = lp.map(([u, v]) => [(u - u0) * su, (v - v0) * sv]);
+  } else {
+    let cur = null;
+    E.partOutline(L, W, o).forEach(c => {
+      if (c[0] === 'M') { cur = [c[1], c[2]]; pts.push(cur); }
+      else if (c[0] === 'L') { cur = [c[1], c[2]]; pts.push(cur); }
+      else { const [, cx, cy, rr, a0, a1] = c, n = 10; for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; pts.push([cx + rr * Math.cos(a), cy + rr * Math.sin(a)]); } }
+    });
+  }
+  it.push({ t: 'path', pts, closed: true });
+  // tərəflər: v=0 — yuxarıda
+  const sV0 = ax.v0, sU0 = ax.u0;
+  it.push({ t: 'side', x: L / 2, y: 0, s: sV0, pos: 'top' }, { t: 'side', x: L / 2, y: W, s: OPP[sV0] || '', pos: 'bottom' }, { t: 'side', x: 0, y: W / 2, s: sU0, pos: 'left' }, { t: 'side', x: L, y: W / 2, s: OPP[sU0] || '', pos: 'right' });
+  it.push({ t: 'dim', a: [0, W], b: [L, W], off: 1, s: fmt(L), lvl: 2 }, { t: 'dim', a: [L, 0], b: [L, W], off: 1, s: fmt(W), lvl: 2 });
+  (o.notches || []).forEach(n => {
+    const uR = n.c % 2 === 1, vB = n.c >= 2, ua = uR ? L - n.du : 0, ub = uR ? L : n.du, va = vB ? W - n.dv : 0, vb = vB ? W : n.dv;
+    const vl = vB ? va : vb, ul = uR ? ua : ub;
+    it.push({ t: 'dim', a: [ua, vl], b: [ub, vl], off: vB ? -1 : 1, s: fmt(n.du), lvl: 0, inner: true });
+    it.push({ t: 'dim', a: [ul, va], b: [ul, vb], off: uR ? -1 : 1, s: fmt(n.dv), lvl: 0, inner: true });
+  });
+  (o.cuts || []).forEach(c => {
+    it.push({ t: 'dim', a: [c.u0, W - c.d], b: [c.u1, W - c.d], off: -1, s: fmt(c.u1 - c.u0), lvl: 0, inner: true });
+    it.push({ t: 'dim', a: [c.u1, W - c.d], b: [c.u1, W], off: 1, s: fmt(c.d), lvl: 0, inner: true });
+    it.push({ t: 'dim', a: [0, W], b: [c.u0, W], off: 1, s: fmt(c.u0), lvl: 1 });
+  });
+  if (o.r) it.push({ t: 'note', x: L / 2, y: W / 2 + 0.18 * W, s: 'künclər R' + fmt(o.r) });
+  (o.holes || []).forEach(h => { it.push({ t: 'circle', x: h.u, y: h.v, r: h.d / 2 }); it.push({ t: 'note', x: h.u, y: h.v - h.d / 2 - 0.04 * W, s: 'Ø' + fmt(h.d) + ' (' + fmt(h.u) + '; ' + fmt(h.v) + ')' }); });
+  if (o.shape) it.push({ t: 'note', x: L / 2, y: W / 2, s: o.shape.name });
+  return { L, W, it, ax };
+}
+// eskizi SVG-yə və ya canvas-a çək: bir funksiya, iki "qələm"
+function drawShape(sd, pen, Wpx, Hpx, ox, oy, sc) {
+  sc = sc || 1;
+  const g = { l: 52 * sc, r: 120 * sc, t: 26 * sc, b: 96 * sc };
+  const k = Math.min((Wpx - g.l - g.r) / sd.L, (Hpx - g.t - g.b) / sd.W);
+  const X = u => ox + g.l + (Wpx - g.l - g.r - sd.L * k) / 2 + u * k, Y = v => oy + g.t + v * k;
+  sd.it.forEach(e => {
+    if (e.t === 'path') pen.poly(e.pts.map(([u, v]) => [X(u), Y(v)]), e.closed);
+    else if (e.t === 'circle') pen.circle(X(e.x), Y(e.y), Math.max(2 * sc, e.r * k));
+    else if (e.t === 'note') pen.text(X(e.x), Y(e.y), e.s, 12, 'middle', '#66686d');
+    else if (e.t === 'side') {
+      const p = e.pos;
+      // alt və sol tərəf adları ölçü xəttindən kənarda
+      const dx = p === 'left' ? -8 : p === 'right' ? 82 : 0, dy = p === 'top' ? -8 : p === 'bottom' ? 82 : 4;
+      pen.text(X(e.x) + dx * sc, Y(e.y) + dy * sc, e.s, 12, p === 'left' ? 'end' : p === 'right' ? 'start' : 'middle', '#c42b1c', true);
+    } else if (e.t === 'dim') {
+      const hz = Math.abs(e.a[1] - e.b[1]) < 1e-6, off = (e.inner ? 12 : 14 + e.lvl * 14) * e.off * sc;
+      const x1 = X(e.a[0]), y1 = Y(e.a[1]), x2 = X(e.b[0]), y2 = Y(e.b[1]);
+      if (hz) { const y = y1 + off; pen.line(x1, y1, x1, y); pen.line(x2, y2, x2, y); pen.line(x1, y, x2, y, true); pen.text((x1 + x2) / 2, y + (off > 0 ? 13 : -4) * sc, e.s, 12, 'middle', '#1b1c1e', true); }
+      else { const xx = x1 + off; pen.line(x1, y1, xx, y1); pen.line(x2, y2, xx, y2); pen.line(xx, y1, xx, y2, true); pen.text(xx + (off > 0 ? 4 : -4) * sc, (y1 + y2) / 2 + 4 * sc, e.s, 12, off > 0 ? 'start' : 'end', '#1b1c1e', true); }
+    }
+  });
+}
+function shapeSVG(r, Wpx, Hpx) {
+  const sd = shapeDraw(r), o = [];
+  const pen = { poly: (p, c) => o.push(`<path d="M${p.map(q => f1(q[0]) + ',' + f1(q[1])).join('L')}${c ? 'Z' : ''}" fill="var(--board)" stroke="var(--ink)" stroke-width="1.4"/>`),
+    circle: (x, y, rr) => o.push(`<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(rr)}" fill="var(--bg)" stroke="var(--ink)"/>`),
+    line: (a, b, c, d, main) => o.push(`<line x1="${f1(a)}" y1="${f1(b)}" x2="${f1(c)}" y2="${f1(d)}" stroke="var(--mut)" stroke-width="${main ? 1 : 0.6}"/>`),
+    text: (x, y, t, sz, an, col, bold) => o.push(`<text x="${f1(x)}" y="${f1(y)}" font-size="${sz}" text-anchor="${an}" fill="${col}"${bold ? ' font-weight="700"' : ''}>${esc(t)}</text>`) };
+  drawShape(sd, pen, Wpx, Hpx, 0, 0);
+  return `<svg viewBox="0 0 ${Wpx} ${Hpx}" width="100%" style="max-width:${Wpx}px" aria-hidden="true">${o.join('')}</svg>`;
+}
+function shapeCards(g) {
+  const rows = g.rows.filter(isShaped); if (!rows.length) return '';
+  return `<details class="box flat shapes" open><summary>Formalı detallar — mişar üçün eskiz (${rows.length})<svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+    <p class="info" style="margin:0">Qırmızı yazılar — detalın hansı tərəfi (ön/arxa, alt/üst, sol/sağ). Ölçülər kəsim ölçüsüdür, mm.</p>
+    <div class="shgrid">${rows.map(r => `<div class="shcard"><b>№${r.no} · ${esc(r.name)}</b><span class="info">${fmt(r.cL)} × ${fmt(r.cW)} mm · ${r.qty} əd.${r.ops ? ' · ' + esc(E.opsText(r.ops)) : ''}</span>${shapeSVG(r, 360, Math.max(190, Math.min(320, 360 * r.cW / r.cL + 110)))}</div>`).join('')}</div></details>`;
+}
 function renderKesim() {
   const p = P(), el = $('#kesimWrap');
   if (!p.cabinets.length) { el.innerHTML = '<h1 class="h">Kəsim siyahısı</h1>' + emptyHTML(); return; }
@@ -1702,10 +1780,10 @@ function renderKesim() {
       let pre = '';
       if (ui.byCab && r.ci !== lastCi) { lastCi = r.ci; const c = p.cabinets[r.ci]; pre = `<tr class="cabh"><td colspan="6">Ş${r.ci + 1} · ${esc(c ? c.name : '')}</td></tr>`; }
       const refs = !ui.byCab && p.cabinets.length > 1 ? Object.keys(r.cabs).map(ci => 'Ş' + (+ci + 1) + (r.cabs[ci] > 1 ? '×' + r.cabs[ci] : '')).join(', ') : '';
-      return pre + `<tr><td class="no">${r.no}</td><td class="nm"><b>${esc(r.name)}</b>${r.ops ? `<span class="ops">${esc(E.opsText(r.ops))}</span>` : ''}${refs ? `<span>${refs}</span>` : ''}</td><td class="n">${fmt(r.cL)}</td><td class="n">${fmt(r.cW)}</td><td class="n"><b>${r.qty}</b></td><td class="ed">${edgeGlyph(r.edges)}</td></tr>`;
+      return pre + `<tr><td class="no">${r.no}</td><td class="nm"><b>${esc(r.name)}</b>${isShaped(r) ? ' <span class="shtag">forma — eskizə bax</span>' : ''}${r.ops ? `<span class="ops">${esc(E.opsText(r.ops))}</span>` : ''}${refs ? `<span>${refs}</span>` : ''}</td><td class="n">${fmt(r.cL)}</td><td class="n">${fmt(r.cW)}</td><td class="n"><b>${r.qty}</b></td><td class="ed">${edgeGlyph(r.edges)}</td></tr>`;
     }).join('');
     return `<div class="mhead"><h2><i class="sw8" style="background:${esc(M.color)}"></i>${esc(M.name)}<span>${fmt(M.t)} mm</span></h2><span>${g.count} detal · ${dec(g.area, 2)} m² · ${sheetsOf(n)} list${M.grain ? ' · tekstura boyunca' : ''}</span></div>
-      <div class="scroll"><table class="cut"><thead><tr><th class="r">№</th><th>Detal</th><th class="r">Uzunluq</th><th class="r">En</th><th class="r">Say</th><th>Kromka</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+      <div class="scroll"><table class="cut"><thead><tr><th class="r">№</th><th>Detal</th><th class="r">Uzunluq</th><th class="r">En</th><th class="r">Say</th><th>Kromka</th></tr></thead><tbody>${rows}</tbody></table></div>${shapeCards(g)}`;
   }).join('');
   const hw = A.cut.hw;
   const hwRows = [];
@@ -3247,6 +3325,7 @@ async function buildShopPdf() {
       rows.push([r.no, r.name + (r.ops ? ' · ' + E.opsText(r.ops) : ''), fmt(r.cL), fmt(r.cW), r.qty, r.edges, Object.keys(r.cabs).map(ci => 'Ş' + (+ci + 1) + (r.cabs[ci] > 1 ? '×' + r.cabs[ci] : '')).join(', ')]);
     });
     pTable(doc, [{ h: '№', w: 0.06, a: 'r', mut: true }, { h: 'Detal', w: 0.27 }, { h: 'Uzunluq', w: 0.12, a: 'r' }, { h: 'En', w: 0.1, a: 'r' }, { h: 'Say', w: 0.07, a: 'r', b: true }, { h: 'Kromka', w: 0.26, glyph: true }, { h: 'Şkaf', w: 0.12, mut: true }], rows);
+    pShapes(doc, g);
   });
   pH2(doc, 'Kromka və furnitura');
   const ed = A.cut.edges, hw = A.cut.hw, rows = [];
@@ -3329,6 +3408,28 @@ async function buildCustomerPdf() {
   return pdfBlob(doc);
 }
 let pdfBusy = false;
+// PDF: formalı detalların ölçülü eskizləri (2 sütun)
+function pShapes(doc, g) {
+  const rows = g.rows.filter(isShaped); if (!rows.length) return;
+  pH2(doc, 'Formalı detallar — mişar üçün', 'qırmızı — detalın tərəfi; ölçülər kəsim ölçüsüdür, mm');
+  const colW = (PG.w - 2 * PG.m - 40) / 2, S2 = 2;
+  for (let i = 0; i < rows.length; i += 2) {
+    const pair = rows.slice(i, i + 2), hs = pair.map(r => Math.max(380, Math.min(660, colW * r.cW / r.cL + 260))), h = Math.max(...hs);
+    needH(doc, h + 70);
+    pair.forEach((r, k) => {
+      const x = doc.ctx, x0 = PG.m + k * (colW + 40), y0 = doc.y;
+      x.font = `700 23px ${FONT}`; x.fillStyle = '#1b1c1e'; x.textAlign = 'left'; x.fillText(fitTxt(x, '№' + r.no + ' · ' + r.name + ' — ' + fmt(r.cL) + ' × ' + fmt(r.cW) + ' · ' + r.qty + ' əd.', colW), x0, y0 + 24);
+      x.font = `500 19px ${FONT}`; x.fillStyle = '#66686d'; x.fillText(fitTxt(x, r.ops ? E.opsText(r.ops) : '', colW), x0, y0 + 50);
+      const pen = {
+        poly: (p, c) => { x.beginPath(); p.forEach((q, j) => j ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1])); if (c) x.closePath(); x.fillStyle = '#efe7d6'; x.fill(); x.strokeStyle = '#1b1c1e'; x.lineWidth = 2.4; x.stroke(); },
+        circle: (cx, cy, rr) => { x.beginPath(); x.arc(cx, cy, rr, 0, Math.PI * 2); x.fillStyle = '#fff'; x.fill(); x.strokeStyle = '#1b1c1e'; x.lineWidth = 1.6; x.stroke(); },
+        line: (a, b, c, d, main) => { x.beginPath(); x.moveTo(a, b); x.lineTo(c, d); x.strokeStyle = '#66686d'; x.lineWidth = main ? 1.6 : 1; x.stroke(); },
+        text: (tx, ty, t, sz, an, col, bold) => { x.font = `${bold ? 700 : 500} ${sz * S2}px ${FONT}`; x.fillStyle = col; x.textAlign = an === 'middle' ? 'center' : an === 'end' ? 'right' : 'left'; x.fillText(t, tx, ty); x.textAlign = 'left'; } };
+      drawShape(shapeDraw(r), pen, colW, h - 60, x0, y0 + 60, S2);
+    });
+    doc.y += h + 30;
+  }
+}
 async function makePdf(kind, btn) {
   if (pdfBusy) return;
   pdfBusy = true;

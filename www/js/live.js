@@ -67,6 +67,8 @@
     catch (e) { return () => 0; }
   }
   const micList = async () => { try { return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput').map(d => ({ id: d.deviceId, name: d.label || 'Mikrofon' })); } catch (e) { return []; } };
+  // ustaya kimin baxdığı görünsün: telefon / kompüter
+  function devName() { const u = navigator.userAgent || ''; return /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? 'iPad' : /Android/.test(u) ? (/Mobile/.test(u) ? 'Android telefon' : 'Android planşet') : /Windows/.test(u) ? 'Windows kompüter' : /Mac/.test(u) ? 'Mac kompüter' : /Linux|CrOS/.test(u) ? 'Linux kompüter' : 'Cihaz'; }
   const jparse = v => { try { return typeof v === 'string' ? JSON.parse(v) : v; } catch (e) { return null; } };
 
   /* ---------- Usta (yayımlayan) ---------- */
@@ -82,9 +84,9 @@
     const peers = new Map();
     let muted = false, ended = false;
     const status = () => { if (ended) return; const st = [...peers.values()].map(p => p.st);
-      h.onStatus && h.onStatus({ guests: peers.size, audio: !st.length ? 'none' : st.includes('connected') ? 'connected' : st.every(s => s === 'failed') ? 'failed' : 'connecting', mic: !!mic, micErr, muted }); };
-    async function startPeer(sid) {
-      const pc = new RTCPeerConnection({ iceServers: ICE }), P = { pc, el: null, st: 'connecting', pend: [], refs: [] };
+      h.onStatus && h.onStatus({ guests: peers.size, who: [...peers.values()].map(p => ({ d: p.d || 'Cihaz', st: p.st })), audio: !st.length ? 'none' : st.includes('connected') ? 'connected' : st.every(s => s === 'failed') ? 'failed' : 'connecting', mic: !!mic, micErr, muted }); };
+    async function startPeer(sid, d) {
+      const pc = new RTCPeerConnection({ iceServers: ICE }), P = { pc, el: null, st: 'connecting', pend: [], refs: [], d };
       (window.__livePcs = window.__livePcs || []).push(pc);
       peers.set(sid, P);
       if (mic) mic.getTracks().forEach(t => pc.addTrack(t, mic)); else pc.addTransceiver('audio', { direction: 'recvonly' });
@@ -109,7 +111,8 @@
     }
     const gRef = R.child('g');
     gRef.on('value', s => { const v = s.val() || {};
-      Object.keys(v).forEach(sid => { if (!peers.has(sid) && /^[a-z0-9]{8,20}$/.test(sid)) startPeer(sid).catch(() => { const P = peers.get(sid); if (P) { P.st = 'failed'; status(); } }); });
+      Object.keys(v).forEach(sid => { const P0 = peers.get(sid); if (P0) P0.d = String((v[sid] && v[sid].d) || '').slice(0, 30); });
+      Object.keys(v).forEach(sid => { if (!peers.has(sid) && /^[a-z0-9]{8,20}$/.test(sid)) startPeer(sid, String((v[sid] && v[sid].d) || '').slice(0, 30)).catch(() => { const P = peers.get(sid); if (P) { P.st = 'failed'; status(); } }); });
       [...peers.keys()].forEach(sid => { if (!v[sid]) stopPeer(sid); }); status(); });
     status();
     let lastS = null;
@@ -164,7 +167,7 @@
             await R.child('sg/' + sid + '/a').set(JSON.stringify(pc.localDescription));
             pend.splice(0).forEach(c => pc.addIceCandidate(c).catch(() => {})); } catch (e) { st = 'failed'; status(); } });
         cRef.on('child_added', s => { const c = jparse(s.val()); if (!c) return; if (pc.remoteDescription) pc.addIceCandidate(c).catch(() => {}); else pend.push(c); });
-        me = R.child('g/' + sid); await me.set({ uid, t: Date.now() }); me.onDisconnect().remove();
+        me = R.child('g/' + sid); await me.set({ uid, t: Date.now(), d: devName() }); me.onDisconnect().remove();
       },
       setMute(b) { muted = !!b; if (mic) mic.getTracks().forEach(t => { t.enabled = !muted; }); status(); },
       inLevel() { return inMeter(); },

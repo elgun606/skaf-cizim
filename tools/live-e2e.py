@@ -66,6 +66,7 @@ try:
     # ikinci müştəri mikrofonsuz; birinci səhifəni yeniləyir
     G2 = page('müştəri2', 800, 600); G2.goto(BASE + q); G2.wait_for_timeout(1500); G2.click('[data-act=lgJoinMute]'); G2.wait_for_timeout(3000)
     ok('2 nəfər' in H.inner_text('#livePanel'), 'iki müştəri görünmür')
+    ok('Qoşulanlar:' in H.inner_text('#livePanel') and 'kompüter' in H.inner_text('#livePanel'), 'ustada qoşulan cihazlar görünmür')
     ok(G2.locator('[data-act=lgMic]').count() == 0, 'mikrofonsuz müştəridə mikrofon düyməsi var')
     G.reload(); G.wait_for_timeout(1500); G.click('[data-act=lgJoin]'); G.wait_for_timeout(3500)
     ok('Səs var' in G.inner_text('#liveBar'), 'yenilənmiş müştəri səsə qoşulmadı')

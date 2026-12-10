@@ -1582,6 +1582,20 @@ const FP_ICO = {
   brace: '<svg class="ico" viewBox="0 0 24 24"><path d="M4 4l16 16M20 4L4 20"/></svg>',
   curve: '<svg class="ico" viewBox="0 0 24 24"><path d="M3 8a13 13 0 0 1 18 0"/><path d="M5 11a10 10 0 0 1 14 0"/></svg>' };
 // Yazı masası: tərəf, tumba, siyirmə, qanad, üst hissə, rəf sayı, üst qalınlığı; metal üçün profil, rəng, divar qalınlığı; laminat rəngləri
+// Loft: rəflər arası məsafə (bərabər / fərdi) və alt dolabın hündürlüyü, dərinliyi
+function loftGapsHTML(c) {
+  const g = c.gen; if (g.t !== 'loft' || E.LOFT_FIXED.includes(g.v) || g.v === 'wall' || g.v === 'hanger') return '';
+  const pr = E.METAL_BY[g.prof] || {}, fb = (E.METAL_BY[g.fprof] || pr).b || 25, st = g.tk && g.tk !== 'none' ? 36 : 18, L = E.loftLevels(g, st, fb), cab = g.v === 'cabinet';
+  const custom = g.gmode === 'custom';
+  let h = `<div class="fld"><span>Rəflər arası məsafə<br><span class="info">aralıq — rəfin üstündən yuxarı rəfin profilinin altına qədər (nə sığır), aşağıdan yuxarı</span></span><div class="seg" role="group"><button type="button" data-act="loftGapMode" data-v="eq" aria-pressed="${!custom}">Bərabər</button><button type="button" data-act="loftGapMode" data-v="custom" aria-pressed="${custom}">Fərdi</button></div></div>`;
+  if (custom) h += `<div class="dims">${L.gaps.map((gp, i) => i === L.gaps.length - 1
+      ? `<div class="fld"><span>${i + 1}-ci aralıq (ən üst, qalan)</span><div class="info" style="padding:10px 0">${fmt(Math.round(gp))} mm</div></div>`
+      : (cab && i === 0 ? stepFld('c.gen.ch', 'Dolabın hündürlüyü', Math.round(gp), 10, 80, 2600) : stepFld('c.gen.gaps.' + i, (i + 1) + '-ci aralıq', Math.round(gp), 10, 80, 2600))).join('')}</div>`
+    + `<div class="row"><button type="button" class="btn ghost" data-act="loftGapMode" data-v="custom" data-reset="1">Bərabər böl (yenidən)</button></div>`;
+  else if (cab) h += `<p class="info" style="margin:0">Dolabın hündürlüyünü dəyişmək üçün «Fərdi» seçin — 1-ci aralıq dolabdır (indi ${fmt(Math.round(L.gaps[0]))} mm).</p>`;
+  if (cab) h += `<div class="dims">${stepFld('c.gen.cd', 'Dolabın dərinliyi', Math.round(E.loftCabDepth(g)), 10, 150, g.D)}</div><p class="info" style="margin:0">Rəfdən dayaz dolabda qapı içəri çəkilir (rəf ${fmt(g.D)} mm).</p>`;
+  return h;
+}
 function deskOptsHTML(c) {
   const g = c.gen, v = g.v, metal = E.DESK_METAL.includes(v);
   const sg = (k, items, cur, vt) => `<div class="seg" role="group" style="flex-wrap:wrap">${items.map(([x, l]) => `<button type="button" data-set="c.gen.${k}"${vt ? ` data-vt="${vt}"` : ''} data-v="${x}" aria-pressed="${String(cur) === String(x)}">${l}</button>`).join('')}</div>`;
@@ -1620,7 +1634,7 @@ function genHTML(c) {
   return `<div class="genbox"><b>${G.label}: nümunə seçin</b><div class="gens" role="group">${Object.keys(G.v).map(v => `<button type="button" class="gen" data-act="genV" data-v="${v}" aria-pressed="${g.v === v}">${genThumb(g, v)}<span>${esc(G.v[v])}</span></button>`).join('')}</div>
     <div class="dims">${stepFld('c.gen.W', g.t === 'desk' && (g.v === 'lamL' || g.v === 'mL') ? 'En (divar boyu)' : 'En', g.W, 10, 300, 6000)}${stepFld('c.gen.H', (g.t === 'tv' || g.t === 'loft') && g.v === 'wall' ? 'Rəflərin hündürlüyü' : g.t === 'desk' ? 'Masanın hündürlüyü' : 'Hündürlük', g.H, 10, 150, 2600)}${stepFld('c.gen.D', 'Dərinlik', g.D, 10, 150, 2000)}</div>
     ${g.t === 'desk' ? deskOptsHTML(c) : ''}
-    ${g.t === 'loft' ? `${['hall', 'tetris', 'honey', 'stepcab', 'slatstep'].includes(g.v) ? '' : `<div class="dims">${stepFld('c.gen.n', g.v === 'hanger' ? 'Rəf sayı (asılqanlı: 2)' : 'Rəf sayı (üst səth daxil)', g.n, 1, 2, 10).replace('>mm<', '>əd.<')}</div>`}
+    ${g.t === 'loft' ? `${['hall', 'tetris', 'honey', 'stepcab', 'slatstep'].includes(g.v) ? '' : `<div class="dims">${stepFld('c.gen.n', g.v === 'hanger' ? 'Rəf sayı (asılqanlı: 2)' : 'Rəf sayı (üst səth daxil)', g.n, 1, 2, 10).replace('>mm<', '>əd.<')}</div>${loftGapsHTML(c)}`}
       ${(() => { const sg = (k, items, cur) => `<div class="seg" role="group" style="flex-wrap:wrap">${items.map(([v, l]) => `<button type="button" data-set="c.gen.${k}" data-v="${v}" aria-pressed="${String(cur) === String(v)}">${l}</button>`).join('')}</div>`;
         const box = (title, info, body) => `<div class="fld"><span>${title}${info ? `<br><span class="info">${info}</span>` : ''}</span>${body}</div>`;
         const profs = E.METAL.filter(m => !m.strip && !m.rod).map(m => [m.id, m.id]), pats = Object.keys(E.BRACE_PAT).map(k => [k, E.BRACE_PAT[k]]);
@@ -3979,6 +3993,10 @@ async function act(a, t) {
     case 'loftCbDel': { const c = C(); if (c && c.gen) { c.gen.cb.splice(+t.dataset.v, 1); regenFree(); } break; }
     case 'loftCbFlip': { const c = C(); if (c && c.gen) { const q = c.gen.cb[+t.dataset.v]; if (q.u1 !== undefined) { const u = q.u1; q.u1 = q.u2; q.u2 = u; } else { q.ua = 1 - q.ua; q.ub = 1 - q.ub; } regenFree(); } break; }
     case 'loftDecor': { const c = C(); if (c) { if (E.ensureDecor(S, t.dataset.v)) touchS(); c.facade = t.dataset.v; const pj = P(); pj.cabinets[ui.cab] = E.normCabinet(c, S); touchP(); mark3D(); renderCabArea(); renderTop(); } break; }
+    case 'loftGapMode': { const c = C(); if (c && c.gen) { const g = c.gen;
+        if (t.dataset.v === 'custom') { const pr = E.METAL_BY[g.prof] || {}, fb = (E.METAL_BY[g.fprof] || pr).b || 25, st = g.tk && g.tk !== 'none' ? 36 : 18, L = E.loftLevels(Object.assign({}, g, t.dataset.reset ? { gmode: 'eq' } : {}), st, fb);
+          g.gmode = 'custom'; g.gaps = L.gaps.slice(0, -1).map(x => Math.round(x)); if (g.v === 'cabinet') g.ch = g.gaps[0] || 0; }
+        else g.gmode = 'eq'; regenFree(); } break; }
     case 'deskBody': { const c = C(); if (c) { if (E.ensureDecor(S, t.dataset.v)) touchS(); c.body = t.dataset.v; const pj = P(); pj.cabinets[ui.cab] = E.normCabinet(c, S); touchP(); mark3D(); renderCabArea(); renderTop(); } break; }
     case 'genV': { const c = C(); if (c && c.gen) { const G = E.GEN[c.gen.t]; c.gen.v = t.dataset.v; Object.assign(c.gen, (G.vdef || {})[t.dataset.v] || {}); regenFree(); } break; }
     case 'obstAdd': { const c = C(), ty = t.dataset.v; c.obst = (c.obst || []).concat([ty === 'beam' ? { id: E.uid(), type: 'beam', x: 0, w: c.W, d: 250, y: Math.max(0, c.H - 250) } : { id: E.uid(), type: ty, x: Math.round(c.W / 2), w: ty === 'pipe' ? 50 : 400, d: ty === 'pipe' ? 40 : 300 }]); afterEdit('c.obst', 'btn'); break; }

@@ -216,6 +216,7 @@ for (let it = 0; it < Math.min(N / 5, 800); it++) {
   gen.W = Math.round(gen.W * (0.6 + rnd() * 0.9)); gen.H = Math.round(gen.H * (0.7 + rnd() * 0.5)); gen.D = Math.round(gen.D * (0.7 + rnd() * 0.6));
   if (t === 'loft') { gen.n = 2 + Math.floor(rnd() * 6); gen.prof = pick(['20x20', '25x25', '30x30', '40x20', '40x40']); gen.fprof = pick(['10x10', '20x20', '25x25', '40x20', '60x30']);
     gen.bpat = pick(Object.keys(E.BRACE_PAT)); gen.spat = pick(Object.keys(E.BRACE_PAT)); gen.bmat = pick(['Ø6', 'Ø8', '20x4', '10x10']); gen.bsc = pick(['full', 'level']); gen.ssc = pick(['full', 'level']); gen.sfit = pick(['inside', 'notch']); gen.ws = pick([0, 0, 0.8, 1, 1.2, 2, 3]); gen.fin = pick(Object.keys(E.LEG_FIN).filter(k => E.LEG_FIN[k].metal)); gen.fr = { f: rnd() < 0.6, b: rnd() < 0.6, m: rnd() < 0.3, s: rnd() < 0.6 }; gen.cprof = pick(['', '', '20x20', '40x40', '10x10']); gen.fix = rnd() < 0.2 ? 'direct' : 'frame';
+    if (rnd() < 0.5) { gen.gmode = 'custom'; gen.gaps = Array.from({ length: Math.floor(rnd() * 8) }, () => pick([0, 0, 120, 250, 300, 350, 400, 600])); gen.ch = pick([0, 0, 500, 700, 900]); } gen.cd = pick([0, 0, 200, 280, 350, 500]);
     gen.cb = Array.from({ length: Math.floor(rnd() * 3) }, () => ({ f: pick(['back', 'front', 'left', 'right']), a: Math.floor(rnd() * 4), b: Math.floor(rnd() * 6), p: pick(['half', 'x']), ua: rnd() < 0.5 ? 0 : 1, ub: rnd() < 0.5 ? 0 : 1 })); gen.cover = rnd() < 0.5; gen.nb = 1 + Math.floor(rnd() * 4); gen.tk = pick(['none', 'front', 'perim']); }
   if (t === 'desk') { gen.side = pick(['L', 'R']); gen.nd = 1 + Math.floor(rnd() * 5); gen.tw = pick([300, 350, 400, 450, 500]); gen.L2 = Math.round(gen.D + 300 + rnd() * 1200); gen.ht = Math.round(gen.H + 300 + rnd() * 1000);
     gen.n = 1 + Math.floor(rnd() * 5); gen.mod = rnd() < 0.7; gen.tk = pick(['none', 'none', 'front', 'perim']); gen.prof = pick(['20x20', '25x25', '40x20', '40x40', '60x30']); gen.fprof = pick(['20x20', '40x20', '40x40', '60x30']); gen.ws = pick([0, 0, 1, 1.5, 2]); }
@@ -264,6 +265,16 @@ for (let it = 0; it < Math.min(N / 5, 800); it++) {
       if (bill === 'bar') G.forEach(g2 => { const l = co.metl.find(x => x.name === g2.name + ' mm'); if (!l || l.q !== g2.nBars) note('metal: boru ilə hesab sayı', g2.name, cfg); });
       if (co.hwl.some(l => /^Profil|^Katanka|^Zolaq|Toz boya|Qaynaq/.test(l.name))) note('metal: furnituraya düşüb', bill, cfg);
       const calc = co.matTotal + co.hwTotal + co.metalTotal + co.labor + co.delivery - co.discount; if (Math.abs(Math.ceil(calc / 10) * 10 - co.calc) > 0.01) note('metal: ümumi qiymətə düşmür', bill, cfg); } }
+  // fərdi aralıqlar: yazılan ölçü dəqiq tutulmalı (sığmayanda xəbərdarlıq), ən üst rəf H-da, heç bir aralıq 80-dən az deyil; dolab dərinliyi
+  if (!FX && v !== 'wall' && v !== 'hanger') { const st0 = gen.tk && gen.tk !== 'none' ? 36 : 18, pr0 = E.METAL_BY[gen.prof] || {}, fb0 = (E.METAL_BY[gen.fprof] || pr0).b;
+    const sh = wood.filter(w => /^(Rəf|Üst səth)$/.test(w.name)).map(w => w.box.y).sort((a2, b2) => a2 - b2), oY = 0;
+    if (sh.length && Math.abs(sh[sh.length - 1] + st0 - gen.H) > 0.6) note('loft: ən üst rəf H-da deyil', sh[sh.length - 1] + st0, cfg);
+    const meas = sh.slice(0, -1).map((y, i) => sh[i + 1] - fb0 - (y + st0)); if (meas.some(x => x < 79.4)) note('loft: aralıq 80 mm-dən azdır', meas.map(Math.round).join(','), cfg);
+    if (gen.gmode === 'custom') { const sq = b.warn.some(w => /Fərdi aralıqlar hündürlüyə sığmır/.test(w));
+      meas.slice(0, -1).forEach((x, i) => { const want = i === 0 && v === 'cabinet' && gen.ch > 0 ? gen.ch : (gen.gaps || [])[i]; if (want >= 80 && !sq && Math.abs(x - want) > 0.6) note('loft: fərdi aralıq tutulmayıb', (i + 1) + ': ' + Math.round(x) + ' ≠ ' + want, cfg); }); }
+    if (v === 'cabinet') { const posts = met.filter(m => /^Dirək \d+$/.test(m.name)), oZ = Math.min(...posts.map(m => m.box.z)), doors = wood.filter(w => w.name === 'Dolab qapısı'), cd = E.loftCabDepth(gen);
+      doors.forEach(d => { if (Math.abs(d.box.z + d.box.sz - oZ - cd) > 0.6) note('loft: dolab dərinliyi tutulmayıb', Math.round(d.box.z + d.box.sz - oZ) + ' ≠ ' + cd, cfg); });
+      if (doors.length && b.hw.hinges < 4) note('loft: dolab qapısında petlə yoxdur', b.hw.hinges, cfg); } }
   // bərkitmə xətləri öz düzbucaqlısının içində
   b.parts.filter(p => p.metal && p.metal.brace).forEach(p => { const L0 = p.free.loop, w = L0[1][0] - L0[0][0], h = L0[2][1] - L0[1][1]; p.free.bars.forEach(q => { if ([q[0], q[2]].some(u => Math.abs(u) > w / 2 + 0.5) || [q[1], q[3]].some(v2 => Math.abs(v2) > h / 2 + 0.5)) note('loft: bərkitmə çərçivədən çıxır', p.name, cfg); }); });
   // taxta detallar bir-birinə girməsin

@@ -285,6 +285,7 @@ function normCabinet(c, S) {
           sfit: g0.sfit === 'notch' ? 'notch' : 'inside', fmode: g0.fmode === 'sides' ? 'sides' : 'full',
           bsc: (g0.bsc || g0.bscope) === 'level' ? 'level' : 'full', ssc: (g0.ssc || g0.bscope) === 'level' ? 'level' : 'full',
           cover: !!g0.cover,
+          gmode: g0.gmode === 'custom' ? 'custom' : 'eq', gaps: (Array.isArray(g0.gaps) ? g0.gaps : []).slice(0, 12).map(x => clamp(num(x, 0), 0, 2600)), ch: clamp(num(g0.ch, 0), 0, 2600), cd: clamp(num(g0.cd, 0), 0, 3000),
           fix: g0.fix === 'direct' ? 'direct' : 'frame', fr: loftFrame(Object.assign({}, g0, { fix: 'frame' })), cprof: METAL_BY[g0.cprof] && !METAL_BY[g0.cprof].rod && !METAL_BY[g0.cprof].strip ? g0.cprof : '',
           cb: (Array.isArray(g0.cb) ? g0.cb : []).slice(0, 24).filter(isObj).map(q => { if (q.u1 !== undefined) return { f: ['back', 'front', 'left', 'right'].includes(q.f) ? q.f : 'back', u1: clamp(num(q.u1), -100, 6100), y1: clamp(num(q.y1), 0, 2700), u2: clamp(num(q.u2), -100, 6100), y2: clamp(num(q.y2), 0, 2700), p: q.p === 'x' ? 'x' : 'half' };
             const ua = q.ua === 0 || q.ua === 1 ? q.ua : (q.fl ? 1 : 0), ub = q.ub === 0 || q.ub === 1 ? q.ub : 1 - ua;
@@ -2054,6 +2055,22 @@ function deskPanels(g, F) {
 const LOFT_KIND = { loftBook: 'book', loftWall: 'wall', loftLadder: 'ladder', loftTower: 'tower', loftSlats: 'slats', loftCorner: 'corner', loftHall: 'hall', loftStepCab: 'stepcab', loftTetris: 'tetris', loftHoney: 'honey', loftSlatStep: 'slatstep' };
 // hazır dizaynlar: öz quruluşu var, çərçivə/örtük/ucuz variant seçimləri onlara aid deyil
 const LOFT_FIXED = ['ladder', 'tower', 'slats', 'corner', 'hall', 'stepcab', 'tetris', 'honey', 'slatstep'];
+// Loft rəflərinin səviyyələri: bərabər və ya fərdi aralıqlar (aralıq = rəfin üstündən yuxarı rəfin profilinin altına qədər, aşağıdan yuxarı).
+// Sonuncu aralıq həmişə qalan hündürlükdür; boş/0 yazılan aralıqlar qalanı bərabər bölür; sığmırsa fərdi aralıqlar kiçildilir
+function loftLevels(g, st, fb) {
+  const H = g.H, v = g.v, y0 = v === 'tv' ? 80 : 100, top = H - st, step = st + fb, gmin = 80;
+  if (v === 'hanger') return { lv: [y0 + 50, top], gaps: [], squeezed: false };
+  const nMax = Math.max(2, Math.floor((top - y0) / (step + gmin)) + 1), nn = Math.max(2, Math.min(clamp(int(g.n || 5), 2, 10), nMax)), k = nn - 1, avail = top - y0 - k * step;
+  if (g.gmode !== 'custom') { const gp = avail / k; return { lv: Array.from({ length: nn }, (_, i) => y0 + i * (top - y0) / k), gaps: Array.from({ length: k }, () => gp), squeezed: false }; }
+  const src = Array.isArray(g.gaps) ? g.gaps : [], cabH = g.v === 'cabinet' && num(g.ch, 0) > 0 ? num(g.ch, 0) : 0;
+  let fixed = Array.from({ length: k - 1 }, (_, i) => { const x = i === 0 && cabH ? cabH : num(src[i], 0); return x >= gmin ? x : 0; });
+  let nAuto = 1 + fixed.filter(x => !x).length, sumF = fixed.reduce((a, x) => a + x, 0), share = (avail - sumF) / nAuto, squeezed = false;
+  if (share < gmin) { squeezed = true; const room = Math.max(0, avail - nAuto * gmin), kf = sumF > 0 ? Math.min(1, room / sumF) : 0; fixed = fixed.map(x => x ? Math.max(gmin, x * kf) : 0); sumF = fixed.reduce((a, x) => a + x, 0); share = (avail - sumF) / nAuto; }
+  const gaps = fixed.map(x => x || share).concat([share]), lv = [y0]; gaps.forEach((gp, i) => lv.push(i === gaps.length - 1 ? top : lv[i] + st + gp + fb));
+  return { lv, gaps, squeezed };
+}
+// alt dolabın dərinliyi (rəfin arxasından qapının ön üzünə qədər): 0 = rəfin tam dərinliyi
+function loftCabDepth(g) { const pr = METAL_BY[g.prof] || METAL[0], D = g.D, cd = num(g.cd, 0); return cd > 0 ? clamp(cd, pr.b + 150, D) : D; }
 function genPanels(g) {
   const W = clamp(num(g.W), 300, 6000), H = clamp(num(g.H), 150, 2600), D = clamp(num(g.D), 150, 2000), v = g.v, t = 18, P = [], rad = d => d * Math.PI / 180;
   const F = o => P.push(fpanel(o));
@@ -2134,7 +2151,7 @@ function genPanels(g) {
       return P;
     }
     if (LOFT_FIXED.includes(v)) { loftDesign(v, { g, W, H, D, n, pr, fr, a, b, fa, fb, st, bm, bt, T, X, shelf, F }); return P; }
-    const y0 = v === 'tv' ? 80 : 100, top = H - st, nMax = Math.max(2, Math.floor((top - y0) / (st + fb + 80)) + 1), nn = Math.min(n, nMax), lv = Array.from({ length: nn }, (_, i) => y0 + i * (top - y0) / (nn - 1));
+    const y0 = v === 'tv' ? 80 : 100, top = H - st, lv = loftLevels(g, st, fb).lv;
     if (v === 'hanger') { lv.length = 0; lv.push(y0 + 50, top); }
     const pz = [b / 2, D - b / 2], px = [a / 2, W - a / 2];
     px.forEach((x, i) => pz.forEach((z, j) => T('Dirək ' + (i * 2 + j + 1), 'y', inside && (cover || g.fix === 'direct') ? H : top, x, 0, z)));
@@ -2181,11 +2198,12 @@ function genPanels(g) {
       else X(nm, 'side', inside ? D - 2 * b : D - b, H1, q.f === 'left' ? (inside ? a / 2 : -bt / 2) : (inside ? W - a / 2 : W + bt / 2), Y1, D / 2, pat, fl, 1); });
     if (v === 'hanger') { const ry = top - 260; px.forEach((x, i) => T('Asılqan dayağı ' + (i ? 'B' : 'A'), 'z', D - 2 * b, x, ry, D / 2, fr)); T('Asılqan borusu', 'x', W - 2 * a, W / 2, ry, D / 2, fr); }
     if (v === 'cabinet' && lv.length > 2) {
-      const yA = lv[0] + st, yB = lv[1] - fb, hh = yB - yA, inW = W - 2 * a, t0 = 18;
-      F({ name: 'Dolab yan A', shape: 'rect', w: D - b - t0 - 2, h: hh, orient: 'side', x: a + t0 / 2, y: yA, z: b + (D - b - t0 - 2) / 2, mat: 'facade' });
-      F({ name: 'Dolab yan B', shape: 'rect', w: D - b - t0 - 2, h: hh, orient: 'side', x: W - a - t0 / 2, y: yA, z: b + (D - b - t0 - 2) / 2, mat: 'facade' });
+      // dolabın dərinliyi (arxadan qapının üzünə qədər) rəfdən az ola bilər — qapı içəri çəkilir; hündürlüyü = 1-ci aralıq
+      const yA = lv[0] + st, yB = lv[1] - fb, hh = yB - yA, inW = W - 2 * a, t0 = 18, cd = loftCabDepth(g), sd2 = cd - b - t0 - 2;
+      F({ name: 'Dolab yan A', shape: 'rect', w: sd2, h: hh, orient: 'side', x: a + t0 / 2, y: yA, z: b + sd2 / 2, mat: 'facade' });
+      F({ name: 'Dolab yan B', shape: 'rect', w: sd2, h: hh, orient: 'side', x: W - a - t0 / 2, y: yA, z: b + sd2 / 2, mat: 'facade' });
       F({ name: 'Dolab arxası', shape: 'rect', w: inW - 2 * t0, h: hh, orient: 'front', x: W / 2, y: yA, z: b + t0 / 2, mat: 'body', edge: 0 });
-      [0, 1].forEach(i => F({ name: 'Dolab qapısı ' + (i + 1), shape: 'rect', w: inW / 2 - 3, h: hh - 4, orient: 'front', x: a + inW / 4 + i * inW / 2, y: yA + 2, z: D - t0 / 2, mat: 'facade' }));
+      [0, 1].forEach(i => F({ name: 'Dolab qapısı', shape: 'rect', w: inW / 2 - 3, h: hh - 4, orient: 'front', x: a + inW / 4 + i * inW / 2, y: yA + 2, z: cd - t0 / 2, mat: 'facade', hw: 'door', hinge: i ? 'R' : 'L' }));
     }
   } else if (g.t === 'desk') {
     deskPanels(g, F);
@@ -2387,6 +2405,7 @@ function buildFree(cab, S) {
       if (g.v !== 'wall' && !fr0.f && !fr0.b && !fr0.m && !fr0.s && inside0 && g.cover) W1('Rəf yalnız yan kənarlardakı metala şurupla bərkidilir — ' + fmt(span) + ' mm aşırımda ağır yük qoyulmasın');
       if (g.cover && inside0 && METAL_BY[g.cprof] && METAL_BY[g.cprof].b < (g.tk && g.tk !== 'none' ? 36 : facM.t)) W1('Yan örtük profili (' + g.cprof + ') rəfdən nazikdir — rəfin kənarı tam gizlənmir; ' + (g.tk && g.tk !== 'none' ? '36 mm rəf üçün 40×40 və ya 60×30' : '18 mm rəf üçün 20×20') + ' seçin'); }
     if ((loftFrame(g).s && !loftFrame(g).f && !loftFrame(g).b) && g.v !== 'wall' && span > 800) W1('Rəfin altında ön/arxa profil yoxdur — ' + fmt(span) + ' mm enində rəf yalnız yanlardan söykənir; 700–800 mm-dən enlidə ağır yük qoyulmasın və ya çərçivə əlavə edin');
+    if (g.gmode === 'custom' && !LOFT_FIXED.includes(g.v) && g.v !== 'wall' && loftLevels(g, g.tk && g.tk !== 'none' ? 36 : 18, (METAL_BY[g.fprof] || pr).b).squeezed) W1('Fərdi aralıqlar hündürlüyə sığmır — hər biri kiçildildi; aralıqları azaldın və ya hündürlüyü artırın');
     if (st !== 18) W1('Rəf materialı ' + fmt(st) + ' mm-dir — nümunə 18 mm üçün qurulub, hündürlükləri yoxlayın');
     const nS = (cab.panels || []).filter(q => /^(Rəf|Üst səth)$/.test(q.name)).length;
     if (!g.edited && !['hanger', 'hall', 'tetris', 'honey', 'stepcab', 'slatstep'].includes(g.v) && nS && nS < g.n) W1('Bu hündürlüyə ən çox ' + nS + ' rəf sığır (rəflər arası ən azı 80 mm boşluq) — ' + g.n + ' əvəzinə ' + nS + ' qoyuldu');
@@ -2828,7 +2847,7 @@ function partAxes(p) {
   return { th, uAx, vAx, uLabel, vLabel, v0, u0 };
 }
 function slideName(k) { return (k[0] === 'A' ? 'Gizli rels (altdan) ' : k[0] === 'Y' ? 'Şarikli rels (yandan) ' : 'Siyirmə relsi ') + k.replace(/^[AY]/, '') + ' mm'; }
-const api = { DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
+const api = { loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
   build, cutList, edgeCode, packMaterial, nestAll, costing, frontPrims, sheetPrims, sampleProject, matById, CAT };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

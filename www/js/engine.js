@@ -186,6 +186,7 @@ const PRESETS = {
   deskMetTop: { label: 'Loft masa + üst rəflər', desc: 'Masanın üstündə metal rəf · 1500', free: true, make: () => freeTpl('deskMetTop') },
   deskMetPed: { label: 'Loft masa + siyirməli tumba', desc: 'Metal karkas, laminat tumba', free: true, make: () => freeTpl('deskMetPed') },
   deskMetL: { label: 'Loft künc masa (L)', desc: 'Metal karkas, 1600 + 1300', free: true, make: () => freeTpl('deskMetL') },
+  deskMetHyb2: { label: 'Tumba + üstdən keçən ayaq', desc: 'Qoşa metal çərçivə masa üstündən keçir', free: true, make: () => freeTpl('deskMetHyb2') },
   deskMetHyb: { label: 'Tumba + qoşa metal ayaq', desc: 'Laminat tumba, o biri tərəfdə qoşa metal çərçivə', free: true, make: () => freeTpl('deskMetHyb') },
   free: { label: 'Sərbəst konstruksiya', desc: 'Panelləri özünüz yığın: düz, dairə, oval, qövs', free: true, make: () => freeTpl('free') },
   blank: { label: 'Boş korpus', desc: 'Sıfırdan qurun', make: () => ({
@@ -1817,7 +1818,7 @@ const PRESET_GROUPS = [
   { id: 'kitchen', label: 'Mətbəx', desc: 'Alt, üst, künc və penal modullar', kinds: ['base', 'baseDrawers', 'sink', 'cornerBase', 'wall', 'wallHood', 'tall'] },
   { id: 'storage', label: 'Komod və rəflər', desc: 'Siyirməli və açıq', kinds: ['drawers', 'open'] },
   { id: 'living', label: 'Qonaq otağı və ofis', desc: 'TV stend, masa, resepşn', kinds: ['tvstand', 'table', 'round', 'reception'] },
-  { id: 'desk', label: 'Yazı masaları', desc: 'Laminat və metal karkaslı', kinds: ['deskLam', 'deskLamPed', 'deskLamPed2', 'deskLamL', 'deskLamTop', 'deskLamTower', 'deskMetU', 'deskMetTrap', 'deskMetX', 'deskMetShelf', 'deskMetTop', 'deskMetPed', 'deskMetL', 'deskMetHyb'] },
+  { id: 'desk', label: 'Yazı masaları', desc: 'Laminat və metal karkaslı', kinds: ['deskLam', 'deskLamPed', 'deskLamPed2', 'deskLamL', 'deskLamTop', 'deskLamTower', 'deskMetU', 'deskMetTrap', 'deskMetX', 'deskMetShelf', 'deskMetTop', 'deskMetPed', 'deskMetL', 'deskMetHyb', 'deskMetHyb2'] },
   { id: 'metal', label: 'Metal (loft)', desc: 'Metal karkas + taxta rəf', kinds: ['loft', 'loftBook', 'loftWall', 'loftLadder', 'loftTower', 'loftSlats', 'loftCorner', 'loftHall', 'loftStepCab', 'loftTetris', 'loftHoney', 'loftSlatStep'] },
   { id: 'custom', label: 'Sıfırdan', desc: 'Özünüz qurun', kinds: ['blank', 'free'] }
 ];
@@ -1836,10 +1837,10 @@ const GEN = {
   rec: { label: 'Resepşn', def: { W: 2000, H: 1100, D: 750 }, v: { arc: 'Yarımdairəvi', straight: 'Düz, yumru künclü' } },
   desk: { label: 'Yazı masası', def: { W: 1200, H: 750, D: 600, side: 'R', nd: 3, tw: 400, L2: 1200, ht: 1500, n: 2, mod: true, tk: 'none', prof: '40x20', fprof: '40x20', fin: 'black', ws: 0 },
     v: { lam: 'Sadə: 2 yan + arxa panel', lamPed: 'Tumbalı (siyirmələr)', lamPed2: 'İki tumbalı (ofis)', lamL: 'Künc (L)', lamTop: 'Üst rəfli (nadstroyka)', lamTower: 'Yanında rəf qülləsi',
-      mU: 'Loft: düzbucaqlı ayaq', mTrap: 'Loft: trapesiya ayaq', mX: 'Loft: X ayaq', mShelf: 'Loft: yanında rəf', mTop: 'Loft: üst rəfli', mPed: 'Loft: siyirməli tumba', mL: 'Loft: künc (L)', mHyb: 'Tumba + qoşa metal ayaq' },
+      mU: 'Loft: düzbucaqlı ayaq', mTrap: 'Loft: trapesiya ayaq', mX: 'Loft: X ayaq', mShelf: 'Loft: yanında rəf', mTop: 'Loft: üst rəfli', mPed: 'Loft: siyirməli tumba', mL: 'Loft: künc (L)', mHyb: 'Tumba + qoşa metal ayaq', mHyb2: 'Tumba + üstdən keçən ayaq' },
     vdef: { lam: { W: 1200, D: 600 }, lamPed: { W: 1200, D: 600, nd: 3, tw: 400 }, lamPed2: { W: 1600, D: 700, nd: 3, tw: 400 }, lamL: { W: 1600, D: 600, L2: 1200 }, lamTop: { W: 1200, D: 600, ht: 1500, n: 1 },
       lamTower: { W: 1500, D: 600, ht: 1500, n: 4, tw: 400 }, mU: { W: 1200, D: 600 }, mTrap: { W: 1200, D: 600 }, mX: { W: 1200, D: 600 }, mShelf: { W: 1200, D: 600, n: 2, tw: 400 },
-      mTop: { W: 1200, D: 600, ht: 1500, n: 2 }, mPed: { W: 1200, D: 600, nd: 3, tw: 400 }, mL: { W: 1600, D: 600, L2: 1300 }, mHyb: { W: 1200, D: 600, nd: 3, tw: 400, side: 'L' } } } };
+      mTop: { W: 1200, D: 600, ht: 1500, n: 2 }, mPed: { W: 1200, D: 600, nd: 3, tw: 400 }, mL: { W: 1600, D: 600, L2: 1300 }, mHyb: { W: 1200, D: 600, nd: 3, tw: 400, side: 'L' }, mHyb2: { W: 1200, D: 600, nd: 3, tw: 400, side: 'L' } } } };
 // Hazır loft dizaynları (Axça Loft tipli standart rəflər) — hamısı ölçüyə görə yenidən qurulur
 function loftDesign(v, o) {
   const { g, W, H, D, n, pr, fr, a, b, fa, fb, st, bm, bt, T, X, shelf, F } = o, t0 = 18, gapMin = st + fb + 80;
@@ -1913,15 +1914,15 @@ function loftDesign(v, o) {
 // Standartlar (internetdəki nümunələrə görə): hündürlük 750 (720–780), dərinlik 500–700 (adətən 600), en 1000–1600; tumba 400 enində, 3 siyirmə;
 // diz üçün boşluq ən azı 600 mm; laminat korpus 18 mm, üst 18 və ya qalınlaşdırılmış 36 mm; metal: ayaq və çərçivə (царга) 40×20
 const DESK_KIND = { deskLam: 'lam', deskLamPed: 'lamPed', deskLamPed2: 'lamPed2', deskLamL: 'lamL', deskLamTop: 'lamTop', deskLamTower: 'lamTower',
-  deskMetU: 'mU', deskMetTrap: 'mTrap', deskMetX: 'mX', deskMetShelf: 'mShelf', deskMetTop: 'mTop', deskMetPed: 'mPed', deskMetL: 'mL', deskMetHyb: 'mHyb' };
-const DESK_METAL = ['mU', 'mTrap', 'mX', 'mShelf', 'mTop', 'mPed', 'mL', 'mHyb'];
-const DESK_SIDED = ['lamPed', 'lamL', 'lamTower', 'mShelf', 'mPed', 'mL', 'mHyb'];
+  deskMetU: 'mU', deskMetTrap: 'mTrap', deskMetX: 'mX', deskMetShelf: 'mShelf', deskMetTop: 'mTop', deskMetPed: 'mPed', deskMetL: 'mL', deskMetHyb: 'mHyb', deskMetHyb2: 'mHyb2' };
+const DESK_METAL = ['mU', 'mTrap', 'mX', 'mShelf', 'mTop', 'mPed', 'mL', 'mHyb', 'mHyb2'];
+const DESK_SIDED = ['lamPed', 'lamL', 'lamTower', 'mShelf', 'mPed', 'mL', 'mHyb', 'mHyb2'];
 const SLIDES = [250, 300, 350, 400, 450, 500, 550, 600];
 // diz üçün boşluğun eni (ayaqların / tumbanın arasında)
 function deskKnee(g) {
   const t = 18, pr = METAL_BY[g.prof] || METAL_BY['40x20'], a = Math.max(pr.a, (METAL_BY[g.fprof] || pr).a), ix = 30, W = g.W, tw = g.tw || 400;
   return { lam: W - 2 * t, lamTop: W - 2 * t, lamL: W - 2 * t, lamPed: W - tw - t, lamTower: W - tw - t, lamPed2: W - 2 * tw, mU: W - 2 * ix - 2 * a, mTrap: W - 2 * ix - 2 * a, mX: W - 2 * ix - 2 * a, mTop: W - 2 * ix - 2 * a,
-    mShelf: W - 2 * ix - tw - a, mPed: W - 2 * ix - 2 * a - tw - 3, mL: Math.max(W, g.D + 400) - g.D - a, mHyb: W - 20 - tw - ix - 60 - a }[g.v] || W;
+    mShelf: W - 2 * ix - tw - a, mPed: W - 2 * ix - 2 * a - tw - 3, mL: Math.max(W, g.D + 400) - g.D - a, mHyb: W - 20 - tw - ix - 60 - a, mHyb2: W - 20 - tw - ix - 60 - a }[g.v] || W;
 }
 function deskPanels(g, F) {
   const t = 18, v = g.v, W = v === 'lamL' || v === 'mL' ? Math.max(g.W, g.D + 400) : g.W, H = g.H, D = g.D, metal = DESK_METAL.includes(v);
@@ -2024,6 +2025,15 @@ function deskPanels(g, F) {
       // bir tərəfdə laminat tumba (öz qapağı ilə, üst onun üstündə), o biri tərəfdə qoşa düzbucaqlı metal ayaq
       const gp = 60, x2 = xL + gp; oframe(xL, 'Qoşa ayaq (bayır)'); oframe(x2, 'Qoşa ayaq (daxili)');
       [zB, zF].forEach(z => { T('Ayaq bağlayıcısı', 'x', gp - a, xL + gp / 2, yR, z, fr); T('Ayaq bağlayıcısı', 'x', gp - a, xL + gp / 2, 0, z, fr); });
+      ped(W - 20 - tw, W - 20, 20, D - 40, yT, true); topP('Üst', 0, W, 0, D);
+    }
+    if (v === 'mHyb2') {
+      // qoşa ayaq masanın üstündən keçir: dirəklər üstün ön və arxa kənarından kənarda, üst iki profilin arasına girir
+      const gp = 60, x2 = xL + gp, zb = -b / 2, zf = D + b / 2;
+      [[xL, 'Qoşa ayaq (bayır)'], [x2, 'Qoşa ayaq (daxili)']].forEach(([xc, nm]) => {
+        T(nm + ' dirəyi', 'y', H + fb, xc, 0, zb); T(nm + ' dirəyi', 'y', H + fb, xc, 0, zf);
+        T(nm + ' alt profili', 'z', D, xc, 0, D / 2, fr); T(nm + ' üst altı profili', 'z', D, xc, yR, D / 2, fr); T(nm + ' üstdən keçən profil', 'z', D, xc, H, D / 2, fr); });
+      [zb, zf].forEach(z => { T('Ayaq bağlayıcısı', 'x', gp - a, xL + gp / 2, H, z, fr); T('Ayaq bağlayıcısı', 'x', gp - a, xL + gp / 2, 0, z, fr); });
       ped(W - 20 - tw, W - 20, 20, D - 40, yT, true); topP('Üst', 0, W, 0, D);
     }
     if (v === 'mL') {
@@ -2199,7 +2209,7 @@ function freeTpl(kind) {
   const base = { W: 1000, H: 800, D: 600, top: 'between', bottom: 'between', plinth: { type: 'none', h: 0 }, backType: 'none', doors: { type: 'none', count: 0 }, drawerType: 'internal', antresol: 0, sections: [sec({ shelves: 0 })] };
   const P = [];
   const gt = { tvstand: 'tv', table: 'table', reception: 'rec', loft: 'loft' }[kind] || (LOFT_KIND[kind] ? 'loft' : DESK_KIND[kind] ? 'desk' : null);
-  if (gt) { const v0 = LOFT_KIND[kind] || DESK_KIND[kind] || Object.keys(GEN[gt].v)[0]; const gen = Object.assign({ t: gt, v: v0 }, GEN[gt].def, (GEN[gt].vdef || {})[v0] || {}); return Object.assign(base, gt === 'loft' || gt === 'desk' ? { facade: 'ldsp-sonoma' } : {}, kind === 'deskMetHyb' ? { facade: 'ldsp-grey', body: 'ldsp-grey', handle: { id: 'knob-30', fin: 'black' } } : {}, { gen, panels: genPanels(gen) }); }
+  if (gt) { const v0 = LOFT_KIND[kind] || DESK_KIND[kind] || Object.keys(GEN[gt].v)[0]; const gen = Object.assign({ t: gt, v: v0 }, GEN[gt].def, (GEN[gt].vdef || {})[v0] || {}); return Object.assign(base, gt === 'loft' || gt === 'desk' ? { facade: 'ldsp-sonoma' } : {}, kind === 'deskMetHyb' || kind === 'deskMetHyb2' ? { facade: 'ldsp-grey', body: 'ldsp-grey', handle: { id: 'knob-30', fin: 'black' } } : {}, { gen, panels: genPanels(gen) }); }
   if (kind === 'round') {
     P.push(fpanel({ name: 'Üst', shape: 'circle', w: 800, h: 800, x: 400, y: 432, z: 400, edge: 2 }));
     P.push(fpanel({ name: 'Alt rəf', shape: 'circle', w: 700, h: 700, x: 400, y: 80, z: 400 }));

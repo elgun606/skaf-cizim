@@ -1587,7 +1587,7 @@ function deskOptsHTML(c) {
   const sg = (k, items, cur, vt) => `<div class="seg" role="group" style="flex-wrap:wrap">${items.map(([x, l]) => `<button type="button" data-set="c.gen.${k}"${vt ? ` data-vt="${vt}"` : ''} data-v="${x}" aria-pressed="${String(cur) === String(x)}">${l}</button>`).join('')}</div>`;
   const box = (title, info, body) => `<div class="fld"><span>${title}${info ? `<br><span class="info">${info}</span>` : ''}</span>${body}</div>`;
   const cnt = (k, label, val, mn, mx) => stepFld('c.gen.' + k, label, val, 1, mn, mx).replace('>mm<', '>əd.<');
-  const isL = v === 'lamL' || v === 'mL', hasPed = ['lamPed', 'lamPed2', 'mPed', 'mHyb'].includes(v), hasTw = hasPed || v === 'lamTower' || v === 'mShelf', hasHt = ['lamTop', 'lamTower', 'mTop'].includes(v), hasN = ['lamTop', 'lamTower', 'mShelf', 'mTop'].includes(v);
+  const isL = v === 'lamL' || v === 'mL', hasPed = ['lamPed', 'lamPed2', 'mPed', 'mHyb', 'mHyb2'].includes(v), hasTw = hasPed || v === 'lamTower' || v === 'mShelf', hasHt = ['lamTop', 'lamTower', 'mTop'].includes(v), hasN = ['lamTop', 'lamTower', 'mShelf', 'mTop'].includes(v);
   const knee = Math.round(E.deskKnee(g));
   let h = `<p class="info" style="margin:0">Standart: hündürlük 750 mm, dərinlik 600 mm, diz üçün boşluq ən azı 600 mm (indi <b${knee < 600 ? ' style="color:#c0392b"' : ''}>${fmt(knee)} mm</b>).</p>`;
   if (E.DESK_SIDED.includes(v)) h += box(isL ? 'Yan qanad hansı tərəfdədir' : v === 'lamTower' ? 'Qüllə hansı tərəfdədir' : v === 'mShelf' ? 'Rəf hansı tərəfdədir' : 'Tumba hansı tərəfdədir', '', sg('side', [['L', 'Solda'], ['R', 'Sağda']], g.side));
@@ -1607,7 +1607,7 @@ function deskOptsHTML(c) {
       + `<div class="fld"><span>Profilin divar qalınlığı</span>${wallSeg('data-set="c.gen.ws"', g.prof, g.ws)}</div>`; }
   const sw = (act, cur) => `<div class="decors" role="group">${E.LDSP_DECORS.map(d2 => `<button type="button" class="decor" data-act="${act}" data-v="${d2.id}" aria-pressed="${cur === d2.id}" title="${esc(d2.name)}"><i style="${decorBg(d2)}"></i><span>${esc(d2.name.replace(/^LDSP /, ''))}</span></button>`).join('')}</div>`;
   h += box(metal ? 'Üstün laminatı (rəngi)' : 'Üst və siyirmə fasadları', 'indi: ' + esc(E.matById(S, c.facade).name), sw('loftDecor', c.facade));
-  if (!metal || v === 'mPed' || v === 'mHyb') h += box(metal ? 'Tumbanın korpusu' : 'Korpus (yanlar, arxa panel, tumba)', 'indi: ' + esc(E.matById(S, c.body).name), sw('deskBody', c.body));
+  if (!metal || v === 'mPed' || v === 'mHyb' || v === 'mHyb2') h += box(metal ? 'Tumbanın korpusu' : 'Korpus (yanlar, arxa panel, tumba)', 'indi: ' + esc(E.matById(S, c.body).name), sw('deskBody', c.body));
   return h;
 }
 function genThumb(g, v) {

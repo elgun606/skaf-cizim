@@ -188,6 +188,9 @@ for (let it = 0; it < Math.min(N / 5, 800); it++) {
     const touch = e => met.concat(wood).some(q => q !== m && Math.abs((e === e0 ? q.box[ax] + q.box[sz] : q.box[ax]) - e) <= 0.6 && Math.min(q.box.y + q.box.sy, m.box.y + m.box.sy) - Math.max(q.box.y, m.box.y) > 0.4);
     if (!(touch(e0) && touch(e1)) && v !== 'wall') note('loft: boru ucu boşdadır', m.name, cfg); });
 }
+// şablon qrupları: hər şablon düz bir qrupda, qrup boş deyil, olmayan şablon yoxdur
+{ const cnt = {}; E.PRESET_GROUPS.forEach(g => { if (!g.kinds.length) note('qrup: boşdur', g.label, {}); g.kinds.forEach(k => { cnt[k] = (cnt[k] || 0) + 1; if (!E.PRESETS[k]) note('qrup: belə şablon yoxdur', g.label + ' → ' + k, {}); }); });
+  Object.keys(E.PRESETS).forEach(k => { if (cnt[k] !== 1) note('qrup: şablon ' + (cnt[k] ? 'təkrarlanır' : 'heç bir qrupda deyil'), k, {}); }); }
 const cats = Object.keys(issues);
 console.log('yoxlandı:', N, 'şkaf; problem növü:', cats.length);
 cats.forEach(k => { console.log('\n■ ' + k + ' — ' + issues[k].n); issues[k].ex.forEach(x => console.log('   ' + x.slice(0, 600))); });

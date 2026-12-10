@@ -2106,7 +2106,7 @@ function stdHTML() {
   const kinds = [['*', 'Bütün şkaflar']].concat(Object.keys(E.PRESETS).map(k => [k, E.PRESETS[k].label]));
   const count = k => Object.keys((S.std && S.std[k]) || {}).length;
   return `<p class="info" style="margin:0">Burada hər mebel növü üçün standartı bir dəfə seçirsiniz — yeni şkaf əlavə edəndə özü belə yaradılır. Konkret işdə fərqli lazım olsa, həmin şkafın Konstruksiyasında dəyişirsiniz. «Dəyişmə» — şablondakı kimi qalır.</p>
-    <label class="fld"><span>Hansı mebel üçün</span><select class="inp" id="std-kind">${kinds.map(([k, l]) => `<option value="${k}"${k === kind ? ' selected' : ''}>${esc(l)}${count(k) ? ' · ' + count(k) + ' standart' : ''}</option>`).join('')}</select></label>
+    <label class="fld"><span>Hansı mebel üçün</span><select class="inp" id="std-kind">${(() => { const o = ([k, l]) => `<option value="${k}"${k === kind ? ' selected' : ''}>${esc(l)}${count(k) ? ' · ' + count(k) + ' standart' : ''}</option>`; return o(kinds[0]) + E.PRESET_GROUPS.map(g => `<optgroup label="${esc(g.label)}">${g.kinds.filter(k => E.PRESETS[k]).map(k => o([k, E.PRESETS[k].label])).join('')}</optgroup>`).join(''); })()}</select></label>
     ${seg('join', 'Yığım üsulu')}${seg('top', 'Üst panel')}${seg('bottom', 'Alt panel')}${seg('plinth.type', 'Sokol / baza')}${num('plinth.h', 'Sokol hündürlüyü')}
     ${seg('backType', 'Arxalıq')}${seg('backMount', 'DVP bərkidilməsi')}${seg('drawerType', 'Siyirmələr')}${num('antresol', 'Antresol hündürlüyü')}${seg('antMode', 'Antresolun yığılması')}${seg('ltop', 'Əsas korpusun üstü (antresol qutusu ilə)')}${seg('abot', 'Antresolun altı')}
     ${mat('body', 'Korpus materialı')}${mat('facade', 'Fasad materialı')}${mat('back', 'Arxa divar materialı')}
@@ -2130,13 +2130,19 @@ function stdPut(f, v) {
 
 /* ================= Şablonlar ================= */
 function openTpl() {
-  $('#tplGrid').innerHTML = Object.keys(E.PRESETS).map(k => {
+  const card = k => {
     const pr = E.PRESETS[k], c = E.newCabinet(k, S), b = E.build(c, S);
     const fp = E.frontPrims(b, { compact: true }), pen = svgPen();
     layoutFront(fp, 150, 110, pen, { compact: true, scale: 0.6 });
-    return `<button type="button" class="tpl" data-act="addCab" data-kind="${k}"><div class="th"><svg viewBox="0 0 150 110" aria-hidden="true">${pen.out.join('')}</svg></div><b>${pr.label}</b><span>${pr.desc} · ${c.W}×${c.H}×${c.D}</span></button>`;
-  }).join('');
-  openSheet('#shTpl');
+    return `<button type="button" class="tpl" data-act="addCab" data-kind="${k}"><div class="th"><svg viewBox="0 0 150 110" aria-hidden="true">${pen.out.join('')}</svg></div><b>${pr.label}</b><span>${pr.desc}${/\d\s*×\s*\d/.test(pr.desc) ? '' : ' · ' + c.W + '×' + c.H + '×' + c.D}</span></button>`;
+  };
+  const G = E.PRESET_GROUPS.map(g => ({ ...g, kinds: g.kinds.filter(k => E.PRESETS[k]) })), seen = new Set(G.flatMap(g => g.kinds)),
+    rest = Object.keys(E.PRESETS).filter(k => !seen.has(k));
+  if (rest.length) G.push({ id: 'other', label: 'Digər', desc: '', kinds: rest });
+  const cur = G.some(g => g.id === ui.tplGrp) ? ui.tplGrp : 'all';
+  $('#tplGrid').innerHTML = `<div class="tplnav" role="group" aria-label="Bölmə">${[{ id: 'all', label: 'Hamısı' }].concat(G).map(g => `<button type="button" data-act="tplGrp" data-v="${g.id}" aria-pressed="${cur === g.id}">${esc(g.label)}</button>`).join('')}</div>`
+    + G.filter(g => cur === 'all' || g.id === cur).map(g => `<section class="tplgrp"><h3>${esc(g.label)}<span>${esc(g.desc)} · ${g.kinds.length}</span></h3><div class="tpls">${g.kinds.map(card).join('')}</div></section>`).join('');
+  if ($('#shTpl').hidden) openSheet('#shTpl');
 }
 
 /* ================= Vərəqələr, dialoq, bildiriş ================= */
@@ -3628,6 +3634,7 @@ async function act(a, t) {
     case 'tab': setTab(t.dataset.t); break;
     case 'cab': ui.hl = null; ui.cab = +t.dataset.i; ui.sec = 0; ensureCur(); renderChips(); renderCabArea(); mark3D(); render3DTools(); saveLocal(); break;
     case 'addCabSheet': openTpl(); break;
+    case 'tplGrp': ui.tplGrp = t.dataset.v; openTpl(); { const sb = $('#tplGrid').closest('.sh-b'); if (sb) sb.scrollTop = 0; } break;
     case 'addCab': {
       const kind = t.dataset.kind, pr = E.PRESETS[kind];
       const c = E.newCabinet(kind, S, uniqueName(pr.label));

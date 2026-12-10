@@ -2229,6 +2229,46 @@ function loadThree() {
 }
 function msg3D(t) { const m = $('#vmsg'); m.textContent = t || ''; m.hidden = !t; }
 function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim() || '#e9e7e1'; }
+// Studiya mühiti: isti boz otaq + yuxarıda böyük işıq qutusu, yanlarda pəncərə/işıq — PMREM ilə əks xəritəsi
+function envMap(r) {
+  const T = window.THREE, es = new T.Scene(), pm = new T.PMREMGenerator(r);
+  const room = new T.Mesh(new T.BoxGeometry(40, 20, 40), new T.MeshBasicMaterial({ color: new T.Color(1.0, 0.96, 0.9), side: T.BackSide })); room.position.y = 9; es.add(room);
+  const floor = new T.Mesh(new T.PlaneGeometry(40, 40), new T.MeshBasicMaterial({ color: new T.Color(0.55, 0.5, 0.45) })); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.9; es.add(floor);
+  const box = (w, h, c, pos, rot) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(c, c, c * 0.96), side: T.DoubleSide })); m.position.set(...pos); if (rot) m.rotation.set(...rot); es.add(m); };
+  box(16, 12, 9, [0, 18.5, 0], [Math.PI / 2, 0, 0]);          // tavan işıq qutusu
+  box(12, 8, 6, [-19.5, 9, 2], [0, Math.PI / 2, 0]);        // sol pəncərə
+  box(8, 9, 3, [19.5, 8, -4], [0, -Math.PI / 2, 0]);        // sağ yumşaq işıq
+  box(14, 6, 2.2, [0, 7, 19.5], [0, Math.PI, 0]);             // önd(ən) əks
+  const tex = pm.fromScene(es, 0.035).texture; pm.dispose(); return tex;
+}
+// Metal rəngi → fiziki xassə (toz boya mat, xrom güzgü, qızılı tonlar metalik)
+const FIN_PHYS = { chrome: [1, 0.12], black: [0.3, 0.52], white: [0.08, 0.45], graphite: [0.5, 0.42], grey: [0.55, 0.38], gold: [0.62, 0.32], rosegold: [0.6, 0.32], champagne: [0.55, 0.34], brightgold: [0.72, 0.24], matgold: [0.5, 0.46], brass: [0.58, 0.4], bronze: [0.55, 0.42] };
+function metalMat(fin) {
+  const key = 'fin:' + fin; if (matCache.has(key)) return matCache.get(key);
+  const T = window.THREE, F = E.LEG_FIN[fin] || {}, ph = FIN_PHYS[fin] || [0.7, 0.35], col = new T.Color(F.color || '#26282c'); col.convertSRGBToLinear();
+  const m = new T.MeshStandardMaterial({ color: col, metalness: ph[0], roughness: ph[1], envMapIntensity: ph[0] > 0.8 ? 1.5 : 1 }); matCache.set(key, m); return m;
+}
+// Taxta teksturası real ölçüdə: UV = mm / 900, liflər «gAx» oxu boyunca (lövhənin uzunluğu)
+function woodUV(geo, gAx) {
+  const pos = geo.attributes.position; if (!geo.attributes.normal) geo.computeVertexNormals();
+  const nor = geo.attributes.normal, uv = new Float32Array(pos.count * 2), K = ['x', 'y', 'z'], S9 = 900;
+  for (let i = 0; i < pos.count; i++) {
+    const c = { x: pos.getX(i), y: pos.getY(i), z: pos.getZ(i) }, n = [Math.abs(nor.getX(i)), Math.abs(nor.getY(i)), Math.abs(nor.getZ(i))];
+    const nAx = K[n.indexOf(Math.max(...n))], pl = K.filter(k => k !== nAx);
+    let u, v; if (gAx !== nAx) { v = c[gAx]; u = c[pl.find(k => k !== gAx)]; } else { u = c[pl[0]]; v = c[pl[1]]; }
+    uv[i * 2] = u / S9; uv[i * 2 + 1] = v / S9;
+  }
+  geo.setAttribute('uv', new window.THREE.BufferAttribute(uv, 2));
+  return geo;
+}
+const longAx = (sx, sy, sz) => sx >= sy && sx >= sz ? 'x' : sy >= sz ? 'y' : 'z';
+function woodMat(hex, dir) {
+  const key = 'w' + hex + dir; if (matCache.has(key)) return matCache.get(key);
+  const T = window.THREE, base = grainMat(hex, dir), t = base.map.clone(); t.needsUpdate = true; t.wrapS = t.wrapT = T.RepeatWrapping;
+  const m = new T.MeshStandardMaterial({ color: base.color.clone(), map: t, roughness: 0.6, envMapIntensity: 0.45 }); matCache.set(key, m); return m;
+}
+// Materialın görünüşü: teksturalı dekor — taxta; düz rəng — yarımmat laminat
+function surfMat(M, kind, dir) { return M && M.grain ? woodMat(M.color, dir || 'v') : matFor(M ? M.color : '#dddddd', kind || 'body'); }
 function init3D() {
   if (V.ok) return true;
   if (V.failed) return false;
@@ -2248,8 +2288,11 @@ function init3D() {
     V.ctl.enableDamping = true; V.ctl.dampingFactor = 0.12; V.ctl.screenSpacePanning = true;
     V.ctl.maxPolarAngle = Math.PI * 0.5; V.ctl.minDistance = 250; V.ctl.maxDistance = 40000;
     V.ctl.addEventListener('change', kick); V.ctl.addEventListener('start', kick);
-    V.scene.add(new T.HemisphereLight(0xffffff, 0x8f8a80, 0.82));
-    const d1 = new T.DirectionalLight(0xffffff, 0.78); d1.position.set(-0.55, 1.1, 1); V.scene.add(d1); V.d1 = d1; V.hemi = V.scene.children[0];
+    // real işıq: otaq mühitindən əks (metal, lak, laminat parıltısı) + kino tonlaması
+    r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 0.95; r.physicallyCorrectLights = false;
+    try { V.scene.environment = envMap(r); } catch (e) { logErr(e, 'env'); }
+    V.scene.add(new T.HemisphereLight(0xffffff, 0x8f8a80, V.scene.environment ? 0.32 : 0.82));
+    const d1 = new T.DirectionalLight(0xfff6ea, V.scene.environment ? 0.85 : 0.78); d1.position.set(-0.55, 1.1, 1); V.scene.add(d1); V.d1 = d1; V.hemi = V.scene.children[0];
     r.shadowMap.type = T.PCFSoftShadowMap;
     // qrafika kartı yaddaşı itirsə (çox ağır render və s.) — ekranı ağartma, sakitcə bərpa et
     r.domElement.addEventListener('webglcontextlost', ev => { ev.preventDefault(); V.lost = true; logErr(new Error('WebGL context lost'), 'gl'); try { msg3D('3D qrafika bərpa olunur…'); } catch (x) { /* yox */ } }, false);
@@ -2316,9 +2359,9 @@ function matFor(hex, kind) {
   if (matCache.has(key)) return matCache.get(key);
   const T = window.THREE;
   const col = new T.Color(hex); col.convertSRGBToLinear();
-  const m = kind === 'metal' ? new T.MeshStandardMaterial({ color: col, metalness: 0.5, roughness: 0.38 })
+  const m = kind === 'metal' ? new T.MeshStandardMaterial({ color: col, metalness: 0.85, roughness: 0.3 })
     : kind === 'lacq' ? new T.MeshPhysicalMaterial({ color: col, roughness: 0.42, clearcoat: 0.7, clearcoatRoughness: 0.12 })
-    : new T.MeshStandardMaterial({ color: col, roughness: kind === 'back' ? 0.95 : 0.72, metalness: 0 });
+    : new T.MeshStandardMaterial({ color: col, roughness: kind === 'back' ? 0.95 : 0.58, metalness: 0, envMapIntensity: 0.45 });
   matCache.set(key, m);
   return m;
 }
@@ -2330,19 +2373,17 @@ function roundBoxGeo(sx, sy, sz) {
   sh.moveTo(-a, -b); sh.lineTo(a, -b); sh.lineTo(a, b); sh.lineTo(-a, b); sh.lineTo(-a, -b);
   const geo = new T.ExtrudeGeometry(sh, { depth: Math.max(0.2, t - 2 * r), bevelEnabled: true, bevelThickness: r, bevelSize: r, bevelSegments: 2, curveSegments: 2 });
   geo.translate(0, 0, -(t - 2 * r) / 2);
-  const pos = geo.attributes.position, uv = geo.attributes.uv;
-  for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) + A / 2) / A, (pos.getY(i) + B / 2) / B);
   if (th === 'x') geo.rotateY(Math.PI / 2); else if (th === 'y') geo.rotateX(-Math.PI / 2);
   return geo;
 }
-function boxMesh(sx, sy, sz, mat) {
+function boxMesh(sx, sy, sz, mat, gAx) {
   const T = window.THREE;
-  const hq = V.hq && Math.min(sx, sy, sz) >= 3;
-  const key = (hq ? 'r' : '') + Math.round(sx * 2) + '|' + Math.round(sy * 2) + '|' + Math.round(sz * 2);
+  const hq = V.hq && Math.min(sx, sy, sz) >= 3; gAx = gAx || longAx(sx, sy, sz);
+  const key = (hq ? 'r' : '') + Math.round(sx * 2) + '|' + Math.round(sy * 2) + '|' + Math.round(sz * 2) + gAx;
   let g = V.geo.get(key);
   if (!g) {
     if (V.geo.size > 800) { V.geo.forEach(x => { x.geo.dispose(); x.edge.dispose(); }); V.geo.clear(); }
-    const geo = hq ? roundBoxGeo(sx, sy, sz) : new T.BoxGeometry(Math.max(0.5, sx), Math.max(0.5, sy), Math.max(0.5, sz));
+    const geo = woodUV(hq ? roundBoxGeo(sx, sy, sz) : new T.BoxGeometry(Math.max(0.5, sx), Math.max(0.5, sy), Math.max(0.5, sz)), gAx);
     g = { geo, edge: hq ? new T.BufferGeometry() : new T.EdgesGeometry(geo) };
     V.geo.set(key, g);
   }
@@ -2449,7 +2490,7 @@ function addHandle3D(p, parent, ox, oy, oz) {
 }
 // Mebel ayağı: torna formaları Lathe ilə, ceyran ayaq çarpaz siluyetlə, hairpin metal çubuqla
 function legMesh(style, h, d, fin, bodyCol) {
-  const T = window.THREE, F = E.LEG_FIN[fin] || {}, col = F.color || bodyCol || '#b48a5f', mat = matFor(col, F.metal ? 'metal' : 'body'), g = new T.Group();
+  const T = window.THREE, F = E.LEG_FIN[fin] || {}, col = F.color || bodyCol || '#b48a5f', mat = F.metal ? metalMat(fin) : surfMat(fin === 'body' ? { color: col } : { color: col, grain: ['oak', 'walnut', 'wenge'].includes(fin) }), g = new T.Group();
   const add = (geo, x, y, z) => { const m = new T.Mesh(geo, mat); m.userData.own = true; m.castShadow = true; m.position.set(x || 0, y || 0, z || 0); g.add(m); return m; };
   const half = E.legHalf(style, h, d);
   if (half) add(new T.LatheGeometry(half.map(([x, y]) => new T.Vector2(Math.max(0.3, x), y)), 28));
@@ -2471,6 +2512,7 @@ function freeMesh(p, mat) {
   const geo = new T.ExtrudeGeometry(sh, { depth: F.depth, bevelEnabled: false, curveSegments: 1 });
   geo.translate(0, 0, -F.depth / 2);
   if (F.plane === 'xz') geo.rotateX(Math.PI / 2); else if (F.plane === 'zy') geo.rotateY(-Math.PI / 2);
+  if (!p.metal) { geo.computeBoundingBox(); const bb = geo.boundingBox; woodUV(geo, longAx(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z)); }
   const m = new T.Mesh(geo, mat); m.userData.own = true; m.userData.pkey = p.key;
   const ln = new T.LineSegments(new T.EdgesGeometry(geo, 25), V.lineMat); ln.userData.own = true; m.add(ln);
   m.position.set(F.c.x, F.c.y, F.c.z); m.rotation.y = F.rot; m.castShadow = true; m.receiveShadow = true;
@@ -2490,7 +2532,7 @@ function shapeMesh(p, mat) {
   const m4 = new T.Matrix4().makeBasis(U, Vd, Th).setPosition(org);
   geo.applyMatrix4(m4);
   if (m4.determinant() < 0) { const idx = geo.index; if (idx) { for (let i = 0; i < idx.count; i += 3) { const t0 = idx.getX(i); idx.setX(i, idx.getX(i + 2)); idx.setX(i + 2, t0); } } else { const pos = geo.attributes.position, nrm = geo.attributes.normal; for (let i = 0; i < pos.count; i += 3) { for (const at of [pos, nrm]) { if (!at) continue; const t = [at.getX(i), at.getY(i), at.getZ(i)]; at.setXYZ(i, at.getX(i + 2), at.getY(i + 2), at.getZ(i + 2)); at.setXYZ(i + 2, t[0], t[1], t[2]); } } } }
-  geo.computeVertexNormals();
+  geo.computeVertexNormals(); woodUV(geo, ax.uAx);
   const mesh = new T.Mesh(geo, mat);
   const ln = new T.LineSegments(new T.EdgesGeometry(geo, 30), V.lineMat);
   ln.userData.own = true; mesh.userData.own = true; mesh.add(ln);
@@ -2498,33 +2540,34 @@ function shapeMesh(p, mat) {
 }
 function cabGroup(b, withDims) {
   const T = window.THREE, g = new T.Group(); g.userData.cabId = b.cab && b.cab.id;
-  const mB = matFor(b.mats.body.color, 'body'), mF = matFor(b.mats.facade.color, V.hq && /MDF|lak|boya|akril|glyanes/i.test(b.mats.facade.name) ? 'lacq' : 'body'), mK = matFor(b.mats.back.color, 'back');
+  const lacq = /MDF|lak|boya|akril|glyanes/i.test(b.mats.facade.name), mB = surfMat(b.mats.body), mF = lacq ? matFor(b.mats.facade.color, 'lacq') : surfMat(b.mats.facade), mK = matFor(b.mats.back.color, 'back');
   const drawers = {};
   b.parts.forEach(p => {
     const bx = p.box;
     if (p.hidden) return;
     if (p.leg) { const m = legMesh(p.leg.style, p.leg.h, p.leg.d, p.leg.fin, b.mats.body.color); m.position.set(p.free.c.x, p.free.c.y - p.leg.h / 2, p.free.c.z); m.rotation.y = p.free.rot; m.traverse(o => { if (o.isMesh) o.userData.pkey = p.key; }); g.add(m); return; }
-    if (p.metal) { const F0 = E.LEG_FIN[p.metal.fin] || {}, mm = matFor(F0.color || '#26282c', 'metal');
+    if (p.metal) { const mm = metalMat(p.metal.fin);
       if (p.metal.brace) { const F = p.free, pr = E.METAL_BY[p.metal.prof] || {}, grp = new T.Group();
         (F.bars || []).forEach(q => { const d = Math.hypot(q[2] - q[0], q[3] - q[1]), geo = pr.rod ? new T.CylinderGeometry(pr.a / 2, pr.a / 2, d, 10) : new T.BoxGeometry(pr.b || 20, d, F.depth);
           const m = new T.Mesh(geo, mm); m.userData.own = true; m.userData.pkey = p.key; m.position.set((q[0] + q[2]) / 2, (q[1] + q[3]) / 2, 0); m.rotation.z = Math.atan2(q[3] - q[1], q[2] - q[0]) - Math.PI / 2; grp.add(m); });
         if (F.plane === 'zy') grp.rotation.y = -Math.PI / 2; const outer = new T.Group(); outer.add(grp); outer.position.set(F.c.x, F.c.y, F.c.z); outer.rotation.y = F.rot; g.add(outer); }
       else g.add(freeMesh(p, mm));
       return; }
-    if (p.free) { g.add(freeMesh(p, p.matId ? matFor(E.matById(S, p.matId).color, 'body') : p.mat === 'facade' ? mF : mB)); return; }
+    if (p.free) { g.add(freeMesh(p, p.matId ? surfMat(E.matById(S, p.matId)) : p.mat === 'facade' ? mF : mB)); return; }
     if (p.rot !== undefined) {
       let rm = p.mat === 'facade' ? mF : p.mat === 'back' ? mK : mB;
       const gm2 = p.mat === 'facade' ? b.mats.facade : null;
-      if (gm2 && gm2.grain && p.group === 'door') rm = grainMat(gm2.color, 'v');
+      if (gm2 && gm2.grain && p.group === 'door') rm = woodMat(gm2.color, 'v');
       const grp = new T.Group(); grp.position.set(p.c.x, p.c.y, p.c.z); grp.rotation.y = p.rot;
-      grp.add(boxMesh(p.dim.w, p.dim.h, p.dim.d, rm));
+      grp.add(boxMesh(p.dim.w, p.dim.h, p.dim.d, rm, p.group === 'door' ? 'y' : undefined));
       if (p.handle) addHandle3D({ handle: p.handle, box: { x: -p.dim.w / 2, y: -p.dim.h / 2, z: -p.dim.d / 2, sx: p.dim.w, sy: p.dim.h, sz: p.dim.d } }, grp, 0, 0, 0);
       g.add(grp); return;
     }
     let mat = p.mat === 'facade' ? mF : p.mat === 'back' ? mK : mB;
-    if (p.matId) mat = matFor(E.matById(S, p.matId).color, 'body');
+    if (p.matId) mat = surfMat(E.matById(S, p.matId));
     const gm = p.matId ? E.matById(S, p.matId) : p.mat === 'facade' ? b.mats.facade : null;
-    if (gm && gm.grain && (p.group === 'door' || p.name === 'Siyirmə fasadı')) mat = grainMat(gm.color, p.grainH ? 'h' : 'v');
+    const front = p.group === 'door' || p.name === 'Siyirmə fasadı';
+    if (gm && gm.grain && front) mat = woodMat(gm.color, 'v');
     if (p.group === 'door' && (p.style === 'glass' || p.style === 'alu')) {
       const obj = glassDoor(p);
       const pivot = new T.Group(), left = p.hinge === 'L';
@@ -2553,7 +2596,7 @@ function cabGroup(b, withDims) {
       } else g.add(mesh);
       return;
     }
-    mesh = boxMesh(bx.sx, bx.sy, bx.sz, mat);
+    mesh = boxMesh(bx.sx, bx.sy, bx.sz, mat, front && gm && gm.grain ? (p.grainH ? (bx.sx >= bx.sz ? 'x' : 'z') : 'y') : undefined);
     mesh.userData.pkey = p.key; mesh.userData.pdr = p.dr;
     if (p.group === 'door') {
       const pivot = new T.Group(), left = p.hinge === 'L';

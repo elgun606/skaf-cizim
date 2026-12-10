@@ -216,7 +216,7 @@ for (let it = 0; it < Math.min(N / 5, 800); it++) {
   gen.W = Math.round(gen.W * (0.6 + rnd() * 0.9)); gen.H = Math.round(gen.H * (0.7 + rnd() * 0.5)); gen.D = Math.round(gen.D * (0.7 + rnd() * 0.6));
   if (t === 'loft') { gen.n = 2 + Math.floor(rnd() * 6); gen.prof = pick(['20x20', '25x25', '30x30', '40x20', '40x40']); gen.fprof = pick(['10x10', '20x20', '25x25', '40x20', '60x30']);
     gen.bpat = pick(Object.keys(E.BRACE_PAT)); gen.spat = pick(Object.keys(E.BRACE_PAT)); gen.bmat = pick(['Ø6', 'Ø8', '20x4', '10x10']); gen.bsc = pick(['full', 'level']); gen.ssc = pick(['full', 'level']); gen.sfit = pick(['inside', 'notch']); gen.ws = pick([0, 0, 0.8, 1, 1.2, 2, 3]); gen.fin = pick(Object.keys(E.LEG_FIN).filter(k => E.LEG_FIN[k].metal)); gen.fr = { f: rnd() < 0.6, b: rnd() < 0.6, m: rnd() < 0.3, s: rnd() < 0.6 }; gen.cprof = pick(['', '', '20x20', '40x40', '10x10']); gen.fix = rnd() < 0.2 ? 'direct' : 'frame';
-    if (rnd() < 0.5) { gen.gmode = 'custom'; gen.gaps = Array.from({ length: Math.floor(rnd() * 8) }, () => pick([0, 0, 120, 250, 300, 350, 400, 600])); gen.ch = pick([0, 0, 500, 700, 900]); } gen.cd = pick([0, 0, 200, 280, 350, 500]);
+    if (rnd() < 0.5) { gen.gmode = 'custom'; gen.gaps = Array.from({ length: Math.floor(rnd() * 8) }, () => pick([0, 0, 120, 250, 300, 350, 400, 600])); gen.ch = pick([0, 0, 500, 700, 900]); } gen.cd = pick([0, 0, 200, 280, 350, 500]); gen.y0 = pick([0, 0, 0, 20, 40, 60, 150, 250, 400]);
     gen.cb = Array.from({ length: Math.floor(rnd() * 3) }, () => ({ f: pick(['back', 'front', 'left', 'right']), a: Math.floor(rnd() * 4), b: Math.floor(rnd() * 6), p: pick(['half', 'x']), ua: rnd() < 0.5 ? 0 : 1, ub: rnd() < 0.5 ? 0 : 1 })); gen.cover = rnd() < 0.5; gen.nb = 1 + Math.floor(rnd() * 4); gen.tk = pick(['none', 'front', 'perim']); }
   if (t === 'desk') { gen.side = pick(['L', 'R']); gen.nd = 1 + Math.floor(rnd() * 5); gen.tw = pick([300, 350, 400, 450, 500]); gen.L2 = Math.round(gen.D + 300 + rnd() * 1200); gen.ht = Math.round(gen.H + 300 + rnd() * 1000);
     gen.n = 1 + Math.floor(rnd() * 5); gen.mod = rnd() < 0.7; gen.tk = pick(['none', 'none', 'front', 'perim']); gen.prof = pick(['20x20', '25x25', '40x20', '40x40', '60x30']); gen.fprof = pick(['20x20', '40x20', '40x40', '60x30']); gen.ws = pick([0, 0, 1, 1.5, 2]); }
@@ -265,6 +265,11 @@ for (let it = 0; it < Math.min(N / 5, 800); it++) {
       if (bill === 'bar') G.forEach(g2 => { const l = co.metl.find(x => x.name === g2.name + ' mm'); if (!l || l.q !== g2.nBars) note('metal: boru ilə hesab sayı', g2.name, cfg); });
       if (co.hwl.some(l => /^Profil|^Katanka|^Zolaq|Toz boya|Qaynaq/.test(l.name))) note('metal: furnituraya düşüb', bill, cfg);
       const calc = co.matTotal + co.hwTotal + co.metalTotal + co.labor + co.delivery - co.discount; if (Math.abs(Math.ceil(calc / 10) * 10 - co.calc) > 0.01) note('metal: ümumi qiymətə düşmür', bill, cfg); } }
+  // alt rəf yerdən: seçilən hündürlükdə (döşəmədən aşağı düşmür); hazır dizaynlarda da
+  if (v !== 'wall' && v !== 'hanger') { const fbY = (E.METAL_BY[gen.fprof] || E.METAL_BY[gen.prof] || {}).b, ys = wood.filter(w => /^(Rəf|Üst səth|Dolab altı)$/.test(w.name) && w.box.sy < w.box.sx).map(w => w.box.y), posts = met.filter(m => /^Dirək \d+$/.test(m.name));
+    const oY = posts.length ? Math.min(...posts.map(m => m.box.y)) : 0, want = (gen.y0 > 0 ? Math.max(fbY, Math.min(gen.y0, gen.H - 300)) : (gen.v === 'tv' ? 80 : 100));
+    if (ys.length && Math.abs(Math.min(...ys) - oY - want) > 0.6) note('loft: alt rəf yerdən seçilən hündürlükdə deyil', Math.round(Math.min(...ys) - oY) + ' ≠ ' + want, cfg);
+    if (met.some(m => m.box.y < oY - 0.6)) note('loft: metal döşəmədən aşağıdadır', '', cfg); }
   // fərdi aralıqlar: yazılan ölçü dəqiq tutulmalı (sığmayanda xəbərdarlıq), ən üst rəf H-da, heç bir aralıq 80-dən az deyil; dolab dərinliyi
   if (!FX && v !== 'wall' && v !== 'hanger') { const st0 = gen.tk && gen.tk !== 'none' ? 36 : 18, pr0 = E.METAL_BY[gen.prof] || {}, fb0 = (E.METAL_BY[gen.fprof] || pr0).b;
     const sh = wood.filter(w => /^(Rəf|Üst səth)$/.test(w.name)).map(w => w.box.y).sort((a2, b2) => a2 - b2), oY = 0;

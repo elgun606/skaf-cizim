@@ -1584,10 +1584,13 @@ const FP_ICO = {
 // Yazı masası: tərəf, tumba, siyirmə, qanad, üst hissə, rəf sayı, üst qalınlığı; metal üçün profil, rəng, divar qalınlığı; laminat rəngləri
 // Loft: rəflər arası məsafə (bərabər / fərdi) və alt dolabın hündürlüyü, dərinliyi
 function loftGapsHTML(c) {
-  const g = c.gen; if (g.t !== 'loft' || E.LOFT_FIXED.includes(g.v) || g.v === 'wall' || g.v === 'hanger') return '';
+  const g = c.gen; if (g.t !== 'loft' || g.v === 'wall') return '';
+  const fbY = (E.METAL_BY[g.fprof] || E.METAL_BY[g.prof] || {}).b || 25, y0 = E.loftY0(g, fbY);
+  const y0h = `<div class="dims">${stepFld('c.gen.y0', 'Alt rəf yerdən', Math.round(y0), 10, fbY, 1000)}</div><p class="info" style="margin:0">Döşəmədən alt rəfin altına qədər; rəfin profilinin altında ${fmt(Math.round(y0 - fbY))} mm boşluq qalır${y0 - fbY < 1 ? ' (profil döşəmədədir)' : ''}.</p>`;
+  if (E.LOFT_FIXED.includes(g.v) || g.v === 'hanger') return y0h;
   const pr = E.METAL_BY[g.prof] || {}, fb = (E.METAL_BY[g.fprof] || pr).b || 25, st = g.tk && g.tk !== 'none' ? 36 : 18, L = E.loftLevels(g, st, fb), cab = g.v === 'cabinet';
   const custom = g.gmode === 'custom';
-  let h = `<div class="fld"><span>Rəflər arası məsafə<br><span class="info">aralıq — rəfin üstündən yuxarı rəfin profilinin altına qədər (nə sığır), aşağıdan yuxarı</span></span><div class="seg" role="group"><button type="button" data-act="loftGapMode" data-v="eq" aria-pressed="${!custom}">Bərabər</button><button type="button" data-act="loftGapMode" data-v="custom" aria-pressed="${custom}">Fərdi</button></div></div>`;
+  let h = y0h + `<div class="fld"><span>Rəflər arası məsafə<br><span class="info">aralıq — rəfin üstündən yuxarı rəfin profilinin altına qədər (nə sığır), aşağıdan yuxarı</span></span><div class="seg" role="group"><button type="button" data-act="loftGapMode" data-v="eq" aria-pressed="${!custom}">Bərabər</button><button type="button" data-act="loftGapMode" data-v="custom" aria-pressed="${custom}">Fərdi</button></div></div>`;
   if (custom) h += `<div class="dims">${L.gaps.map((gp, i) => i === L.gaps.length - 1
       ? `<div class="fld"><span>${i + 1}-ci aralıq (ən üst, qalan)</span><div class="info" style="padding:10px 0">${fmt(Math.round(gp))} mm</div></div>`
       : (cab && i === 0 ? stepFld('c.gen.ch', 'Dolabın hündürlüyü', Math.round(gp), 10, 80, 2600) : stepFld('c.gen.gaps.' + i, (i + 1) + '-ci aralıq', Math.round(gp), 10, 80, 2600))).join('')}</div>`
@@ -1634,7 +1637,7 @@ function genHTML(c) {
   return `<div class="genbox"><b>${G.label}: nümunə seçin</b><div class="gens" role="group">${Object.keys(G.v).map(v => `<button type="button" class="gen" data-act="genV" data-v="${v}" aria-pressed="${g.v === v}">${genThumb(g, v)}<span>${esc(G.v[v])}</span></button>`).join('')}</div>
     <div class="dims">${stepFld('c.gen.W', g.t === 'desk' && (g.v === 'lamL' || g.v === 'mL') ? 'En (divar boyu)' : 'En', g.W, 10, 300, 6000)}${stepFld('c.gen.H', (g.t === 'tv' || g.t === 'loft') && g.v === 'wall' ? 'Rəflərin hündürlüyü' : g.t === 'desk' ? 'Masanın hündürlüyü' : 'Hündürlük', g.H, 10, 150, 2600)}${stepFld('c.gen.D', 'Dərinlik', g.D, 10, 150, 2000)}</div>
     ${g.t === 'desk' ? deskOptsHTML(c) : ''}
-    ${g.t === 'loft' ? `${['hall', 'tetris', 'honey', 'stepcab', 'slatstep'].includes(g.v) ? '' : `<div class="dims">${stepFld('c.gen.n', g.v === 'hanger' ? 'Rəf sayı (asılqanlı: 2)' : 'Rəf sayı (üst səth daxil)', g.n, 1, 2, 10).replace('>mm<', '>əd.<')}</div>${loftGapsHTML(c)}`}
+    ${g.t === 'loft' ? `${['hall', 'tetris', 'honey', 'stepcab', 'slatstep'].includes(g.v) ? '' : `<div class="dims">${stepFld('c.gen.n', g.v === 'hanger' ? 'Rəf sayı (asılqanlı: 2)' : 'Rəf sayı (üst səth daxil)', g.n, 1, 2, 10).replace('>mm<', '>əd.<')}</div>`}${loftGapsHTML(c)}
       ${(() => { const sg = (k, items, cur) => `<div class="seg" role="group" style="flex-wrap:wrap">${items.map(([v, l]) => `<button type="button" data-set="c.gen.${k}" data-v="${v}" aria-pressed="${String(cur) === String(v)}">${l}</button>`).join('')}</div>`;
         const box = (title, info, body) => `<div class="fld"><span>${title}${info ? `<br><span class="info">${info}</span>` : ''}</span>${body}</div>`;
         const profs = E.METAL.filter(m => !m.strip && !m.rod).map(m => [m.id, m.id]), pats = Object.keys(E.BRACE_PAT).map(k => [k, E.BRACE_PAT[k]]);

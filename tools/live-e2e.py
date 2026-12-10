@@ -20,6 +20,12 @@ try:
     ctx.route('**/fonts.g*/**', lambda r: r.abort())
     def page(tag, w=1400, h=900):
         p = ctx.new_page(); p.set_viewport_size({'width': w, 'height': h}); p.on('pageerror', lambda e: errs.append(tag + ': ' + str(e))); return p
+    # Firebase Hosting-dən açılanda ayar /__/firebase/init.json-dan özü götürülür
+    ctxA = br.new_context(viewport={'width': 1200, 'height': 800}); ctxA.add_init_script(path=os.path.join(ROOT, 'tools', 'fakefb.js'))
+    A = ctxA.new_page(); A.on('pageerror', lambda e: errs.append('avto: ' + str(e))); A.route('**/__/firebase/init.json', lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps(dict(CFG, projectId='skaf-avto'))))
+    A.goto(BASE); A.wait_for_timeout(1200); A.click('#liveBtn'); A.wait_for_timeout(800)
+    ok(A.locator('[data-act=liveStart]').count() == 1 and A.evaluate("__skaf.P() && JSON.parse(localStorage.getItem('skafcizim.settings.v1')||'{}').live.cfg.projectId") == 'skaf-avto', 'ayar avtomatik götürülmədi')
+    ctxA.close()
     H = page('usta')
     H.goto(BASE); H.wait_for_timeout(1500)
     H.evaluate("()=>{const p=__skaf.P(); p.price.agreed=987654; p.customer.phone='+994 50 111 22 33'; p.customer.note='gizli qeyd';}")

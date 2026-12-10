@@ -4312,9 +4312,17 @@ async function liveStart() {
   } catch (e) { LV.err = 'Qoşulmaq olmadı: ' + (e && e.code === 'auth/operation-not-allowed' ? 'Firebase-də Anonymous girişi aktiv deyil' : e && /PERMISSION_DENIED|permission/i.test(e.message || e.code || '') ? 'bazanın qaydaları icazə vermir (README-dəki qaydaları yazın)' : (e && (e.message || e.code)) || 'internet'); }
   LV.busy = false; livePanel();
 }
+// proqram Firebase Hosting-dən açılıbsa (LAYİHƏ.web.app), ayar oradan özü götürülür — hər cihazda yapışdırmağa ehtiyac yoxdur
+async function liveAutoCfg() {
+  if (!/^https?:$/.test(location.protocol) || LV.autoTried || !window.SkafLive) return;
+  LV.autoTried = true;
+  try { const r = await fetch('/__/firebase/init.json', { cache: 'no-store' }); if (!r.ok) return;
+    const cfg = window.SkafLive.parseCfg(JSON.stringify(await r.json())); if (!cfg || liveCfg()) return;
+    S.live = Object.assign({}, S.live || {}, { cfg }); touchS(); LV.setup = false; livePanel(); toast('Canlı göstər ayarı avtomatik götürüldü'); } catch (e) { /* bu ünvanda yoxdur */ }
+}
 async function liveEnd() { clearInterval(LV.timer); const h = LV.h; LV.h = null; LV.st = null; livePanel(); if (h) await h.end(); toast('Canlı göstərmə bitdi'); }
 function liveAct(a) {
-  if (a === 'liveOpen') { LV.open = !LV.open; LV.setup = false; LV.err = ''; livePanel(); return; }
+  if (a === 'liveOpen') { LV.open = !LV.open; LV.setup = false; LV.err = ''; livePanel(); if (LV.open && !liveCfg()) liveAutoCfg(); return; }
   if (a === 'liveClose') { LV.open = false; livePanel(); return; }
   if (a === 'liveSetup') { LV.setup = true; livePanel(); return; }
   if (a === 'liveSetupX') { LV.setup = false; LV.err = ''; LV.draft = null; livePanel(); return; }

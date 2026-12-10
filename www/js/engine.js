@@ -37,7 +37,7 @@ const DEFAULTS = {
   doorGap: 3, kupeOverlap: 30, kupeDeduct: 40, kupeZone: 100,
   hingeEdge: 22, hingeOffset: 100, frameW: 60, cncStep: 100, aluDeduct: 30, aluProfileW: 20,
   slideGap: 13, underGap: 5, underGroove: 8, drawerH: 200, shelfSetback: 10, backGap: 2, railW: 100,
-  hw: { hinge: 3, slide: 14, slideUnder: 35, plinthClip: 1, hingeGlass: 7, hingeAlu: 6, cncM2: 25, glassM2: 40, mirrorM2: 50, aluM: 9, handle: 5, leg: 2, rod: 8, rodHolder: 1, support: 0.1, confirmat: 0.1, minifix: 0.35, dowel: 0.03, worktopM: 45, paintM2: 12, weld: 1, metalFoot: 0.8, backNail: 0.01, grooveM: 0.5, hProfileM: 2, corner: 0.15, cornerScrew: 0.02, kupeSet: 70, kupeRail: 12 },
+  hw: { hinge: 3, slide: 14, slideUnder: 35, plinthClip: 1, hingeGlass: 7, hingeAlu: 6, cncM2: 25, glassM2: 40, mirrorM2: 50, aluM: 9, handle: 5, leg: 2, rod: 8, rodHolder: 1, support: 0.1, confirmat: 0.1, minifix: 0.35, dowel: 0.03, worktopM: 45, paintM2: 12, weld: 1, metalFoot: 0.8, metalScrew: 0.05, backNail: 0.01, grooveM: 0.5, hProfileM: 2, corner: 0.15, cornerScrew: 0.02, kupeSet: 70, kupeRail: 12 },
   handlePrices: {},
   std: {},
   laborPct: 40, delivery: 50,
@@ -256,7 +256,7 @@ function normCabinet(c, S) {
           sfit: g0.sfit === 'notch' ? 'notch' : 'inside', fmode: g0.fmode === 'sides' ? 'sides' : 'full',
           bsc: (g0.bsc || g0.bscope) === 'level' ? 'level' : 'full', ssc: (g0.ssc || g0.bscope) === 'level' ? 'level' : 'full',
           cover: !!g0.cover,
-          fr: loftFrame(g0), cprof: METAL_BY[g0.cprof] && !METAL_BY[g0.cprof].rod && !METAL_BY[g0.cprof].strip ? g0.cprof : '',
+          fix: g0.fix === 'direct' ? 'direct' : 'frame', fr: loftFrame(Object.assign({}, g0, { fix: 'frame' })), cprof: METAL_BY[g0.cprof] && !METAL_BY[g0.cprof].rod && !METAL_BY[g0.cprof].strip ? g0.cprof : '',
           cb: (Array.isArray(g0.cb) ? g0.cb : []).slice(0, 24).filter(isObj).map(q => { if (q.u1 !== undefined) return { f: ['back', 'front', 'left', 'right'].includes(q.f) ? q.f : 'back', u1: clamp(num(q.u1), -100, 6100), y1: clamp(num(q.y1), 0, 2700), u2: clamp(num(q.u2), -100, 6100), y2: clamp(num(q.y2), 0, 2700), p: q.p === 'x' ? 'x' : 'half' };
             const ua = q.ua === 0 || q.ua === 1 ? q.ua : (q.fl ? 1 : 0), ub = q.ub === 0 || q.ub === 1 ? q.ub : 1 - ua;
             return { f: ['back', 'front', 'left', 'right'].includes(q.f) ? q.f : 'back', a: clamp(int(q.a || 0), 0, 10), b: clamp(int(q.b === undefined ? 1 : q.b), 0, 10), p: q.p === 'x' ? 'x' : 'half', ua, ub }; }) }); } } else delete o.gen;
@@ -1085,8 +1085,10 @@ function cutSize(p, S) {
 
 function cutList(project, S, byCab) {
   const builds = project.cabinets.map(c => build(c, S));
-  const groups = new Map(), orders = [], metal = {}, mx = { feet: 0, joints: 0, paint: 0, paintBy: {} };
+  const groups = new Map(), orders = [], metal = {}, mx = { feet: 0, joints: 0, paint: 0, paintBy: {}, screws: 0 };
   builds.forEach((b, ci) => {
+    // loft rəfləri metala şurupla: birbaşa dirəyə — hər küncdə 2 (8 əd.), çərçivəyə/örtüyə — 4 əd.
+    { const g = b.cab && b.cab.gen; if (g && g.t === 'loft') mx.screws += b.parts.filter(p => /^(Rəf|Üst səth)$/.test(p.name)).length * (g.fix === 'direct' ? 8 : 4); }
     b.kupe.forEach((k, j) => { if (k.fill !== 'ldsp') orders.push({ ci, name: 'Kupe qapı ' + (j + 1) + ' doldurması', cab: b.cab.name, kind: 'kupe', glass: k.fill === 'mirror' ? 'mirror' : 'clear', w: k.w, h: k.h, gw: r05(k.w - S.aluDeduct), gh: r05(k.h - S.aluDeduct), prof: 0, hinges: 0 }); });
     b.parts.forEach(p => {
       if (p.leg) return;
@@ -1141,7 +1143,7 @@ function cutList(project, S, byCab) {
   });
   // metal profil siyahısı: profil və uzunluğa görə; ayaq, qaynaq, toz boya
   const metalRows = Object.values(metal).sort((a, b) => (a.prof > b.prof ? 1 : a.prof < b.prof ? -1 : a.ws !== b.ws ? a.ws - b.ws : b.len - a.len)).map((m, i) => Object.assign({ no: i + 1 }, m));
-  hw.metalFeet = mx.feet; hw.metalJoints = mx.joints; hw.metalPaint = Math.round(mx.paint * 100) / 100; hw.metalPaintBy = Object.fromEntries(Object.entries(mx.paintBy).map(([k, v]) => [k, Math.round(v * 100) / 100]));
+  hw.metalFeet = mx.feet; hw.metalScrews = mx.screws; hw.metalJoints = mx.joints; hw.metalPaint = Math.round(mx.paint * 100) / 100; hw.metalPaintBy = Object.fromEntries(Object.entries(mx.paintBy).map(([k, v]) => [k, Math.round(v * 100) / 100]));
   return { builds, groups: out, edges, hw, orders, metal: metalRows, total: out.reduce((s, g) => s + g.count, 0) };
 }
 
@@ -1310,7 +1312,7 @@ function costing(project, S, cut, nests) {
   addHw('Rəf tutucu', h.supports, 'əd.', P.support);
   { const byP = {}; (cut.metal || []).forEach(m => { const k = m.prof + '|' + (m.ws || 0); byP[k] = (byP[k] || 0) + m.len * m.qty / 1000; });
     Object.keys(byP).forEach(k => { const [id, ws] = k.split('|'); addHw(metalName(id, +ws) + ' mm', Math.round(byP[k] * 10) / 10, 'm', metalPrice(S, id, +ws)); });
-    if ((cut.metal || []).length) { const pb = h.metalPaintBy || {}; Object.keys(pb).forEach(f => { const F0 = LEG_FIN[f] || {}; addHw('Toz boya (metal' + (F0.name ? ', ' + F0.name.toLowerCase() : '') + ')', pb[f], 'm²', Math.round(P.paintM2 * (F0.pk || 1) * 100) / 100); }); addHw('Qaynaq (birləşmə)', h.metalJoints || 0, 'əd.', P.weld); addHw('Metal ayaq tənzimləyicisi', h.metalFeet || 0, 'əd.', P.metalFoot); } }
+    if ((cut.metal || []).length) { const pb = h.metalPaintBy || {}; Object.keys(pb).forEach(f => { const F0 = LEG_FIN[f] || {}; addHw('Toz boya (metal' + (F0.name ? ', ' + F0.name.toLowerCase() : '') + ')', pb[f], 'm²', Math.round(P.paintM2 * (F0.pk || 1) * 100) / 100); }); addHw('Qaynaq (birləşmə)', h.metalJoints || 0, 'əd.', P.weld); addHw('Metal ayaq tənzimləyicisi', h.metalFeet || 0, 'əd.', P.metalFoot); addHw('Şurup (rəf → metal)', h.metalScrews || 0, 'əd.', P.metalScrew); } }
   addHw('Mətbəx səthi (stoleşnitsa) 38 mm', Math.round((h.worktop || 0) / 100) / 10, 'm', P.worktopM);
   addHw('Konfirmat', h.confirmat, 'əd.', P.confirmat);
   addHw('DVP mismarı / şurupu', h.backScrews || 0, 'əd.', P.backNail);
@@ -1716,7 +1718,7 @@ function braceBars(pat, w, h, nb, flip) {
 const metalPrice = (S, id, ws) => { const m = METAL_BY[id] || METAL[0], v = S.metalPrices && parseFloat(S.metalPrices[String(id).replace('x', '_')]), base = v >= 0 ? v : m.price; return isTubeM(m) ? Math.round(base * metalKg(id, ws) / m.kg * 100) / 100 : base; };
 const FREE_ORIENT = { flat: 'Üfüqi', front: 'Şaquli — öndən', side: 'Şaquli — yandan' };
 // rəfin altındakı çərçivə: ön / arxa / orta / yanlar — hər biri ayrıca (köhnə fmode-dan çevrilir)
-function loftFrame(g) { const f = isObj(g.fr) ? g.fr : null; if (f) return { f: !!f.f, b: !!f.b, m: !!f.m, s: !!f.s }; return g.fmode === 'sides' ? { f: false, b: false, m: false, s: true } : g.fmode === 'none' ? { f: false, b: false, m: false, s: false } : { f: true, b: true, m: false, s: true }; }
+function loftFrame(g) { if (g.fix === 'direct') return { f: false, b: false, m: false, s: false }; const f = isObj(g.fr) ? g.fr : null; if (f) return { f: !!f.f, b: !!f.b, m: !!f.m, s: !!f.s }; return g.fmode === 'sides' ? { f: false, b: false, m: false, s: true } : g.fmode === 'none' ? { f: false, b: false, m: false, s: false } : { f: true, b: true, m: false, s: true }; }
 // 3D-də toxunulan yer → loft üzündə nöqtə (nümunənin öz koordinatında): dirək iki üzə aiddir, profil bir üzə
 function loftPoint(cab, b, pt, part) {
   const g = cab && cab.gen; if (!g || g.t !== 'loft' || g.v === 'wall') return { err: 'Bu yalnız metal stelaj üçündür' };
@@ -1836,7 +1838,7 @@ function genPanels(g) {
     const pr = METAL_BY[g.prof] || METAL_BY['25x25'], fr = METAL_BY[g.fprof] || pr, a = pr.a, b = pr.b, fa = fr.a, fb = fr.b, fin = g.fin || 'black';
     const tk = g.tk === 'front' || g.tk === 'perim' ? g.tk : 'none', st = tk === 'none' ? 18 : 36, n = Math.max(2, Math.min(10, Math.round(g.n || 5)));
     const bm = METAL_BY[g.bmat] ? g.bmat : 'Ø8', bpat = BRACE_PAT[g.bpat] ? g.bpat : 'none', spat = BRACE_PAT[g.spat] ? g.spat : 'none', nb = g.nb || 2;
-    const cover = g.sfit !== 'notch' && !!g.cover, cpUser = METAL_BY[g.cprof] && !METAL_BY[g.cprof].rod && !METAL_BY[g.cprof].strip ? METAL_BY[g.cprof] : null;
+    const cover = g.sfit !== 'notch' && !!g.cover && g.fix !== 'direct', cpUser = METAL_BY[g.cprof] && !METAL_BY[g.cprof].rod && !METAL_BY[g.cprof].strip ? METAL_BY[g.cprof] : null;
     const cp = cpUser || [fr, pr].concat(METAL.filter(m => !m.rod && !m.strip)).find(m => m.b >= st) || fr;
     const frm = loftFrame(g);
     const perB = (g.bsc || g.bscope) === 'level', perS = (g.ssc || g.bscope) === 'level', inside = g.sfit !== 'notch', sidesOnly = g.fmode === 'sides', bt = METAL_BY[bm].rod ? METAL_BY[bm].a : Math.min(METAL_BY[bm].a, METAL_BY[bm].b);
@@ -1855,7 +1857,7 @@ function genPanels(g) {
     const y0 = v === 'tv' ? 80 : 100, top = H - st, nMax = Math.max(2, Math.floor((top - y0) / (st + fb + 80)) + 1), nn = Math.min(n, nMax), lv = Array.from({ length: nn }, (_, i) => y0 + i * (top - y0) / (nn - 1));
     if (v === 'hanger') { lv.length = 0; lv.push(y0 + 50, top); }
     const pz = [b / 2, D - b / 2], px = [a / 2, W - a / 2];
-    px.forEach((x, i) => pz.forEach((z, j) => T('Dirək ' + (i * 2 + j + 1), 'y', inside && g.cover ? H : top, x, 0, z)));
+    px.forEach((x, i) => pz.forEach((z, j) => T('Dirək ' + (i * 2 + j + 1), 'y', inside && (cover || g.fix === 'direct') ? H : top, x, 0, z)));
     lv.forEach((y, k) => {
       const yt = y - fb, last = lv.length - 1, bookOk = v !== 'book' || k === 0 || k === last, fF = frm.f && bookOk, fB = frm.b && bookOk;
       if (fF) T('Çərçivə ön ' + (k + 1), 'x', W - 2 * a, W / 2, yt, D - fa / 2, fr);
@@ -2078,7 +2080,9 @@ function buildFree(cab, S) {
       if (got < want) W1((want - got) + ' xüsusi bərkitmə çox qısadır (60 mm-dən az) — qurulmadı; daha uzaq nöqtə seçin'); }
     if (g.cover && g.sfit !== 'notch') { const st2 = g.tk && g.tk !== 'none' ? 36 : facM.t; if (![METAL_BY[g.fprof], METAL_BY[g.prof]].concat(METAL).some(m => m && !m.rod && !m.strip && m.b >= st2)) W1('Yan örtük profili rəfdən nazikdir — rəfin kənarı tam gizlənmir'); }
     { const fr0 = loftFrame(g), inside0 = g.sfit !== 'notch';
-      if (g.v !== 'wall' && !fr0.f && !fr0.b && !fr0.m && !fr0.s && !(inside0 && g.cover)) W1('Rəfin altında heç bir profil yoxdur və yan kənar da metalla örtülməyib — rəf heç nəyə bərkidilməyib');
+      if (g.fix === 'direct' && g.v !== 'wall') { W1('Ucuz variant: rəflər profilsiz, birbaşa 4 dirəyə şurupla bərkidilir (hər küncdə 2 şurup) — ağır yük üçün deyil' + (span > 800 ? ', ' + fmt(span) + ' mm aşırımda rəf əyilə bilər' : ''));
+        if ((g.bpat || 'none') === 'none' && (g.spat || 'none') === 'none' && !(g.cb || []).length) W1('Profilsiz stelaj yırğalana bilər — arxaya və ya yanlara bərkitmə (X, katanka) qoyun və ya divara bərkidin'); }
+      else if (g.v !== 'wall' && !fr0.f && !fr0.b && !fr0.m && !fr0.s && !(inside0 && g.cover)) W1('Rəfin altında heç bir profil yoxdur və yan kənar da metalla örtülməyib — rəf heç nəyə bərkidilməyib');
       if (g.v !== 'wall' && !fr0.f && !fr0.b && !fr0.m && !fr0.s && inside0 && g.cover) W1('Rəf yalnız yan kənarlardakı metala şurupla bərkidilir — ' + fmt(span) + ' mm aşırımda ağır yük qoyulmasın');
       if (g.cover && inside0 && METAL_BY[g.cprof] && METAL_BY[g.cprof].b < (g.tk && g.tk !== 'none' ? 36 : facM.t)) W1('Yan örtük profili (' + g.cprof + ') rəfdən nazikdir — rəfin kənarı tam gizlənmir; ' + (g.tk && g.tk !== 'none' ? '36 mm rəf üçün 40×40 və ya 60×30' : '18 mm rəf üçün 20×20') + ' seçin'); }
     if ((loftFrame(g).s && !loftFrame(g).f && !loftFrame(g).b) && g.v !== 'wall' && span > 800) W1('Rəfin altında ön/arxa profil yoxdur — ' + fmt(span) + ' mm enində rəf yalnız yanlardan söykənir; 700–800 mm-dən enlidə ağır yük qoyulmasın və ya çərçivə əlavə edin');

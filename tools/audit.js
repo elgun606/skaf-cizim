@@ -152,11 +152,11 @@ for (let it = 0; it < Math.min(N / 5, 800); it++) {
   const gen = Object.assign({ t, v }, G.def, (G.vdef || {})[v] || {});
   gen.W = Math.round(gen.W * (0.6 + rnd() * 0.9)); gen.H = Math.round(gen.H * (0.7 + rnd() * 0.5)); gen.D = Math.round(gen.D * (0.7 + rnd() * 0.6));
   if (t === 'loft') { gen.n = 2 + Math.floor(rnd() * 6); gen.prof = pick(['20x20', '25x25', '30x30', '40x20', '40x40']); gen.fprof = pick(['10x10', '20x20', '25x25', '40x20', '60x30']);
-    gen.bpat = pick(Object.keys(E.BRACE_PAT)); gen.spat = pick(Object.keys(E.BRACE_PAT)); gen.bmat = pick(['Ø6', 'Ø8', '20x4', '10x10']); gen.bsc = pick(['full', 'level']); gen.ssc = pick(['full', 'level']); gen.sfit = pick(['inside', 'notch']); gen.ws = pick([0, 0, 0.8, 1, 1.2, 2, 3]); gen.fin = pick(Object.keys(E.LEG_FIN).filter(k => E.LEG_FIN[k].metal)); gen.fr = { f: rnd() < 0.6, b: rnd() < 0.6, m: rnd() < 0.3, s: rnd() < 0.6 }; gen.cprof = pick(['', '', '20x20', '40x40', '10x10']);
+    gen.bpat = pick(Object.keys(E.BRACE_PAT)); gen.spat = pick(Object.keys(E.BRACE_PAT)); gen.bmat = pick(['Ø6', 'Ø8', '20x4', '10x10']); gen.bsc = pick(['full', 'level']); gen.ssc = pick(['full', 'level']); gen.sfit = pick(['inside', 'notch']); gen.ws = pick([0, 0, 0.8, 1, 1.2, 2, 3]); gen.fin = pick(Object.keys(E.LEG_FIN).filter(k => E.LEG_FIN[k].metal)); gen.fr = { f: rnd() < 0.6, b: rnd() < 0.6, m: rnd() < 0.3, s: rnd() < 0.6 }; gen.cprof = pick(['', '', '20x20', '40x40', '10x10']); gen.fix = rnd() < 0.2 ? 'direct' : 'frame';
     gen.cb = Array.from({ length: Math.floor(rnd() * 3) }, () => ({ f: pick(['back', 'front', 'left', 'right']), a: Math.floor(rnd() * 4), b: Math.floor(rnd() * 6), p: pick(['half', 'x']), ua: rnd() < 0.5 ? 0 : 1, ub: rnd() < 0.5 ? 0 : 1 })); gen.cover = rnd() < 0.5; gen.nb = 1 + Math.floor(rnd() * 4); gen.tk = pick(['none', 'front', 'perim']); }
   const kind = { tv: 'tvstand', table: 'table', rec: 'reception', loft: 'loft' }[t];
   const c0 = E.newCabinet(kind, S); c0.gen = gen; c0.panels = E.genPanels(gen);
-  const cfg = { gen: t + '/' + v, W: gen.W, H: gen.H, D: gen.D, n: gen.n, prof: gen.prof, sfit: gen.sfit, fr: JSON.stringify(gen.fr), cover: gen.cover, cprof: gen.cprof, bsc: gen.bsc, ssc: gen.ssc, cb: (gen.cb || []).length };
+  const cfg = { gen: t + '/' + v, W: gen.W, H: gen.H, D: gen.D, n: gen.n, prof: gen.prof, sfit: gen.sfit, fr: JSON.stringify(gen.fr), cover: gen.cover, cprof: gen.cprof, fix: gen.fix, bsc: gen.bsc, ssc: gen.ssc, cb: (gen.cb || []).length };
   let c, b; try { c = E.normCabinet(c0, S); b = E.build(c, S); E.cutList({ cabinets: [c] }, S); E.frontPrims(b, {}); } catch (e) { note('nümunə: xəta', e.message, cfg); continue; }
   const wood = b.parts.filter(p => !p.metal && !p.leg && p.box), met = b.parts.filter(p => p.metal && !p.metal.brace);
   b.parts.forEach(p => { if (!(p.L > 0 && p.Wd > 0)) note('nümunə: sıfır ölçü', p.name + ' ' + p.L + '×' + p.Wd, cfg); });
@@ -175,7 +175,7 @@ for (let it = 0; it < Math.min(N / 5, 800); it++) {
       if (!(m.ws > 0 && m.ws <= Math.max(M0.s, Math.min(M0.a, M0.b) / 6.5))) note('loft: qalınlıq profilə sığmır', m.prof + '×' + m.ws, cfg); });
     const pb = Object.values(cut.hw.metalPaintBy || {}).reduce((a2, x) => a2 + x, 0); if (Math.abs(pb - cut.hw.metalPaint) > 0.05) note('loft: boya cəmi', pb + ' ≠ ' + cut.hw.metalPaint, cfg); }
   // yan örtük: hər rəfin iki yanında üstü rəflə eyni səviyyədə profil, altında da dayaq
-  if (gen.cover && gen.sfit === 'inside' && v !== 'wall') wood.filter(w => /^(Rəf|Üst səth)$/.test(w.name)).forEach(w => {
+  if (gen.cover && gen.fix !== 'direct' && gen.sfit === 'inside' && v !== 'wall') wood.filter(w => /^(Rəf|Üst səth)$/.test(w.name)).forEach(w => {
     const top = w.box.y + w.box.sy, side = (x0) => met.some(m => /^Yan örtük/.test(m.name) && Math.abs(m.box.y + m.box.sy - top) <= 0.6 && (Math.abs(m.box.x + m.box.sx - x0) <= 0.6 || Math.abs(m.box.x - x0) <= 0.6));
     if (!side(w.box.x) || !side(w.box.x + w.box.sx)) note('loft: yan örtük yoxdur / səviyyə tutmur', w.name + ' y=' + w.box.y, cfg); });
   // 3D-də seçilən iki nöqtədən bərkitmə: uclar seçilən nöqtələrə düşməli
@@ -200,7 +200,11 @@ for (let it = 0; it < Math.min(N / 5, 800); it++) {
     const sup = b.parts.some(q => q !== w && q.box && Math.abs(q.box.y + q.box.sy - w.box.y) <= 0.6 && Math.min(q.box.x + q.box.sx, w.box.x + w.box.sx) - Math.max(q.box.x, w.box.x) > 0.5 && Math.min(q.box.z + q.box.sz, w.box.z + w.box.sz) - Math.max(q.box.z, w.box.z) > 0.5);
     // və ya yan kənarları örtük profilinə şurupla bərkidilib (hər iki yanda toxunur)
     const edge = x0 => b.parts.some(q => /^Yan örtük/.test(q.name) && (Math.abs(q.box.x + q.box.sx - x0) <= 0.6 || Math.abs(q.box.x - x0) <= 0.6) && Math.min(q.box.y + q.box.sy, w.box.y + w.box.sy) - Math.max(q.box.y, w.box.y) > 0.5);
-    if (!sup && !(edge(w.box.x) && edge(w.box.x + w.box.sx)) && !b.warn.some(x => /heç nəyə bərkidilməyib/.test(x))) note('loft: rəf havadadır', w.name + ' y=' + w.box.y, cfg); });
+    // və ya ucuz variant: birbaşa dirəklərə şurupla — rəf 4 dirəyə toxunmalı (və ya künc kəsiyində dirək olmalı)
+    const posts = met.filter(m => /^Dirək \d+$/.test(m.name)), yOv = m => Math.min(m.box.y + m.box.sy, w.box.y + w.box.sy) - Math.max(m.box.y, w.box.y) > 0.5;
+    const touch4 = posts.filter(m => (Math.abs(m.box.x + m.box.sx - w.box.x) <= 0.6 || Math.abs(m.box.x - (w.box.x + w.box.sx)) <= 0.6 || ov(m.box, w.box) || (Math.abs(m.box.y + m.box.sy - w.box.y) <= 0.6 && Math.min(m.box.x + m.box.sx, w.box.x + w.box.sx) - Math.max(m.box.x, w.box.x) > 0.5)) && (yOv(m) || Math.abs(m.box.y + m.box.sy - w.box.y) <= 0.6)).length >= 4;
+    if (gen.fix === 'direct' && v !== 'wall' && !touch4) note('loft: ucuz variantda rəf 4 dirəyə toxunmur', w.name + ' y=' + w.box.y, cfg);
+    if (!sup && !(gen.fix === 'direct' && touch4) && !(edge(w.box.x) && edge(w.box.x + w.box.sx)) && !b.warn.some(x => /heç nəyə bərkidilməyib/.test(x))) note('loft: rəf havadadır', w.name + ' y=' + w.box.y, cfg); });
   // dirəklər yerə çatsın (divar rəfindən başqa)
   if (v !== 'wall') met.filter(m => m.metal.axis === 'y').forEach(m => { if (m.box.y > 0.6) note('loft: dirək yerə çatmır', m.name + ' y=' + m.box.y, cfg); });
   // hər üfüqi boru ucları ilə dirəyə/boruya toxunsun
@@ -222,6 +226,8 @@ for (let it = 0; it < Math.min(N / 5, 800); it++) {
     if (!F0.s && !F0.m && v !== 'book' && b.parts.some(p => /^Çərçivə yan/.test(p.name))) note('loft: yan seçilməyib, amma yan profil var', '', cfg);
     if (v !== 'hanger' && v !== 'wall' && F0.m && b.parts.filter(p => /^Çərçivə orta/.test(p.name)).length !== nL) note('loft: orta profil sayı', '', cfg);
     if (gen.cover && gen.sfit === 'inside' && gen.cprof && b.parts.some(p => /^Yan örtük/.test(p.name) && p.metal.prof !== gen.cprof)) note('loft: örtük profili seçiləndən fərqlidir', gen.cprof, cfg); }
+  if (gen.fix === 'direct' && v !== 'wall') { if (b.parts.some(p => /^(Çərçivə|Yan örtük)/.test(p.name))) note('loft: ucuz variantda profil qalıb', '', cfg);
+    const cut = E.cutList({ cabinets: [c] }, S), nS = b.parts.filter(p => /^(Rəf|Üst səth)$/.test(p.name)).length; if (cut.hw.metalScrews !== nS * 8) note('loft: şurup sayı', cut.hw.metalScrews + ' ≠ ' + nS * 8, cfg); }
   // dizayner istənilən iki yerə toxunur: ucları həmin yerlərə düşməli
   if (v !== 'wall') { const metP = b.parts.filter(p => p.metal && !p.metal.brace && p.box);
     for (let r = 0; r < 3 && metP.length; r++) { const pa = pick(metP), pb = pick(metP), rp = p => ({ x: p.box.x + rnd() * p.box.sx, y: p.box.y + rnd() * p.box.sy, z: p.box.z + rnd() * p.box.sz });

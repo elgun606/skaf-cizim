@@ -410,6 +410,12 @@ details.flat>summary{display:none}
 .pmain .prow>.status{color:var(--ink)}
 .pmain .prow{display:flex;justify-content:space-between;gap:8px;align-items:center}
 .pmain .prow em{font-style:normal;font-weight:650;font-stretch:88%;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:15px}
+.seg button i.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px;border:1px solid rgba(0,0,0,.18)}
+.decors{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}
+.decor{border:1px solid var(--rule);border-radius:10px;background:var(--bg);padding:6px;display:flex;flex-direction:column;gap:4px;align-items:stretch;text-align:left}
+.decor i{height:30px;border-radius:6px;border:1px solid rgba(0,0,0,.12)}
+.decor span{font-size:12px;line-height:1.2}
+.decor[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
 .cbrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 6px}
 .cbrow b{width:18px;color:var(--mut);font-weight:600}
 .cbrow select.inp{width:auto;flex:1 1 90px;min-width:0;padding:6px 8px}

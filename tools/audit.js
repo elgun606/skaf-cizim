@@ -152,7 +152,7 @@ for (let it = 0; it < Math.min(N / 5, 800); it++) {
   const gen = Object.assign({ t, v }, G.def, (G.vdef || {})[v] || {});
   gen.W = Math.round(gen.W * (0.6 + rnd() * 0.9)); gen.H = Math.round(gen.H * (0.7 + rnd() * 0.5)); gen.D = Math.round(gen.D * (0.7 + rnd() * 0.6));
   if (t === 'loft') { gen.n = 2 + Math.floor(rnd() * 6); gen.prof = pick(['20x20', '25x25', '30x30', '40x20', '40x40']); gen.fprof = pick(['10x10', '20x20', '25x25', '40x20', '60x30']);
-    gen.bpat = pick(Object.keys(E.BRACE_PAT)); gen.spat = pick(Object.keys(E.BRACE_PAT)); gen.bmat = pick(['Ø6', 'Ø8', '20x4', '10x10']); gen.bsc = pick(['full', 'level']); gen.ssc = pick(['full', 'level']); gen.sfit = pick(['inside', 'notch']); gen.fmode = pick(['full', 'sides']);
+    gen.bpat = pick(Object.keys(E.BRACE_PAT)); gen.spat = pick(Object.keys(E.BRACE_PAT)); gen.bmat = pick(['Ø6', 'Ø8', '20x4', '10x10']); gen.bsc = pick(['full', 'level']); gen.ssc = pick(['full', 'level']); gen.sfit = pick(['inside', 'notch']); gen.ws = pick([0, 0, 0.8, 1, 1.2, 2, 3]); gen.fin = pick(Object.keys(E.LEG_FIN).filter(k => E.LEG_FIN[k].metal)); gen.fmode = pick(['full', 'sides']);
     gen.cb = Array.from({ length: Math.floor(rnd() * 3) }, () => ({ f: pick(['back', 'front', 'left', 'right']), a: Math.floor(rnd() * 4), b: Math.floor(rnd() * 6), p: pick(['half', 'x']), fl: rnd() < 0.5 })); gen.nb = 1 + Math.floor(rnd() * 4); gen.tk = pick(['none', 'front', 'perim']); }
   const kind = { tv: 'tvstand', table: 'table', rec: 'reception', loft: 'loft' }[t];
   const c0 = E.newCabinet(kind, S); c0.gen = gen; c0.panels = E.genPanels(gen);
@@ -168,6 +168,12 @@ for (let it = 0; it < Math.min(N / 5, 800); it++) {
   { const cut = E.cutList({ cabinets: [c] }, S), sumL = cut.metal.reduce((a2, m) => a2 + m.len * m.qty, 0), sumP = b.parts.filter(p => p.metal).reduce((a2, p) => a2 + (p.metal.brace ? p.free.bars.reduce((x, q) => x + Math.hypot(q[2] - q[0], q[3] - q[1]), 0) : p.metal.len), 0);
     if (Math.abs(sumL - sumP) > 2 * cut.metal.length + 1) note('loft: metal siyahısı cəmi', Math.round(sumL) + ' ≠ ' + Math.round(sumP), cfg);
     const want = b.parts.filter(p => !p.noCut).length, got = cut.groups.reduce((a2, g2) => a2 + g2.rows.reduce((x, r) => x + r.qty, 0), 0); if (want !== got) note('loft: taxta kəsim sayı', got + ' ≠ ' + want, cfg); }
+  // divar qalınlığı: hər boru sətrində seçilən qalınlıq (profilə sığan) olmalı; boyanın rənglər üzrə cəmi ümumi cəmə bərabər
+  { const cut = E.cutList({ cabinets: [c] }, S);
+    cut.metal.forEach(m => { const M0 = E.METAL_BY[m.prof]; if (M0.rod || M0.strip) return; const isFrame = !m.names.every(nm => /^Bərkitmə/.test(nm));
+      if (isFrame && m.ws !== E.metalWall(m.prof, gen.ws)) note('loft: divar qalınlığı', m.prof + ' ' + m.ws + ' ≠ ' + E.metalWall(m.prof, gen.ws), cfg);
+      if (!(m.ws > 0 && m.ws <= Math.max(M0.s, Math.min(M0.a, M0.b) / 6.5))) note('loft: qalınlıq profilə sığmır', m.prof + '×' + m.ws, cfg); });
+    const pb = Object.values(cut.hw.metalPaintBy || {}).reduce((a2, x) => a2 + x, 0); if (Math.abs(pb - cut.hw.metalPaint) > 0.05) note('loft: boya cəmi', pb + ' ≠ ' + cut.hw.metalPaint, cfg); }
   // bərkitmə xətləri öz düzbucaqlısının içində
   b.parts.filter(p => p.metal && p.metal.brace).forEach(p => { const L0 = p.free.loop, w = L0[1][0] - L0[0][0], h = L0[2][1] - L0[1][1]; p.free.bars.forEach(q => { if ([q[0], q[2]].some(u => Math.abs(u) > w / 2 + 0.5) || [q[1], q[3]].some(v2 => Math.abs(v2) > h / 2 + 0.5)) note('loft: bərkitmə çərçivədən çıxır', p.name, cfg); }); });
   // taxta detallar bir-birinə girməsin
@@ -199,6 +205,11 @@ for (let it = 0; it < Math.min(N / 5, 800); it++) {
   if (gen.fmode === 'sides' && b.parts.some(p => /^Çərçivə (ön|arxa)/.test(p.name))) note('loft: yalnız yanlarda, amma ön/arxa var', '', cfg);
   if (gen.sfit === 'inside' && c.panels.some(q => (q.cn || 0) > 0)) note('loft: kəsiksiz seçilib, amma künc kəsiyi var', '', cfg);
 }
+// metal çəkisi və qiyməti divar qalınlığı artdıqca artmalı; dekor seçimi materialı əlavə etməli
+E.METAL.filter(m => !m.rod && !m.strip).forEach(m => { let pk = 0, pp = 0; E.METAL_WALLS.filter(w => w <= Math.min(m.a, m.b) / 6.5).forEach(w => { const k2 = E.metalKg(m.id, w), p2 = E.metalPrice(S, m.id, w); if (k2 <= pk || p2 < pp) note('metal: çəki/qiymət qalınlıqla artmır', m.id + ' ' + w, {}); pk = k2; pp = p2; });
+  if (Math.abs(E.metalKg(m.id, 0) - m.kg) > 0.001 || E.metalPrice(S, m.id, 0) !== E.metalPrice(S, m.id)) note('metal: standart qalınlıq dəyişib', m.id, {}); });
+{ const S2 = E.normSettings(JSON.parse(JSON.stringify(S))); E.LDSP_DECORS.forEach(d => { E.ensureDecor(S2, d.id); if (!S2.materials.some(m => m.id === d.id)) note('dekor: əlavə olunmadı', d.id, {}); });
+  const S3 = E.normSettings(S2); E.LDSP_DECORS.forEach(d => { if (!S3.materials.some(m => m.id === d.id)) note('dekor: normSettings sildi', d.id, {}); }); }
 // şablon qrupları: hər şablon düz bir qrupda, qrup boş deyil, olmayan şablon yoxdur
 { const cnt = {}; E.PRESET_GROUPS.forEach(g => { if (!g.kinds.length) note('qrup: boşdur', g.label, {}); g.kinds.forEach(k => { cnt[k] = (cnt[k] || 0) + 1; if (!E.PRESETS[k]) note('qrup: belə şablon yoxdur', g.label + ' → ' + k, {}); }); });
   Object.keys(E.PRESETS).forEach(k => { if (cnt[k] !== 1) note('qrup: şablon ' + (cnt[k] ? 'təkrarlanır' : 'heç bir qrupda deyil'), k, {}); }); }

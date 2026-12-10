@@ -250,7 +250,7 @@ function normCabinet(c, S) {
   if (isFreeKind(o.kind)) {
     if (isObj(o.gen) && GEN[o.gen.t]) { const G = GEN[o.gen.t], g0 = o.gen; o.gen = { t: g0.t, v: G.v[g0.v] ? g0.v : Object.keys(G.v)[0], W: clamp(num(g0.W, G.def.W), 300, 6000), H: clamp(num(g0.H, G.def.H), 150, 2600), D: clamp(num(g0.D, G.def.D), 150, 2000), edited: !!g0.edited };
       if (g0.t === 'loft') { const okP = id => METAL_BY[id] && !METAL_BY[id].strip && !METAL_BY[id].rod;
-        Object.assign(o.gen, { n: clamp(int(g0.n || G.def.n), 2, 10), prof: okP(g0.prof) ? g0.prof : G.def.prof, fprof: okP(g0.fprof) ? g0.fprof : (okP(g0.prof) ? g0.prof : G.def.prof), fin: LEG_FIN[g0.fin] && LEG_FIN[g0.fin].color ? g0.fin : G.def.fin,
+        Object.assign(o.gen, { n: clamp(int(g0.n || G.def.n), 2, 10), prof: okP(g0.prof) ? g0.prof : G.def.prof, fprof: okP(g0.fprof) ? g0.fprof : (okP(g0.prof) ? g0.prof : G.def.prof), fin: LEG_FIN[g0.fin] && LEG_FIN[g0.fin].color ? g0.fin : G.def.fin, ws: parseFloat(g0.ws) > 0 ? Math.min(3, parseFloat(g0.ws)) : 0,
           bpat: BRACE_PAT[g0.bpat] ? g0.bpat : (g0.v === 'rackX' ? 'x' : g0.v === 'book' ? 'x' : 'none'), spat: BRACE_PAT[g0.spat] ? g0.spat : (g0.v === 'rackX' ? 'x' : 'none'), bmat: METAL_BY[g0.bmat] ? g0.bmat : 'Ø8', bscope: g0.bscope === 'level' ? 'level' : 'full', nb: clamp(int(g0.nb || 2), 1, 8), tk: ['front', 'perim'].includes(g0.tk) ? g0.tk : 'none',
           sfit: g0.sfit === 'notch' ? 'notch' : 'inside', fmode: g0.fmode === 'sides' ? 'sides' : 'full',
           bsc: (g0.bsc || g0.bscope) === 'level' ? 'level' : 'full', ssc: (g0.ssc || g0.bscope) === 'level' ? 'level' : 'full',
@@ -1080,12 +1080,12 @@ function cutSize(p, S) {
 
 function cutList(project, S, byCab) {
   const builds = project.cabinets.map(c => build(c, S));
-  const groups = new Map(), orders = [], metal = {}, mx = { feet: 0, joints: 0, paint: 0 };
+  const groups = new Map(), orders = [], metal = {}, mx = { feet: 0, joints: 0, paint: 0, paintBy: {} };
   builds.forEach((b, ci) => {
     b.kupe.forEach((k, j) => { if (k.fill !== 'ldsp') orders.push({ ci, name: 'Kupe qapı ' + (j + 1) + ' doldurması', cab: b.cab.name, kind: 'kupe', glass: k.fill === 'mirror' ? 'mirror' : 'clear', w: k.w, h: k.h, gw: r05(k.w - S.aluDeduct), gh: r05(k.h - S.aluDeduct), prof: 0, hinges: 0 }); });
     b.parts.forEach(p => {
       if (p.leg) return;
-      if (p.metal) { const m = p.metal, k = m.prof + '|' + Math.round(m.len) + '|' + m.fin; const e = metal[k] || (metal[k] = { prof: m.prof, len: Math.round(m.len), fin: m.fin, qty: 0, brace: m.brace && (m.pat === 'x' || m.pat === 'half'), names: [] }); e.qty += m.qty; { const nm = p.name.replace(/\s*\d+(\.\d+)?[AB]?$/, ''); if (!e.names.includes(nm)) e.names.push(nm); } if (m.floor) mx.feet++; mx.joints += m.brace ? 2 * m.qty : m.axis === 'y' ? 0 : 2; mx.paint += (m.brace ? 2 * ((METAL_BY[m.prof] || METAL[0]).a + (METAL_BY[m.prof] || METAL[0]).b) : 2 * ((METAL_BY[m.prof] || METAL[0]).a + (METAL_BY[m.prof] || METAL[0]).b)) * m.len * m.qty / 1e6; return; }
+      if (p.metal) { const m = p.metal, k = m.prof + '|' + (m.ws || 0) + '|' + Math.round(m.len) + '|' + m.fin; const e = metal[k] || (metal[k] = { prof: m.prof, ws: m.ws || 0, len: Math.round(m.len), fin: m.fin, qty: 0, brace: m.brace && (m.pat === 'x' || m.pat === 'half'), names: [] }); e.qty += m.qty; { const nm = p.name.replace(/\s*\d+(\.\d+)?[AB]?$/, ''); if (!e.names.includes(nm)) e.names.push(nm); } if (m.floor) mx.feet++; mx.joints += m.brace ? 2 * m.qty : m.axis === 'y' ? 0 : 2; { const pa = 2 * ((METAL_BY[m.prof] || METAL[0]).a + (METAL_BY[m.prof] || METAL[0]).b) * m.len * m.qty / 1e6; mx.paintBy[m.fin] = (mx.paintBy[m.fin] || 0) + pa; } mx.paint += (m.brace ? 2 * ((METAL_BY[m.prof] || METAL[0]).a + (METAL_BY[m.prof] || METAL[0]).b) : 2 * ((METAL_BY[m.prof] || METAL[0]).a + (METAL_BY[m.prof] || METAL[0]).b)) * m.len * m.qty / 1e6; return; }
       if (p.noCut) { orders.push(Object.assign({ ci, name: p.name, cab: b.cab.name }, p.order, { hinges: p.hinges ? p.hinges.n : 0 })); return; }
       const M = p.matId ? matById(S, p.matId) : p.mat === 'body' ? b.mats.body : p.mat === 'facade' ? b.mats.facade : b.mats.back;
       if (!groups.has(M.id)) groups.set(M.id, { mat: M, rows: new Map() });
@@ -1135,8 +1135,8 @@ function cutList(project, S, byCab) {
     if (h.kupeDoors) hw.kupe.push({ ci, name: b.cab.name, n: h.kupeDoors, w: b.kupe[0].w, h: b.kupe[0].h, rail: h.kupeRail, mat: b.mats.facade.name });
   });
   // metal profil siyahısı: profil və uzunluğa görə; ayaq, qaynaq, toz boya
-  const metalRows = Object.values(metal).sort((a, b) => (a.prof > b.prof ? 1 : a.prof < b.prof ? -1 : b.len - a.len)).map((m, i) => Object.assign({ no: i + 1 }, m));
-  hw.metalFeet = mx.feet; hw.metalJoints = mx.joints; hw.metalPaint = Math.round(mx.paint * 100) / 100;
+  const metalRows = Object.values(metal).sort((a, b) => (a.prof > b.prof ? 1 : a.prof < b.prof ? -1 : a.ws !== b.ws ? a.ws - b.ws : b.len - a.len)).map((m, i) => Object.assign({ no: i + 1 }, m));
+  hw.metalFeet = mx.feet; hw.metalJoints = mx.joints; hw.metalPaint = Math.round(mx.paint * 100) / 100; hw.metalPaintBy = Object.fromEntries(Object.entries(mx.paintBy).map(([k, v]) => [k, Math.round(v * 100) / 100]));
   return { builds, groups: out, edges, hw, orders, metal: metalRows, total: out.reduce((s, g) => s + g.count, 0) };
 }
 
@@ -1303,9 +1303,9 @@ function costing(project, S, cut, nests) {
   addHw('Asılqan borusu', h.rodLen / 1000, 'm', P.rod);
   addHw('Boru tutucu', h.rods * 2, 'əd.', P.rodHolder);
   addHw('Rəf tutucu', h.supports, 'əd.', P.support);
-  { const byP = {}; (cut.metal || []).forEach(m => { byP[m.prof] = (byP[m.prof] || 0) + m.len * m.qty / 1000; });
-    Object.keys(byP).forEach(id => { addHw(metalName(id) + ' mm', Math.round(byP[id] * 10) / 10, 'm', metalPrice(S, id)); });
-    if ((cut.metal || []).length) { addHw('Toz boya (metal)', h.metalPaint || 0, 'm²', P.paintM2); addHw('Qaynaq (birləşmə)', h.metalJoints || 0, 'əd.', P.weld); addHw('Metal ayaq tənzimləyicisi', h.metalFeet || 0, 'əd.', P.metalFoot); } }
+  { const byP = {}; (cut.metal || []).forEach(m => { const k = m.prof + '|' + (m.ws || 0); byP[k] = (byP[k] || 0) + m.len * m.qty / 1000; });
+    Object.keys(byP).forEach(k => { const [id, ws] = k.split('|'); addHw(metalName(id, +ws) + ' mm', Math.round(byP[k] * 10) / 10, 'm', metalPrice(S, id, +ws)); });
+    if ((cut.metal || []).length) { const pb = h.metalPaintBy || {}; Object.keys(pb).forEach(f => { const F0 = LEG_FIN[f] || {}; addHw('Toz boya (metal' + (F0.name ? ', ' + F0.name.toLowerCase() : '') + ')', pb[f], 'm²', Math.round(P.paintM2 * (F0.pk || 1) * 100) / 100); }); addHw('Qaynaq (birləşmə)', h.metalJoints || 0, 'əd.', P.weld); addHw('Metal ayaq tənzimləyicisi', h.metalFeet || 0, 'əd.', P.metalFoot); } }
   addHw('Mətbəx səthi (stoleşnitsa) 38 mm', Math.round((h.worktop || 0) / 100) / 10, 'm', P.worktopM);
   addHw('Konfirmat', h.confirmat, 'əd.', P.confirmat);
   addHw('DVP mismarı / şurupu', h.backScrews || 0, 'əd.', P.backNail);
@@ -1617,7 +1617,11 @@ function legSil(style, h, d) {
   if (style === 'hairpin') return [[-d * 0.05, 0], [d * 0.05, 0], [d / 2, h], [d * 0.4, h], [0, d * 0.2], [-d * 0.4, h], [-d / 2, h]];
   return [[-d / 2, 0], [d / 2, 0], [d / 2, h], [-d / 2, h]];
 }
-const LEG_FIN = { chrome: { name: 'Xrom', color: '#c9ced3', metal: true }, black: { name: 'Qara', color: '#26282c', metal: true }, gold: { name: 'Qızılı', color: '#c9a54c', metal: true }, white: { name: 'Ağ', color: '#f3f2ee' },
+const LEG_FIN = { chrome: { name: 'Xrom', color: '#c9ced3', metal: true, pk: 1.3 }, black: { name: 'Qara', color: '#26282c', metal: true }, gold: { name: 'Qızılı', color: '#c9a54c', metal: true, pk: 1.4, gold: true },
+  rosegold: { name: 'Rose gold', color: '#c48a7e', metal: true, pk: 1.5, gold: true }, champagne: { name: 'Şampan qızılı', color: '#d6c193', metal: true, pk: 1.4, gold: true },
+  brightgold: { name: 'Parlaq qızılı', color: '#e0b544', metal: true, pk: 1.5, gold: true }, matgold: { name: 'Mat qızılı', color: '#b49250', metal: true, pk: 1.4, gold: true },
+  brass: { name: 'Antik latun', color: '#9a7a3e', metal: true, pk: 1.4, gold: true }, bronze: { name: 'Bürünc', color: '#7c5434', metal: true, pk: 1.3 },
+  graphite: { name: 'Qrafit', color: '#4a4d52', metal: true }, grey: { name: 'Boz', color: '#8d9095', metal: true }, white: { name: 'Ağ', color: '#f3f2ee' },
   oak: { name: 'Palıd', color: '#b48a5f' }, walnut: { name: 'Qoz', color: '#6b4a32' }, wenge: { name: 'Venge', color: '#3d2b22' }, body: { name: 'Korpus rəngi', color: null } };
 const HPOS = ['auto', 'top', 'center', 'bottom', 'mm'];
 function normHandle(h, def) {
@@ -1680,7 +1684,20 @@ const METAL = [
   { id: '20x4', a: 4, b: 20, s: 4, kg: 0.63, price: 2, strip: true },
   { id: '30x4', a: 4, b: 30, s: 4, kg: 0.94, price: 2.6, strip: true }];
 const METAL_BY = Object.fromEntries(METAL.map(m => [m.id, m]));
-const metalName = id => { const m = METAL_BY[id] || METAL[0]; return m.rod ? 'Katanka ' + m.id : m.strip ? 'Zolaq ' + m.id : 'Profil ' + m.id + '×' + m.s; };
+// LDSP dekorları (laminat rəngləri) — seçiləndə materiallar siyahısına öz-özünə əlavə olunur
+const LDSP_DECORS = [['ldsp-white', 'LDSP Ağ', '#f1efe9', false], ['ldsp-cream', 'LDSP Kaşemir (krem)', '#dccdb4', false], ['ldsp-grey', 'LDSP Açıq boz', '#c4c3bf', false],
+  ['ldsp-anthr', 'LDSP Antrasit', '#4d5157', false], ['ldsp-black', 'LDSP Qara', '#222325', false], ['ldsp-sonoma', 'LDSP Sonoma palıd', '#cfa676', true],
+  ['ldsp-artisan', 'LDSP Artisan palıd', '#b98a5a', true], ['ldsp-craft', 'LDSP Kraft qızılı palıd', '#c59a5c', true], ['ldsp-halifax', 'LDSP Halifax palıd', '#8f6a4a', true],
+  ['ldsp-walnut', 'LDSP Qoz (ceviz)', '#6b4a32', true], ['ldsp-wenge', 'LDSP Venge', '#3d2b22', true], ['ldsp-concrete', 'LDSP Beton', '#9b9a95', false],
+  ['ldsp-marble', 'LDSP Ağ mərmər', '#e7e4de', false]].map(([id, name, color, grain]) => ({ id, name, t: 18, L: 2800, W: 2070, price: 120, m2: 0, color, grain }));
+function ensureDecor(S, id) { if ((S.materials || []).some(m => m.id === id)) return false; const d = LDSP_DECORS.find(m => m.id === id); if (!d) return false; S.materials.push(clone(d)); return true; }
+const METAL_WALLS = [0.8, 1, 1.2, 1.5, 2, 2.5, 3];
+const isTubeM = m => !!m && !m.rod && !m.strip;
+// divar qalınlığı: 0 / boş = profilin standartı; boru içi boş qalmalıdır
+const metalWall = (id, ws) => { const m = METAL_BY[id] || METAL[0]; if (!isTubeM(m)) return m.s; const v = parseFloat(ws); const mx = METAL_WALLS.filter(w => w <= Math.min(m.a, m.b) / 6.5).pop() || METAL_WALLS[0]; return v > 0 ? Math.min(v, mx) : m.s; };
+const kgRaw = (m, s) => (2 * (m.a + m.b) - 4 * s) * s * 0.00785;
+const metalKg = (id, ws) => { const m = METAL_BY[id] || METAL[0]; if (!isTubeM(m)) return m.kg; return Math.round(m.kg * kgRaw(m, metalWall(id, ws)) / kgRaw(m, m.s) * 1000) / 1000; };
+const metalName = (id, ws) => { const m = METAL_BY[id] || METAL[0]; return m.rod ? 'Katanka ' + m.id : m.strip ? 'Zolaq ' + m.id : 'Profil ' + m.id + '×' + metalWall(id, ws); };
 const BRACE_PAT = { x: 'X (çarpaz)', half: 'Yarım X (bir diaqonal)', vert: 'Düz — şaquli', horz: 'Düz — üfüqi', none: 'Yoxdur' };
 // bərkitmə xətləri: w × h düzbucaqlıda (mərkəzə görə) seqmentlər
 function braceBars(pat, w, h, nb, flip) {
@@ -1691,7 +1708,7 @@ function braceBars(pat, w, h, nb, flip) {
   else B.push([-W2, -H2, W2, H2], [-W2, H2, W2, -H2]);
   return B;
 }
-const metalPrice = (S, id) => { const v = S.metalPrices && parseFloat(S.metalPrices[String(id).replace('x', '_')]); return v >= 0 ? v : (METAL_BY[id] || METAL[0]).price; };
+const metalPrice = (S, id, ws) => { const m = METAL_BY[id] || METAL[0], v = S.metalPrices && parseFloat(S.metalPrices[String(id).replace('x', '_')]), base = v >= 0 ? v : m.price; return isTubeM(m) ? Math.round(base * metalKg(id, ws) / m.kg * 100) / 100 : base; };
 const FREE_ORIENT = { flat: 'Üfüqi', front: 'Şaquli — öndən', side: 'Şaquli — yandan' };
 const PRESET_GROUPS = [
   { id: 'wardrobe', label: 'Qarderob və şkaflar', desc: 'Kupe, petləli, künc', kinds: ['kupe', 'hinged', 'corner', 'cornerDiag'] },
@@ -1775,7 +1792,7 @@ function genPanels(g) {
     const tk = g.tk === 'front' || g.tk === 'perim' ? g.tk : 'none', st = tk === 'none' ? 18 : 36, n = Math.max(2, Math.min(10, Math.round(g.n || 5)));
     const bm = METAL_BY[g.bmat] ? g.bmat : 'Ø8', bpat = BRACE_PAT[g.bpat] ? g.bpat : 'none', spat = BRACE_PAT[g.spat] ? g.spat : 'none', nb = g.nb || 2;
     const perB = (g.bsc || g.bscope) === 'level', perS = (g.ssc || g.bscope) === 'level', inside = g.sfit !== 'notch', sidesOnly = g.fmode === 'sides', bt = METAL_BY[bm].rod ? METAL_BY[bm].a : Math.min(METAL_BY[bm].a, METAL_BY[bm].b);
-    const T = (name, axis, len, x, y, z, P0) => F({ name, shape: 'tube', prof: (P0 || pr).id, fin, axis, w: Math.round(len), x: Math.round(x * 2) / 2, y: Math.round(y * 2) / 2, z: Math.round(z * 2) / 2 });
+    const T = (name, axis, len, x, y, z, P0) => F({ name, shape: 'tube', prof: (P0 || pr).id, ws: g.ws || 0, fin, axis, w: Math.round(len), x: Math.round(x * 2) / 2, y: Math.round(y * 2) / 2, z: Math.round(z * 2) / 2 });
     const X = (name, orient, w, h, x, y, z, pat, flip) => F({ name, shape: 'brace', prof: bm, pat, nb, flip, fin, orient, w: Math.round(w), h: Math.round(h), x, y: Math.round(y), z });
     const shelf = (name, w, d, x, y, z, cn) => F({ name, shape: 'rect', w, h: d, cn, x, y, z, mat: 'facade', edge: -1, tk });
     if (v === 'wall') {
@@ -1869,7 +1886,7 @@ function normFreePanel(p, S) {
   o.edge = +o.edge === -1 ? -1 : (+o.edge === 0 || EDGE_TH.includes(+o.edge)) ? +o.edge : -1;
   if (o.shape === 'ring' || o.shape === 'curve' || o.shape === 'leg' || o.shape === 'tube') o.orient = 'flat';
   o.leg = LEG_BY[o.leg] ? o.leg : 'taper'; o.fin = LEG_FIN[o.fin] ? o.fin : (o.shape === 'tube' || o.shape === 'brace' ? 'black' : LEG_BY[o.leg].fin);
-  if (o.shape === 'tube' || o.shape === 'brace') { o.prof = METAL_BY[o.prof] ? o.prof : (o.shape === 'brace' ? '20x4' : '25x25'); o.axis = ['x', 'y', 'z'].includes(o.axis) ? o.axis : 'y'; o.w = clamp(o.w, 20, 6000); }
+  if (o.shape === 'tube' || o.shape === 'brace') { o.prof = METAL_BY[o.prof] ? o.prof : (o.shape === 'brace' ? '20x4' : '25x25'); o.ws = isTubeM(METAL_BY[o.prof]) && parseFloat(o.ws) > 0 ? metalWall(o.prof, o.ws) : 0; o.axis = ['x', 'y', 'z'].includes(o.axis) ? o.axis : 'y'; o.w = clamp(o.w, 20, 6000); }
   if (o.shape === 'brace' && o.orient === 'flat') o.orient = 'front';
   o.pat = BRACE_PAT[o.pat] && o.pat !== 'none' ? o.pat : 'x'; o.nb = clamp(int(o.nb || 1), 1, 12); o.flip = !!o.flip;
   o.tk = ['front', 'perim'].includes(o.tk) && o.shape === 'rect' && o.orient === 'flat' ? o.tk : 'none';
@@ -1937,7 +1954,7 @@ function buildFree(cab, S) {
       if (bars) F.bars = bars;
       const blen = bars ? bars.reduce((s2, q) => s2 + Math.hypot(q[2] - q[0], q[3] - q[1]), 0) : 0;
       parts.push({ key: 'fp:' + fp.id, fp: fp.id, name: fp.name, noCut: true, mat: 'body', L: r05(bars ? blen : L), Wd: bb, edges: [0, 0, 0, 0], free: F, group: 'metal',
-        metal: { prof: pr.id, len: bars ? Math.hypot(bars[0][2] - bars[0][0], bars[0][3] - bars[0][1]) : L, qty: bars ? bars.length : 1, fin: fp.fin, axis: fp.axis, brace: !!bars, pat: fp.pat, floor: fp.shape === 'tube' && fp.axis === 'y' && fp.y <= 1 },
+        metal: { prof: pr.id, ws: isTubeM(pr) ? metalWall(pr.id, fp.ws) : 0, len: bars ? Math.hypot(bars[0][2] - bars[0][0], bars[0][3] - bars[0][1]) : L, qty: bars ? bars.length : 1, fin: fp.fin, axis: fp.axis, brace: !!bars, pat: fp.pat, floor: fp.shape === 'tube' && fp.axis === 'y' && fp.y <= 1 },
         box: { x: mn[0], y: mn[1], z: mn[2], sx: mx[0] - mn[0], sy: mx[1] - mn[1], sz: mx[2] - mn[2] } });
       return;
     }
@@ -2415,7 +2432,7 @@ function partAxes(p) {
   return { th, uAx, vAx, uLabel, vLabel, v0, u0 };
 }
 function slideName(k) { return (k[0] === 'A' ? 'Gizli rels (altdan) ' : k[0] === 'Y' ? 'Şarikli rels (yandan) ' : 'Siyirmə relsi ') + k.replace(/^[AY]/, '') + ' mm'; }
-const api = { PRESET_GROUPS, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
+const api = { METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
   build, cutList, edgeCode, packMaterial, nestAll, costing, frontPrims, sheetPrims, sampleProject, matById, CAT };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

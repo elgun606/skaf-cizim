@@ -298,7 +298,10 @@ for (let it = 0; it < Math.min(N / 5, 800); it++) {
   if (!FX) { const F0 = E.loftFrame(gen), nL = c.panels.filter(q => /^(Rəf|Üst səth)$/.test(q.name)).length;
     if (!F0.f && b.parts.some(p => /^Çərçivə ön/.test(p.name))) note('loft: ön seçilməyib, amma ön profil var', '', cfg);
     if (!F0.b && b.parts.some(p => /^Çərçivə arxa/.test(p.name))) note('loft: arxa seçilməyib, amma arxa profil var', '', cfg);
-    if (!F0.s && !F0.m && v !== 'book' && b.parts.some(p => /^Çərçivə yan/.test(p.name))) note('loft: yan seçilməyib, amma yan profil var', '', cfg);
+    if (v !== 'wall' && v !== 'hanger' && gen.fix !== 'direct') { const nS2 = c.panels.filter(q => /^(Rəf|Üst səth)$/.test(q.name)).length;
+      if (F0.f && b.parts.filter(p => /^Çərçivə ön \d+$/.test(p.name)).length !== nS2) note('loft: ön profil hər rəfdə deyil', b.parts.filter(p => /^Çərçivə ön \d+$/.test(p.name)).length + ' / ' + nS2, cfg);
+      if (F0.b && b.parts.filter(p => /^Çərçivə arxa \d+$/.test(p.name)).length !== nS2) note('loft: arxa profil hər rəfdə deyil', '', cfg); }
+    if (!F0.s && !F0.m && b.parts.some(p => /^Çərçivə yan/.test(p.name))) note('loft: yan seçilməyib, amma yan profil var', '', cfg);
     if (v !== 'hanger' && v !== 'wall' && F0.m && b.parts.filter(p => /^Çərçivə orta/.test(p.name)).length !== nL) note('loft: orta profil sayı', '', cfg);
     if (gen.cover && gen.sfit === 'inside' && gen.cprof && b.parts.some(p => /^Yan örtük/.test(p.name) && p.metal.prof !== gen.cprof)) note('loft: örtük profili seçiləndən fərqlidir', gen.cprof, cfg); }
   if (!FX && gen.fix === 'direct' && v !== 'wall') { if (b.parts.some(p => /^(Çərçivə|Yan örtük)/.test(p.name))) note('loft: ucuz variantda profil qalıb', '', cfg);

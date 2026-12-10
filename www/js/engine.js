@@ -1729,7 +1729,7 @@ const LDSP_DECORS = [['ldsp-white', 'LDSP Ağ', '#f1efe9', false], ['ldsp-cream'
   ['ldsp-anthr', 'LDSP Antrasit', '#4d5157', false], ['ldsp-black', 'LDSP Qara', '#222325', false], ['ldsp-sonoma', 'LDSP Sonoma palıd', '#cfa676', true],
   ['ldsp-artisan', 'LDSP Artisan palıd', '#b98a5a', true], ['ldsp-craft', 'LDSP Kraft qızılı palıd', '#c59a5c', true], ['ldsp-halifax', 'LDSP Halifax palıd', '#8f6a4a', true],
   ['ldsp-walnut', 'LDSP Qoz (ceviz)', '#6b4a32', true], ['ldsp-wenge', 'LDSP Venge', '#3d2b22', true], ['ldsp-concrete', 'LDSP Beton', '#9b9a95', false],
-  ['ldsp-marble', 'LDSP Ağ mərmər', '#e7e4de', false]].map(([id, name, color, grain]) => ({ id, name, t: 18, L: 2800, W: 2070, price: 120, m2: 0, color, grain }));
+  ['ldsp-marble', 'LDSP Ağ mərmər', '#e7e4de', false], ['ldsp-wotan', 'LDSP Wotan palıd', '#ab7d5b', true], ['ldsp-hareli-ceviz', 'LDSP Açıq hareli ceviz', '#bea191', true]].map(([id, name, color, grain]) => ({ id, name, t: 18, L: 2800, W: 2070, price: 120, m2: 0, color, grain }));
 function ensureDecor(S, id) { if ((S.materials || []).some(m => m.id === id)) return false; const d = LDSP_DECORS.find(m => m.id === id); if (!d) return false; S.materials.push(clone(d)); return true; }
 const METAL_WALLS = [0.8, 1, 1.2, 1.5, 2, 2.5, 3];
 const isTubeM = m => !!m && !m.rod && !m.strip;
@@ -1828,7 +1828,7 @@ const GEN = {
   table: { label: 'Masa', def: { W: 1600, H: 750, D: 900 }, v: { oval: 'Oval, yan dayaqlı', rect: 'Düz, yan dayaqlı', round: 'Dairəvi', legs: 'Ayaqlı (4 ayaq)', dshape: 'Yarımoval (iş masası)' } },
   loft: { label: 'Metal (loft) rəf', def: { W: 1000, H: 1800, D: 350, n: 5, prof: '25x25', fprof: '25x25', fin: 'black', bpat: 'none', spat: 'none', bmat: 'Ø8', bscope: 'full', bsc: 'full', ssc: 'full', nb: 2, tk: 'none', sfit: 'inside', fmode: 'full', cover: false, cb: [] },
     v: { rack: 'Stelaj (4 dirək)', rackX: 'Stelaj, X bərkitməli', book: 'Kitab rəfi (yan nərdivan)', cabinet: 'Stelaj + alt dolab', hanger: 'Asılqanlı stelaj', wall: 'Divar rəfi (konsollu)', tv: 'Loft TV stend', ladder: 'Nərdivan yanlı rəf', tower: 'Dar qüllə + siyirmə', slats: 'Şaquli millərlə rəf', corner: 'Künc rəfi (dörddəbir)', hall: 'Dəhliz: dolab + asılqan', stepcab: 'Pilləli rəf + alt dolablar', tetris: 'Tetris rəf (arakəsmə)', honey: 'Pətək rəf (altıbucaq)', slatstep: 'Millər + pilləli rəflər' },
-    vdef: { rack: { bpat: 'none', spat: 'none' }, rackX: { bpat: 'x', spat: 'x', bsc: 'full', ssc: 'full' }, tv: { W: 1600, H: 550, D: 400, n: 3, bpat: 'none', spat: 'none' }, hanger: { W: 1200, H: 1800, D: 450, n: 2, bpat: 'none', spat: 'x' }, wall: { W: 1000, H: 900, D: 250, n: 3 }, book: { W: 800, H: 1800, D: 300, n: 5, bpat: 'x', spat: 'none' }, cabinet: { W: 1000, H: 2000, D: 400, n: 5, bpat: 'none', spat: 'x', bsc: 'level', ssc: 'level' },
+    vdef: { rack: { bpat: 'none', spat: 'none', fr: { f: true, b: true, m: false, s: true } }, rackX: { bpat: 'x', spat: 'x', bsc: 'full', ssc: 'full', fr: { f: true, b: true, m: false, s: true } }, tv: { W: 1600, H: 550, D: 400, n: 3, bpat: 'none', spat: 'none', fr: { f: true, b: true, m: false, s: true } }, hanger: { W: 1200, H: 1800, D: 450, n: 2, bpat: 'none', spat: 'x', fr: { f: true, b: true, m: false, s: true } }, wall: { W: 1000, H: 900, D: 250, n: 3 }, book: { W: 800, H: 1800, D: 300, n: 5, bpat: 'x', spat: 'none', fr: { f: false, b: false, m: false, s: true } }, cabinet: { W: 1000, H: 2000, D: 400, n: 5, bpat: 'none', spat: 'x', bsc: 'level', ssc: 'level', fr: { f: true, b: true, m: false, s: true } },
       ladder: { W: 700, H: 1600, D: 350, n: 5, bmat: '20x20' }, tower: { W: 500, H: 1800, D: 350, n: 5, bmat: '20x20' }, slats: { W: 900, H: 1800, D: 350, n: 5, bmat: '15x15' },
       corner: { W: 600, H: 1800, D: 600, n: 5, bmat: '20x4' }, hall: { W: 700, H: 1900, D: 400, n: 3, fin: 'gold' }, stepcab: { W: 1000, H: 2000, D: 350, n: 5 },
       tetris: { W: 1800, H: 2200, D: 350, n: 5 }, honey: { W: 1600, H: 2200, D: 300, n: 5, bmat: '20x20' }, slatstep: { W: 1200, H: 1900, D: 350, n: 5, fin: 'gold', bmat: '15x15' } } },
@@ -2122,11 +2122,11 @@ function genPanels(g) {
     const pz = [b / 2, D - b / 2], px = [a / 2, W - a / 2];
     px.forEach((x, i) => pz.forEach((z, j) => T('Dirək ' + (i * 2 + j + 1), 'y', inside && (cover || g.fix === 'direct') ? H : top, x, 0, z)));
     lv.forEach((y, k) => {
-      const yt = y - fb, last = lv.length - 1, bookOk = v !== 'book' || k === 0 || k === last, fF = frm.f && bookOk, fB = frm.b && bookOk;
+      const yt = y - fb, last = lv.length - 1, fF = frm.f, fB = frm.b;
       if (fF) T('Çərçivə ön ' + (k + 1), 'x', W - 2 * a, W / 2, yt, D - fa / 2, fr);
       if (fB) T('Çərçivə arxa ' + (k + 1), 'x', W - 2 * a, W / 2, yt, fa / 2, fr);
       // yan profil: rəf dirəklərin arasındadırsa və ön/arxa yoxdursa (və ya örtük varsa) — dirəyin daxili üzünə qaynaqlanır, rəf onun üstünə oturur
-      const sides = frm.s || frm.m || (v === 'book' && !bookOk && (frm.f || frm.b)), innerS = inside && (!(fF && fB) || cover);
+      const sides = frm.s || frm.m, innerS = inside && (!(fF && fB) || cover);
       if (sides) { if (innerS) [a + fa / 2, W - a - fa / 2].forEach((x, i) => T('Çərçivə yan ' + (k + 1) + (i ? 'B' : 'A'), 'z', D, x, yt, D / 2, fr));
         else px.forEach((x, i) => T('Çərçivə yan ' + (k + 1) + (i ? 'B' : 'A'), 'z', D - 2 * b, x, yt, D / 2, fr)); }
       // orta profil: rəfin ortasından, soldan sağa — uclar yan profillərə qaynaqlanır

@@ -1605,7 +1605,7 @@ function deskOptsHTML(c) {
       + box('Çərçivə profili (üstün altında)', 'ayaq profilindən enli ola bilməz', sg('fprof', profs, g.fprof))
       + `<div class="fld"><span>Metalın rəngi (toz boya)</span><div class="seg" role="group" style="flex-wrap:wrap">${METAL_FINS().map(k => finBtn('data-set="c.gen.fin"', k, g.fin === k)).join('')}</div></div>`
       + `<div class="fld"><span>Profilin divar qalınlığı</span>${wallSeg('data-set="c.gen.ws"', g.prof, g.ws)}</div>`; }
-  const sw = (act, cur) => `<div class="decors" role="group">${E.LDSP_DECORS.map(d2 => `<button type="button" class="decor" data-act="${act}" data-v="${d2.id}" aria-pressed="${cur === d2.id}" title="${esc(d2.name)}"><i style="background:${d2.color}"></i><span>${esc(d2.name.replace(/^LDSP /, ''))}</span></button>`).join('')}</div>`;
+  const sw = (act, cur) => `<div class="decors" role="group">${E.LDSP_DECORS.map(d2 => `<button type="button" class="decor" data-act="${act}" data-v="${d2.id}" aria-pressed="${cur === d2.id}" title="${esc(d2.name)}"><i style="${decorBg(d2)}"></i><span>${esc(d2.name.replace(/^LDSP /, ''))}</span></button>`).join('')}</div>`;
   h += box(metal ? 'Üstün laminatı (rəngi)' : 'Üst və siyirmə fasadları', 'indi: ' + esc(E.matById(S, c.facade).name), sw('loftDecor', c.facade));
   if (!metal || v === 'mPed') h += box(v === 'mPed' ? 'Tumbanın korpusu' : 'Korpus (yanlar, arxa panel, tumba)', 'indi: ' + esc(E.matById(S, c.body).name), sw('deskBody', c.body));
   return h;
@@ -1652,7 +1652,7 @@ function genHTML(c) {
       <div class="fld"><span>Rəflərin qalınlaşdırılması (36 mm)<br><span class="info">altdan eyni materialdan zolaq yapışdırılır, kromka enli olur</span></span><div class="seg" role="group" style="flex-wrap:wrap">${[['none', 'Yox — 18 mm'], ['front', 'Ön kənar 36 mm'], ['perim', 'Bütün kənarlar 36 mm']].map(([k, l]) => `<button type="button" data-set="c.gen.tk" data-v="${k}" aria-pressed="${g.tk === k}">${l}</button>`).join('')}</div></div>
       <div class="fld"><span>Metalın rəngi (toz boya)<br><span class="info">qızılı tonlar və xrom toz boyada baha olur — hesabda ayrıca sayılır</span></span><div class="seg" role="group" style="flex-wrap:wrap">${METAL_FINS().map(k => finBtn('data-set="c.gen.fin"', k, g.fin === k)).join('')}</div></div>
       <div class="fld"><span>Profilin divar qalınlığı<br><span class="info">dirək və çərçivə üçün; çəkiyə və qiymətə təsir edir</span></span>${wallSeg('data-set="c.gen.ws"', g.prof, g.ws)}</div>
-      <div class="fld"><span>Rəflərin laminatı (rəngi)<br><span class="info">indi: ${esc(E.matById(S, c.facade).name)}</span></span><div class="decors" role="group">${E.LDSP_DECORS.map(d => `<button type="button" class="decor" data-act="loftDecor" data-v="${d.id}" aria-pressed="${c.facade === d.id}" title="${esc(d.name)}"><i style="background:${d.color}"></i><span>${esc(d.name.replace(/^LDSP /, ''))}</span></button>`).join('')}</div></div>
+      <div class="fld"><span>Rəflərin laminatı (rəngi)<br><span class="info">indi: ${esc(E.matById(S, c.facade).name)}</span></span><div class="decors" role="group">${E.LDSP_DECORS.map(d => `<button type="button" class="decor" data-act="loftDecor" data-v="${d.id}" aria-pressed="${c.facade === d.id}" title="${esc(d.name)}"><i style="${decorBg(d)}"></i><span>${esc(d.name.replace(/^LDSP /, ''))}</span></button>`).join('')}</div></div>
       <p class="info" style="margin:0">Rəflərin materialı — «Material» bölməsində fasad materialı (məs. Sonoma palıd).${g.v === 'wall' ? ' Divar rəfinin altı döşəmədən 900 mm-dədir — panelin «Yer» bölməsində dəyişmək olar.' : ''}</p>` : ''}
     <p class="info" style="margin:0">Ölçünü dəyişəndə bütün panellər nümunəyə görə yenidən qurulur.${g.edited ? ' <b>Diqqət:</b> panellərdə əl ilə etdiyiniz dəyişikliklər silinəcək.' : ''} Sonra hər paneli ayrıca dəyişmək olar.</p></div>`;
 }
@@ -2132,7 +2132,7 @@ function renderSettings() {
       <div class="mh"><input type="color" id="m-${i}-color" data-k="m.${i}.color" value="${esc(m.color)}" aria-label="Rəng"><input class="inp" id="m-${i}-name" data-k="m.${i}.name" value="${esc(m.name)}" aria-label="Materialın adı"><button type="button" class="iconbtn" data-act="delMat" data-i="${i}" aria-label="Materialı sil"${S.materials.length < 2 ? ' disabled' : ''}>${ICO.trash}</button></div>
       <div class="grid3">${setNum('m.' + i + '.t', 'Qalınlıq', m.t, 'mm', 1, 60)}${setNum('m.' + i + '.L', 'List uzunluğu', m.L, 'mm', 300, 6000)}${setNum('m.' + i + '.W', 'List eni', m.W, 'mm', 300, 3000)}</div>
       <div class="grid3">${setNum('m.' + i + '.price', 'List qiyməti', m.price, '₼', 0, 100000)}${setNum('m.' + i + '.m2', 'və ya 1 m²', m.m2, '₼', 0, 100000)}<div class="fld"><span>Tekstura</span><button type="button" class="sw" role="switch" aria-checked="${m.grain}" data-toggle="m.${i}.grain" aria-label="Tekstura istiqaməti nəzərə alınsın"></button></div></div>
-      <div class="decrow">${m.img ? `<img class="decimg" src="${m.img}" alt="">` : `<i class="decimg" style="background:${esc(m.color)}"></i>`}<div class="decinfo"><b>Dekor şəkli</b><span class="info">nümunənin fotosu — 3D-də real görünüş; liflər şaquli olsun, şəkil düz və bərabər işıqda</span>
+      <div class="decrow">${decorImg(m) ? `<img class="decimg" src="${decorImg(m)}" alt="">` : `<i class="decimg" style="background:${esc(m.color)}"></i>`}<div class="decinfo"><b>Dekor şəkli</b><span class="info">nümunənin fotosu — 3D-də real görünüş; liflər şaquli olsun, şəkil düz və bərabər işıqda</span>
         <div class="row"><label class="btn ghost">${m.img ? 'Dəyiş' : 'Şəkil yüklə'}<input type="file" accept="image/*" data-matimg="${i}" hidden></label>${m.img ? `<button type="button" class="btn ghost" data-act="matImgDel" data-i="${i}">Sil</button>` : ''}</div></div></div>
       ${m.img ? `<div class="grid3">${setNum('m.' + i + '.tmm', 'Şəkildəki sahənin eni', m.tmm || 600, 'mm', 100, 3000)}</div>` : ''}
     </div>`).join('')}
@@ -2326,12 +2326,15 @@ function woodMat(hex, dir) {
   const m = new T.MeshStandardMaterial({ color: base.color.clone(), map: t, roughness: 0.6, envMapIntensity: 0.45 }); matCache.set(key, m); return m;
 }
 // Materialın görünüşü: teksturalı dekor — taxta; düz rəng — yarımmat laminat
-function surfMat(M, kind, dir) { return M && M.img ? photoMat(M) : M && M.grain ? woodMat(M.color, dir || 'v') : matFor(M ? M.color : '#dddddd', kind || 'body'); }
+// hazır dekorun fotosu (js/decors.js) və ya istifadəçinin yüklədiyi şəkil
+const decorBg = d => { const u = window.DECOR_IMG && window.DECOR_IMG[d.id]; return u ? `background:${d.color} url(${u}) center/cover` : `background:${d.color}`; };
+const decorImg = M => M && (M.img || (window.DECOR_IMG && window.DECOR_IMG[M.id])) || '';
+function surfMat(M, kind, dir) { return decorImg(M) ? photoMat(M) : M && M.grain ? woodMat(M.color, dir || 'v') : matFor(M ? M.color : '#dddddd', kind || 'body'); }
 // dekorun fotosu → real ölçüdə tekstura (UV = mm / 900; şəkil «tmm» mm enindədir)
 function photoMat(M) {
-  const key = 'img' + M.id + M.img.length + '|' + (M.tmm || 600); if (matCache.has(key)) return matCache.get(key);
-  const T = window.THREE, tex = new T.TextureLoader().load(M.img, () => kick()); tex.encoding = T.sRGBEncoding; tex.wrapS = tex.wrapT = T.RepeatWrapping;
-  const k = 900 / (M.tmm || 600); tex.repeat.set(k, k); tex.anisotropy = V.r ? Math.min(8, V.r.capabilities.getMaxAnisotropy()) : 1;
+  const src = decorImg(M), tm = M.img ? (M.tmm || 600) : 1200, key = 'img' + M.id + src.length + '|' + tm; if (matCache.has(key)) return matCache.get(key);
+  const T = window.THREE, tex = new T.TextureLoader().load(src, () => kick()); tex.encoding = T.sRGBEncoding; tex.wrapS = tex.wrapT = T.RepeatWrapping;
+  const k = 900 / tm; tex.repeat.set(k, k); tex.anisotropy = V.r ? Math.min(8, V.r.capabilities.getMaxAnisotropy()) : 1;
   const m = new T.MeshStandardMaterial({ color: 0xffffff, map: tex, roughness: 0.58, envMapIntensity: 0.45 }); matCache.set(key, m); return m;
 }
 // yüklənən şəkli kiçilt (ən çox 768 px, JPEG) — layihə faylı ağırlaşmasın

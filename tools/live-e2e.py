@@ -37,6 +37,14 @@ try:
     G.click('[data-act=lgJoin]'); G.wait_for_timeout(3500)
     ok('Səs var' in H.inner_text('#livePanel'), 'ustada səs qoşulmadı: ' + H.inner_text('#livePanel')[-120:])
     ok('Səs var' in G.inner_text('#liveBar'), 'müştəridə səs qoşulmadı')
+    # səs həqiqətən iki tərəfə axır (baytlar) və səviyyə göstəriciləri tərpənir
+    ST = "async()=>{let i=0,o=0;for(const pc of (window.__livePcs||[])){(await pc.getStats()).forEach(x=>{if(x.kind==='audio'&&x.type==='inbound-rtp')i+=x.bytesReceived||0;if(x.kind==='audio'&&x.type==='outbound-rtp')o+=x.bytesSent||0;});}return [i,o];}"
+    hi, ho = H.evaluate(ST); gi, go = G.evaluate(ST)
+    ok(hi > 2000 and ho > 2000 and gi > 2000 and go > 2000, 'səs bir tərəfə axmır: usta %s/%s, müştəri %s/%s' % (hi, ho, gi, go))
+    lv = max(float(H.evaluate("parseFloat(document.getElementById('liveLvl').style.width)||0")) for _ in range(8) if not H.wait_for_timeout(150))
+    ok(lv > 0, 'ustanın mikrofon zolağı tərpənmir')
+    gl = max(float(G.evaluate("parseFloat((document.getElementById('lgLvl')||{style:{}}).style.width)||0")) for _ in range(8) if not G.wait_for_timeout(150))
+    ok(gl > 0, 'müştəridə ustanın səs zolağı tərpənmir')
     # çizim və görünüş eynidir
     same = lambda: G.evaluate("JSON.stringify(__skaf.P().cabinets.map(c=>[c.W,c.H,c.D]))") == H.evaluate("JSON.stringify(__skaf.P().cabinets.map(c=>[c.W,c.H,c.D]))")
     ok(same(), 'müştəridə çizim fərqlidir')

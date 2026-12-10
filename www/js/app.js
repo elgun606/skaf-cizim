@@ -4257,6 +4257,7 @@ function liveHostInit() {
 }
 function livePump() {
   const h = LV.h; if (!h) return;
+  { const lv = $('#liveLvl'); if (lv) lv.style.width = Math.round(h.micLevel() * 100) + '%'; }
   const p = P(), now = Date.now();
   if (p && (REV !== LV.rev) && now - LV.tP > 350) { LV.rev = REV; LV.tP = now; const ps = JSON.stringify(liveSanP(p)); if (ps !== LV.lastP) { LV.lastP = ps; h.sendState(ps, JSON.stringify(liveSanS())).catch(() => {}); } }
   const v = { c: liveCam(), a: V.ok && V.cam ? Math.round(V.cam.aspect * 100) / 100 : 0, cab: ui.cab, door: ui.door, scope: ui.scope, dims: !!ui.dims }, vs = JSON.stringify(v);
@@ -4275,7 +4276,8 @@ function livePanel() {
       <div class="row" style="flex-wrap:wrap;gap:6px"><button type="button" class="btn pri" data-act="liveCopy">Kopyala</button><button type="button" class="btn" data-act="liveWa">WhatsApp</button>${navigator.share ? '<button type="button" class="btn" data-act="liveShare">Paylaş</button>' : ''}</div>
       <p class="lpst"><span class="dot ${st.audio === 'connected' ? 'ok' : st.audio === 'failed' ? 'bad' : ''}"></span>${st.guests ? 'Müştəri baxır' + (st.guests > 1 ? ' (' + st.guests + ' nəfər)' : '') : 'Müştəri hələ linki açmayıb'} · ${esc(AUDIO_TXT[st.audio || 'none'])}</p>
       ${LV.hplay ? '<button type="button" class="btn pri" data-act="liveHPlay" style="width:100%">Müştərinin səsini aç</button>' : ''}
-      ${LV.h.mic ? `<div class="line"><span>Mikrofonum</span><button type="button" class="btn${LV.muted ? ' pri' : ''}" data-act="liveMute">${LV.muted ? 'Səsi aç' : 'Səsi bağla'}</button></div>` : `<p class="info" style="margin:0;color:var(--warn,#b45309)">${esc(MIC_ERR[LV.h.micErr] || 'Mikrofon işləmir')} — müştəri sizi eşitməyəcək, siz onu eşidəcəksiniz.</p>`}
+      ${LV.h.mic ? `<div class="line"><span>Mikrofonum <span class="lvl" title="Danışanda zolaq tərpənməlidir"><i id="liveLvl"></i></span></span><button type="button" class="btn${LV.muted ? ' pri' : ''}" data-act="liveMute">${LV.muted ? 'Səsi aç' : 'Səsi bağla'}</button></div>
+      ${(LV.devs || []).length > 1 ? `<label class="fld"><span>Hansı mikrofon<br><span class="info">danışanda yuxarıdakı zolaq tərpənmirsə, başqasını seçin</span></span><select class="inp" id="liveMicSel">${LV.devs.map(d => `<option value="${esc(d.id)}"${d.id === LV.h.micId() ? ' selected' : ''}>${esc(d.name)}</option>`).join('')}</select></label>` : ''}` : `<p class="info" style="margin:0;color:var(--warn,#b45309)">${esc(MIC_ERR[LV.h.micErr] || 'Mikrofon işləmir')} — müştəri sizi eşitməyəcək, siz onu eşidəcəksiniz.</p>`}
       <button type="button" class="btn" data-act="liveEnd" style="width:100%">Canlı göstərməni bitir</button>`;
   } else if (cfg && !LV.setup) {
     h += `<p class="info" style="margin:0">Müştəriyə link göndərin: çizimi canlı görəcək, səsli danışacaqsınız. Qiymətlər və hesab müştəriyə getmir.</p>
@@ -4291,17 +4293,21 @@ function livePanel() {
       <div class="row" style="gap:6px"><button type="button" class="btn pri" data-act="liveSave">Yadda saxla</button>${cfg ? '<button type="button" class="btn ghost" data-act="liveSetupX">Ləğv et</button>' : ''}</div>`;
   }
   el.innerHTML = h;
+  const sel = $('#liveMicSel'); if (sel) sel.onchange = () => { const hh = LV.h; if (hh) hh.setMic(sel.value).then(() => toast('Mikrofon dəyişdi'), () => toast('Bu mikrofon açılmadı')); };
   const btn = $('#liveBtn'); if (btn) btn.classList.toggle('live', !!LV.h);
 }
 async function liveStart() {
   const cfg = liveCfg(); if (!cfg || LV.h || LV.busy) return;
   if (!window.SkafLive) { LV.err = 'Canlı göstər faylı yüklənməyib — səhifəni yeniləyin'; livePanel(); return; }
+  // səs konteksti düymə basılan anda (brauzerlər sonradan səsi bloklayır)
+  try { if (!LV.actx) LV.actx = new (window.AudioContext || window.webkitAudioContext)(); LV.actx.resume().catch(() => {}); } catch (e) { LV.actx = null; }
   LV.busy = true; LV.err = ''; livePanel();
   try {
-    const h = await window.SkafLive.host(cfg, { name: (S.shop && S.shop.name) || '', onStatus: st => { LV.st = st; livePanel(); }, onAutoplay: fn => { LV.hplay = fn; livePanel(); } });
+    const h = await window.SkafLive.host(cfg, { actx: LV.actx, name: (S.shop && S.shop.name) || '', onStatus: st => { LV.st = st; livePanel(); }, onAutoplay: fn => { LV.hplay = fn; livePanel(); } });
     LV.h = h; LV.rev = -1; LV.lastP = ''; LV.lastV = ''; LV.muted = false;
     LV.link = liveBase(cfg) + '?live=' + h.room + '#' + window.SkafLive.encCfg(cfg);
     clearInterval(LV.timer); LV.timer = setInterval(livePump, 150); livePump();
+    h.devices().then(d => { LV.devs = d; livePanel(); });
   } catch (e) { LV.err = 'Qoşulmaq olmadı: ' + (e && e.code === 'auth/operation-not-allowed' ? 'Firebase-də Anonymous girişi aktiv deyil' : e && /PERMISSION_DENIED|permission/i.test(e.message || e.code || '') ? 'bazanın qaydaları icazə vermir (README-dəki qaydaları yazın)' : (e && (e.message || e.code)) || 'internet'); }
   LV.busy = false; livePanel();
 }
@@ -4343,13 +4349,16 @@ function liveLerp() {
   return true;
 }
 function liveBar() {
-  let el = $('#liveBar'); if (!el) { el = document.createElement('div'); el.id = 'liveBar'; el.className = 'livebar'; document.body.appendChild(el); }
+  let el = $('#liveBar'); if (!el) { el = document.createElement('div'); el.id = 'liveBar'; el.className = 'livebar'; document.body.appendChild(el);
+    if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--lbh', (el.offsetHeight + 16) + 'px')).observe(el); }
   const st = LV.st || {}, joined = !!LV.joined;
   el.innerHTML = `<span class="lbt"><span class="dot ${LV.ended ? 'bad' : 'ok'}"></span><b>${LV.ended ? 'Bitdi' : 'Canlı'}</b>${LV.name ? ' · ' + esc(LV.name) : ''}</span>
     <span class="lbs">${LV.ended ? 'Usta canlı göstərməni bitirdi — son çizim ekranda qalır' : joined ? esc(st.micErr ? (MIC_ERR[st.micErr] || 'Mikrofon işləmir') + ' · ' : '') + esc((AUDIO_TXT[st.audio || 'connecting'] || '').replace('müştəri hələ qoşulmayıb', 'qoşulmayıb').replace(' — çizim görünür, telefonla danışın', '')) : ''}</span>
+    ${joined && !LV.ended ? '<span class="lbl">Usta <span class="lvl"><i id="lgLvl"></i></span></span>' : ''}
     ${LV.play ? '<button type="button" class="btn pri" data-act="lgPlay">Səsi aç</button>' : ''}
     ${joined && st.mic && !LV.ended ? `<button type="button" class="btn${LV.muted ? ' pri' : ''}" data-act="lgMic">${LV.muted ? 'Mikrofonu aç' : 'Mikrofonu bağla'}</button>` : ''}
     ${!LV.follow && !LV.ended ? '<button type="button" class="btn pri" data-act="lgFollow">Ustanın görünüşü</button>' : ''}`;
+  document.documentElement.style.setProperty('--lbh', (el.offsetHeight + 16) + 'px');
 }
 function liveGate(msg, buttons) {
   let el = $('#liveGate'); if (!el) { el = document.createElement('div'); el.id = 'liveGate'; el.className = 'livegate'; document.body.appendChild(el); }
@@ -4382,12 +4391,17 @@ function liveGuestStart() {
     onEnd: () => { LV.ended = true; liveBar(); liveGate(null); },
     onMissing: () => { LV.ended = true; liveGate('Bu canlı göstərmə artıq bitib. Ustadan yeni link istəyin.', false); },
   });
+  liveG.then(g => { if (g) LV.g = g; }, () => {});
   liveG.catch(e => { logErr(e, 'live'); liveGate('Qoşulmaq olmadı — internet bağlantısını yoxlayıb səhifəni yeniləyin.', false); });
   liveBar();
 }
-async function liveGuestJoin(withMic) {
+function liveGuestJoin(withMic) {
+  // düymə basılan anda: səs konteksti və səs elementi «açılır» (telefonlar sonradan gələn səsi bloklamasın)
+  let actx = null; try { actx = new (window.AudioContext || window.webkitAudioContext)(); actx.resume().catch(() => {}); } catch (e) { actx = null; }
   liveGate(null); LV.joined = true; liveBar();
-  try { const g = await liveG; if (!g) return; LV.g = g; await g.join(withMic); } catch (e) { logErr(e, 'live'); }
+  clearInterval(LV.gt); LV.gt = setInterval(() => { const i = $('#lgLvl'); if (i && LV.g) i.style.width = Math.round(LV.g.inLevel() * 100) + '%'; }, 150);
+  const go = g => { LV.g = g; return g.join(withMic, actx); };
+  (LV.g ? go(LV.g) : liveG.then(g => g && go(g))).catch(e => logErr(e, 'live'));
 }
 function start(hot) {
   if (hot && hot.ui && typeof hot.ui === 'object') Object.assign(ui, hot.ui);

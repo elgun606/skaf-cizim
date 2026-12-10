@@ -59,6 +59,14 @@
   }
   function playEl() { const a = document.createElement('audio'); a.autoplay = true; a.setAttribute('playsinline', ''); a.style.display = 'none'; document.body.appendChild(a); return a; }
   const micGet = () => navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? navigator.mediaDevices.getUserMedia({ audio: AUDIO, video: false }) : Promise.reject(Object.assign(new Error('no media'), { name: 'NotSupportedError' }));
+  // səs səviyyəsi (0..1): mikrofonun və ya gələn səsin həqiqətən getdiyini göstərmək üçün
+  function makeMeter(actx, stream) {
+    if (!actx || !stream) return () => 0;
+    try { const src = actx.createMediaStreamSource(stream), an = actx.createAnalyser(); an.fftSize = 512; src.connect(an); const buf = new Float32Array(an.fftSize);
+      return () => { an.getFloatTimeDomainData(buf); let q = 0; for (let i = 0; i < buf.length; i++) q += buf[i] * buf[i]; return Math.min(1, Math.sqrt(q / buf.length) * 5); }; }
+    catch (e) { return () => 0; }
+  }
+  const micList = async () => { try { return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput').map(d => ({ id: d.deviceId, name: d.label || 'Mikrofon' })); } catch (e) { return []; } };
   const jparse = v => { try { return typeof v === 'string' ? JSON.parse(v) : v; } catch (e) { return null; } };
 
   /* ---------- Usta (yayımlayan) ---------- */
@@ -67,6 +75,7 @@
     const { db, uid } = await connect(cfg);
     let mic = null, micErr = '';
     try { mic = await micGet(); } catch (e) { micErr = e.name || 'Error'; }
+    let meter = makeMeter(h.actx, mic);
     const room = rid(12), R = db.ref('rooms/' + room);
     await R.child('host').set({ uid, t: Date.now(), name: String(h.name || '').slice(0, 60) });
     R.onDisconnect().remove();
@@ -76,6 +85,7 @@
       h.onStatus && h.onStatus({ guests: peers.size, audio: !st.length ? 'none' : st.includes('connected') ? 'connected' : st.every(s => s === 'failed') ? 'failed' : 'connecting', mic: !!mic, micErr, muted }); };
     async function startPeer(sid) {
       const pc = new RTCPeerConnection({ iceServers: ICE }), P = { pc, el: null, st: 'connecting', pend: [], refs: [] };
+      (window.__livePcs = window.__livePcs || []).push(pc);
       peers.set(sid, P);
       if (mic) mic.getTracks().forEach(t => pc.addTrack(t, mic)); else pc.addTransceiver('audio', { direction: 'recvonly' });
       pc.ontrack = e => { if (!P.el) P.el = playEl(); P.el.srcObject = e.streams[0] || new MediaStream([e.track]); P.el.play().catch(() => h.onAutoplay && h.onAutoplay(() => P.el && P.el.play())); };
@@ -108,6 +118,14 @@
       sendState(pStr, sStr) { if (ended) return Promise.resolve(); const o = { p: pStr, r: Date.now() }; if (sStr && sStr !== lastS) { o.s = sStr; lastS = sStr; } return R.child('st').update(o); },
       sendView(v) { if (ended) return Promise.resolve(); return R.child('vw').set(v); },
       setMute(b) { muted = !!b; if (mic) mic.getTracks().forEach(t => { t.enabled = !muted; }); status(); },
+      micLevel() { return mic && !muted ? meter() : 0; },
+      devices: micList,
+      micId() { const t = mic && mic.getAudioTracks()[0]; return t && t.getSettings ? t.getSettings().deviceId || '' : ''; },
+      // başqa mikrofona keçid: bütün qoşulmuş müştərilərdə səs yolu dəyişir, əlaqə qırılmır
+      async setMic(id) { const ns = await navigator.mediaDevices.getUserMedia({ audio: Object.assign({ deviceId: { exact: id } }, AUDIO), video: false }), nt = ns.getAudioTracks()[0];
+        nt.enabled = !muted;
+        for (const P of peers.values()) { const snd = P.pc.getSenders().find(x => x.track && x.track.kind === 'audio'); if (snd) await snd.replaceTrack(nt); }
+        if (mic) mic.getTracks().forEach(t => t.stop()); mic = ns; micErr = ''; meter = makeMeter(h.actx, mic); status(); },
       async end() { if (ended) return; gRef.off(); [...peers.keys()].forEach(stopPeer); ended = true;
         try { R.onDisconnect().cancel(); } catch (e) { /* yox */ }
         await R.remove().catch(() => {}); if (mic) mic.getTracks().forEach(t => t.stop()); },
@@ -123,16 +141,19 @@
     refs[0].on('value', s => { const v = s.val(); if (v) { seen = true; h.onHost && h.onHost(v); } else if (!gone) { gone = true; if (seen) h.onEnd && h.onEnd(); else h.onMissing && h.onMissing(); } });
     refs[1].on('value', s => { const v = s.val(); if (v && v.p) h.onState && h.onState(v.p, v.s || null); });
     refs[2].on('value', s => { const v = s.val(); if (v) h.onView && h.onView(v); });
-    let pc = null, mic = null, me = null, muted = false, el = null, st = 'none', micErr = '';
+    let pc = null, mic = null, me = null, muted = false, el = null, st = 'none', micErr = '', inMeter = () => 0;
     const status = () => h.onStatus && h.onStatus({ audio: st, mic: !!mic, micErr, muted });
     return {
-      async join(withMic) {
+      async join(withMic, actx) {
         if (pc || gone) return;
+        // səs elementi düymə basılan anda yaradılır və «açılır» — telefonlar sonradan gələn səsi bloklamasın
+        if (!el) { el = playEl(); el.muted = false; el.play().catch(() => {}); }
         const sid = rid(10);
         if (withMic) { try { mic = await micGet(); } catch (e) { micErr = e.name || 'Error'; } }
         pc = new RTCPeerConnection({ iceServers: ICE }); st = 'connecting'; status();
+        (window.__livePcs = window.__livePcs || []).push(pc);
         const pend = [];
-        pc.ontrack = e => { if (!el) el = playEl(); el.srcObject = e.streams[0] || new MediaStream([e.track]); el.play().catch(() => h.onAutoplay && h.onAutoplay(() => el.play())); };
+        pc.ontrack = e => { if (!el) el = playEl(); const st0 = e.streams[0] || new MediaStream([e.track]); el.srcObject = st0; inMeter = makeMeter(actx, st0); el.play().catch(() => h.onAutoplay && h.onAutoplay(() => el.play())); };
         pc.onicecandidate = e => { if (e.candidate) R.child('sg/' + sid + '/c').push().set(JSON.stringify(e.candidate)); };
         pc.onconnectionstatechange = () => { st = pc.connectionState === 'connected' ? 'connected' : pc.connectionState === 'failed' ? 'failed' : st; status(); };
         const oRef = R.child('sh/' + sid + '/o'), cRef = R.child('sh/' + sid + '/c'); refs.push(oRef, cRef);
@@ -146,6 +167,7 @@
         me = R.child('g/' + sid); await me.set({ uid, t: Date.now() }); me.onDisconnect().remove();
       },
       setMute(b) { muted = !!b; if (mic) mic.getTracks().forEach(t => { t.enabled = !muted; }); status(); },
+      inLevel() { return inMeter(); },
       leave() { refs.forEach(r => r.off()); if (me) me.remove().catch(() => {}); if (pc) try { pc.close(); } catch (e) { /* yox */ } if (mic) mic.getTracks().forEach(t => t.stop()); },
     };
   }

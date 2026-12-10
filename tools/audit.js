@@ -149,8 +149,8 @@ for (let it = 0; it < Math.min(N / 10, 400); it++) {
 // Yazı masaları: ölçü, üst səviyyəsi, toqquşma, dayaq, boru ucları, siyirmə furniturası, sol/sağ güzgü
 function deskAudit(c, b, gen, v, cfg) {
   const wood = b.parts.filter(p => !p.metal && !p.leg && p.box), met = b.parts.filter(p => p.metal && !p.metal.brace), braces = b.parts.filter(p => p.metal && p.metal.brace);
-  const isL = v === 'lamL' || v === 'mL', Wexp = isL ? Math.max(gen.W, gen.D + 400) : gen.W, Dexp = isL ? Math.max(gen.L2, gen.D + 300) : gen.D;
-  const Hexp = ['lamTop', 'lamTower', 'mTop'].includes(v) ? Math.max(gen.ht, gen.H + 300) : gen.H;
+  const isL = v === 'lamL' || v === 'mL', Wexp = isL ? Math.max(gen.W, gen.D + 400) : gen.W, Dexp = isL ? Math.max(Math.min(3000, Math.max(600, gen.L2)), gen.D + 300) : gen.D;
+  const Hexp = ['lamTop', 'lamTower', 'mTop'].includes(v) ? Math.max(Math.min(2600, Math.max(900, gen.ht)), gen.H + 300) : gen.H;
   if (Math.abs(b.W - Wexp) > 1 || Math.abs(b.D - Dexp) > 1 || Math.abs(b.H - Hexp) > 1) note('masa: ölçü', Math.round(b.W) + '×' + Math.round(b.H) + '×' + Math.round(b.D) + ' ≠ ' + Wexp + '×' + Hexp + '×' + Dexp, cfg);
   const tops = wood.filter(w => /^Üst( \(|$)/.test(w.name));
   if (!tops.length) note('masa: üst yoxdur', '', cfg);
@@ -181,7 +181,7 @@ function deskAudit(c, b, gen, v, cfg) {
   const fronts = c.panels.filter(q => q.hw === 'drawer'), sl = Object.values(b.hw.slides || {}).reduce((a, x) => a + x, 0);
   if (fronts.length !== sl) note('masa: rels sayı', sl + ' ≠ ' + fronts.length, cfg);
   if (fronts.length && b.hw.handles !== fronts.length) note('masa: tutacaq sayı', b.hw.handles + ' ≠ ' + fronts.length, cfg);
-  const peds = ['lamPed', 'mPed'].includes(v) ? 1 : v === 'lamPed2' ? 2 : 0;
+  const peds = ['lamPed', 'mPed', 'mHyb'].includes(v) ? 1 : v === 'lamPed2' ? 2 : 0;
   if (peds && !fronts.length) note('masa: tumbada siyirmə yoxdur', '', cfg);
   wood.filter(w => w.name === 'Siyirmə dibi').forEach(w => { const sides = wood.filter(q => q.name === 'Tumba yanı');
     const inside = sides.some(L => sides.some(R => L !== R && L.box.x + L.box.sx <= w.box.x + 0.6 && R.box.x >= w.box.x + w.box.sx - 0.6 && R.box.x - L.box.x < 800));

@@ -1581,6 +1581,35 @@ const FP_ICO = {
   tube: '<svg class="ico" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="18"/></svg>',
   brace: '<svg class="ico" viewBox="0 0 24 24"><path d="M4 4l16 16M20 4L4 20"/></svg>',
   curve: '<svg class="ico" viewBox="0 0 24 24"><path d="M3 8a13 13 0 0 1 18 0"/><path d="M5 11a10 10 0 0 1 14 0"/></svg>' };
+// Yazı masası: tərəf, tumba, siyirmə, qanad, üst hissə, rəf sayı, üst qalınlığı; metal üçün profil, rəng, divar qalınlığı; laminat rəngləri
+function deskOptsHTML(c) {
+  const g = c.gen, v = g.v, metal = E.DESK_METAL.includes(v);
+  const sg = (k, items, cur, vt) => `<div class="seg" role="group" style="flex-wrap:wrap">${items.map(([x, l]) => `<button type="button" data-set="c.gen.${k}"${vt ? ` data-vt="${vt}"` : ''} data-v="${x}" aria-pressed="${String(cur) === String(x)}">${l}</button>`).join('')}</div>`;
+  const box = (title, info, body) => `<div class="fld"><span>${title}${info ? `<br><span class="info">${info}</span>` : ''}</span>${body}</div>`;
+  const cnt = (k, label, val, mn, mx) => stepFld('c.gen.' + k, label, val, 1, mn, mx).replace('>mm<', '>əd.<');
+  const isL = v === 'lamL' || v === 'mL', hasPed = ['lamPed', 'lamPed2', 'mPed'].includes(v), hasTw = hasPed || v === 'lamTower' || v === 'mShelf', hasHt = ['lamTop', 'lamTower', 'mTop'].includes(v), hasN = ['lamTop', 'lamTower', 'mShelf', 'mTop'].includes(v);
+  const knee = Math.round(E.deskKnee(g));
+  let h = `<p class="info" style="margin:0">Standart: hündürlük 750 mm, dərinlik 600 mm, diz üçün boşluq ən azı 600 mm (indi <b${knee < 600 ? ' style="color:#c0392b"' : ''}>${fmt(knee)} mm</b>).</p>`;
+  if (E.DESK_SIDED.includes(v)) h += box(isL ? 'Yan qanad hansı tərəfdədir' : v === 'lamTower' ? 'Qüllə hansı tərəfdədir' : v === 'mShelf' ? 'Rəf hansı tərəfdədir' : 'Tumba hansı tərəfdədir', '', sg('side', [['L', 'Solda'], ['R', 'Sağda']], g.side));
+  const d = [];
+  if (isL) d.push(stepFld('c.gen.L2', 'Qanadın uzunluğu', g.L2, 10, 600, 3000));
+  if (hasTw) d.push(stepFld('c.gen.tw', v === 'lamTower' ? 'Qüllənin eni' : v === 'mShelf' ? 'Rəfin eni' : 'Tumbanın eni', g.tw, 10, 300, 700));
+  if (hasPed) d.push(cnt('nd', 'Siyirmə sayı (tumbada)', g.nd, 1, 5));
+  if (hasHt) d.push(stepFld('c.gen.ht', 'Ümumi hündürlük', g.ht, 10, 900, 2600));
+  if (hasN) d.push(cnt('n', v === 'lamTop' ? 'Rəf sayı (hər bölmədə)' : 'Rəf sayı', g.n, 1, 6));
+  if (d.length) h += `<div class="dims">${d.join('')}</div>`;
+  if (!metal) h += box('Arxa panel (diz qabağı)', 'ayaqları örtür və masanı bərkidir', sg('mod', [[1, 'Var'], [0, 'Yox']], g.mod ? 1 : 0, 'int'));
+  h += box('Üstün qalınlığı', 'qalınlaşdırma: altdan eyni materialdan zolaq yapışdırılır, kromka enli olur', sg('tk', [['none', '18 mm'], ['front', 'Ön kənar 36 mm'], ['perim', 'Bütün kənarlar 36 mm']], g.tk));
+  if (metal) { const profs = E.METAL.filter(m => !m.strip && !m.rod).map(m => [m.id, m.id]);
+    h += box('Ayaq profili', 'loft masalarda adətən 40×20, 40×40 və ya 60×30', sg('prof', profs, g.prof))
+      + box('Çərçivə profili (üstün altında)', 'ayaq profilindən enli ola bilməz', sg('fprof', profs, g.fprof))
+      + `<div class="fld"><span>Metalın rəngi (toz boya)</span><div class="seg" role="group" style="flex-wrap:wrap">${METAL_FINS().map(k => finBtn('data-set="c.gen.fin"', k, g.fin === k)).join('')}</div></div>`
+      + `<div class="fld"><span>Profilin divar qalınlığı</span>${wallSeg('data-set="c.gen.ws"', g.prof, g.ws)}</div>`; }
+  const sw = (act, cur) => `<div class="decors" role="group">${E.LDSP_DECORS.map(d2 => `<button type="button" class="decor" data-act="${act}" data-v="${d2.id}" aria-pressed="${cur === d2.id}" title="${esc(d2.name)}"><i style="background:${d2.color}"></i><span>${esc(d2.name.replace(/^LDSP /, ''))}</span></button>`).join('')}</div>`;
+  h += box(metal ? 'Üstün laminatı (rəngi)' : 'Üst və siyirmə fasadları', 'indi: ' + esc(E.matById(S, c.facade).name), sw('loftDecor', c.facade));
+  if (!metal || v === 'mPed') h += box(v === 'mPed' ? 'Tumbanın korpusu' : 'Korpus (yanlar, arxa panel, tumba)', 'indi: ' + esc(E.matById(S, c.body).name), sw('deskBody', c.body));
+  return h;
+}
 function genThumb(g, v) {
   const c = E.normCabinet({ kind: 'free', panels: E.genPanels(Object.assign({}, g, { v })) }, S), b = E.build(c, S), fp = E.frontPrims(b, { compact: true }), pen = svgPen();
   layoutFront(fp, 120, 92, pen, { compact: true, scale: 0.5 });
@@ -1589,7 +1618,8 @@ function genThumb(g, v) {
 function genHTML(c) {
   const g = c.gen, G = E.GEN[g.t];
   return `<div class="genbox"><b>${G.label}: nümunə seçin</b><div class="gens" role="group">${Object.keys(G.v).map(v => `<button type="button" class="gen" data-act="genV" data-v="${v}" aria-pressed="${g.v === v}">${genThumb(g, v)}<span>${esc(G.v[v])}</span></button>`).join('')}</div>
-    <div class="dims">${stepFld('c.gen.W', 'En', g.W, 10, 300, 6000)}${stepFld('c.gen.H', (g.t === 'tv' || g.t === 'loft') && g.v === 'wall' ? 'Rəflərin hündürlüyü' : 'Hündürlük', g.H, 10, 150, 2600)}${stepFld('c.gen.D', 'Dərinlik', g.D, 10, 150, 2000)}</div>
+    <div class="dims">${stepFld('c.gen.W', g.t === 'desk' && (g.v === 'lamL' || g.v === 'mL') ? 'En (divar boyu)' : 'En', g.W, 10, 300, 6000)}${stepFld('c.gen.H', (g.t === 'tv' || g.t === 'loft') && g.v === 'wall' ? 'Rəflərin hündürlüyü' : g.t === 'desk' ? 'Masanın hündürlüyü' : 'Hündürlük', g.H, 10, 150, 2600)}${stepFld('c.gen.D', 'Dərinlik', g.D, 10, 150, 2000)}</div>
+    ${g.t === 'desk' ? deskOptsHTML(c) : ''}
     ${g.t === 'loft' ? `${['hall', 'tetris', 'honey', 'stepcab', 'slatstep'].includes(g.v) ? '' : `<div class="dims">${stepFld('c.gen.n', g.v === 'hanger' ? 'Rəf sayı (asılqanlı: 2)' : 'Rəf sayı (üst səth daxil)', g.n, 1, 2, 10).replace('>mm<', '>əd.<')}</div>`}
       ${(() => { const sg = (k, items, cur) => `<div class="seg" role="group" style="flex-wrap:wrap">${items.map(([v, l]) => `<button type="button" data-set="c.gen.${k}" data-v="${v}" aria-pressed="${String(cur) === String(v)}">${l}</button>`).join('')}</div>`;
         const box = (title, info, body) => `<div class="fld"><span>${title}${info ? `<br><span class="info">${info}</span>` : ''}</span>${body}</div>`;
@@ -2601,7 +2631,7 @@ function cabGroup(b, withDims) {
         if (F.plane === 'zy') grp.rotation.y = -Math.PI / 2; const outer = new T.Group(); outer.add(grp); outer.position.set(F.c.x, F.c.y, F.c.z); outer.rotation.y = F.rot; g.add(outer); }
       else g.add(freeMesh(p, mm));
       return; }
-    if (p.free) { g.add(freeMesh(p, p.matId ? surfMat(E.matById(S, p.matId)) : p.mat === 'facade' ? mF : mB)); return; }
+    if (p.free) { g.add(freeMesh(p, p.matId ? surfMat(E.matById(S, p.matId)) : p.mat === 'facade' ? mF : p.mat === 'back' ? mK : mB)); if (p.handle) addHandle3D(p, g, 0, 0, 0); return; }
     if (p.rot !== undefined) {
       let rm = p.mat === 'facade' ? mF : p.mat === 'back' ? mK : mB;
       const gm2 = p.mat === 'facade' ? b.mats.facade : null;
@@ -3943,6 +3973,7 @@ async function act(a, t) {
     case 'loftCbDel': { const c = C(); if (c && c.gen) { c.gen.cb.splice(+t.dataset.v, 1); regenFree(); } break; }
     case 'loftCbFlip': { const c = C(); if (c && c.gen) { const q = c.gen.cb[+t.dataset.v]; if (q.u1 !== undefined) { const u = q.u1; q.u1 = q.u2; q.u2 = u; } else { q.ua = 1 - q.ua; q.ub = 1 - q.ub; } regenFree(); } break; }
     case 'loftDecor': { const c = C(); if (c) { if (E.ensureDecor(S, t.dataset.v)) touchS(); c.facade = t.dataset.v; const pj = P(); pj.cabinets[ui.cab] = E.normCabinet(c, S); touchP(); mark3D(); renderCabArea(); renderTop(); } break; }
+    case 'deskBody': { const c = C(); if (c) { if (E.ensureDecor(S, t.dataset.v)) touchS(); c.body = t.dataset.v; const pj = P(); pj.cabinets[ui.cab] = E.normCabinet(c, S); touchP(); mark3D(); renderCabArea(); renderTop(); } break; }
     case 'genV': { const c = C(); if (c && c.gen) { const G = E.GEN[c.gen.t]; c.gen.v = t.dataset.v; Object.assign(c.gen, (G.vdef || {})[t.dataset.v] || {}); regenFree(); } break; }
     case 'obstAdd': { const c = C(), ty = t.dataset.v; c.obst = (c.obst || []).concat([ty === 'beam' ? { id: E.uid(), type: 'beam', x: 0, w: c.W, d: 250, y: Math.max(0, c.H - 250) } : { id: E.uid(), type: ty, x: Math.round(c.W / 2), w: ty === 'pipe' ? 50 : 400, d: ty === 'pipe' ? 40 : 300 }]); afterEdit('c.obst', 'btn'); break; }
     case 'obstDel': { const c = C(); c.obst.splice(+t.dataset.i, 1); afterEdit('c.obst', 'btn'); break; }

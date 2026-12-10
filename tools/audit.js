@@ -1,0 +1,151 @@
+// Həndəsi audit: minlərlə təsadüfi şkafda detalların ölçü, yer və bir-birinə girməsini yoxlayır.
+// İstifadə: node tools/audit.js [say]
+const E = require('../www/js/engine.js');
+const N = +process.argv[2] || 3000;
+let seed = 12345; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+const pick = a => a[Math.floor(rnd() * a.length)];
+const S = E.normSettings({});
+const kinds = Object.keys(E.PRESETS).filter(k => !E.PRESETS[k].free);
+const issues = {};
+const note = (cat, msg, cfg) => { const b = issues[cat] = issues[cat] || { n: 0, ex: [] }; b.n++; if (b.ex.length < 4) b.ex.push(msg + '  ⟵ ' + JSON.stringify(cfg)); };
+const EPS = 0.6;
+
+function randCab() {
+  const kind = pick(kinds), c = E.newCabinet(kind, S);
+  const cfg = { kind };
+  if (!E.PRESETS[kind].kitchen) {
+    c.W = pick([400, 600, 800, 900, 1200, 1600, 2000, 2400]); c.H = pick([700, 900, 1800, 2100, 2400, 2700]); c.D = pick([350, 450, 580, 600, 650]);
+  }
+  c.top = pick(['between', 'over', 'rails']); c.bottom = pick(['between', 'under']);
+  c.plinth = Object.assign({}, c.plinth, { type: pick(['panel', 'legs', 'none']), h: pick([0, 60, 100, 150]) });
+  c.backType = pick(['dvp', 'ldsp', 'none']); c.backMount = pick(['nail', 'groove']);
+  if (c.H >= 1500 && rnd() < 0.5) { c.antresol = pick([350, 450, 500, 600]); c.antMode = pick(['shared', 'box']); c.ltop = pick(['between', 'over', 'rails']); c.abot = pick(['between', 'under', 'rails']); } else c.antresol = 0;
+  const o = ['over', 'in']; if (rnd() < 0.4) c.fit = { l: pick(o), r: pick(o), t: pick(o), b: pick(o), m: pick(o) };
+  if (rnd() < 0.3 && c.doors.type !== 'sliding') c.doors = Object.assign({}, c.doors, { type: pick(['hinged', 'none']) });
+  c.drawerType = pick(['internal', 'facade']);
+  const n = Math.max(1, Math.min(4, Math.round(c.W / 600)));
+  if (rnd() < 0.5) c.sections = Array.from({ length: n }, () => ({ shelves: pick([0, 1, 2, 3]), drawers: pick([0, 0, 1, 2, 3]), rod: rnd() < 0.3, doors: pick([0, 1, 2]) }));
+  Object.assign(cfg, { W: c.W, H: c.H, D: c.D, top: c.top, bottom: c.bottom, pl: c.plinth.type + c.plinth.h, back: c.backType + '/' + c.backMount, ant: c.antresol ? c.antresol + c.antMode + '/' + c.ltop + '/' + c.abot : 0, fit: c.fit, doors: c.doors.type, dr: c.drawerType, secs: (c.sections || []).map(s => [s.shelves, s.drawers, s.doors].join(',')) });
+  return { c: E.normCabinet(c, S), cfg };
+}
+const tOf = (b, p) => { const m = p.matId ? E.matById(S, p.matId) : b.mats[p.mat] || b.mats.body; return m.t; };
+const ov = (a, b) => Math.min(a.x + a.sx, b.x + b.sx) - Math.max(a.x, b.x) > EPS && Math.min(a.y + a.sy, b.y + b.sy) - Math.max(a.y, b.y) > EPS && Math.min(a.z + a.sz, b.z + b.sz) - Math.max(a.z, b.z) > EPS;
+
+for (let i = 0; i < N; i++) {
+  const { c, cfg } = randCab();
+  let b; try { b = E.build(c, S); } catch (e) { note('build xətası', e.message, cfg); continue; }
+  if (b.isCorner) continue;
+  const parts = b.parts.filter(p => p.box && p.rot === undefined);
+  // A. kəsim ölçüsü ilə 3D qutunun ölçüsü uyğundurmu
+  parts.forEach(p => {
+    if (p.noCut || p.kupe || p.leg || p.free) return;
+    const t = tOf(b, p), bx = [p.box.sx, p.box.sy, p.box.sz].sort((a, z) => a - z), pt = [p.L, p.Wd, t].sort((a, z) => a - z);
+    if (bx.some((v, k) => Math.abs(v - pt[k]) > 1.01)) note('ölçü ≠ 3D', p.name + ' kəsim ' + p.L + '×' + p.Wd + '×' + t + ' / qutu ' + p.box.sx + '×' + p.box.sy + '×' + p.box.sz, cfg);
+    if (!(p.L > 0 && p.Wd > 0)) note('sıfır/mənfi ölçü', p.name + ' ' + p.L + '×' + p.Wd, cfg);
+  });
+  // B. korpus detalları ümumi ölçüdən kənara çıxırmı; üst səviyyə H-ə çatırmı
+  const carc = parts.filter(p => !/door|drawer|trim/.test(p.group || '') && !p.kupe && !/Siyirmə|Arxa divar|DVP/.test(p.name));
+  const topY = Math.max(...carc.map(p => p.box.y + p.box.sy));
+  if (Math.abs(topY - b.H) > 0.6) note('korpusun üstü H deyil', 'üst ' + topY + ' ≠ H ' + b.H, cfg);
+  carc.forEach(p => { if (p.box.x < -0.6 || p.box.x + p.box.sx > b.W + 0.6) note('enə sığmır', p.name + ' x ' + p.box.x + '..' + (p.box.x + p.box.sx) + ' W ' + b.W, cfg);
+    if (p.box.y < -0.6 || p.box.y + p.box.sy > b.H + 0.6) note('hündürlüyə sığmır', p.name + ' y ' + p.box.y + '..' + (p.box.y + p.box.sy), cfg); });
+  // C. detallar bir-birinə girirmi (fasadlar daxil)
+  const solid = parts.filter(p => !p.kupe && !p.noCut);
+  for (let a = 0; a < solid.length; a++) for (let z = a + 1; z < solid.length; z++) {
+    const p = solid[a], q = solid[z];
+    if (p.ops && (p.ops.notches || p.ops.cuts) || q.ops && (q.ops.notches || q.ops.cuts)) continue;
+    if (/kanala/.test(p.name + q.name)) { const g = S.groove; const ox = Math.min(p.box.x + p.box.sx, q.box.x + q.box.sx) - Math.max(p.box.x, q.box.x), oy = Math.min(p.box.y + p.box.sy, q.box.y + q.box.sy) - Math.max(p.box.y, q.box.y); if (Math.min(ox, oy) <= g.d - g.gap + 0.6) continue; }
+    if (ov(p.box, q.box)) note('detallar üst-üstə', p.name + ' ↔ ' + q.name + ' ' + JSON.stringify(p.box) + ' ' + JSON.stringify(q.box), cfg);
+  }
+  // D. qapılar: aralarındakı boşluq və enə uyğunluq
+  const doors = parts.filter(p => p.group === 'door').sort((a, z) => a.box.x - z.box.x || a.box.y - z.box.y);
+  doors.forEach(d => { if (d.box.x < -0.6 || d.box.x + d.box.sx > b.W + 0.6) note('qapı enə sığmır', d.name + ' x ' + d.box.x + '+' + d.box.sx, cfg); if (d.box.y + d.box.sy > b.H + 0.6 || d.box.y < b.Y0 - 0.6) note('qapı hündürlüyə sığmır', d.name + ' y ' + d.box.y + '+' + d.box.sy + ' H ' + b.H + ' Y0 ' + b.Y0, cfg); });
+  // E. antresol hündürlüyü yazılan ölçüyə uyğunmu
+  if (c.antresol > 0 && b.antY !== null && b.antY !== undefined) {
+    const ant = parts.find(p => /^ant:/.test(p.key || '')); if (ant && Math.abs(b.H - ant.box.y - c.antresol) > 0.6) note('antresol hündürlüyü', 'H−antresolAltı ' + (b.H - ant.box.y) + ' ≠ ' + c.antresol, cfg);
+  }
+  if (b.antBox) { const ab = parts.find(p => p.key === 'abot' || p.key === 'arail:f'); if (ab && Math.abs(b.H - ab.box.y - c.antresol) > 0.6) note('antresol qutusu hündürlüyü', (b.H - ab.box.y) + ' ≠ ' + c.antresol, cfg); }
+  // F. rəf və siyirmələr bölmənin içindədirmi
+  parts.filter(p => p.sec !== undefined && /Rəf|Siyirmə yanı|Siyirmə ön/.test(p.name)).forEach(p => {
+    const sc = b.secs[p.sec]; if (!sc) return;
+    if (p.box.x < sc.x0 - 0.6 || p.box.x + p.box.sx > sc.x1 + 0.6) note('bölmədən çıxır', p.name + ' x ' + p.box.x + '..' + (p.box.x + p.box.sx) + ' bölmə ' + sc.x0 + '..' + sc.x1, cfg);
+    if (p.box.z < -0.6 || p.box.z + p.box.sz > b.D + 0.6) note('dərinlikdən çıxır', p.name + ' z ' + p.box.z + '+' + p.box.sz + ' D ' + b.D, cfg);
+  });
+  // G. ümumi dərinlik
+  const zMax = Math.max(...parts.filter(p => !p.kupe).map(p => p.box.z + p.box.sz)), zMin = Math.min(...parts.map(p => p.box.z));
+  const wantD = b.Dtot, sideOff = Math.max(0, (c.fit && c.fit.l === 'in' ? c.sideOff.l : 0), (c.fit && c.fit.r === 'in' ? c.sideOff.r : 0));
+  if (Math.abs(zMax - zMin - wantD) > 1 && !(sideOff > 0) && !b.isKupe && b.parts.some(p => p.group === 'door' || p.group === 'drawer')) note('ümumi dərinlik', 'detallarla ' + (zMax - zMin) + ' ≠ Dtot ' + wantD, cfg);
+  // I. hər üfüqi korpus detalının iki ucu dayağa söykənirmi (yan, arakəsmə) və hər şaquli detalın altı-üstü
+  const isV = p => p.box.sx < p.box.sy && p.box.sx < p.box.sz, isH = p => p.box.sy < p.box.sx && p.box.sy < p.box.sz;
+  const near = (a2, b2) => Math.abs(a2 - b2) <= 0.6, yOv = (p, q) => Math.min(p.box.y + p.box.sy, q.box.y + q.box.sy) - Math.max(p.box.y, q.box.y) > -0.6;
+  const verts = carc.filter(isV), hors = carc.filter(p => isH(p) && !/Sokol|plinth/.test(p.name + (p.key || '')));
+  hors.forEach(p => {
+    if (/Siyirmə|Planka \(arxa|Bərkitmə/.test(p.name)) return;
+    ['L', 'R'].forEach(end => {
+      const ex = end === 'L' ? p.box.x : p.box.x + p.box.sx;
+      if (end === 'L' && ex < 0.6 || end === 'R' && ex > b.W - 0.6) { // kənarda: panelin özü yanın üstündə/altındadır
+        const sup = verts.some(v => (end === 'L' ? v.box.x < 0.6 : v.box.x + v.box.sx > b.W - 0.6) && (near(v.box.y + v.box.sy, p.box.y) || near(v.box.y, p.box.y + p.box.sy)));
+        if (!sup) note('dayaqsız panel ucu', p.name + ' (' + end + ' kənar) y ' + p.box.y, cfg);
+        return;
+      }
+      const sup = verts.some(v => (end === 'L' ? near(v.box.x + v.box.sx, ex) : near(v.box.x, ex)) && v.box.y - 0.6 <= p.box.y && v.box.y + v.box.sy + 0.6 >= p.box.y + p.box.sy);
+      if (!sup) note('dayaqsız panel ucu', p.name + ' ' + end + ' ucu x=' + ex + ' y=' + p.box.y + '..' + (p.box.y + p.box.sy), cfg);
+    });
+  });
+  verts.forEach(v => {
+    if (/Siyirmə/.test(v.name)) return;
+    const topOk = hors.some(h => h.box.x - 0.6 <= v.box.x + v.box.sx && h.box.x + h.box.sx + 0.6 >= v.box.x && (near(h.box.y, v.box.y + v.box.sy) || (h.box.y < v.box.y + v.box.sy && h.box.y + h.box.sy >= v.box.y + v.box.sy - 0.6))) || near(v.box.y + v.box.sy, b.H);
+    const botOk = hors.some(h => h.box.x - 0.6 <= v.box.x + v.box.sx && h.box.x + h.box.sx + 0.6 >= v.box.x && (near(h.box.y + h.box.sy, v.box.y) || (h.box.y <= v.box.y + 0.6 && h.box.y + h.box.sy > v.box.y))) || v.box.y <= b.Y0 + 0.6 || v.box.y < 0.6;
+    if (!topOk) note('şaquli detalın üstü boşdadır', v.name + ' üstü y=' + (v.box.y + v.box.sy), cfg);
+    if (!botOk) note('şaquli detalın altı boşdadır', v.name + ' altı y=' + v.box.y, cfg);
+  });
+  // J. fasadlar: kənarlar və aralarındakı boşluq
+  const fr = parts.filter(p => (p.group === 'door' || p.group === 'drawer') && p.mat === 'facade');
+  for (let a2 = 0; a2 < fr.length; a2++) for (let z2 = a2 + 1; z2 < fr.length; z2++) {
+    const p = fr[a2], q = fr[z2], gx = Math.max(q.box.x - (p.box.x + p.box.sx), p.box.x - (q.box.x + q.box.sx)), gy = Math.max(q.box.y - (p.box.y + p.box.sy), p.box.y - (q.box.y + q.box.sy));
+    const xo = gx < 0, yo = gy < 0;
+    if (xo && yo) continue; // üst-üstəlik C-də tutulur
+    if (yo && gx >= 0 && gx < S.doorGap - 0.6) note('fasadlar arası boşluq az', p.name + ' ↔ ' + q.name + ' ' + gx.toFixed(1) + ' mm', cfg);
+    if (xo && gy >= 0 && gy < S.doorGap - 0.6) note('fasadlar arası boşluq az', p.name + ' ↔ ' + q.name + ' şaquli ' + gy.toFixed(1) + ' mm', cfg);
+  }
+  // K. petlə sayı qapı hündürlüyünə uyğun
+  fr.filter(p => p.group === 'door' && p.ops && p.ops.hinges).forEach(p => { const h = p.box.sy, n = p.ops.hinges.pos.length, need = h <= 900 ? 2 : h <= 1600 ? 3 : h <= 2000 ? 4 : 5; if (n < need) note('petlə azdır', p.name + ' h ' + h + ' petlə ' + n + ' (lazım ' + need + ')', cfg); });
+  // L. öndə görünən kənar kromkalanıbmı (qapısız şkafda xüsusilə)
+  carc.forEach(p => { if (/Arxa|DVP|Sokol|Planka|planka|dayaq|Bərkitmə/.test(p.name) || !p.edges) return;
+    let ax; try { ax = E.partAxes(p); } catch (e) { return; }
+    if (ax.vAx !== 'z') return;
+    const front = p.box.z + p.box.sz; if (front < b.D - 40) return;
+    if (!(p.edges[0] > 0)) note('ön kənar kromkasız', p.name + ' (ön kənarı z=' + front + ')', cfg); });
+  // H. kəsim siyahısı detal sayı
+  try { const cut = E.cutList({ cabinets: [c] }, S); const q = cut.groups.reduce((a, g) => a + g.rows.reduce((s2, r) => s2 + r.qty, 0), 0), want = b.parts.filter(p => !p.noCut && !p.kupe && !p.leg).length;
+    if (q !== want) note('kəsim siyahısı sayı', q + ' ≠ ' + want, cfg); } catch (e) { note('kəsim xətası', e.message, cfg); }
+}
+// Künc modulları
+const ck = Object.keys(E.PRESETS).filter(k => E.isCornerKind && E.isCornerKind(k));
+for (let i = 0; i < Math.min(N, 1500); i++) {
+  const kind = pick(ck); if (!kind) break; const c = E.newCabinet(kind, S);
+  if (c.corner) { c.corner.W2 = pick([600, 800, 900, 1000, 1200]); }
+  c.W = pick([800, 900, 1000, 1200]); c.top = pick(['between', 'over', 'rails']); c.plinth = Object.assign({}, c.plinth, { type: pick(['panel', 'legs', 'none']), h: pick([0, 100, 150]) });
+  const cfg = { kind, W: c.W, W2: c.corner && c.corner.W2, top: c.top, pl: c.plinth.type + c.plinth.h };
+  let b; try { b = E.build(E.normCabinet(c, S), S); } catch (e) { note('künc: build xətası', e.message, cfg); continue; }
+  b.parts.forEach(p => { if (!(p.L > 0 && p.Wd > 0)) note('künc: sıfır ölçü', p.name + ' ' + p.L + '×' + p.Wd, cfg); });
+  const bp = b.parts.filter(p => p.box && p.rot === undefined && !p.noCut);
+  for (let a = 0; a < bp.length; a++) for (let z = a + 1; z < bp.length; z++) if (ov(bp[a].box, bp[z].box)) note('künc: detallar üst-üstə', bp[a].name + ' ↔ ' + bp[z].name, cfg);
+  try { E.cutList({ cabinets: [c] }, S); E.frontPrims(b, {}); } catch (e) { note('künc: kəsim/çertyoj xətası', e.message, cfg); }
+}
+// Listə yerləşdirmə: hər detal yerləşibmi, listdən çıxmırmı, üst-üstə düşmürmü
+for (let it = 0; it < Math.min(N / 10, 400); it++) {
+  const cabs = []; for (let i = 0; i < 1 + it % 5; i++) cabs.push(randCab().c);
+  if (it % 3 === 0) { const c = E.newCabinet(pick(ck), S); c.W = pick([1200, 1800, 2400]); c.H = pick([2100, 2400, 2700]); cabs.push(E.normCabinet(c, S)); }
+  const cut = E.cutList({ cabinets: cabs }, S), ns = E.nestAll(cut, S);
+  cut.groups.forEach((g, gi) => { const Nn = ns[gi], M = g.mat; if (!Nn) return;
+    const want = g.rows.reduce((a, r) => a + r.qty, 0), placed = Nn.sheets.reduce((a, sh) => a + sh.placed.length, 0);
+    if ((Nn.over || []).length) note('listə sığmayan detal', M.name + ': ' + Nn.over.map(o => (o.name || '') + ' ' + (o.w || o.cL) + '×' + (o.h || o.cW)).join(', '), cabs.map(c => c.kind + ' ' + c.W + '×' + c.H));
+    if (placed + (Nn.over || []).length !== want) note('yerləşdirmə sayı', M.name + ' ' + placed + ' ≠ ' + want, {});
+    Nn.sheets.forEach(sh => sh.placed.forEach((a, i) => { if (a.x < -0.01 || a.y < -0.01 || a.x + a.w > M.L + 0.01 || a.y + a.h > M.W + 0.01) note('listdən çıxır', M.name + JSON.stringify(a), {});
+      sh.placed.slice(i + 1).forEach(q => { if (a.x < q.x + q.w - 0.01 && q.x < a.x + a.w - 0.01 && a.y < q.y + q.h - 0.01 && q.y < a.y + a.h - 0.01) note('listdə üst-üstə', M.name, {}); }); }));
+  });
+}
+const cats = Object.keys(issues);
+console.log('yoxlandı:', N, 'şkaf; problem növü:', cats.length);
+cats.forEach(k => { console.log('\n■ ' + k + ' — ' + issues[k].n); issues[k].ex.forEach(x => console.log('   ' + x.slice(0, 600))); });

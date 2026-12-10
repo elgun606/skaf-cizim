@@ -354,7 +354,7 @@ function build(cab, S) {
   const t = bodyM.t, tf = facM.t, tb = backM.t;
   const W = cab.W, H = cab.H;
   // Dərinlik: 'total' — qapı/fasad və DVP daxil ümumi ölçü; 'body' — yalnız korpus (yan panel)
-  const hasFront = cab.doors.type === 'hinged' || (cab.drawerType === 'facade' && cab.doors.type !== 'sliding' && cab.sections.some(s => s.drawers > 0));
+  const hasFront = !cab._noFront && (cab.doors.type === 'hinged' || (cab.drawerType === 'facade' && cab.doors.type !== 'sliding' && cab.sections.some(s => s.drawers > 0)));
   const bMount = mountOf(cab, S), GR = S.groove || { off: 16, d: 8, w: 4, gap: 1 }, groove = bMount === 'groove';
   const extF = hasFront ? tf : 0, extB = cab.backType === 'dvp' && !groove ? tb : 0;
   const D = cab.depthMode === 'total' ? Math.max(100, cab.D - extF - extB) : cab.D;
@@ -456,13 +456,13 @@ function build(cab, S) {
     add({ key: 'aside:R', name: 'Antresol yan paneli', mat: 'body', L: ah, Wd: D, edges: ae.slice(), box: { x: W - t, y: ay, z: 0, sx: t, sy: ah, sz: D } });
     // birləşmə yeri: aşağı korpusun üstü və antresolun altı — hər biri ayrıca: yanlar arasında / üstündə-altında / planka
     if (LT === 'rails') {
-      add({ key: 'lrail:f', name: 'Üst planka (aşağı korpus)', mat: 'body', L: len, Wd: rw, box: { x: t, y: Hl - t, z: D - rw, sx: len, sy: t, sz: rw } });
+      add({ key: 'lrail:f', name: 'Üst planka (aşağı korpus)', mat: 'body', L: len, Wd: rw, edges: [FR, 0, 0, 0], box: { x: t, y: Hl - t, z: D - rw, sx: len, sy: t, sz: rw } });
       add({ key: 'lrail:b', name: 'Üst planka (aşağı korpus)', mat: 'body', L: len, Wd: rw, box: { x: t, y: Hl - t, z: 0, sx: len, sy: t, sz: rw } });
       hw.confirmat += 8;
     } else if (LT === 'over') { add({ key: 'ltop', name: 'Aşağı korpusun üstü', mat: 'body', L: W, Wd: D, edges: [FR, 0, TH, TH], box: { x: 0, y: Hl - t, z: 0, sx: W, sy: t, sz: D } }); hw.confirmat += 2 * cj(D); }
     else { add({ key: 'ltop', name: 'Aşağı korpusun üstü', mat: 'body', L: len, Wd: D, edges: [FR, 0, 0, 0], box: { x: t, y: Hl - t, z: 0, sx: len, sy: t, sz: D } }); hw.confirmat += 2 * cj(D); }
     if (AB === 'rails') {
-      add({ key: 'arail:f', name: 'Alt planka (antresol)', mat: 'body', L: len, Wd: rw, box: { x: t, y: Hl, z: D - rw, sx: len, sy: t, sz: rw } });
+      add({ key: 'arail:f', name: 'Alt planka (antresol)', mat: 'body', L: len, Wd: rw, edges: [FR, 0, 0, 0], box: { x: t, y: Hl, z: D - rw, sx: len, sy: t, sz: rw } });
       add({ key: 'arail:b', name: 'Alt planka (antresol)', mat: 'body', L: len, Wd: rw, box: { x: t, y: Hl, z: 0, sx: len, sy: t, sz: rw } });
       hw.confirmat += 8;
     } else if (AB === 'under') { add({ key: 'abot', name: 'Antresol alt paneli', mat: 'body', L: W, Wd: D, edges: [FR, 0, TH, TH], box: { x: 0, y: Hl, z: 0, sx: W, sy: t, sz: D } }); hw.confirmat += 2 * cj(D); }
@@ -473,7 +473,7 @@ function build(cab, S) {
   // Üst
   if (top === 'rails') {
     const rw = Math.min(S.railW, D / 2), len = W - 2 * t;
-    add({ key: 'rail:f', name: 'Üst planka', mat: 'body', L: len, Wd: rw, box: { x: t, y: H - t, z: D - rw, sx: len, sy: t, sz: rw } });
+    add({ key: 'rail:f', name: 'Üst planka', mat: 'body', L: len, Wd: rw, edges: [FR, 0, 0, 0], box: { x: t, y: H - t, z: D - rw, sx: len, sy: t, sz: rw } });
     add({ key: 'rail:b', name: 'Üst planka', mat: 'body', L: len, Wd: rw, box: { x: t, y: H - t, z: backInset, sx: len, sy: t, sz: rw } });
     hw.confirmat += 8;
   } else {
@@ -641,12 +641,15 @@ function build(cab, S) {
     // Siyirmələr
     sc.drawerFacade = facadeDr;
     const under = cab.slide === 'under', sg = under ? S.underGap : S.slideGap;
-    if (sc.drawers.length && ws - 2 * sg - 2 * t < 60) {
+    // qapı arxasındakı daxili siyirmələr: petlə (kasa və plata) yan panelə bərkidilir — siyirmə ona dəyməsin deyə
+    // yanlara dayaq planka (LDSP) qoyulur, relslər onun üstünə vurulur, siyirmə 2 × qalınlıq qədər daralır
+    const sp = sc.drawers.length && isHinged && !facadeDr && !isKupe ? t : 0, X0 = sc.x0 + sp, WS = ws - 2 * sp;
+    if (sc.drawers.length && WS - 2 * sg - 2 * t < 60) {
       W1(label + ': siyirmə üçün bölmə çox dardır — siyirmələr çıxarıldı');
       sc.drawers = [];
     }
     if (sc.drawers.length) {
-      const bw = ws - 2 * sg;
+      const bw = WS - 2 * sg;
       const fz = facadeDr ? D - 2 : (isKupe ? zPartFront - 2 : (isHinged ? D - 25 : D - 2));
       const frontT = facadeDr ? 0 : t;
       const avail = fz - frontT - backInset - 10;
@@ -658,10 +661,10 @@ function build(cab, S) {
         // altdan (gizli): qutu = rels − 10 mm, dib yanların kanalına girir, 13 mm yuxarıda
         const Lb = under ? Lr - 10 : Lr;
         const by = d.y0 + (under ? 8 : 15), bz1 = fz - frontT, bz0 = bz1 - Lb, dr = sc.i + '-' + j;
-        const inner = bw - 2 * t, gx = sc.x0 + sg;
+        const inner = bw - 2 * t, gx = X0 + sg;
         const common = { group: 'drawer', dr, Lr, sec: sc.i, item: d.item || null, dj: j };
         add(Object.assign({ name: 'Siyirmə yanı', mat: 'body', L: Lb, Wd: bh, edges: [TD, 0, 0, 0], box: { x: gx, y: by, z: bz0, sx: t, sy: bh, sz: Lb } }, common));
-        add(Object.assign({ name: 'Siyirmə yanı', mat: 'body', L: Lb, Wd: bh, edges: [TD, 0, 0, 0], box: { x: sc.x0 + sg + bw - t, y: by, z: bz0, sx: t, sy: bh, sz: Lb } }, common));
+        add(Object.assign({ name: 'Siyirmə yanı', mat: 'body', L: Lb, Wd: bh, edges: [TD, 0, 0, 0], box: { x: X0 + sg + bw - t, y: by, z: bz0, sx: t, sy: bh, sz: Lb } }, common));
         if (under) {
           const fh2 = bh - 13 - tb, g2 = S.underGroove;
           add(Object.assign({ name: 'Siyirmə ön/arxa', mat: 'body', L: inner, Wd: bh, edges: [TD, 0, 0, 0], box: { x: gx + t, y: by, z: bz1 - t, sx: inner, sy: bh, sz: t } }, common));
@@ -673,12 +676,17 @@ function build(cab, S) {
           add(Object.assign({ name: 'Siyirmə dibi', mat: 'back', L: bw - 2, Wd: Lb - 2, box: { x: gx + 1, y: by - tb, z: bz0 + 1, sx: bw - 2, sy: tb, sz: Lb - 2 } }, common));
         }
         if (!facadeDr) {
-          const fw = ws - 4, fh = d.hd - 4;
-          add(Object.assign({ key: 'dr:' + sc.s.id + ':' + j, name: 'Siyirmə ön paneli', mat: 'body', L: fw, Wd: fh, edges: [FR, FR, FR, FR], box: { x: sc.x0 + 2, y: d.y0 + 2, z: fz - t, sx: fw, sy: fh, sz: t } }, common));
+          const fw = WS - 4, fh = d.hd - 4;
+          add(Object.assign({ key: 'dr:' + sc.s.id + ':' + j, name: 'Siyirmə ön paneli', mat: 'body', L: fw, Wd: fh, edges: [FR, FR, FR, FR], box: { x: X0 + 2, y: d.y0 + 2, z: fz - t, sx: fw, sy: fh, sz: t } }, common));
         }
         const sk = (under ? 'A' : 'Y') + Lr;
         hw.slides[sk] = (hw.slides[sk] || 0) + 1; hw.confirmat += 8; hw.boxConf = (hw.boxConf || 0) + 8;
       });
+      if (sp) {
+        const y0 = Math.min(...sc.drawers.map(d => d.y0)), y1 = Math.max(...sc.drawers.map(d => d.y0 + d.hd)), zd = fz - backInset;
+        [sc.x0, sc.x1 - sp].forEach((x, k) => add({ key: 'dsp:' + sc.s.id + ':' + k, sec: sc.i, name: 'Siyirmə dayaq plankası', mat: 'body', L: r05(y1 - y0), Wd: r05(zd), edges: [FR, 0, 0, 0], box: { x, y: y0, z: backInset, sx: sp, sy: y1 - y0, sz: zd } }));
+        hw.confirmat += 4;
+      }
     }
   });
 
@@ -750,7 +758,7 @@ function build(cab, S) {
           const style = md.style || 'flat';
           const dp = add({ key: dkey, sec: i, name: nm, mat: 'facade', L: dh, Wd: dw, edges: [FA, FA, FA, FA], group: 'door', hinge, style,
             box: { x: dx, y: ya + gap / 2, z: D, sx: dw, sy: dh, sz: style === 'glass' ? 6 : style === 'alu' ? 20 : tf } });
-          const nDef = dh <= 1000 ? 2 : dh <= 1500 ? 3 : dh <= 2000 ? 4 : 5, nH = md.hingeN >= 2 ? md.hingeN : nDef;
+          const nDef = dh <= 900 ? 2 : dh <= 1600 ? 3 : dh <= 2000 ? 4 : 5, nH = md.hingeN >= 2 ? md.hingeN : nDef;
           let hp = Array.isArray(md.hingePos) && md.hingePos.length === nH ? md.hingePos.slice() : defHinges(dh, nH);
           hp = hp.map(v => clamp(v, 40, dh - 40)).sort((a, c) => a - c);
           dp.hinges = { side: hinge, pos: hp, n: nH, edge: S.hingeEdge, d: 35, custom: !!(md.hingePos && md.hingePos.length === nH) };
@@ -780,6 +788,10 @@ function build(cab, S) {
     const dw = r05((Wo + (N - 1) * ov) / N), dh = r05(Ho - S.kupeDeduct);
     for (let j = 0; j < N; j++) { const mk = MODS['kupe:' + j] || {}; kupe.push({ key: 'kupe:' + j, x: t + j * (dw - ov), y: innerBot + S.kupeDeduct / 2, w: dw, h: dh, track: j % 2, fill: mk.fill || 'ldsp', matId: mk.matId && S.materials.some(mm => mm.id === mk.matId) ? mk.matId : null }); }
     hw.kupeDoors = N; hw.kupeRail = Wo;
+    // daxili siyirmə bir qapının açılan hissəsinə sığmalıdır — qapıların birləşdiyi yerin arxasında olsa çəkilib açılmır
+    secs.forEach(sc => { if (!sc.drawers || !sc.drawers.length) return;
+      const ok = kupe.some((k, j) => sc.x0 >= (j === 0 ? t : k.x + ov) - 1 && sc.x1 <= (j === N - 1 ? W - t : k.x + k.w - ov) + 1);
+      if (!ok) W1('Bölmə ' + (sc.i + 1) + ': siyirmələr kupe qapılarının birləşmə yerinin arxasındadır — qapı açılanda siyirmə çıxmaya bilər; bölmənin enini qapıya uyğunlaşdırın'); });
     if (dw > 1100) W1('Kupe qapı eni ' + Math.round(dw) + ' mm — qapı sayını artırın');
     if (dh > 2750) W1('Kupe qapı hündürlüyü 2750 mm-dən böyükdür');
   }
@@ -852,7 +864,9 @@ function build(cab, S) {
   if (cab.backType !== 'none') {
     const ldsp = cab.backType === 'ldsp';
     const M = ldsp ? bodyM : backM;
-    const fits = (w, h) => M.grain ? (h <= M.L && w <= M.W) : ((w <= M.L && h <= M.W) || (w <= M.W && h <= M.L));
+    // listin istifadə olunan sahəsi: kənarlardan kəsilən zolaq çıxılır
+    const uL = M.L - 2 * S.trim, uW = M.W - 2 * S.trim;
+    const fits = (w, h) => M.grain ? (h <= uL && w <= uW) : ((w <= uL && h <= uW) || (w <= uW && h <= uL));
     const g = ldsp ? 0 : S.backGap, gi = GR.d - GR.gap; // kanala girən hissə
     const X0 = ldsp ? t : groove ? t - gi : g, X1 = ldsp ? W - t : groove ? W - t + gi : W - g;
     const yRanges = groove
@@ -1036,6 +1050,8 @@ function build(cab, S) {
     W1('Bəzi detallar bu ölçüyə sığmır — ölçüləri və bölmə sayını yoxlayın');
     for (let i = parts.length - 1; i >= 0; i--) if (!okPart(parts[i])) parts.splice(i, 1);
   }
+  // fasad gözlənilirdi, amma heç biri alınmadı (məs. siyirmələr bütün hündürlüyü tutur) — korpus tam dərinlikdə olsun
+  if (hasFront && !parts.some(p => p.mat === 'facade' && (p.group === 'door' || p.group === 'drawer'))) return build(Object.assign({}, cab, { _noFront: true }), S);
   return { cab, W, H, D, Dtot, extF, extB, Wtot, Htot, trim: TR, t, tf, tb, P, Y0, pt, bottom, top, innerBot, innerTop, mainTop, antY, antBox: antOK, Hl, partD, shelfD, zPartFront,
     backInset, zone, secs, parts, rods, kupe, doorsInfo, hw, warn: kitchenWarn(cab, warn, hw, W, D), isKupe, isHinged, legs: legsPos, obst, worktop: cab.worktop && cab.worktop.on ? Object.assign({ W, D: D + (cab.worktop.over || 0) }, cab.worktop) : null, mats: { body: bodyM, facade: facM, back: backM } };
 }
@@ -1958,7 +1974,9 @@ function buildCorner(cab, S) {
   const K = cab.corner, bodyM = matById(S, cab.body), facM = matById(S, cab.facade), backM = matById(S, cab.back);
   const t = bodyM.t, tf = facM.t, tb = backM.t, FR = S.edge.front, FA = S.edge.facade, TH = S.edge.thin;
   const diag = K.type === 'diag';
-  let W = cab.W, H = cab.H, D = cab.D, W2 = K.W2, D2 = diag ? D : (K.D2 > 0 ? K.D2 : D);
+  // dərinlik qapı və arxalıq daxil yazılır (digər modullar kimi) — korpusun öz dərinliyi ondan çıxılır
+  const dSub = (cab.doors.type === 'hinged' ? tf + 1 : 0) + (cab.backType === 'dvp' ? tb : 0);
+  let W = cab.W, H = cab.H, D = Math.max(150, cab.D - dSub), W2 = K.W2, D2 = diag ? D : (K.D2 > 0 ? Math.max(150, K.D2 - dSub) : D);
   if (W < D2 + 150) { W = D2 + 150; W1('A divarı üzrə en B qanadının dərinliyindən ən azı 150 mm böyük olmalıdır — ' + fmt(W) + ' mm götürüldü'); }
   if (W2 < D + 150) { W2 = D + 150; W1('B divarı üzrə en A qanadının dərinliyindən ən azı 150 mm böyük olmalıdır — ' + fmt(W2) + ' mm götürüldü'); }
   const pt = cab.plinth.type, P = pt === 'none' ? 0 : cab.plinth.h, ys0 = pt === 'legs' ? P : 0, sb = 50;
@@ -2005,8 +2023,16 @@ function buildCorner(cab, S) {
   }
   // arxa divar (iki hissə)
   if (cab.backType !== 'none') {
-    add({ name: 'Arxa divar', mat: 'back', L: H - P, Wd: W, box: { x: 0, y: P, z: -tb, sx: W, sy: H - P, sz: tb } });
-    add({ name: 'Arxa divar', mat: 'back', L: H - P, Wd: W2, box: { x: -tb, y: P, z: 0, sx: tb, sy: H - P, sz: W2 } });
+    // list ölçüsünə sığmayan arxalıq şaquli zolaqlara bölünür (birləşmə yeri arakəsmə/rəf üstünə düşür)
+    const BM = matById(S, cab.back), bL = BM.L - 2 * S.trim, bW = BM.W - 2 * S.trim, fitsB = (h, w) => (h <= bL && w <= bW) || (h <= bW && w <= bL);
+    const backWing = (len, wingB) => {
+      const hh = H - P; let k = 1; while (k < 8 && !fitsB(hh, len / k - 1)) k++;
+      if (k > 1) W1('Künc şkafın arxa divarı list ölçüsünə sığmır — ' + k + ' hissəyə bölündü (birləşmə yerinə planka qoyun)');
+      const w = (len - (k - 1) * 2) / k;
+      for (let i = 0; i < k; i++) { const o = i * (w + 2);
+        add({ name: 'Arxa divar', mat: 'back', L: r05(hh), Wd: r05(w), box: wingB ? { x: -tb, y: P, z: o, sx: tb, sy: hh, sz: w } : { x: o, y: P, z: -tb, sx: w, sy: hh, sz: tb } }); }
+    };
+    backWing(W, false); backWing(W2, true);
     hw.backScrews += Math.round((W + W2) / 100) * 2;
   }
   // sokol / ayaqlar
@@ -2064,10 +2090,11 @@ function buildCorner(cab, S) {
   });
   parts.forEach(p => { p.L = r05(p.L); p.Wd = r05(p.Wd); });
   for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; if (!(p.L > 0 && p.Wd > 0 && p.box.sx > 0 && p.box.sy > 0 && p.box.sz > 0)) { parts.splice(i, 1); W1('Bəzi detallar bu ölçüyə sığmır — ölçüləri yoxlayın'); } }
-  const Dt = D + (hasDoors ? tf + 1 : 0), D2t = D2 + (hasDoors ? tf + 1 : 0);
-  let foot = diag ? [[0, 0], [W, 0], [W, Dt], [D + (hasDoors ? tf : 0), W2], [0, W2]] : [[0, 0], [W, 0], [W, Dt], [D2t, Dt], [D2t, W2], [0, W2]];
+  const bT = cab.backType === 'dvp' ? tb : 0, Dt = D + (hasDoors ? tf + 1 : 0) + bT, D2t = D2 + (hasDoors ? tf + 1 : 0) + bT;
+  const DtF = Dt, D2tF = D2t; // plan: digər modullar kimi ümumi dərinliklə
+  let foot = diag ? [[0, 0], [W, 0], [W, DtF], [D + (hasDoors ? tf : 0), W2], [0, W2]] : [[0, 0], [W, 0], [W, DtF], [D2tF, DtF], [D2tF, W2], [0, W2]];
   if (K.side === 'right') foot = foot.map(([x, z]) => [W - x, z]);
-  return { cab, W, H, D, Dtot: Dt, extF: 0, extB: 0, Wtot: W, Htot: H, trim: { l: 0, r: 0, top: 0 }, t, tf, tb, P, Y0: P, pt, bottom: 'between', top: 'between',
+  return { cab, W, H, D, Dtot: Dt, extF: hasDoors ? tf + 1 : 0, extB: bT, Wtot: W, Htot: H, trim: { l: 0, r: 0, top: 0 }, t, tf, tb, P, Y0: P, pt, bottom: 'between', top: 'between',
     innerBot: yb + t, innerTop: yt, mainTop: yt, antY: null, partD: D, shelfD: D - set, zPartFront: D, backInset: 0, zone: 0, secs: [], parts, rods: [], cornerRods: rods, kupe: [], doorsInfo: [],
     hw, warn: (cab.worktop && cab.worktop.on ? (hw.worktop = (hw.worktop || 0) + W2 - D) : 0, kitchenWarn(cab, warn, hw, W, D)), isKupe: false, isHinged: hasDoors, isCorner: true, corner: Object.assign({}, K, { W2, D2 }), foot, mats: { body: bodyM, facade: facM, back: backM } };
 }

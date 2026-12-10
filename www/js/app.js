@@ -1436,7 +1436,7 @@ function nicheRes(c) {
   const r = nicheCalc(c);
   $('#nicheTag').textContent = r ? `${fmt(r.W)} × ${fmt(r.H)}` : 'divar əyridirsə';
   if (!r) return '<span class="info">Divarlar düz olmur: eni üç yerdən, hündürlüyü iki yerdən ölçün. Ən kiçik ölçüdən boşluq çıxılır.</span>';
-  return `<div><span class="info">Şkafın ölçüsü</span><br><b>${fmt(r.W)} × ${fmt(r.H)} × ${fmt(r.D)}</b>${r.skew > 0 ? `<br><span class="info"${r.skew > 15 ? ' style="color:var(--warn)"' : ''}>Əyrilik ${fmt(r.skew)} mm${r.skew > 15 ? ' — Konstruksiyada yan və ya üst planka verin' : ''}${r.skW ? '<br><span class="info">divar plintusu üçün ' + fmt(r.skW) + ' mm çıxılıb</span>' : ''}${(r.tr.l || r.tr.r || r.tr.top) ? '<br><span class="info">plankalar çıxılıb: sol ' + fmt(r.tr.l) + ', sağ ' + fmt(r.tr.r) + ', üst ' + fmt(r.tr.top) + '</span>' : ''}</span>` : ''}</div><button type="button" class="btn pri" data-act="applyNiche">Tətbiq et</button>`;
+  return `<div><span class="info">Şkafın ölçüsü</span><br><b>${fmt(r.W)} × ${fmt(r.H)} × ${fmt(r.D)}</b>${r.skew > 0 ? `<br><span class="info"${r.skew > 15 ? ' style="color:var(--warn)"' : ''}>Əyrilik ${fmt(r.skew)} mm${r.skew > 15 ? ' — Konstruksiyada yan və ya üst planka verin' : ''}</span>` : ''}${r.skW ? '<br><span class="info">divar plintusu üçün ' + fmt(r.skW) + ' mm çıxılıb</span>' : ''}${(r.tr.l || r.tr.r || r.tr.top) ? '<br><span class="info">plankalar çıxılıb: sol ' + fmt(r.tr.l) + ', sağ ' + fmt(r.tr.r) + ', üst ' + fmt(r.tr.top) + '</span>' : ''}</div><button type="button" class="btn pri" data-act="applyNiche">Tətbiq et</button>`;
 }
 function renderNiche() {
   const c = C(), el = $('#nicheForm');

@@ -152,10 +152,11 @@ for (let it = 0; it < Math.min(N / 5, 800); it++) {
   const gen = Object.assign({ t, v }, G.def, (G.vdef || {})[v] || {});
   gen.W = Math.round(gen.W * (0.6 + rnd() * 0.9)); gen.H = Math.round(gen.H * (0.7 + rnd() * 0.5)); gen.D = Math.round(gen.D * (0.7 + rnd() * 0.6));
   if (t === 'loft') { gen.n = 2 + Math.floor(rnd() * 6); gen.prof = pick(['20x20', '25x25', '30x30', '40x20', '40x40']); gen.fprof = pick(['10x10', '20x20', '25x25', '40x20', '60x30']);
-    gen.bpat = pick(Object.keys(E.BRACE_PAT)); gen.spat = pick(Object.keys(E.BRACE_PAT)); gen.bmat = pick(['Ø6', 'Ø8', '20x4', '10x10']); gen.bscope = pick(['full', 'level']); gen.nb = 1 + Math.floor(rnd() * 4); gen.tk = pick(['none', 'front', 'perim']); }
+    gen.bpat = pick(Object.keys(E.BRACE_PAT)); gen.spat = pick(Object.keys(E.BRACE_PAT)); gen.bmat = pick(['Ø6', 'Ø8', '20x4', '10x10']); gen.bsc = pick(['full', 'level']); gen.ssc = pick(['full', 'level']); gen.sfit = pick(['inside', 'notch']); gen.fmode = pick(['full', 'sides']);
+    gen.cb = Array.from({ length: Math.floor(rnd() * 3) }, () => ({ f: pick(['back', 'front', 'left', 'right']), a: Math.floor(rnd() * 4), b: Math.floor(rnd() * 6), p: pick(['half', 'x']), fl: rnd() < 0.5 })); gen.nb = 1 + Math.floor(rnd() * 4); gen.tk = pick(['none', 'front', 'perim']); }
   const kind = { tv: 'tvstand', table: 'table', rec: 'reception', loft: 'loft' }[t];
   const c0 = E.newCabinet(kind, S); c0.gen = gen; c0.panels = E.genPanels(gen);
-  const cfg = { gen: t + '/' + v, W: gen.W, H: gen.H, D: gen.D, n: gen.n, prof: gen.prof };
+  const cfg = { gen: t + '/' + v, W: gen.W, H: gen.H, D: gen.D, n: gen.n, prof: gen.prof, sfit: gen.sfit, fmode: gen.fmode, bsc: gen.bsc, ssc: gen.ssc, cb: (gen.cb || []).length };
   let c, b; try { c = E.normCabinet(c0, S); b = E.build(c, S); E.cutList({ cabinets: [c] }, S); E.frontPrims(b, {}); } catch (e) { note('nümunə: xəta', e.message, cfg); continue; }
   const wood = b.parts.filter(p => !p.metal && !p.leg && p.box), met = b.parts.filter(p => p.metal && !p.metal.brace);
   b.parts.forEach(p => { if (!(p.L > 0 && p.Wd > 0)) note('nümunə: sıfır ölçü', p.name + ' ' + p.L + '×' + p.Wd, cfg); });
@@ -186,7 +187,17 @@ for (let it = 0; it < Math.min(N / 5, 800); it++) {
   met.filter(m => m.metal.axis !== 'y').forEach(m => {
     const ax = m.metal.axis === 'x' ? 'x' : 'z', sz = 's' + ax, e0 = m.box[ax], e1 = m.box[ax] + m.box[sz];
     const touch = e => met.concat(wood).some(q => q !== m && Math.abs((e === e0 ? q.box[ax] + q.box[sz] : q.box[ax]) - e) <= 0.6 && Math.min(q.box.y + q.box.sy, m.box.y + m.box.sy) - Math.max(q.box.y, m.box.y) > 0.4);
-    if (!(touch(e0) && touch(e1)) && v !== 'wall') note('loft: boru ucu boşdadır', m.name, cfg); });
+    // ya ucu nəyəsə dirənir, ya da bütün boyu dirəyin daxili üzünə qaynaqlanıb (yan profil)
+    const px2 = ax === 'z' ? 'x' : 'z', alongside = met.some(q => q !== m && q.metal.axis === 'y' && (Math.abs(q.box[px2] + q.box['s' + px2] - m.box[px2]) <= 0.6 || Math.abs(m.box[px2] + m.box['s' + px2] - q.box[px2]) <= 0.6)
+      && Math.min(q.box[ax] + q.box[sz], e1) - Math.max(q.box[ax], e0) > 1 && q.box.y <= m.box.y + 0.6 && q.box.y + q.box.sy >= m.box.y + m.box.sy - 0.6);
+    if (!(touch(e0) && touch(e1)) && !alongside && v !== 'wall') note('loft: boru ucu boşdadır', m.name, cfg); });
+  // bərkitmə rəfin/taxtanın içindən keçməsin
+  b.parts.filter(p => p.metal && p.metal.brace).forEach(m => wood.forEach(w => { if (ov(w.box, m.box)) note('loft: bərkitmə taxtadan keçir', m.name + ' ↔ ' + w.name, cfg); }));
+  // nöqtədən nöqtəyə bərkitmə sayı: hündürlüyü 60 mm-dən çox olan hər biri qurulmalı
+  if (v !== 'wall') { const nL = c.panels.filter(q => /^(Rəf|Üst səth)$/.test(q.name)).length, cl = i => Math.min(i, nL), want = (gen.cb || []).filter(q => cl(q.a) !== cl(q.b)).length, got = b.parts.filter(p => /xüsusi/.test(p.name)).length; if (got > want || (got < want && !b.warn.some(w => /çox qısadır/.test(w)))) note('loft: xüsusi bərkitmə sayı', got + ' / ' + want, cfg); }
+  // «yalnız yanlarda» seçiləndə ön/arxa çərçivə olmamalı; «dirəklər arasında» seçiləndə rəfdə künc kəsiyi olmamalı
+  if (gen.fmode === 'sides' && b.parts.some(p => /^Çərçivə (ön|arxa)/.test(p.name))) note('loft: yalnız yanlarda, amma ön/arxa var', '', cfg);
+  if (gen.sfit === 'inside' && c.panels.some(q => (q.cn || 0) > 0)) note('loft: kəsiksiz seçilib, amma künc kəsiyi var', '', cfg);
 }
 // şablon qrupları: hər şablon düz bir qrupda, qrup boş deyil, olmayan şablon yoxdur
 { const cnt = {}; E.PRESET_GROUPS.forEach(g => { if (!g.kinds.length) note('qrup: boşdur', g.label, {}); g.kinds.forEach(k => { cnt[k] = (cnt[k] || 0) + 1; if (!E.PRESETS[k]) note('qrup: belə şablon yoxdur', g.label + ' → ' + k, {}); }); });

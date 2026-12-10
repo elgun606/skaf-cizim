@@ -251,7 +251,10 @@ function normCabinet(c, S) {
     if (isObj(o.gen) && GEN[o.gen.t]) { const G = GEN[o.gen.t], g0 = o.gen; o.gen = { t: g0.t, v: G.v[g0.v] ? g0.v : Object.keys(G.v)[0], W: clamp(num(g0.W, G.def.W), 300, 6000), H: clamp(num(g0.H, G.def.H), 150, 2600), D: clamp(num(g0.D, G.def.D), 150, 2000), edited: !!g0.edited };
       if (g0.t === 'loft') { const okP = id => METAL_BY[id] && !METAL_BY[id].strip && !METAL_BY[id].rod;
         Object.assign(o.gen, { n: clamp(int(g0.n || G.def.n), 2, 10), prof: okP(g0.prof) ? g0.prof : G.def.prof, fprof: okP(g0.fprof) ? g0.fprof : (okP(g0.prof) ? g0.prof : G.def.prof), fin: LEG_FIN[g0.fin] && LEG_FIN[g0.fin].color ? g0.fin : G.def.fin,
-          bpat: BRACE_PAT[g0.bpat] ? g0.bpat : (g0.v === 'rackX' ? 'x' : g0.v === 'book' ? 'x' : 'none'), spat: BRACE_PAT[g0.spat] ? g0.spat : (g0.v === 'rackX' ? 'x' : 'none'), bmat: METAL_BY[g0.bmat] ? g0.bmat : 'Ø8', bscope: g0.bscope === 'level' ? 'level' : 'full', nb: clamp(int(g0.nb || 2), 1, 8), tk: ['front', 'perim'].includes(g0.tk) ? g0.tk : 'none' }); } } else delete o.gen;
+          bpat: BRACE_PAT[g0.bpat] ? g0.bpat : (g0.v === 'rackX' ? 'x' : g0.v === 'book' ? 'x' : 'none'), spat: BRACE_PAT[g0.spat] ? g0.spat : (g0.v === 'rackX' ? 'x' : 'none'), bmat: METAL_BY[g0.bmat] ? g0.bmat : 'Ø8', bscope: g0.bscope === 'level' ? 'level' : 'full', nb: clamp(int(g0.nb || 2), 1, 8), tk: ['front', 'perim'].includes(g0.tk) ? g0.tk : 'none',
+          sfit: g0.sfit === 'notch' ? 'notch' : 'inside', fmode: g0.fmode === 'sides' ? 'sides' : 'full',
+          bsc: (g0.bsc || g0.bscope) === 'level' ? 'level' : 'full', ssc: (g0.ssc || g0.bscope) === 'level' ? 'level' : 'full',
+          cb: (Array.isArray(g0.cb) ? g0.cb : []).slice(0, 16).filter(isObj).map(q => ({ f: ['back', 'front', 'left', 'right'].includes(q.f) ? q.f : 'back', a: clamp(int(q.a || 0), 0, 10), b: clamp(int(q.b === undefined ? 1 : q.b), 0, 10), p: q.p === 'x' ? 'x' : 'half', fl: !!q.fl })) }); } } else delete o.gen;
     o.panels = (Array.isArray(o.panels) ? o.panels : []).slice(0, 200).map(p => normFreePanel(p, S));
     o.depthMode = 'total';
     if (S) { const fb = buildFree(o, S); o.W = Math.round(fb.W); o.H = Math.round(fb.H); o.D = Math.round(fb.D); }
@@ -1704,9 +1707,9 @@ function fpanel(o) { return Object.assign({ id: uid(), name: 'Panel', shape: 're
 const GEN = {
   tv: { label: 'TV stend', def: { W: 1800, H: 450, D: 400 }, v: { oval: 'Oval uclu', flat: 'Düz, 2 qapılı', wall: 'Asma (divardan)', tower: 'Qüllə ilə', arc: 'Yarımdairə ön', legs: 'Ayaqlı (retro)' } },
   table: { label: 'Masa', def: { W: 1600, H: 750, D: 900 }, v: { oval: 'Oval, yan dayaqlı', rect: 'Düz, yan dayaqlı', round: 'Dairəvi', legs: 'Ayaqlı (4 ayaq)', dshape: 'Yarımoval (iş masası)' } },
-  loft: { label: 'Metal (loft) rəf', def: { W: 1000, H: 1800, D: 350, n: 5, prof: '25x25', fprof: '25x25', fin: 'black', bpat: 'none', spat: 'none', bmat: 'Ø8', bscope: 'full', nb: 2, tk: 'none' },
+  loft: { label: 'Metal (loft) rəf', def: { W: 1000, H: 1800, D: 350, n: 5, prof: '25x25', fprof: '25x25', fin: 'black', bpat: 'none', spat: 'none', bmat: 'Ø8', bscope: 'full', bsc: 'full', ssc: 'full', nb: 2, tk: 'none', sfit: 'inside', fmode: 'full', cb: [] },
     v: { rack: 'Stelaj (4 dirək)', rackX: 'Stelaj, X bərkitməli', book: 'Kitab rəfi (yan nərdivan)', cabinet: 'Stelaj + alt dolab', hanger: 'Asılqanlı stelaj', wall: 'Divar rəfi (konsollu)', tv: 'Loft TV stend' },
-    vdef: { rack: { bpat: 'none', spat: 'none' }, rackX: { bpat: 'x', spat: 'x', bscope: 'full' }, tv: { W: 1600, H: 550, D: 400, n: 3, bpat: 'none', spat: 'none' }, hanger: { W: 1200, H: 1800, D: 450, n: 2, bpat: 'none', spat: 'x' }, wall: { W: 1000, H: 900, D: 250, n: 3 }, book: { W: 800, H: 1800, D: 300, n: 5, bpat: 'x', spat: 'none' }, cabinet: { W: 1000, H: 2000, D: 400, n: 5, bpat: 'none', spat: 'x', bscope: 'level' } } },
+    vdef: { rack: { bpat: 'none', spat: 'none' }, rackX: { bpat: 'x', spat: 'x', bsc: 'full', ssc: 'full' }, tv: { W: 1600, H: 550, D: 400, n: 3, bpat: 'none', spat: 'none' }, hanger: { W: 1200, H: 1800, D: 450, n: 2, bpat: 'none', spat: 'x' }, wall: { W: 1000, H: 900, D: 250, n: 3 }, book: { W: 800, H: 1800, D: 300, n: 5, bpat: 'x', spat: 'none' }, cabinet: { W: 1000, H: 2000, D: 400, n: 5, bpat: 'none', spat: 'x', bsc: 'level', ssc: 'level' } } },
   rec: { label: 'Resepşn', def: { W: 2000, H: 1100, D: 750 }, v: { arc: 'Yarımdairəvi', straight: 'Düz, yumru künclü' } } };
 function genPanels(g) {
   const W = clamp(num(g.W), 300, 6000), H = clamp(num(g.H), 150, 2600), D = clamp(num(g.D), 150, 2000), v = g.v, t = 18, P = [], rad = d => d * Math.PI / 180;
@@ -1770,7 +1773,8 @@ function genPanels(g) {
     // dirək profili (pr) və rəfin altındakı çərçivə profili (fr) ayrıca; bərkitmə: naxış, material, bütöv və ya hər mərtəbədə
     const pr = METAL_BY[g.prof] || METAL_BY['25x25'], fr = METAL_BY[g.fprof] || pr, a = pr.a, b = pr.b, fa = fr.a, fb = fr.b, fin = g.fin || 'black';
     const tk = g.tk === 'front' || g.tk === 'perim' ? g.tk : 'none', st = tk === 'none' ? 18 : 36, n = Math.max(2, Math.min(10, Math.round(g.n || 5)));
-    const bm = METAL_BY[g.bmat] ? g.bmat : 'Ø8', bpat = BRACE_PAT[g.bpat] ? g.bpat : 'none', spat = BRACE_PAT[g.spat] ? g.spat : 'none', per = g.bscope === 'level', nb = g.nb || 2;
+    const bm = METAL_BY[g.bmat] ? g.bmat : 'Ø8', bpat = BRACE_PAT[g.bpat] ? g.bpat : 'none', spat = BRACE_PAT[g.spat] ? g.spat : 'none', nb = g.nb || 2;
+    const perB = (g.bsc || g.bscope) === 'level', perS = (g.ssc || g.bscope) === 'level', inside = g.sfit !== 'notch', sidesOnly = g.fmode === 'sides', bt = METAL_BY[bm].rod ? METAL_BY[bm].a : Math.min(METAL_BY[bm].a, METAL_BY[bm].b);
     const T = (name, axis, len, x, y, z, P0) => F({ name, shape: 'tube', prof: (P0 || pr).id, fin, axis, w: Math.round(len), x: Math.round(x * 2) / 2, y: Math.round(y * 2) / 2, z: Math.round(z * 2) / 2 });
     const X = (name, orient, w, h, x, y, z, pat, flip) => F({ name, shape: 'brace', prof: bm, pat, nb, flip, fin, orient, w: Math.round(w), h: Math.round(h), x, y: Math.round(y), z });
     const shelf = (name, w, d, x, y, z, cn) => F({ name, shape: 'rect', w, h: d, cn, x, y, z, mat: 'facade', edge: -1, tk });
@@ -1788,16 +1792,29 @@ function genPanels(g) {
     const pz = [b / 2, D - b / 2], px = [a / 2, W - a / 2];
     px.forEach((x, i) => pz.forEach((z, j) => T('Dirək ' + (i * 2 + j + 1), 'y', top, x, 0, z)));
     lv.forEach((y, k) => {
-      const yt = y - fb;
-      if (v !== 'book' || k === 0 || k === lv.length - 1) { T('Çərçivə ön ' + (k + 1), 'x', W - 2 * a, W / 2, yt, D - fa / 2, fr); T('Çərçivə arxa ' + (k + 1), 'x', W - 2 * a, W / 2, yt, fa / 2, fr); }
-      px.forEach((x, i) => T('Çərçivə yan ' + (k + 1) + (i ? 'B' : 'A'), 'z', D - 2 * b, x, yt, D / 2, fr));
-      shelf(k === lv.length - 1 ? 'Üst səth' : 'Rəf', W, D, W / 2, y, D / 2, k === lv.length - 1 ? 0 : Math.max(a, b) + 1);
+      const yt = y - fb, last = lv.length - 1, fbk = !sidesOnly && (v !== 'book' || k === 0 || k === last);
+      if (fbk) { T('Çərçivə ön ' + (k + 1), 'x', W - 2 * a, W / 2, yt, D - fa / 2, fr); T('Çərçivə arxa ' + (k + 1), 'x', W - 2 * a, W / 2, yt, fa / 2, fr); }
+      // rəf dirəklərin arasında (metaldan metala) və ön/arxa çərçivə yoxdursa — rəf dirəyin daxili üzünə qaynaqlanan yan profilə oturur
+      if (inside && !fbk) [a + fa / 2, W - a - fa / 2].forEach((x, i) => T('Çərçivə yan ' + (k + 1) + (i ? 'B' : 'A'), 'z', D, x, yt, D / 2, fr));
+      else px.forEach((x, i) => T('Çərçivə yan ' + (k + 1) + (i ? 'B' : 'A'), 'z', D - 2 * b, x, yt, D / 2, fr));
+      const top1 = k === last;
+      if (inside) shelf(top1 ? 'Üst səth' : 'Rəf', W - 2 * a, D, W / 2, y, D / 2, 0);
+      else shelf(top1 ? 'Üst səth' : 'Rəf', W, D, W / 2, y, D / 2, top1 ? 0 : Math.max(a, b) + 1);
     });
-    // bərkitmə: arxada və yanlarda; bütöv (bir böyük) və ya hər iki rəf arasında
-    const gaps = per ? lv.slice(0, -1).map((y, k) => [y + st, lv[k + 1] - fb]) : [[lv[0] + st, top - fb]];
-    gaps.forEach(([ya, yb], k) => { const hh = yb - ya; if (hh < 60) return; const fl = k % 2 === 1;
-      if (bpat !== 'none') X('Bərkitmə arxa' + (per ? ' ' + (k + 1) : ''), 'front', W - 2 * a, hh, W / 2, ya, Math.max(2, bm === 'Ø6' ? 3 : pr.b / 4), bpat, fl);
-      if (spat !== 'none') px.forEach((x, i) => X('Bərkitmə yan ' + (i ? 'B' : 'A') + (per ? ' ' + (k + 1) : ''), 'side', D - 2 * b, hh, x, ya, D / 2, spat, fl)); });
+    // bərkitmə: arxa və yanlar ayrı-ayrı — bütöv (rəflərin yanından keçir, ona görə bayır üzə qaynaqlanır) və ya hər iki rəf arasında (dirəklərin müstəvisində)
+    const gapsOf = per => per ? lv.slice(0, -1).map((y, k) => [y + st, lv[k + 1] - fb]) : [[lv[0] + st, top - fb]];
+    const sideX = per => per || inside ? px : [-bt / 2, W + bt / 2];
+    if (bpat !== 'none') gapsOf(perB).forEach(([ya, yb], k) => { const hh = yb - ya; if (hh < 60) return;
+      if (perB) X('Bərkitmə arxa ' + (k + 1), 'front', W - 2 * a, hh, W / 2, ya, Math.max(2, bm === 'Ø6' ? 3 : pr.b / 4), bpat, k % 2 === 1);
+      else X('Bərkitmə arxa', 'front', W - a, hh, W / 2, ya, -bt / 2, bpat, false); });
+    if (spat !== 'none') gapsOf(perS).forEach(([ya, yb], k) => { const hh = yb - ya; if (hh < 60) return;
+      sideX(perS).forEach((x, i) => X('Bərkitmə yan ' + (i ? 'B' : 'A') + (perS ? ' ' + (k + 1) : ''), 'side', perS || inside ? D - 2 * b : D - b, hh, x, ya, D / 2, spat, perS && k % 2 === 1)); });
+    // nöqtədən nöqtəyə bərkitmə: üz + haradan (0 = döşəmə, 1.. = rəf) + haraya
+    const node = i => i <= 0 ? 0 : lv[Math.min(i, lv.length) - 1] - fb / 2;
+    (g.cb || []).forEach((q, i) => { const y1 = node(q.a), y2 = node(q.b), ya = Math.min(y1, y2), hh = Math.abs(y2 - y1); if (hh < 60) return;
+      const nm = 'Bərkitmə ' + ({ back: 'arxa', front: 'ön', left: 'sol', right: 'sağ' })[q.f] + ' (xüsusi ' + (i + 1) + ')', fl = !!q.fl !== (y2 < y1);
+      if (q.f === 'back' || q.f === 'front') X(nm, 'front', W - a, hh, W / 2, ya, q.f === 'back' ? -bt / 2 : D + bt / 2, q.p, fl);
+      else X(nm, 'side', inside ? D - 2 * b : D - b, hh, q.f === 'left' ? (inside ? a / 2 : -bt / 2) : (inside ? W - a / 2 : W + bt / 2), ya, D / 2, q.p, fl); });
     if (v === 'hanger') { const ry = top - 260; px.forEach((x, i) => T('Asılqan dayağı ' + (i ? 'B' : 'A'), 'z', D - 2 * b, x, ry, D / 2, fr)); T('Asılqan borusu', 'x', W - 2 * a, W / 2, ry, D / 2, fr); }
     if (v === 'cabinet' && lv.length > 2) {
       const yA = lv[0] + st, yB = lv[1] - fb, hh = yB - yA, inW = W - 2 * a, t0 = 18;
@@ -1974,6 +1991,10 @@ function buildFree(cab, S) {
     if (g.v === 'book' && span > (st >= 25 ? 1100 : 900)) W1('Kitab rəfi: rəflər yalnız yanlardan söykənir — ' + fmt(span) + ' mm aşırımda ' + fmt(st) + ' mm rəf əyilə bilər; ön/arxa çərçivə əlavə edin və ya eni azaldın');
     if (span > (pr.b >= 40 ? 2000 : pr.b >= 30 ? 1500 : 1200)) W1('Metal ' + pr.id + ' çərçivə ' + fmt(span) + ' mm aşırımda yük altında əyilə bilər — daha qalın profil seçin (40×20 və ya 40×40)');
     if (g.H > 1600 && g.D < 300 && g.v !== 'wall') W1('Hündür və dayaz stelaj aşa bilər — divara bərkidin (anker/bucaq)');
+    if (g.v !== 'wall' && (g.cb || []).length && !g.edited) { const nL = (cab.panels || []).filter(q => /^(Rəf|Üst səth)$/.test(q.name)).length, cl = i => Math.min(i, nL), want = g.cb.filter(q => cl(q.a) !== cl(q.b)).length, got = (cab.panels || []).filter(q => /xüsusi/.test(q.name)).length;
+      if (g.cb.some(q => cl(q.a) === cl(q.b))) W1('Nöqtədən nöqtəyə bərkitmədə «haradan» və «haraya» eyni yerdir — həmin bərkitmə qurulmadı');
+      if (got < want) W1((want - got) + ' xüsusi bərkitmə çox qısadır (60 mm-dən az) — qurulmadı; daha uzaq nöqtə seçin'); }
+    if (g.fmode === 'sides' && g.v !== 'wall' && span > 800) W1('Rəfin altında ön/arxa profil yoxdur — ' + fmt(span) + ' mm enində rəf yalnız yanlardan söykənir; 700–800 mm-dən enlidə ağır yük qoyulmasın və ya çərçivə əlavə edin');
     if (st !== 18) W1('Rəf materialı ' + fmt(st) + ' mm-dir — nümunə 18 mm üçün qurulub, hündürlükləri yoxlayın');
     const nS = (cab.panels || []).filter(q => /^(Rəf|Üst səth)$/.test(q.name)).length;
     if (!g.edited && g.v !== 'hanger' && nS && nS < g.n) W1('Bu hündürlüyə ən çox ' + nS + ' rəf sığır (rəflər arası ən azı 80 mm boşluq) — ' + g.n + ' əvəzinə ' + nS + ' qoyuldu');

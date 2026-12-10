@@ -146,6 +146,38 @@ for (let it = 0; it < Math.min(N / 10, 400); it++) {
       sh.placed.slice(i + 1).forEach(q => { if (a.x < q.x + q.w - 0.01 && q.x < a.x + a.w - 0.01 && a.y < q.y + q.h - 0.01 && q.y < a.y + a.h - 0.01) note('listdə üst-üstə', M.name, {}); }); }));
   });
 }
+// Parametrik nümunələr (TV stend, masa, resepşn, metal loft rəflər): hər variant və ölçüdə
+for (let it = 0; it < Math.min(N / 5, 800); it++) {
+  const t = pick(Object.keys(E.GEN)), G = E.GEN[t], v = pick(Object.keys(G.v));
+  const gen = Object.assign({ t, v }, G.def, (G.vdef || {})[v] || {});
+  gen.W = Math.round(gen.W * (0.6 + rnd() * 0.9)); gen.H = Math.round(gen.H * (0.7 + rnd() * 0.5)); gen.D = Math.round(gen.D * (0.7 + rnd() * 0.6));
+  if (t === 'loft') { gen.n = 2 + Math.floor(rnd() * 6); gen.prof = pick(['20x20', '25x25', '30x30', '40x20', '40x40']); }
+  const kind = { tv: 'tvstand', table: 'table', rec: 'reception', loft: 'loft' }[t];
+  const c0 = E.newCabinet(kind, S); c0.gen = gen; c0.panels = E.genPanels(gen);
+  const cfg = { gen: t + '/' + v, W: gen.W, H: gen.H, D: gen.D, n: gen.n, prof: gen.prof };
+  let c, b; try { c = E.normCabinet(c0, S); b = E.build(c, S); E.cutList({ cabinets: [c] }, S); E.frontPrims(b, {}); } catch (e) { note('nümunə: xəta', e.message, cfg); continue; }
+  const wood = b.parts.filter(p => !p.metal && !p.leg && p.box), met = b.parts.filter(p => p.metal && !p.metal.brace);
+  b.parts.forEach(p => { if (!(p.L > 0 && p.Wd > 0)) note('nümunə: sıfır ölçü', p.name + ' ' + p.L + '×' + p.Wd, cfg); });
+  if (t !== 'loft') continue;
+  // taxta detallar bir-birinə girməsin
+  for (let i = 0; i < wood.length; i++) for (let j = i + 1; j < wood.length; j++) if (ov(wood[i].box, wood[j].box)) note('loft: taxta üst-üstə', wood[i].name + ' ↔ ' + wood[j].name, cfg);
+  // metal taxtanın içindən keçməsin (rəfin künc kəsiyindəki dirək istisna)
+  wood.forEach(w => met.forEach(m => { if (!ov(w.box, m.box)) return;
+    const fp = c.panels.find(q => 'fp:' + q.id === w.key), cn = fp ? fp.cn || 0 : 0;
+    const inCorner = cn > 0 && (m.box.x + m.box.sx <= w.box.x + cn + 0.6 || m.box.x >= w.box.x + w.box.sx - cn - 0.6) && (m.box.z + m.box.sz <= w.box.z + cn + 0.6 || m.box.z >= w.box.z + w.box.sz - cn - 0.6);
+    if (!inCorner) note('loft: metal taxtadan keçir', m.name + ' ↔ ' + w.name, cfg); }));
+  // hər üfüqi rəf altdan nəyəsə söykənsin
+  wood.filter(w => w.box.sy < w.box.sx && w.box.sy < w.box.sz).forEach(w => {
+    const sup = b.parts.some(q => q !== w && q.box && Math.abs(q.box.y + q.box.sy - w.box.y) <= 0.6 && Math.min(q.box.x + q.box.sx, w.box.x + w.box.sx) - Math.max(q.box.x, w.box.x) > 0.5 && Math.min(q.box.z + q.box.sz, w.box.z + w.box.sz) - Math.max(q.box.z, w.box.z) > 0.5);
+    if (!sup) note('loft: rəf havadadır', w.name + ' y=' + w.box.y, cfg); });
+  // dirəklər yerə çatsın (divar rəfindən başqa)
+  if (v !== 'wall') met.filter(m => m.metal.axis === 'y').forEach(m => { if (m.box.y > 0.6) note('loft: dirək yerə çatmır', m.name + ' y=' + m.box.y, cfg); });
+  // hər üfüqi boru ucları ilə dirəyə/boruya toxunsun
+  met.filter(m => m.metal.axis !== 'y').forEach(m => {
+    const ax = m.metal.axis === 'x' ? 'x' : 'z', sz = 's' + ax, e0 = m.box[ax], e1 = m.box[ax] + m.box[sz];
+    const touch = e => met.concat(wood).some(q => q !== m && Math.abs((e === e0 ? q.box[ax] + q.box[sz] : q.box[ax]) - e) <= 0.6 && Math.min(q.box.y + q.box.sy, m.box.y + m.box.sy) - Math.max(q.box.y, m.box.y) > 0.4);
+    if (!(touch(e0) && touch(e1)) && v !== 'wall') note('loft: boru ucu boşdadır', m.name, cfg); });
+}
 const cats = Object.keys(issues);
 console.log('yoxlandı:', N, 'şkaf; problem növü:', cats.length);
 cats.forEach(k => { console.log('\n■ ' + k + ' — ' + issues[k].n); issues[k].ex.forEach(x => console.log('   ' + x.slice(0, 600))); });

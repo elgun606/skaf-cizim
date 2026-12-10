@@ -15,7 +15,8 @@
     "dist:linux": "electron-builder --linux",
     "android:add": "cap add android",
     "android:sync": "cap sync android",
-    "android:open": "cap open android"
+    "android:open": "cap open android",
+    "audit": "node tools/audit.js 4000 && node tools/fuzz.js && node tools/engine.test.js"
   },
   "dependencies": {
     "@capacitor/android": "^9.1.1",
@@ -31,11 +32,32 @@
   "build": {
     "appId": "az.skafcizim.app",
     "productName": "Şkaf Cızım",
-    "files": ["electron/**", "www/**", "package.json"],
-    "directories": { "output": "release" },
-    "win": { "target": "nsis", "icon": "www/icons/icon-512.png" },
-    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "shortcutName": "Şkaf Cızım" },
-    "mac": { "target": "dmg", "icon": "www/icons/icon-512.png", "category": "public.app-category.productivity" },
-    "linux": { "target": "AppImage", "icon": "www/icons/icon-512.png", "category": "Office" }
+    "files": [
+      "electron/**",
+      "www/**",
+      "package.json"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "www/icons/icon-512.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "Şkaf Cızım"
+    },
+    "mac": {
+      "target": "dmg",
+      "icon": "www/icons/icon-512.png",
+      "category": "public.app-category.productivity"
+    },
+    "linux": {
+      "target": "AppImage",
+      "icon": "www/icons/icon-512.png",
+      "category": "Office"
+    }
   }
 }

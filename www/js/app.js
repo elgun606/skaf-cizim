@@ -1558,7 +1558,14 @@ function genHTML(c) {
   return `<div class="genbox"><b>${G.label}: nümunə seçin</b><div class="gens" role="group">${Object.keys(G.v).map(v => `<button type="button" class="gen" data-act="genV" data-v="${v}" aria-pressed="${g.v === v}">${genThumb(g, v)}<span>${esc(G.v[v])}</span></button>`).join('')}</div>
     <div class="dims">${stepFld('c.gen.W', 'En', g.W, 10, 300, 6000)}${stepFld('c.gen.H', (g.t === 'tv' || g.t === 'loft') && g.v === 'wall' ? 'Rəflərin hündürlüyü' : 'Hündürlük', g.H, 10, 150, 2600)}${stepFld('c.gen.D', 'Dərinlik', g.D, 10, 150, 2000)}</div>
     ${g.t === 'loft' ? `<div class="dims">${stepFld('c.gen.n', g.v === 'hanger' ? 'Rəf sayı (asılqanlı: 2)' : 'Rəf sayı (üst səth daxil)', g.n, 1, 2, 10)}</div>
-      <div class="fld"><span>Metal profil (dirək və çərçivə)</span><div class="seg" role="group" style="flex-wrap:wrap">${E.METAL.filter(m => !m.strip).map(m => `<button type="button" data-set="c.gen.prof" data-v="${m.id}" aria-pressed="${g.prof === m.id}">${m.id}</button>`).join('')}</div></div>
+      <div class="fld"><span>Dirəklər (şaquli profil)</span><div class="seg" role="group" style="flex-wrap:wrap">${E.METAL.filter(m => !m.strip && !m.rod).map(m => `<button type="button" data-set="c.gen.prof" data-v="${m.id}" aria-pressed="${g.prof === m.id}">${m.id}</button>`).join('')}</div></div>
+      <div class="fld"><span>Rəfin altındakı çərçivə (profil)<br><span class="info">qalın və ya nazik — dirəkdən ayrıca</span></span><div class="seg" role="group" style="flex-wrap:wrap">${E.METAL.filter(m => !m.strip && !m.rod).map(m => `<button type="button" data-set="c.gen.fprof" data-v="${m.id}" aria-pressed="${g.fprof === m.id}">${m.id}</button>`).join('')}</div></div>
+      ${g.v !== 'wall' ? `<div class="fld"><span>Bərkitmə — arxada</span><div class="seg" role="group" style="flex-wrap:wrap">${Object.keys(E.BRACE_PAT).map(k => `<button type="button" data-set="c.gen.bpat" data-v="${k}" aria-pressed="${g.bpat === k}">${E.BRACE_PAT[k]}</button>`).join('')}</div></div>
+      <div class="fld"><span>Bərkitmə — yanlarda</span><div class="seg" role="group" style="flex-wrap:wrap">${Object.keys(E.BRACE_PAT).map(k => `<button type="button" data-set="c.gen.spat" data-v="${k}" aria-pressed="${g.spat === k}">${E.BRACE_PAT[k]}</button>`).join('')}</div></div>
+      ${g.bpat !== 'none' || g.spat !== 'none' ? `<div class="fld"><span>Bərkitmənin materialı</span><div class="seg" role="group" style="flex-wrap:wrap">${E.METAL.filter(m => m.rod || m.strip || ['10x10', '15x15', '20x20'].includes(m.id)).map(m => `<button type="button" data-set="c.gen.bmat" data-v="${m.id}" aria-pressed="${g.bmat === m.id}">${m.rod ? 'Katanka ' + m.id : m.strip ? 'Zolaq ' + m.id : 'Profil ' + m.id}</button>`).join('')}</div></div>
+      <div class="fld"><span>Bərkitmə necə</span><div class="seg" role="group"><button type="button" data-set="c.gen.bscope" data-v="full" aria-pressed="${g.bscope !== 'level'}">Bütöv (yuxarıdan aşağı)</button><button type="button" data-set="c.gen.bscope" data-v="level" aria-pressed="${g.bscope === 'level'}">Hər iki rəf arasında</button></div></div>
+      ${g.bpat === 'vert' || g.bpat === 'horz' || g.spat === 'vert' || g.spat === 'horz' ? `<div class="dims">${stepFld('c.gen.nb', 'Düz xətt sayı', g.nb, 1, 1, 8).replace('>mm<', '>əd.<')}</div>` : ''}` : ''}` : ''}
+      <div class="fld"><span>Rəflərin qalınlaşdırılması (36 mm)<br><span class="info">altdan eyni materialdan zolaq yapışdırılır, kromka enli olur</span></span><div class="seg" role="group" style="flex-wrap:wrap">${[['none', 'Yox — 18 mm'], ['front', 'Ön kənar 36 mm'], ['perim', 'Bütün kənarlar 36 mm']].map(([k, l]) => `<button type="button" data-set="c.gen.tk" data-v="${k}" aria-pressed="${g.tk === k}">${l}</button>`).join('')}</div></div>
       <div class="fld"><span>Metalın rəngi (toz boya)</span><div class="seg" role="group" style="flex-wrap:wrap">${['black', 'white', 'gold', 'chrome'].map(k => `<button type="button" data-set="c.gen.fin" data-v="${k}" aria-pressed="${g.fin === k}">${E.LEG_FIN[k].name}</button>`).join('')}</div></div>
       <p class="info" style="margin:0">Rəflərin materialı — «Material» bölməsində fasad materialı (məs. Sonoma palıd).${g.v === 'wall' ? ' Divar rəfinin altı döşəmədən 900 mm-dədir — panelin «Yer» bölməsində dəyişmək olar.' : ''}</p>` : ''}
     <p class="info" style="margin:0">Ölçünü dəyişəndə bütün panellər nümunəyə görə yenidən qurulur.${g.edited ? ' <b>Diqqət:</b> panellərdə əl ilə etdiyiniz dəyişikliklər silinəcək.' : ''} Sonra hər paneli ayrıca dəyişmək olar.</p></div>`;
@@ -1608,9 +1615,11 @@ function fpEdHTML(c, b, p) {
   else if (sh === 'oval') dims = nf('w', 'En', fp.w, 20, 6000) + nf('h', hLab, fp.h, 20, 6000);
   else if (sh === 'dshape') dims = nf('w', 'En (düz tərəf)', fp.w, 20, 6000) + nf('h', 'Qövsün dərinliyi', fp.h, 20, 6000);
   else if (sh === 'ring') dims = nf('R2', 'Xarici radius', fp.R2, 60, 6000) + nf('R1', 'Daxili radius', fp.R1, 0, 6000) + nf('ang', 'Bucaq', fp.ang, 5, 300, '°');
-  else if (sh === 'tube' || sh === 'brace') dims = `<div class="fld"><span>Profil</span><div class="seg" role="group" style="flex-wrap:wrap">${E.METAL.filter(m => sh === 'brace' ? m.strip : !m.strip).map(m => `<button type="button" data-act="fpSet" data-f="prof" data-v="${m.id}" aria-pressed="${fp.prof === m.id}">${m.id}</button>`).join('')}</div></div>`
+  else if (sh === 'tube' || sh === 'brace') dims = `<div class="fld"><span>Profil</span><div class="seg" role="group" style="flex-wrap:wrap">${E.METAL.filter(m => sh === 'brace' ? (m.strip || m.rod || ['10x10', '15x15', '20x20'].includes(m.id)) : !m.strip && !m.rod).map(m => `<button type="button" data-act="fpSet" data-f="prof" data-v="${m.id}" aria-pressed="${fp.prof === m.id}">${m.rod ? 'Katanka ' + m.id : m.id}</button>`).join('')}</div></div>`
     + (sh === 'tube' ? `<div class="fld"><span>İstiqamət</span><div class="seg" role="group">${[['y', 'Şaquli (dirək)'], ['x', 'Soldan sağa'], ['z', 'Öndən arxaya']].map(([k, l]) => `<button type="button" data-act="fpSet" data-f="axis" data-v="${k}" aria-pressed="${fp.axis === k}">${l}</button>`).join('')}</div></div>` + nf('w', 'Uzunluq', fp.w, 20, 6000)
-      : `<div class="fld"><span>Müstəvi</span><div class="seg" role="group">${[['front', 'Arxada / öndə'], ['side', 'Yanda']].map(([k, l]) => `<button type="button" data-act="fpSet" data-f="orient" data-v="${k}" aria-pressed="${fp.orient === k}">${l}</button>`).join('')}</div></div>` + nf('w', 'En', fp.w, 20, 6000) + nf('h', 'Hündürlük', fp.h, 20, 6000))
+      : `<div class="fld"><span>Naxış</span><div class="seg" role="group" style="flex-wrap:wrap">${Object.keys(E.BRACE_PAT).filter(k => k !== 'none').map(k => `<button type="button" data-act="fpSet" data-f="pat" data-v="${k}" aria-pressed="${fp.pat === k}">${E.BRACE_PAT[k]}</button>`).join('')}</div></div>`
+        + (fp.pat === 'vert' || fp.pat === 'horz' ? nf('nb', 'Xətt sayı', fp.nb, 1, 12, 'əd.') : fp.pat === 'half' ? `<div class="row"><button type="button" class="btn ghost" data-act="fpSet" data-f="flip" data-v="${fp.flip ? 0 : 1}">Diaqonalı çevir</button></div>` : '')
+        + `<div class="fld"><span>Müstəvi</span><div class="seg" role="group">${[['front', 'Arxada / öndə'], ['side', 'Yanda']].map(([k, l]) => `<button type="button" data-act="fpSet" data-f="orient" data-v="${k}" aria-pressed="${fp.orient === k}">${l}</button>`).join('')}</div></div>` + nf('w', 'En', fp.w, 20, 6000) + nf('h', 'Hündürlük', fp.h, 20, 6000))
     + `<div class="seg" role="group" style="flex-wrap:wrap">${['black', 'white', 'gold', 'chrome'].map(k => `<button type="button" data-act="fpSet" data-f="fin" data-v="${k}" aria-pressed="${fp.fin === k}">${E.LEG_FIN[k].name}</button>`).join('')}</div>`;
   else if (sh === 'leg') dims = `<div class="pats legs" role="group">${E.LEGS.map(l => `<button type="button" class="pat" data-act="fpSet" data-f="leg" data-v="${l.id}" aria-pressed="${fp.leg === l.id}">${legIcon(l.id, fp.leg === l.id ? fp.fin : l.fin)}<span>${esc(l.name)}</span></button>`).join('')}</div>`
     + `<div class="seg" role="group" style="flex-wrap:wrap">${Object.keys(E.LEG_FIN).map(k => `<button type="button" data-act="fpSet" data-f="fin" data-v="${k}" aria-pressed="${fp.fin === k}">${E.LEG_FIN[k].name}</button>`).join('')}</div>`
@@ -1633,9 +1642,10 @@ function fpEdHTML(c, b, p) {
     <h4 class="ph4" data-tl="Material">Material və kromka</h4>
     <label class="fld"><span>Material</span><select class="inp" data-k="fp.mat">${mats}</select></label>
     <div class="fld"><span>Kontur kromkası</span><div class="seg" role="group" style="flex-wrap:wrap"><button type="button" data-act="fpSet" data-f="edge" data-v="-1" aria-pressed="${fp.edge === -1}">Ümumi (${ethL(S.edge.front)})</button>${[0].concat(E.EDGE_TH).map(v => `<button type="button" data-act="fpSet" data-f="edge" data-v="${v}" aria-pressed="${fp.edge === v}">${ethL(v)}</button>`).join('')}</div></div>
+    ${sh === 'rect' && fp.orient === 'flat' ? `<div class="fld"><span>Qalınlaşdırma (2 × qalınlıq)<br><span class="info">masa üstü, rəf: altdan ${fmt(S.thickW || 80)} mm zolaq yapışdırılır</span></span><div class="seg" role="group" style="flex-wrap:wrap">${[['none', 'Yox'], ['front', 'Ön kənar'], ['perim', 'Bütün kənarlar']].map(([k, l]) => `<button type="button" data-act="fpSet" data-f="tk" data-v="${k}" aria-pressed="${fp.tk === k}">${l}</button>`).join('')}</div></div>` : ''}
     <div class="row"><button type="button" class="btn" data-act="fpDup" data-v="${fp.id}">${ICO.copy} Kopyala</button><button type="button" class="btn danger" data-act="fpDel" data-v="${fp.id}">${ICO.trash} Sil</button></div>`;
 }
-const FP_DEF = { tube: { w: 1000, axis: 'y', prof: '25x25', fin: 'black' }, brace: { w: 800, h: 1200, prof: '20x4', fin: 'black', orient: 'front' }, leg: { w: 45, h: 300, leg: 'taper' }, rect: { w: 800, h: 400, r: 0 }, circle: { w: 600, h: 600 }, oval: { w: 1200, h: 700 }, dshape: { w: 1200, h: 600 }, ring: { R1: 600, R2: 900, ang: 90 }, curve: { R2: 900, ang: 90, h: 750 } };
+const FP_DEF = { tube: { w: 1000, axis: 'y', prof: '25x25', fin: 'black' }, brace: { w: 800, h: 1200, prof: 'Ø8', pat: 'x', fin: 'black', orient: 'front' }, leg: { w: 45, h: 300, leg: 'taper' }, rect: { w: 800, h: 400, r: 0 }, circle: { w: 600, h: 600 }, oval: { w: 1200, h: 700 }, dshape: { w: 1200, h: 600 }, ring: { R1: 600, R2: 900, ang: 90 }, curve: { R2: 900, ang: 90, h: 750 } };
 function fpCmd(a, t) {
   const c = C(); if (!c || !c.panels) return;
   const id = t.dataset.v, fp = c.panels.find(x => x.id === id) || (ui.part && c.panels.find(x => 'fp:' + x.id === ui.part));
@@ -1651,7 +1661,7 @@ function fpCmd(a, t) {
   if (a === 'fpDup') { const n = Object.assign(E.clone(fp), { id: E.uid(), name: fp.name + ' (kopya)', x: fp.x + 100 }); c.panels.splice(c.panels.indexOf(fp) + 1, 0, n); afterEdit('fp.dup', 'btn'); openPart('fp:' + n.id); renderSecEd(); toast('Panel kopyalandı (100 mm sağa)'); return; }
   if (a === 'fpDel') { c.panels.splice(c.panels.indexOf(fp), 1); if (ui.part === 'fp:' + fp.id) closeSheets(); afterEdit('fp.del', 'btn'); toast('Panel silindi'); return; }
   if (a === 'fpShape') { const k = t.dataset.v; fp.shape = k; const d = FP_DEF[k]; if (k === 'circle') { fp.h = fp.w; } if (k === 'ring' || k === 'curve') { Object.assign(fp, { R2: fp.R2 || d.R2, ang: fp.ang || d.ang }); if (k === 'curve' && fp.h < 100) fp.h = d.h; } afterEdit('fp.shape', 'btn'); return; }
-  if (a === 'fpSet') { const f = t.dataset.f, v = t.dataset.v; fp[f] = f === 'orient' || f === 'leg' || f === 'fin' || f === 'prof' || f === 'axis' ? v : parseFloat(v); if (f === 'leg') fp.fin = (E.LEG_BY[v] || {}).fin; afterEdit('fp.' + f, 'btn'); return; }
+  if (a === 'fpSet') { const f = t.dataset.f, v = t.dataset.v; fp[f] = f === 'orient' || f === 'leg' || f === 'fin' || f === 'prof' || f === 'axis' || f === 'pat' || f === 'tk' ? v : f === 'flip' ? v === '1' : parseFloat(v); if (f === 'leg') fp.fin = (E.LEG_BY[v] || {}).fin; afterEdit('fp.' + f, 'btn'); return; }
   if (a === 'fpRot') { let r = (fp.rot || 0) + parseFloat(t.dataset.v); while (r > 180) r -= 360; while (r < -180) r += 360; fp.rot = r; afterEdit('fp.rot', 'btn'); }
 }
 function legIcon(style, fin) {
@@ -1810,9 +1820,9 @@ function metalTableHTML(cut) {
   const M = cut.metal || []; if (!M.length) return '';
   const byP = {}; M.forEach(m => { byP[m.prof] = (byP[m.prof] || 0) + m.len * m.qty; });
   const kg = Object.keys(byP).reduce((a, id) => a + byP[id] / 1000 * (E.METAL_BY[id] || {}).kg, 0);
-  return `<div class="mhead"><h2><i class="sw8" style="background:#26282c"></i>Metal profil kəsimi<span>qaynaq + toz boya</span></h2><span>${Object.keys(byP).map(id => id + ': ' + dec(byP[id] / 1000, 2) + ' m').join(' · ')} · ~${dec(kg, 1)} kq</span></div>
+  return `<div class="mhead"><h2><i class="sw8" style="background:#26282c"></i>Metal profil kəsimi<span>qaynaq + toz boya</span></h2><span>${Object.keys(byP).map(id => E.metalName(id) + ': ' + dec(byP[id] / 1000, 2) + ' m').join(' · ')} · ~${dec(kg, 1)} kq</span></div>
     <div class="scroll"><table class="cut"><thead><tr><th class="r">№</th><th>Profil</th><th>Harada</th><th class="r">Uzunluq</th><th class="r">Say</th><th>Rəng</th></tr></thead><tbody>${M.map(m => { const pr = E.METAL_BY[m.prof] || {};
-      return `<tr><td class="no">${m.no}</td><td><b>${pr.strip ? 'Zolaq ' + m.prof : m.prof + '×' + pr.s}</b></td><td class="nm">${esc(m.names.join(', '))}${m.brace ? '<span class="ops">diaqonal — uclar yerində kəsilir</span>' : ''}</td><td class="n">${fmt(m.len)}</td><td class="n"><b>${m.qty}</b></td><td>${esc((E.LEG_FIN[m.fin] || {}).name || '')}</td></tr>`; }).join('')}</tbody></table></div>
+      return `<tr><td class="no">${m.no}</td><td><b>${E.metalName(m.prof)}</b></td><td class="nm">${esc(m.names.join(', '))}${m.brace ? '<span class="ops">bərkitmə — uclar yerində kəsilir/əyilir</span>' : ''}</td><td class="n">${fmt(m.len)}</td><td class="n"><b>${m.qty}</b></td><td>${esc((E.LEG_FIN[m.fin] || {}).name || '')}</td></tr>`; }).join('')}</tbody></table></div>
     <p class="info" style="margin:0">Uzunluqlar 90° kəsimlə, qaynaq üçün ehtiyatsızdır. Dirəklər yerə tənzimlənən ayaqla oturur; rəflər çərçivənin üstünə şurupla bərkidilir.</p>`;
 }
 function renderKesim() {
@@ -2446,10 +2456,12 @@ function cabGroup(b, withDims) {
   const drawers = {};
   b.parts.forEach(p => {
     const bx = p.box;
+    if (p.hidden) return;
     if (p.leg) { const m = legMesh(p.leg.style, p.leg.h, p.leg.d, p.leg.fin, b.mats.body.color); m.position.set(p.free.c.x, p.free.c.y - p.leg.h / 2, p.free.c.z); m.rotation.y = p.free.rot; m.traverse(o => { if (o.isMesh) o.userData.pkey = p.key; }); g.add(m); return; }
     if (p.metal) { const F0 = E.LEG_FIN[p.metal.fin] || {}, mm = matFor(F0.color || '#26282c', 'metal');
-      if (p.metal.brace) { const F = p.free, L0 = F.loop, w = L0[1][0] - L0[0][0], h = L0[2][1] - L0[1][1], d = Math.hypot(w, h), pr = E.METAL_BY[p.metal.prof] || {}, grp = new T.Group();
-        [1, -1].forEach(sg => { const m = new T.Mesh(new T.BoxGeometry(d, pr.b || 20, F.depth), mm); m.userData.own = true; m.userData.pkey = p.key; m.rotation.z = sg * Math.atan2(h, w); grp.add(m); });
+      if (p.metal.brace) { const F = p.free, pr = E.METAL_BY[p.metal.prof] || {}, grp = new T.Group();
+        (F.bars || []).forEach(q => { const d = Math.hypot(q[2] - q[0], q[3] - q[1]), geo = pr.rod ? new T.CylinderGeometry(pr.a / 2, pr.a / 2, d, 10) : new T.BoxGeometry(pr.b || 20, d, F.depth);
+          const m = new T.Mesh(geo, mm); m.userData.own = true; m.userData.pkey = p.key; m.position.set((q[0] + q[2]) / 2, (q[1] + q[3]) / 2, 0); m.rotation.z = Math.atan2(q[3] - q[1], q[2] - q[0]) - Math.PI / 2; grp.add(m); });
         if (F.plane === 'zy') grp.rotation.y = -Math.PI / 2; const outer = new T.Group(); outer.add(grp); outer.position.set(F.c.x, F.c.y, F.c.z); outer.rotation.y = F.rot; g.add(outer); }
       else g.add(freeMesh(p, mm));
       return; }
@@ -3388,7 +3400,7 @@ async function buildShopPdf() {
   if ((A.cut.metal || []).length) {
     pH2(doc, 'Metal profil kəsimi', 'qaynaq + toz boya; uzunluqlar 90° kəsimlə');
     pTable(doc, [{ h: '№', w: 0.06, a: 'r', mut: true }, { h: 'Profil', w: 0.16, b: true }, { h: 'Harada', w: 0.42 }, { h: 'Uzunluq', w: 0.13, a: 'r' }, { h: 'Say', w: 0.09, a: 'r', b: true }, { h: 'Rəng', w: 0.14, mut: true }],
-      A.cut.metal.map(m => { const pr = E.METAL_BY[m.prof] || {}; return [m.no, pr.strip ? 'Zolaq ' + m.prof : m.prof + '×' + pr.s, m.names.join(', ') + (m.brace ? ' (diaqonal)' : ''), fmt(m.len), m.qty, (E.LEG_FIN[m.fin] || {}).name || '']; }));
+      A.cut.metal.map(m => { const pr = E.METAL_BY[m.prof] || {}; return [m.no, E.metalName(m.prof), m.names.join(', ') + (m.brace ? ' (bərkitmə)' : ''), fmt(m.len), m.qty, (E.LEG_FIN[m.fin] || {}).name || '']; }));
   }
   pH2(doc, 'Kromka və furnitura');
   const ed = A.cut.edges, hw = A.cut.hw, rows = [];

@@ -151,7 +151,8 @@ for (let it = 0; it < Math.min(N / 5, 800); it++) {
   const t = pick(Object.keys(E.GEN)), G = E.GEN[t], v = pick(Object.keys(G.v));
   const gen = Object.assign({ t, v }, G.def, (G.vdef || {})[v] || {});
   gen.W = Math.round(gen.W * (0.6 + rnd() * 0.9)); gen.H = Math.round(gen.H * (0.7 + rnd() * 0.5)); gen.D = Math.round(gen.D * (0.7 + rnd() * 0.6));
-  if (t === 'loft') { gen.n = 2 + Math.floor(rnd() * 6); gen.prof = pick(['20x20', '25x25', '30x30', '40x20', '40x40']); }
+  if (t === 'loft') { gen.n = 2 + Math.floor(rnd() * 6); gen.prof = pick(['20x20', '25x25', '30x30', '40x20', '40x40']); gen.fprof = pick(['10x10', '20x20', '25x25', '40x20', '60x30']);
+    gen.bpat = pick(Object.keys(E.BRACE_PAT)); gen.spat = pick(Object.keys(E.BRACE_PAT)); gen.bmat = pick(['Ø6', 'Ø8', '20x4', '10x10']); gen.bscope = pick(['full', 'level']); gen.nb = 1 + Math.floor(rnd() * 4); gen.tk = pick(['none', 'front', 'perim']); }
   const kind = { tv: 'tvstand', table: 'table', rec: 'reception', loft: 'loft' }[t];
   const c0 = E.newCabinet(kind, S); c0.gen = gen; c0.panels = E.genPanels(gen);
   const cfg = { gen: t + '/' + v, W: gen.W, H: gen.H, D: gen.D, n: gen.n, prof: gen.prof };
@@ -159,6 +160,15 @@ for (let it = 0; it < Math.min(N / 5, 800); it++) {
   const wood = b.parts.filter(p => !p.metal && !p.leg && p.box), met = b.parts.filter(p => p.metal && !p.metal.brace);
   b.parts.forEach(p => { if (!(p.L > 0 && p.Wd > 0)) note('nümunə: sıfır ölçü', p.name + ' ' + p.L + '×' + p.Wd, cfg); });
   if (t !== 'loft') continue;
+  // qalınlaşdırma: zolaqlar kəsim siyahısında olmalı; metal siyahısı ümumi uzunluğu detallarla üst-üstə düşməli
+  const thickN = c.panels.filter(q => q.tk && q.tk !== 'none').length, strips = b.parts.filter(p => p.stripOf);
+  if (thickN && strips.length < thickN) note('loft: qalınlaşdırma zolağı yoxdur', thickN + ' panel, ' + strips.length + ' zolaq', cfg);
+  strips.forEach(p => { if (!(p.L > 20 && p.Wd > 20)) note('loft: zolaq ölçüsü', p.name + ' ' + p.L + '×' + p.Wd, cfg); });
+  { const cut = E.cutList({ cabinets: [c] }, S), sumL = cut.metal.reduce((a2, m) => a2 + m.len * m.qty, 0), sumP = b.parts.filter(p => p.metal).reduce((a2, p) => a2 + (p.metal.brace ? p.free.bars.reduce((x, q) => x + Math.hypot(q[2] - q[0], q[3] - q[1]), 0) : p.metal.len), 0);
+    if (Math.abs(sumL - sumP) > 2 * cut.metal.length + 1) note('loft: metal siyahısı cəmi', Math.round(sumL) + ' ≠ ' + Math.round(sumP), cfg);
+    const want = b.parts.filter(p => !p.noCut).length, got = cut.groups.reduce((a2, g2) => a2 + g2.rows.reduce((x, r) => x + r.qty, 0), 0); if (want !== got) note('loft: taxta kəsim sayı', got + ' ≠ ' + want, cfg); }
+  // bərkitmə xətləri öz düzbucaqlısının içində
+  b.parts.filter(p => p.metal && p.metal.brace).forEach(p => { const L0 = p.free.loop, w = L0[1][0] - L0[0][0], h = L0[2][1] - L0[1][1]; p.free.bars.forEach(q => { if ([q[0], q[2]].some(u => Math.abs(u) > w / 2 + 0.5) || [q[1], q[3]].some(v2 => Math.abs(v2) > h / 2 + 0.5)) note('loft: bərkitmə çərçivədən çıxır', p.name, cfg); }); });
   // taxta detallar bir-birinə girməsin
   for (let i = 0; i < wood.length; i++) for (let j = i + 1; j < wood.length; j++) if (ov(wood[i].box, wood[j].box)) note('loft: taxta üst-üstə', wood[i].name + ' ↔ ' + wood[j].name, cfg);
   // metal taxtanın içindən keçməsin (rəfin künc kəsiyindəki dirək istisna)

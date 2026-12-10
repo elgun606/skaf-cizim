@@ -706,9 +706,31 @@ function pick3D(e) {
   const vis = o => { for (let x = o; x; x = x.parent) if (x.visible === false) return false; return true; };
   return ray.intersectObject(V.root, true).find(h => h.object.isMesh && h.object.userData && h.object.userData.pkey && vis(h.object));
 }
+function pickNode3D(e) {
+  const T = window.THREE, el = V.r.domElement, rc = el.getBoundingClientRect(), ray = new T.Raycaster();
+  ray.setFromCamera(new T.Vector2(((e.clientX - rc.left) / rc.width) * 2 - 1, -((e.clientY - rc.top) / rc.height) * 2 + 1), V.cam);
+  const hs = []; V.root.traverse(o => { if (o.isMesh && o.userData.node) hs.push(o); });
+  const h = ray.intersectObjects(hs, false)[0]; if (!h) { toast('Mavi nöqtələrdən birinə toxunun'); return; }
+  const n = h.object.userData.node, pk = ui.cbPick, c = C();
+  if (!c || !c.gen || c.id !== pk.cab) { ui.cbPick = null; pickBar(); mark3D(); return; }
+  if (!pk.A) { pk.A = n; pickBar(); mark3D(); return; }
+  if (pk.A.i === n.i && pk.A.j === n.j && pk.A.k === n.k) { pk.A = null; pickBar(); mark3D(); return; }
+  const r = E.loftBrace(pk.A, n);
+  if (r.err) { toast(r.err); return; }
+  ui.cbPick = null; pickBar();
+  if (!window.matchMedia('(min-width: 1000px)').matches) setTab('olcu');
+  c.gen.cb = (c.gen.cb || []).concat([r.q]); regenFree(); toast('Bərkitmə əlavə olundu');
+}
+function pickBar() {
+  const v = $('#viewer'); if (!v) return; let bar = v.querySelector('.pickbar');
+  if (!ui.cbPick) { if (bar) bar.remove(); return; }
+  if (!bar) { bar = document.createElement('div'); bar.className = 'pickbar'; v.appendChild(bar); }
+  bar.innerHTML = `<span>${ui.cbPick.A ? '<b>2-ci nöqtə:</b> bərkitmənin bitdiyi yerə toxunun' : '<b>1-ci nöqtə:</b> bərkitmənin başladığı yerə (mavi nöqtə) toxunun'}</span><button type="button" class="btn ghost" data-act="loftCbCancel">Ləğv et</button>`;
+}
 function tap3D(e) {
   const tp = V.tap; V.tap = null;
   if (!tp || fDrag || !V.ok || !V.root || Math.hypot(e.clientX - tp.x, e.clientY - tp.y) > 6 || Date.now() - tp.t > 600) return;
+  if (ui.cbPick) { pickNode3D(e); return; }
   const hit = pick3D(e); if (!hit) return;
   let cid = null; for (let x = hit.object; x; x = x.parent) if (x.userData && x.userData.cabId !== undefined) cid = x.userData.cabId;
   const pj = P(), idx = pj.cabinets.findIndex(c => c.id === cid);
@@ -1043,7 +1065,7 @@ function recover(e, where) {
   } catch (x) { logErr(x, 'recover'); }
 }
 function installGuards() {
-  window.__skaf = { viewError, renderAll, logErr };
+  window.__skaf = { viewError, renderAll, logErr, V: () => V, P: () => P(), ui: () => ui };
   window.addEventListener('error', ev => recover(ev.error || ev.message, 'error'));
   window.addEventListener('unhandledrejection', ev => recover(ev.reason, 'promise'));
   // bağlananda / arxa plana keçəndə dərhal yadda saxla
@@ -1568,14 +1590,15 @@ function genHTML(c) {
         if (g.v === 'wall') return box('Dirəklər (şaquli profil)', '', sg('prof', profs, g.prof)) + box('Konsol profili', '', sg('fprof', profs, g.fprof));
         const nLv = Math.max(2, g.n || 2), nodes = [[0, 'Döşəmə']].concat(Array.from({ length: nLv }, (_, i) => [i + 1, i === nLv - 1 ? 'Üst' : 'Rəf ' + (i + 1)]));
         const cbRow = (q, i) => { const sel = (f, items) => `<select class="inp" data-k="c.gen.cb.${i}.${f}"${f === 'a' || f === 'b' ? ' data-type="int"' : ''}>${items.map(([v, l]) => `<option value="${v}"${String(q[f]) === String(v) ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
-          return `<div class="cbrow"><b>${i + 1}</b>${sel('f', [['back', 'Arxa'], ['front', 'Ön'], ['left', 'Sol yan'], ['right', 'Sağ yan']])}${sel('a', nodes)}<span>→</span>${sel('b', nodes)}${sel('p', [['half', 'Tək xətt'], ['x', 'X']])}${q.p === 'half' ? `<button type="button" class="iconbtn" data-act="loftCbFlip" data-v="${i}" aria-label="İstiqaməti çevir" title="İstiqaməti çevir">${q.fl ? '╲' : '╱'}</button>` : ''}<button type="button" class="iconbtn" data-act="loftCbDel" data-v="${i}" aria-label="Sil">${ICO.trash}</button></div>`; };
+          return `<div class="cbrow"><b>${i + 1}</b>${sel('f', [['back', 'Arxa'], ['front', 'Ön'], ['left', 'Sol yan'], ['right', 'Sağ yan']])}${sel('a', nodes)}<span>→</span>${sel('b', nodes)}${sel('p', [['half', 'Tək xətt'], ['x', 'X']])}${q.p === 'half' ? `<button type="button" class="iconbtn" data-act="loftCbFlip" data-v="${i}" aria-label="İstiqaməti çevir" title="İstiqaməti çevir">${(q.a <= q.b ? q.ua : q.ub) ? '╲' : '╱'}</button>` : ''}<button type="button" class="iconbtn" data-act="loftCbDel" data-v="${i}" aria-label="Sil">${ICO.trash}</button></div>`; };
         return box('Dirəklər (şaquli profil)', '', sg('prof', profs, g.prof))
           + box('Rəf necə oturur', g.sfit === 'notch' ? 'rəf tam ölçüdə, 4 küncü dirək qalınlığında kəsilir' : 'rəf dirəklərin arasına girir — kəsik yoxdur, uzunluq metaldan metala', sg('sfit', [['inside', 'Dirəklərin arasında (kəsiksiz)'], ['notch', 'Tam ölçü, künclər kəsilir']], g.sfit || 'inside'))
+          + (g.sfit !== 'notch' ? box('Rəfin yan kənarı', g.cover ? 'yan profil rəflə eyni səviyyədədir — rəfin sağ və sol kənarı görünmür; altında da dayaq profili var' : 'rəfin yan kənarı açıq görünür', sg('cover', [[0, 'Açıq'], [1, 'Metalla örtülü (rəflə eyni səviyyədə)']], g.cover ? 1 : 0).replace(/data-set="c\.gen\.cover"/g, 'data-set="c.gen.cover" data-vt="int"')) : '')
           + box('Rəfin altındakı çərçivə', g.fmode === 'sides' ? 'ön/arxa profil yoxdur — rəf yan profillərə bərkidilir; 700–800 mm-ə qədər enli, ağır yük olmayan rəflər üçün' : 'ön, arxa və yanlarda profil', sg('fmode', [['full', 'Hər tərəfdə'], ['sides', 'Yalnız yanlarda']], g.fmode || 'full'))
           + box('Çərçivə profili', 'qalın və ya nazik — dirəkdən ayrıca', sg('fprof', profs, g.fprof))
           + box('Bərkitmə — arxada', '', sg('bpat', pats, g.bpat)) + (g.bpat !== 'none' ? box('Arxa bərkitmə necə', '', sg('bsc', scope, g.bsc || 'full')) : '')
           + box('Bərkitmə — yanlarda', '', sg('spat', pats, g.spat)) + (g.spat !== 'none' ? box('Yan bərkitmə necə', '', sg('ssc', scope, g.ssc || 'full')) : '')
-          + box('Nöqtədən nöqtəyə bərkitmə', 'üzü seçin, haradan → haraya (döşəmə, rəf), tək xətt və ya X', `${(g.cb || []).map(cbRow).join('')}<div class="row"><button type="button" class="btn ghost" data-act="loftCbAdd">${ICO.plus} Bərkitmə əlavə et</button></div>`)
+          + box('Nöqtədən nöqtəyə bərkitmə', '«Bərkitmə əlavə et» — 3D-də mavi nöqtələrdən 2-sini seçin: başlanğıc və son (eyni üzdə, müxtəlif dirəklərdə). Sonra burada dəyişmək olar.', `${(g.cb || []).map(cbRow).join('')}<div class="row">${ui.cbPick ? `<button type="button" class="btn pri" data-act="loftCbCancel">Seçim gedir — ləğv et</button>` : `<button type="button" class="btn pri" data-act="loftCbAdd">${ICO.plus} Bərkitmə əlavə et (2 nöqtə)</button>`}<button type="button" class="btn ghost" data-act="loftCbList">Siyahıdan əlavə et</button></div>`)
           + (g.bpat !== 'none' || g.spat !== 'none' || (g.cb || []).length ? box('Bərkitmənin materialı', '', sg('bmat', E.METAL.filter(m => m.rod || m.strip || ['10x10', '15x15', '20x20'].includes(m.id)).map(m => [m.id, m.rod ? 'Katanka ' + m.id : m.strip ? 'Zolaq ' + m.id : 'Profil ' + m.id]), g.bmat)) : '')
           + (['vert', 'horz'].includes(g.bpat) || ['vert', 'horz'].includes(g.spat) ? `<div class="dims">${stepFld('c.gen.nb', 'Düz xətt sayı', g.nb, 1, 1, 8).replace('>mm<', '>əd.<')}</div>` : '');
       })()}
@@ -2586,6 +2609,12 @@ function cabGroup(b, withDims) {
   }
   Object.values(drawers).forEach(dg => { const d = V.dyn.find(x => x.o === dg); if (d) d.depth = dg.userData.depth || 300; });
   if (withDims) dims3D(g, b, withDims);
+  if (ui.cbPick && b.cab && b.cab.id === ui.cbPick.cab) {
+    const A = ui.cbPick.A, geo = new T.SphereGeometry(22, 16, 12);
+    E.loftNodes(b.cab, b).forEach(n => { const on = A && A.i === n.i && A.j === n.j && A.k === n.k;
+      const m = new T.Mesh(geo, new T.MeshBasicMaterial({ color: on ? '#f5c400' : '#2f6bff', depthTest: false, transparent: true, opacity: on ? 1 : 0.85 }));
+      m.renderOrder = 999; m.position.set(n.x, n.y, n.z); m.userData.own = true; m.userData.node = n; g.add(m); });
+  }
   return g;
 }
 // 3D ölçü xətti: a→b nöqtələri, off — kənara çıxma vektoru, pri — kiçik rəqəm daha vacibdir (üst-üstə düşəndə o qalır)
@@ -3801,9 +3830,11 @@ async function act(a, t) {
     case 'fitAll': setFit('*', t.dataset.v); break;
     case 'fpOpen': case 'fpAdd': case 'fpDup': case 'fpDel': case 'fpShape': case 'fpSet': case 'fpRot': fpCmd(a, t); break;
     case 'legStyle': { const c = C(); c.plinth.leg = Object.assign({}, c.plinth.leg || {}, { style: t.dataset.v, fin: (E.LEG_BY[t.dataset.v] || {}).fin, d: 0 }); const L0 = E.LEG_BY[t.dataset.v]; if (L0 && (c.plinth.h < L0.h[0] || c.plinth.h > L0.h[1])) c.plinth.h = Math.max(L0.h[0], Math.min(L0.h[1], c.plinth.h)); afterEdit('c.plinth.leg', 'btn'); break; }
-    case 'loftCbAdd': { const c = C(); if (c && c.gen) { c.gen.cb = (c.gen.cb || []).concat([{ f: 'left', a: 0, b: Math.min(2, c.gen.n || 2), p: 'half', fl: false }]); regenFree(); } break; }
+    case 'loftCbAdd': { const c = C(); if (c && c.gen) { ui.cbPick = { cab: c.id, A: null }; renderCabArea(); if (!window.matchMedia('(min-width: 1000px)').matches) setTab('3d'); placeViewer(); pickBar(); mark3D(); } break; }
+    case 'loftCbCancel': ui.cbPick = null; pickBar(); mark3D(); renderCabArea(); break;
+    case 'loftCbList': { const c = C(); if (c && c.gen) { c.gen.cb = (c.gen.cb || []).concat([{ f: 'left', a: 0, b: Math.min(2, c.gen.n || 2), p: 'half', ua: 0, ub: 1 }]); regenFree(); } break; }
     case 'loftCbDel': { const c = C(); if (c && c.gen) { c.gen.cb.splice(+t.dataset.v, 1); regenFree(); } break; }
-    case 'loftCbFlip': { const c = C(); if (c && c.gen) { const q = c.gen.cb[+t.dataset.v]; q.fl = !q.fl; regenFree(); } break; }
+    case 'loftCbFlip': { const c = C(); if (c && c.gen) { const q = c.gen.cb[+t.dataset.v]; q.ua = 1 - q.ua; q.ub = 1 - q.ub; regenFree(); } break; }
     case 'loftDecor': { const c = C(); if (c) { if (E.ensureDecor(S, t.dataset.v)) touchS(); c.facade = t.dataset.v; const pj = P(); pj.cabinets[ui.cab] = E.normCabinet(c, S); touchP(); mark3D(); renderCabArea(); renderTop(); } break; }
     case 'genV': { const c = C(); if (c && c.gen) { const G = E.GEN[c.gen.t]; c.gen.v = t.dataset.v; Object.assign(c.gen, (G.vdef || {})[t.dataset.v] || {}); regenFree(); } break; }
     case 'obstAdd': { const c = C(), ty = t.dataset.v; c.obst = (c.obst || []).concat([ty === 'beam' ? { id: E.uid(), type: 'beam', x: 0, w: c.W, d: 250, y: Math.max(0, c.H - 250) } : { id: E.uid(), type: ty, x: Math.round(c.W / 2), w: ty === 'pipe' ? 50 : 400, d: ty === 'pipe' ? 40 : 300 }]); afterEdit('c.obst', 'btn'); break; }

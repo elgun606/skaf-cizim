@@ -147,6 +147,14 @@ for (let it = 0; it < Math.min(N / 10, 400); it++) {
   });
 }
 // Yazı masaları: ölçü, üst səviyyəsi, toqquşma, dayaq, boru ucları, siyirmə furniturası, sol/sağ güzgü
+// kəsik X: 2 xətt — bütöv diaqonal + mərkəzə qədər yarım; yuxarı küncün biri boş; çevriləndə güzgü
+{ const chk = (w, h, fl) => { const B = E.braceBars('xcut', w, h, 1, fl), L = q => Math.hypot(q[2] - q[0], q[3] - q[1]), dg = Math.hypot(w, h), cfg = { xcut: [w, h, fl] };
+    if (B.length !== 2 || Math.abs(L(B[0]) - dg) > 0.01 || Math.abs(L(B[1]) - dg / 2) > 0.01) note('bərkitmə: kəsik X xətləri səhvdir', JSON.stringify(B), cfg);
+    const ends = B.flatMap(q => [[q[0], q[1]], [q[2], q[3]]]), corner = (x, y) => ends.some(e => Math.abs(e[0] - x) < 0.01 && Math.abs(e[1] - y) < 0.01);
+    const topFree = [-w / 2, w / 2].filter(x => !corner(x, h / 2)), botFree = [-w / 2, w / 2].filter(x => !corner(x, -h / 2));
+    if (topFree.length !== 1 || botFree.length || !corner(0, 0)) note('bərkitmə: kəsik X-in boş küncü yuxarıda deyil', JSON.stringify(B), cfg);
+    return topFree[0]; };
+  [[400, 300], [250, 900], [1000, 120]].forEach(([w, h]) => { if (chk(w, h, false) !== -chk(w, h, true)) note('bərkitmə: kəsik X çevrilmir', '', { w, h }); }); }
 function deskAudit(c, b, gen, v, cfg) {
   const wood = b.parts.filter(p => !p.metal && !p.leg && p.box), met = b.parts.filter(p => p.metal && !p.metal.brace), braces = b.parts.filter(p => p.metal && p.metal.brace);
   const isL = v === 'lamL' || v === 'mL', Wexp = isL ? Math.max(gen.W, gen.D + 400) : gen.W, Dexp = isL ? Math.max(Math.min(3000, Math.max(600, gen.L2)), gen.D + 300) : gen.D;
@@ -287,6 +295,9 @@ for (let it = 0; it < Math.min(N / 5, 800); it++) {
         if (sAb - cT > 0.6) { const zone = { x: bx.x, sx: bx.sx, z: bx.z, sz: bx.sz, y: cT, sy: sAb - cT }; if (!met.some(m => ov(m.box, zone))) note('loft: dolabla üst rəf arasında boşluq', Math.round(sAb - cT) + ' mm', cfg); }
         if (sAb - doorT > 2.6 + 0.0 && sAb - cT < 0.6) note('loft: qapı üst rəfə çatmır', Math.round(sAb - doorT), cfg); }
       if (doors.length && b.hw.hinges < 4) note('loft: dolab qapısında petlə yoxdur', b.hw.hinges, cfg); } }
+  // kəsik X bütün mərtəbələrdə eyni tərəfə baxır (növbələşmir)
+  ['arxa', 'yan A', 'yan B'].forEach(f => { const xs = b.parts.filter(p => p.metal && p.metal.brace && p.free && p.metal.pat === 'xcut' && new RegExp('^Bərkitmə ' + f + '( \\d+)?$').test(p.name)).map(p => Math.sign(p.free.bars[1][0]));
+    if (new Set(xs).size > 1) note('loft: kəsik X mərtəbələrdə növbələşir', f, cfg); });
   // bərkitmə xətləri öz düzbucaqlısının içində
   b.parts.filter(p => p.metal && p.metal.brace).forEach(p => { const L0 = p.free.loop, w = L0[1][0] - L0[0][0], h = L0[2][1] - L0[1][1]; p.free.bars.forEach(q => { if ([q[0], q[2]].some(u => Math.abs(u) > w / 2 + 0.5) || [q[1], q[3]].some(v2 => Math.abs(v2) > h / 2 + 0.5)) note('loft: bərkitmə çərçivədən çıxır', p.name, cfg); }); });
   // taxta detallar bir-birinə girməsin

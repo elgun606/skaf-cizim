@@ -1123,7 +1123,7 @@ function cutList(project, S, byCab) {
     b.kupe.forEach((k, j) => { if (k.fill !== 'ldsp') orders.push({ ci, name: 'Kupe qapı ' + (j + 1) + ' doldurması', cab: b.cab.name, kind: 'kupe', glass: k.fill === 'mirror' ? 'mirror' : 'clear', w: k.w, h: k.h, gw: r05(k.w - S.aluDeduct), gh: r05(k.h - S.aluDeduct), prof: 0, hinges: 0 }); });
     b.parts.forEach(p => {
       if (p.leg) return;
-      if (p.metal) { const m = p.metal, k = m.prof + '|' + (m.ws || 0) + '|' + Math.round(m.len) + '|' + m.fin; const e = metal[k] || (metal[k] = { prof: m.prof, ws: m.ws || 0, len: Math.round(m.len), fin: m.fin, qty: 0, brace: m.brace && (m.pat === 'x' || m.pat === 'half'), names: [] }); e.qty += m.qty; { const nm = p.name.replace(/\s*\d+(\.\d+)?[AB]?$/, ''); if (!e.names.includes(nm)) e.names.push(nm); } if (m.floor) mx.feet += m.floor === true ? 1 : m.floor; mx.joints += m.brace ? 2 * m.qty : m.axis === 'y' ? 0 : 2; { const pa = 2 * ((METAL_BY[m.prof] || METAL[0]).a + (METAL_BY[m.prof] || METAL[0]).b) * m.len * m.qty / 1e6; mx.paintBy[m.fin] = (mx.paintBy[m.fin] || 0) + pa; } mx.paint += (m.brace ? 2 * ((METAL_BY[m.prof] || METAL[0]).a + (METAL_BY[m.prof] || METAL[0]).b) : 2 * ((METAL_BY[m.prof] || METAL[0]).a + (METAL_BY[m.prof] || METAL[0]).b)) * m.len * m.qty / 1e6; return; }
+      if (p.metal) { const m = p.metal, mL = (m.segs || [[m.len, m.qty]]).reduce((a2, q) => a2 + q[0] * q[1], 0); (m.segs || [[m.len, m.qty]]).forEach(([sl, sq]) => { const k = m.prof + '|' + (m.ws || 0) + '|' + Math.round(sl) + '|' + m.fin; const e = metal[k] || (metal[k] = { prof: m.prof, ws: m.ws || 0, len: Math.round(sl), fin: m.fin, qty: 0, brace: m.brace && (m.pat === 'x' || m.pat === 'half' || m.pat === 'xcut'), names: [] }); e.qty += sq; { const nm = p.name.replace(/\s*\d+(\.\d+)?[AB]?$/, ''); if (!e.names.includes(nm)) e.names.push(nm); } }); if (m.floor) mx.feet += m.floor === true ? 1 : m.floor; mx.joints += m.brace ? 2 * m.qty : m.axis === 'y' ? 0 : 2; { const pa = 2 * ((METAL_BY[m.prof] || METAL[0]).a + (METAL_BY[m.prof] || METAL[0]).b) * mL / 1e6; mx.paintBy[m.fin] = (mx.paintBy[m.fin] || 0) + pa; } mx.paint += (m.brace ? 2 * ((METAL_BY[m.prof] || METAL[0]).a + (METAL_BY[m.prof] || METAL[0]).b) : 2 * ((METAL_BY[m.prof] || METAL[0]).a + (METAL_BY[m.prof] || METAL[0]).b)) * mL / 1e6; return; }
       if (p.noCut) { orders.push(Object.assign({ ci, name: p.name, cab: b.cab.name }, p.order, { hinges: p.hinges ? p.hinges.n : 0 })); return; }
       const M = p.matId ? matById(S, p.matId) : p.mat === 'body' ? b.mats.body : p.mat === 'facade' ? b.mats.facade : b.mats.back;
       if (!groups.has(M.id)) groups.set(M.id, { mat: M, rows: new Map() });
@@ -1741,11 +1741,15 @@ const metalWall = (id, ws) => { const m = METAL_BY[id] || METAL[0]; if (!isTubeM
 const kgRaw = (m, s) => (2 * (m.a + m.b) - 4 * s) * s * 0.00785;
 const metalKg = (id, ws) => { const m = METAL_BY[id] || METAL[0]; if (!isTubeM(m)) return m.kg; return Math.round(m.kg * kgRaw(m, metalWall(id, ws)) / kgRaw(m, m.s) * 1000) / 1000; };
 const metalName = (id, ws) => { const m = METAL_BY[id] || METAL[0]; return m.rod ? 'Katanka ' + m.id : m.strip ? 'Zolaq ' + m.id : 'Profil ' + m.id + '×' + metalWall(id, ws); };
-const BRACE_PAT = { hex: 'Altıbucaq (pətək)', x: 'X (çarpaz)', half: 'Yarım X (bir diaqonal)', vert: 'Düz — şaquli', horz: 'Düz — üfüqi', none: 'Yoxdur' };
+const BRACE_PAT = { hex: 'Altıbucaq (pətək)', x: 'X (çarpaz)', xcut: 'Kəsik X (bir qolu yox)', half: 'Yarım X (bir diaqonal)', vert: 'Düz — şaquli', horz: 'Düz — üfüqi', none: 'Yoxdur' };
 // bərkitmə xətləri: w × h düzbucaqlıda (mərkəzə görə) seqmentlər
+// bərkitmə xətlərini uzunluğa görə qrupla: [[uzunluq, say], ...] (kəsik X-də xətlər fərqli uzunluqdadır)
+function barSegs(bars) { const o = []; bars.forEach(q => { const l = Math.hypot(q[2] - q[0], q[3] - q[1]), e = o.find(s2 => Math.abs(s2[0] - l) < 0.5); if (e) e[1]++; else o.push([l, 1]); }); return o; }
 function braceBars(pat, w, h, nb, flip) {
   const W2 = w / 2, H2 = h / 2, n = Math.max(1, nb || 1), B = [];
   if (pat === 'half') B.push(flip ? [-W2, H2, W2, -H2] : [-W2, -H2, W2, H2]);
+  // kəsik X: bütöv bir diaqonal + o birinin yarısı (mərkəzə qədər) — yuxarı küncün biri boş qalır
+  else if (pat === 'xcut') B.push(flip ? [-W2, -H2, W2, H2] : [-W2, H2, W2, -H2], flip ? [W2, -H2, 0, 0] : [-W2, -H2, 0, 0]);
   else if (pat === 'vert') for (let i = 1; i <= n; i++) { const u = -W2 + w * i / (n + 1); B.push([u, -H2, u, H2]); }
   else if (pat === 'horz') for (let i = 1; i <= n; i++) { const v = -H2 + h * i / (n + 1); B.push([-W2, v, W2, v]); }
   else if (pat === 'hex') B.push([-W2, 0, -W2 / 2, H2], [W2 / 2, H2, W2, 0], [W2, 0, W2 / 2, -H2], [-W2 / 2, -H2, -W2, 0]);
@@ -2049,7 +2053,7 @@ function deskPanels(g, F) {
     }
   }
   // sol tərəf seçilibsə — güzgü əksi (x → W − x)
-  if (g.side === 'L' && DESK_SIDED.includes(v)) P.forEach(o => { o.x = W - o.x; if (o.shape === 'brace' && o.orient === 'front' && o.pat === 'half') o.flip = !o.flip; if (o.hw === 'door') o.hinge = o.hinge === 'L' ? 'R' : 'L'; });
+  if (g.side === 'L' && DESK_SIDED.includes(v)) P.forEach(o => { o.x = W - o.x; if (o.shape === 'brace' && o.orient === 'front' && (o.pat === 'half' || o.pat === 'xcut')) o.flip = !o.flip; if (o.hw === 'door') o.hinge = o.hinge === 'L' ? 'R' : 'L'; });
   P.forEach(o => F(o));
 }
 const LOFT_KIND = { loftBook: 'book', loftWall: 'wall', loftLadder: 'ladder', loftTower: 'tower', loftSlats: 'slats', loftCorner: 'corner', loftHall: 'hall', loftStepCab: 'stepcab', loftTetris: 'tetris', loftHoney: 'honey', loftSlatStep: 'slatstep' };
@@ -2177,10 +2181,10 @@ function genPanels(g) {
     const gapsOf = per => per ? lv.slice(0, -1).map((y, k) => [y + st, lv[k + 1] - fb]) : [[lv[0] + st, top - fb]];
     const sideX = per => per || inside ? px : [-bt / 2, W + bt / 2];
     if (bpat !== 'none') gapsOf(perB).forEach(([ya, yb], k) => { const hh = yb - ya; if (hh < 60) return;
-      if (perB) X('Bərkitmə arxa ' + (k + 1), 'front', W - 2 * a, hh, W / 2, ya, Math.max(2, bm === 'Ø6' ? 3 : pr.b / 4), bpat, k % 2 === 1);
+      if (perB) X('Bərkitmə arxa ' + (k + 1), 'front', W - 2 * a, hh, W / 2, ya, Math.max(2, bm === 'Ø6' ? 3 : pr.b / 4), bpat, k % 2 === 1 && bpat !== 'xcut');
       else X('Bərkitmə arxa', 'front', W - a, hh, W / 2, ya, -bt / 2, bpat, false); });
     if (spat !== 'none') gapsOf(perS).forEach(([ya, yb], k) => { const hh = yb - ya; if (hh < 60) return;
-      sideX(perS).forEach((x, i) => X('Bərkitmə yan ' + (i ? 'B' : 'A') + (perS ? ' ' + (k + 1) : ''), 'side', perS || inside ? D - 2 * b : D - b, hh, x, ya, D / 2, spat, perS && k % 2 === 1)); });
+      sideX(perS).forEach((x, i) => X('Bərkitmə yan ' + (i ? 'B' : 'A') + (perS ? ' ' + (k + 1) : ''), 'side', perS || inside ? D - 2 * b : D - b, hh, x, ya, D / 2, spat, perS && k % 2 === 1 && spat !== 'xcut')); });
     // nöqtədən nöqtəyə bərkitmə: üz + haradan (0 = döşəmə, 1.. = rəf) + haraya
     const node = i => i <= 0 ? 0 : lv[Math.min(i, lv.length) - 1] - fb / 2;
     // ua/ub: həmin üzdəki hansı dirək (0 — kiçik x/z tərəfi, 1 — böyük); eyni səviyyə — üfüqi xətt
@@ -2330,7 +2334,7 @@ function buildFree(cab, S) {
       const blen = bars ? bars.reduce((s2, q) => s2 + Math.hypot(q[2] - q[0], q[3] - q[1]), 0) : 0;
       if (fp.scr) hw.metalScrews = (hw.metalScrews || 0) + fp.scr;
       parts.push({ key: 'fp:' + fp.id, fp: fp.id, name: fp.name, noCut: true, mat: 'body', L: r05(bars ? blen : L), Wd: bb, edges: [0, 0, 0, 0], free: F, group: 'metal',
-        metal: { prof: pr.id, ws: isTubeM(pr) ? metalWall(pr.id, fp.ws) : 0, len: bars ? Math.hypot(bars[0][2] - bars[0][0], bars[0][3] - bars[0][1]) : L, qty: bars ? bars.length : 1, fin: fp.fin, axis: fp.axis, brace: !!bars, pat: fp.pat, floor: Number.isFinite(fp.feet) ? fp.feet : (fp.shape === 'tube' && fp.axis === 'y' && fp.y <= 1 ? 1 : 0) },
+        metal: { prof: pr.id, ws: isTubeM(pr) ? metalWall(pr.id, fp.ws) : 0, len: bars ? Math.hypot(bars[0][2] - bars[0][0], bars[0][3] - bars[0][1]) : L, qty: bars ? bars.length : 1, segs: bars ? barSegs(bars) : null, fin: fp.fin, axis: fp.axis, brace: !!bars, pat: fp.pat, floor: Number.isFinite(fp.feet) ? fp.feet : (fp.shape === 'tube' && fp.axis === 'y' && fp.y <= 1 ? 1 : 0) },
         box: { x: mn[0], y: mn[1], z: mn[2], sx: mx[0] - mn[0], sy: mx[1] - mn[1], sz: mx[2] - mn[2] } });
       return;
     }

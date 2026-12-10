@@ -82,6 +82,35 @@ iPhone üçün əsl tətbiq (App Store) Mac və Xcode tələb edir: `npx cap add
 
 ---
 
+## 5. Canlı göstər (müştəriyə link)
+
+Usta çizimi çəkdikcə müştəri linklə öz telefonunda görür və iki tərəf bir-birini eşidir. Video getmir, yalnız çizimin məlumatı, kamera və səs gedir. Saatda təxminən 20 MB trafik edir. Qiymətlər, müştərinin telefonu və qeydlər müştəriyə getmir.
+
+### Bir dəfəlik quraşdırma (pulsuz Firebase)
+
+1. https://console.firebase.google.com → **Add project**, adı məsələn `skaf-sex`. Google Analytics lazım deyil.
+2. **Build → Realtime Database → Create database**. Yer olaraq `europe-west1` seçin, rejim **locked mode**.
+3. **Build → Authentication → Get started → Sign-in method → Anonymous → Enable**.
+4. **Project settings (⚙) → Your apps → Web (</>)**: ad yazın, **Firebase Hosting** qutusunu işarələyin. Çıxan `firebaseConfig = { … }` hissəsini köçürün.
+5. Kompüterdə, proqramın qovluğunda bu iki əmri işə salın:
+   ```
+   npm run live:login
+   npm run live:deploy -- skaf-sex
+   ```
+   `skaf-sex` yerinə öz layihənizin ID-sini yazın (Project settings-də görünür). Bu əmr proqramı `https://skaf-sex.web.app` ünvanına yükləyir və bazanın qaydalarını (`database.rules.json`) yazır.
+6. Proqramda yuxarıdakı **📡** düyməsini basın, `firebaseConfig`-i yapışdırın və **Yadda saxla** basın.
+
+Proqramı yenilədikdən sonra (`git pull`) 5-ci addımdakı `npm run live:deploy -- skaf-sex` əmrini təkrar işə salın ki, müştərinin açdığı versiya da yenilənsin.
+
+### İstifadə
+
+📡 → **Başla** → **WhatsApp** (və ya **Kopyala**). Müştəri linki açır və **Səsli qoşul** basır. Siz nəyi dəyişsəniz, ölçü, rəng, qapını açmaq və ya 3D-ni çevirmək, onda da dəyişir. Bitəndə **Canlı göstərməni bitir** basın.
+
+Diqqət:
+- **Mikrofon yalnız `https://` ünvanda işləyir.** Planşetdə proqramı `https://LAYİHƏ.web.app` ünvanından açın. `http://192.168…` yerli ünvanında çizim yenə gedir, amma səs getmir. Hər ünvanın öz yaddaşı var: köhnə layihələri **Ayarlar → Yedək faylı** ilə köçürün.
+- Bəzi mobil operator şəbəkələri birbaşa səs əlaqəsinə icazə vermir. Bu halda proqram «Səs qoşulmadı» yazır: çizim yenə də canlı görünür, danışmaq üçün telefonla zəng edin.
+- Yoxlama: `npm run test:live` (Playwright + Chrome lazımdır). Firebase əvəzinə yerli saxta baza işlənir, səs isə real WebRTC ilə yoxlanılır.
+
 ## Qovluqlar
 
 ```

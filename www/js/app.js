@@ -33,10 +33,12 @@ const LS = {
   get(k) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* yaddaş yoxdur */ } },
 };
-let S = E.normSettings(LS.get(K.s));
+// canlı baxış linki (?live=otaq#qoşulma): müştərinin cihazında öz yaddaşı oxunmur və yazılmır
+const LIVE_Q = (() => { try { const r = new URLSearchParams(location.search).get('live'); return r && /^[a-z0-9]{10,20}$/.test(r) ? { room: r, cfg: location.hash.slice(1) } : null; } catch (e) { return null; } })();
+let S = E.normSettings(LIVE_Q ? null : LS.get(K.s));
 const projects = new Map();
-(LS.get(K.p) || []).forEach(p => { try { const n = E.normProject(p, S); projects.set(n.id, n); } catch (e) { /* korlanmış qeyd */ } });
-const ui = Object.assign({ tab: 'olcu', cur: null, cab: 0, sec: 0, byCab: false, door: 'closed', scope: 'one', dims: true, filter: 'all', q: '', openCust: false, openCons: false, openNiche: false, openRoom: false }, LS.get(K.u) || {});
+if (!LIVE_Q) (LS.get(K.p) || []).forEach(p => { try { const n = E.normProject(p, S); projects.set(n.id, n); } catch (e) { /* korlanmış qeyd */ } });
+const ui = Object.assign({ tab: 'olcu', cur: null, cab: 0, sec: 0, byCab: false, door: 'closed', scope: 'one', dims: true, filter: 'all', q: '', openCust: false, openCons: false, openNiche: false, openRoom: false }, LIVE_Q ? { tab: '3d' } : LS.get(K.u) || {});
 ui.q = '';
 let REV = 1;
 
@@ -58,6 +60,7 @@ function ensureCur() {
 let tSave = 0;
 function saveNow() {
   clearTimeout(tSave);
+  if (LIVE_Q) return;
   LS.set(K.p, [...projects.values()]); LS.set(K.s, S);
   const m = document.getElementById('main');
   LS.set(K.u, { tab: ui.tab, cur: ui.cur, cab: ui.cab, sec: ui.sec, byCab: ui.byCab, door: ui.door, scope: ui.scope, dims: ui.dims, filter: ui.filter, openCust: ui.openCust, openCons: ui.openCons, openNiche: ui.openNiche, openRoom: ui.openRoom, pdims: ui.pdims, pane: ui.pane, ptab: ui.ptab, pick: ui.pick,
@@ -83,6 +86,7 @@ function setSync(s) {
   $$('.syncNote').forEach(n => { n.textContent = SYNC_TXT[s]; });
 }
 async function initCloud() {
+  if (LIVE_Q) return;
   const cl = window.claude;
   if (!cl || typeof cl.use !== 'function') { setSync('local'); return; }
   setSync('connecting');
@@ -737,6 +741,7 @@ function pickBar() {
 }
 function tap3D(e) {
   const tp = V.tap; V.tap = null;
+  if (LIVE_Q) return;
   if (!tp || fDrag || !V.ok || !V.root || Math.hypot(e.clientX - tp.x, e.clientY - tp.y) > 6 || Date.now() - tp.t > 600) return;
   if (ui.cbPick) { pickNode3D(e); return; }
   const hit = pick3D(e); if (!hit) return;
@@ -746,6 +751,7 @@ function tap3D(e) {
   openPart(hit.object.userData.pkey); if ($('#secEd')) renderSecEd();
 }
 function drag3DStart(e) {
+  if (LIVE_Q) return;
   if (V.ok) V.tap = { x: e.clientX, y: e.clientY, t: Date.now() };
   if (ui.part && ui.part.startsWith('fp:') && !$('#shPart').hidden && V.ok && V.root) {
     const hit = pick3D(e);
@@ -2952,8 +2958,9 @@ function stepDyn() {
 function kick() { if (!V.ok) return; V.need = true; if (!V.running) { V.running = true; requestAnimationFrame(tick); } }
 function tick() {
   if (!V.ok || $('#viewer').hidden || V.rendering || V.lost) { V.running = false; return; }
+  const lv = liveLerp();
   const moved = V.ctl.update();
-  const anim = stepDyn();
+  const anim = stepDyn() || lv;
   V.r.render(V.scene, V.cam);
   updateLabels();
   const again = moved || anim || V.need;
@@ -4026,6 +4033,7 @@ async function act(a, t) {
           g.gmode = 'custom'; g.gaps = L.gaps.slice(0, -1).map(x => Math.round(x)); if (g.v === 'cabinet') g.ch = g.gaps[0] || 0; }
         else g.gmode = 'eq'; regenFree(); } break; }
     case 'genDmat': { const c = C(); if (c && c.gen) { const id = t.dataset.v; if (id && E.ensureDecor(S, id)) touchS(); c.gen.dmat = id; regenFree(); } break; }
+    case 'liveOpen': case 'liveClose': case 'liveSetup': case 'liveSetupX': case 'liveSave': case 'liveStart': case 'liveEnd': case 'liveMute': case 'liveCopy': case 'liveWa': case 'liveShare': case 'liveHPlay': case 'lgJoin': case 'lgJoinMute': case 'lgMic': case 'lgFollow': case 'lgPlay': liveAct(a); break;
     case 'deskBody': { const c = C(); if (c) { if (E.ensureDecor(S, t.dataset.v)) touchS(); c.body = t.dataset.v; const pj = P(); pj.cabinets[ui.cab] = E.normCabinet(c, S); touchP(); mark3D(); renderCabArea(); renderTop(); } break; }
     case 'genV': { const c = C(); if (c && c.gen) { const G = E.GEN[c.gen.t]; c.gen.v = t.dataset.v; Object.assign(c.gen, (G.vdef || {})[t.dataset.v] || {}); regenFree(); } break; }
     case 'obstAdd': { const c = C(), ty = t.dataset.v; c.obst = (c.obst || []).concat([ty === 'beam' ? { id: E.uid(), type: 'beam', x: 0, w: c.W, d: 250, y: Math.max(0, c.H - 250) } : { id: E.uid(), type: ty, x: Math.round(c.W / 2), w: ty === 'pipe' ? 50 : 400, d: ty === 'pipe' ? 40 : 300 }]); afterEdit('c.obst', 'btn'); break; }
@@ -4098,8 +4106,8 @@ async function act(a, t) {
     case 'importJson': $('#fileIn').click(); break;
     case 'newSample': { const sp = E.sampleProject(S); sp.sample = false; sp.customer.name = 'Nümunə: ' + sp.customer.name; projects.set(sp.id, sp); ui.cur = sp.id; ui.cab = 0; ui.sec = 1; touchP(sp); closeSheets(); setTab('olcu'); break; }
     case 'dlg': closeDialog(JSON.parse($('#dlg').dataset.vals || '[]')[+t.dataset.i]); break;
-    case 'view-front': if (V.ok) fitCam('front'); break;
-    case 'view-iso': if (V.ok) fitCam('iso'); break;
+    case 'view-front': if (LIVE_Q) { LV.follow = false; liveBar(); } if (V.ok) fitCam('front'); break;
+    case 'view-iso': if (LIVE_Q) { LV.follow = false; liveBar(); } if (V.ok) fitCam('iso'); break;
     case 'toggle-dims': ui.dims = !ui.dims; saveLocal(); render3DTools(); if (V.ok) rebuild3D(true); break;
   }
 }
@@ -4231,6 +4239,156 @@ async function importFile(f) {
   } catch (e) { toast('Fayl oxunmadı — Şkaf Cızım yedək faylı seçin'); }
 }
 
+/* ================= Canlı göstər (usta → müştəri) ================= */
+// usta: çizim (layihə JSON), kamera və görünüş rejimi Firebase-ə; səs WebRTC ilə birbaşa. Müştəri: yalnız baxır.
+const LV = { h: null, g: null, rev: -1, lastP: '', lastV: '', tP: 0, timer: 0, st: null, open: false, link: '', follow: true, pose: null, hooked: false, name: '', muted: false, err: '' };
+const LIVE_ICO = '<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.2"/><path d="M8.2 8.2a5.4 5.4 0 0 0 0 7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6M5.4 5.4a9.3 9.3 0 0 0 0 13.2M18.6 5.4a9.3 9.3 0 0 1 0 13.2"/></svg>';
+const MIC_ERR = { NotAllowedError: 'Mikrofona icazə verilmədi — brauzerin ünvan sətrindən icazə verin', NotFoundError: 'Mikrofon tapılmadı', NotSupportedError: 'Səs üçün səhifə https:// ilə açılmalıdır', NotReadableError: 'Mikrofon başqa proqramda məşğuldur' };
+const AUDIO_TXT = { none: 'Səs: müştəri hələ qoşulmayıb', connecting: 'Səs qoşulur…', connected: 'Səs var — danışa bilərsiniz', failed: 'Səs qoşulmadı (operator şəbəkəsi buna icazə vermir) — çizim görünür, telefonla danışın' };
+function liveCfg() { const L = S.live || {}; return L.cfg && L.cfg.apiKey ? L.cfg : null; }
+function liveBase(cfg) { const u = (S.live && S.live.url) || ''; if (/^https:\/\//.test(u)) return u.replace(/[?#].*$/, ''); if (location.protocol === 'https:' && !/^(localhost|127\.|10\.|192\.168\.)/.test(location.hostname)) return location.origin + location.pathname; return 'https://' + cfg.projectId + '.web.app/'; }
+function liveSanP(p) { const o = JSON.parse(JSON.stringify(p)); delete o.price; delete o.summary; o.customer = { name: (p.customer && p.customer.name) || '' }; return o; }
+function liveSanS() { const o = JSON.parse(JSON.stringify(S)); (o.materials || []).forEach(m => { m.price = 0; m.m2 = 0; }); ['hw', 'legPrices', 'metalPrices', 'handlePrices', 'laborPct', 'delivery', 'live'].forEach(k => delete o[k]); if (o.edge) delete o.edge.prices; o.shop = { name: (S.shop && S.shop.name) || '' }; return o; }
+function liveCam() { if (!V.ok || !V.cam || !V.ctl) return null; const p = V.cam.position, t = V.ctl.target, r = x => Math.round(x); return [r(p.x), r(p.y), r(p.z), r(t.x), r(t.y), r(t.z)]; }
+function liveHostInit() {
+  const top = $('.top'); if (!top || $('#liveBtn')) return;
+  const b = document.createElement('button'); b.className = 'iconbtn'; b.id = 'liveBtn'; b.type = 'button'; b.dataset.act = 'liveOpen'; b.setAttribute('aria-label', 'Canlı göstər — müştəriyə link'); b.title = 'Canlı göstər — müştəriyə link';
+  b.innerHTML = LIVE_ICO; top.insertBefore(b, $('#sync'));
+}
+function livePump() {
+  const h = LV.h; if (!h) return;
+  const p = P(), now = Date.now();
+  if (p && (REV !== LV.rev) && now - LV.tP > 350) { LV.rev = REV; LV.tP = now; const ps = JSON.stringify(liveSanP(p)); if (ps !== LV.lastP) { LV.lastP = ps; h.sendState(ps, JSON.stringify(liveSanS())).catch(() => {}); } }
+  const v = { c: liveCam(), a: V.ok && V.cam ? Math.round(V.cam.aspect * 100) / 100 : 0, cab: ui.cab, door: ui.door, scope: ui.scope, dims: !!ui.dims }, vs = JSON.stringify(v);
+  if (vs !== LV.lastV) { LV.lastV = vs; h.sendView(v).catch(() => {}); }
+}
+function livePanel() {
+  let el = $('#livePanel');
+  if (!LV.open) { if (el) el.hidden = true; return; }
+  if (!el) { el = document.createElement('div'); el.id = 'livePanel'; el.className = 'livep'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Canlı göstər'); document.body.appendChild(el); }
+  el.hidden = false;
+  const cfg = liveCfg(), st = LV.st || {};
+  let h = `<div class="lph"><b>${LIVE_ICO} Canlı göstər</b><button type="button" class="iconbtn" data-act="liveClose" aria-label="Bağla">✕</button></div>`;
+  if (LV.h) {
+    h += `<p class="info" style="margin:0">Bu linki müştəriyə göndərin. O, çizimi canlı görəcək — siz dəyişdikcə onda da dəyişir; bir-birinizi eşidəcəksiniz.</p>
+      <input class="inp" id="liveLink" readonly value="${esc(LV.link)}" aria-label="Link">
+      <div class="row" style="flex-wrap:wrap;gap:6px"><button type="button" class="btn pri" data-act="liveCopy">Kopyala</button><button type="button" class="btn" data-act="liveWa">WhatsApp</button>${navigator.share ? '<button type="button" class="btn" data-act="liveShare">Paylaş</button>' : ''}</div>
+      <p class="lpst"><span class="dot ${st.audio === 'connected' ? 'ok' : st.audio === 'failed' ? 'bad' : ''}"></span>${st.guests ? 'Müştəri baxır' + (st.guests > 1 ? ' (' + st.guests + ' nəfər)' : '') : 'Müştəri hələ linki açmayıb'} · ${esc(AUDIO_TXT[st.audio || 'none'])}</p>
+      ${LV.hplay ? '<button type="button" class="btn pri" data-act="liveHPlay" style="width:100%">Müştərinin səsini aç</button>' : ''}
+      ${LV.h.mic ? `<div class="line"><span>Mikrofonum</span><button type="button" class="btn${LV.muted ? ' pri' : ''}" data-act="liveMute">${LV.muted ? 'Səsi aç' : 'Səsi bağla'}</button></div>` : `<p class="info" style="margin:0;color:var(--warn,#b45309)">${esc(MIC_ERR[LV.h.micErr] || 'Mikrofon işləmir')} — müştəri sizi eşitməyəcək, siz onu eşidəcəksiniz.</p>`}
+      <button type="button" class="btn" data-act="liveEnd" style="width:100%">Canlı göstərməni bitir</button>`;
+  } else if (cfg && !LV.setup) {
+    h += `<p class="info" style="margin:0">Müştəriyə link göndərin: çizimi canlı görəcək, səsli danışacaqsınız. Qiymətlər və hesab müştəriyə getmir.</p>
+      ${LV.err ? `<p class="info" style="margin:0;color:var(--warn,#b45309)">${esc(LV.err)}</p>` : ''}
+      <button type="button" class="btn pri" data-act="liveStart" style="width:100%"${LV.busy ? ' disabled' : ''}>${LV.busy ? 'Qoşulur…' : 'Başla'}</button>
+      <button type="button" class="btn ghost" data-act="liveSetup">Firebase ayarlarını dəyiş</button>`;
+  } else {
+    const L = S.live || {};
+    h += `<p class="info" style="margin:0">Bir dəfəlik quraşdırma (pulsuz): <b>console.firebase.google.com</b> → yeni layihə → <b>Realtime Database</b> yaradın → <b>Authentication → Anonymous</b> aktiv edin → layihə ayarlarında <b>Web app</b> əlavə edin və «firebaseConfig»-i bura yapışdırın. Ətraflı: README, «Canlı göstər» bölməsi.</p>
+      <textarea class="inp" id="liveCfgIn" rows="6" placeholder="const firebaseConfig = { apiKey: &quot;…&quot;, projectId: &quot;…&quot;, databaseURL: &quot;…&quot; }">${esc(LV.draft ? LV.draft.cfg : L.cfg ? JSON.stringify(L.cfg, null, 1) : '')}</textarea>
+      <label class="fld"><span>Müştərinin açacağı ünvan<br><span class="info">boş — https://LAYİHƏ.web.app (Firebase Hosting)</span></span><input class="inp" id="liveUrlIn" value="${esc(LV.draft ? LV.draft.url : L.url || '')}" placeholder="https://…"></label>
+      ${LV.err ? `<p class="info" style="margin:0;color:var(--warn,#b45309)">${esc(LV.err)}</p>` : ''}
+      <div class="row" style="gap:6px"><button type="button" class="btn pri" data-act="liveSave">Yadda saxla</button>${cfg ? '<button type="button" class="btn ghost" data-act="liveSetupX">Ləğv et</button>' : ''}</div>`;
+  }
+  el.innerHTML = h;
+  const btn = $('#liveBtn'); if (btn) btn.classList.toggle('live', !!LV.h);
+}
+async function liveStart() {
+  const cfg = liveCfg(); if (!cfg || LV.h || LV.busy) return;
+  if (!window.SkafLive) { LV.err = 'Canlı göstər faylı yüklənməyib — səhifəni yeniləyin'; livePanel(); return; }
+  LV.busy = true; LV.err = ''; livePanel();
+  try {
+    const h = await window.SkafLive.host(cfg, { name: (S.shop && S.shop.name) || '', onStatus: st => { LV.st = st; livePanel(); }, onAutoplay: fn => { LV.hplay = fn; livePanel(); } });
+    LV.h = h; LV.rev = -1; LV.lastP = ''; LV.lastV = ''; LV.muted = false;
+    LV.link = liveBase(cfg) + '?live=' + h.room + '#' + window.SkafLive.encCfg(cfg);
+    clearInterval(LV.timer); LV.timer = setInterval(livePump, 150); livePump();
+  } catch (e) { LV.err = 'Qoşulmaq olmadı: ' + (e && e.code === 'auth/operation-not-allowed' ? 'Firebase-də Anonymous girişi aktiv deyil' : e && /PERMISSION_DENIED|permission/i.test(e.message || e.code || '') ? 'bazanın qaydaları icazə vermir (README-dəki qaydaları yazın)' : (e && (e.message || e.code)) || 'internet'); }
+  LV.busy = false; livePanel();
+}
+async function liveEnd() { clearInterval(LV.timer); const h = LV.h; LV.h = null; LV.st = null; livePanel(); if (h) await h.end(); toast('Canlı göstərmə bitdi'); }
+function liveAct(a) {
+  if (a === 'liveOpen') { LV.open = !LV.open; LV.setup = false; LV.err = ''; livePanel(); return; }
+  if (a === 'liveClose') { LV.open = false; livePanel(); return; }
+  if (a === 'liveSetup') { LV.setup = true; livePanel(); return; }
+  if (a === 'liveSetupX') { LV.setup = false; LV.err = ''; LV.draft = null; livePanel(); return; }
+  if (a === 'liveSave') { const cfg = window.SkafLive && window.SkafLive.parseCfg($('#liveCfgIn').value), url = $('#liveUrlIn').value.trim(); LV.draft = { cfg: $('#liveCfgIn').value, url };
+    if (!cfg) { LV.err = 'Ayar tanınmadı — Firebase-dəki «firebaseConfig» hissəsini tam yapışdırın (apiKey, projectId, databaseURL olmalıdır)'; livePanel(); return; }
+    if (url && !/^https:\/\//.test(url)) { LV.err = 'Ünvan https:// ilə başlamalıdır'; livePanel(); return; }
+    S.live = { cfg, url }; touchS(); LV.draft = null; LV.setup = false; LV.err = ''; livePanel(); toast('Canlı göstər hazırdır'); return; }
+  if (a === 'liveStart') { liveStart(); return; }
+  if (a === 'liveHPlay') { if (LV.hplay) LV.hplay(); LV.hplay = null; livePanel(); return; }
+  if (a === 'liveEnd') { liveEnd(); return; }
+  if (a === 'liveMute') { LV.muted = !LV.muted; if (LV.h) LV.h.setMute(LV.muted); livePanel(); return; }
+  if (a === 'liveCopy') { const i = $('#liveLink'); (navigator.clipboard ? navigator.clipboard.writeText(LV.link) : Promise.reject()).then(() => toast('Link kopyalandı'), () => { i.select(); document.execCommand('copy'); toast('Link kopyalandı'); }); return; }
+  if (a === 'liveWa') { window.open('https://wa.me/?text=' + encodeURIComponent('Mebelinizin çizimini canlı göstərirəm, bu linki açın: ' + LV.link), '_blank'); return; }
+  if (a === 'liveShare') { navigator.share({ title: 'Canlı çizim', text: 'Mebelinizin çizimini canlı göstərirəm', url: LV.link }).catch(() => {}); return; }
+  /* müştəri */
+  if (a === 'lgJoin' || a === 'lgJoinMute') { liveGuestJoin(a === 'lgJoin'); return; }
+  if (a === 'lgMic') { LV.muted = !LV.muted; if (LV.g) LV.g.setMute(LV.muted); liveBar(); return; }
+  if (a === 'lgFollow') { LV.follow = true; liveBar(); kick(); return; }
+  if (a === 'lgPlay') { if (LV.play) LV.play(); LV.play = null; liveBar(); return; }
+}
+// müştəri: ustanın kamerasına yumşaq keçid (hər kadrda yolun 22%-i)
+function liveLerp() {
+  if (!LIVE_Q || !V.ok || !V.ctl) return false;
+  if (!LV.hooked) { LV.hooked = true; V.ctl.addEventListener('start', () => { if (LV.follow) { LV.follow = false; liveBar(); } }); }
+  if (!LV.follow || !LV.pose) return false;
+  const c = LV.pose.slice(), ga = V.cam.aspect || 1, sc = LV.ha > 0 && ga < LV.ha ? Math.min(3, LV.ha / ga) : 1;
+  if (sc > 1) for (let i = 0; i < 3; i++) c[i] = c[i + 3] + (c[i] - c[i + 3]) * sc;
+  const p = V.cam.position, t = V.ctl.target, d = Math.hypot(c[0] - p.x, c[1] - p.y, c[2] - p.z) + Math.hypot(c[3] - t.x, c[4] - t.y, c[5] - t.z);
+  if (d < 0.5) return false;
+  const k = d > 60000 ? 1 : 0.22;
+  p.set(p.x + (c[0] - p.x) * k, p.y + (c[1] - p.y) * k, p.z + (c[2] - p.z) * k); t.set(t.x + (c[3] - t.x) * k, t.y + (c[4] - t.y) * k, t.z + (c[5] - t.z) * k);
+  const dist = Math.max(1, p.distanceTo(t)); V.cam.near = Math.max(5, dist / 80); V.cam.far = dist * 30; V.cam.updateProjectionMatrix();
+  return true;
+}
+function liveBar() {
+  let el = $('#liveBar'); if (!el) { el = document.createElement('div'); el.id = 'liveBar'; el.className = 'livebar'; document.body.appendChild(el); }
+  const st = LV.st || {}, joined = !!LV.joined;
+  el.innerHTML = `<span class="lbt"><span class="dot ${LV.ended ? 'bad' : 'ok'}"></span><b>${LV.ended ? 'Bitdi' : 'Canlı'}</b>${LV.name ? ' · ' + esc(LV.name) : ''}</span>
+    <span class="lbs">${LV.ended ? 'Usta canlı göstərməni bitirdi — son çizim ekranda qalır' : joined ? esc(st.micErr ? (MIC_ERR[st.micErr] || 'Mikrofon işləmir') + ' · ' : '') + esc((AUDIO_TXT[st.audio || 'connecting'] || '').replace('müştəri hələ qoşulmayıb', 'qoşulmayıb').replace(' — çizim görünür, telefonla danışın', '')) : ''}</span>
+    ${LV.play ? '<button type="button" class="btn pri" data-act="lgPlay">Səsi aç</button>' : ''}
+    ${joined && st.mic && !LV.ended ? `<button type="button" class="btn${LV.muted ? ' pri' : ''}" data-act="lgMic">${LV.muted ? 'Mikrofonu aç' : 'Mikrofonu bağla'}</button>` : ''}
+    ${!LV.follow && !LV.ended ? '<button type="button" class="btn pri" data-act="lgFollow">Ustanın görünüşü</button>' : ''}`;
+}
+function liveGate(msg, buttons) {
+  let el = $('#liveGate'); if (!el) { el = document.createElement('div'); el.id = 'liveGate'; el.className = 'livegate'; document.body.appendChild(el); }
+  if (msg === null) { el.hidden = true; return; }
+  el.hidden = false;
+  el.innerHTML = `<div class="lgc"><div class="lgi">${LIVE_ICO}</div><b>${LV.name ? esc(LV.name) + ' — ' : ''}mebelinizin çizimi</b><p>${msg}</p>${buttons ? `<button type="button" class="btn pri" data-act="lgJoin">Səsli qoşul</button><button type="button" class="btn" data-act="lgJoinMute">Mikrofonsuz qoşul</button><p class="info">Mikrofonsuz qoşulsanız ustanı eşidəcəksiniz, o sizi eşitməyəcək.</p>` : ''}</div>`;
+}
+let liveG = null;
+function liveGuestStart() {
+  document.body.classList.add('liveguest');
+  liveGate('Usta çizimi sizə canlı göstərir: o dəyişdikcə ekranınızda da dəyişəcək. Səsli danışmaq üçün qoşulun.', true);
+  const cfg = window.SkafLive && window.SkafLive.decCfg(LIVE_Q.cfg || '');
+  if (!cfg) { liveGate('Link natamamdır — ustadan linki yenidən göndərməsini xahiş edin.', false); return; }
+  liveG = window.SkafLive.guest(cfg, LIVE_Q.room, {
+    onHost: v => { LV.name = v.name || ''; liveBar(); },
+    onState: (ps, ss) => { try {
+      if (ss) { S = E.normSettings(JSON.parse(ss)); matCache.clear(); }
+      const np = E.normProject(JSON.parse(ps), S); projects.clear(); projects.set(np.id, np); ui.cur = np.id; LV.got = true;
+      REV++; ensureCur(); render3DTools(); if (V.ok) rebuild3D(true); else mark3D(); liveBar(); } catch (e) { logErr(e, 'live'); } },
+    onView: v => { let re = false;
+      if (Number.isInteger(v.cab) && v.cab !== ui.cab) { ui.cab = v.cab; ensureCur(); re = true; }
+      if ((v.scope === 'one' || v.scope === 'all') && v.scope !== ui.scope) { ui.scope = v.scope; re = true; }
+      if (typeof v.dims === 'boolean' && v.dims !== ui.dims) { ui.dims = v.dims; re = true; }
+      if (['closed', 'open', 'hidden'].includes(v.door) && v.door !== ui.door) { ui.door = v.door; if (V.ok) applyMode(false); }
+      // müştərinin ekranı ustanınkından darsa (telefon), eyni eni görmək üçün kamera geri çəkilir
+      if (Array.isArray(v.c) && v.c.length === 6 && v.c.every(Number.isFinite)) { LV.pose = v.c.slice(); LV.ha = +v.a || 0; }
+      render3DTools(); if (re && LV.got) { if (V.ok) rebuild3D(true); else mark3D(); } kick(); },
+    onStatus: st => { LV.st = st; liveBar(); },
+    onAutoplay: fn => { LV.play = fn; liveBar(); },
+    onEnd: () => { LV.ended = true; liveBar(); liveGate(null); },
+    onMissing: () => { LV.ended = true; liveGate('Bu canlı göstərmə artıq bitib. Ustadan yeni link istəyin.', false); },
+  });
+  liveG.catch(e => { logErr(e, 'live'); liveGate('Qoşulmaq olmadı — internet bağlantısını yoxlayıb səhifəni yeniləyin.', false); });
+  liveBar();
+}
+async function liveGuestJoin(withMic) {
+  liveGate(null); LV.joined = true; liveBar();
+  try { const g = await liveG; if (!g) return; LV.g = g; await g.join(withMic); } catch (e) { logErr(e, 'live'); }
+}
 function start(hot) {
   if (hot && hot.ui && typeof hot.ui === 'object') Object.assign(ui, hot.ui);
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !/^(localhost|127\.)/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -4246,6 +4404,7 @@ function start(hot) {
     if (restorePart && ui.tab === 'olcu') { try { openPart(restorePart); } catch (e) { /* detal artıq yoxdur */ } }
   });
   initCloud();
+  if (LIVE_Q) liveGuestStart(); else liveHostInit();
   getDL();
   setTimeout(() => { loadThree().catch(() => {}); }, 1500);
 }

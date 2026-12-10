@@ -1,6 +1,6 @@
 // Şkaf Cızım — internetsiz işləmək üçün keş. Faylları dəyişəndə VERSION-u artırın.
-const VERSION = 'skaf-v2';
-const FILES = ['./', 'index.html', 'js/decors.js', 'js/engine.js', 'js/app.js', 'vendor/three.min.js', 'vendor/OrbitControls.js',
+const VERSION = 'skaf-v3';
+const FILES = ['./', 'index.html', 'js/decors.js', 'js/live.js', 'js/engine.js', 'js/app.js', 'vendor/three.min.js', 'vendor/OrbitControls.js',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {

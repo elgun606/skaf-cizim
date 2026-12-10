@@ -1,0 +1,19 @@
+{
+  "rules": {
+    "rooms": {
+      "$room": {
+        ".read": "auth != null && $room.length >= 10",
+        ".write": "auth != null && data.child('host/uid').val() === auth.uid",
+        "host": {
+          ".write": "auth != null && !data.exists() && newData.child('uid').val() === auth.uid"
+        },
+        "st": {
+          "p": { ".validate": "newData.isString() && newData.val().length < 4000000" },
+          "s": { ".validate": "newData.isString() && newData.val().length < 6000000" }
+        },
+        "g": { "$sid": { ".write": "auth != null && $sid.length >= 8" } },
+        "sg": { "$sid": { ".write": "auth != null && $sid.length >= 8" } }
+      }
+    }
+  }
+}

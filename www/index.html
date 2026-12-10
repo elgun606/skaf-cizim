@@ -114,6 +114,19 @@ td.n{font-stretch:88%;font-variant-numeric:tabular-nums;white-space:nowrap;text-
 @media (max-width:600px){table{font-size:14px}th,td{padding:7px 4px}}
 .toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:60;max-width:calc(100% - 32px);text-align:center}
 .toast.on{opacity:1;transform:translateX(-50%)}
+.livep{position:fixed;right:12px;top:64px;z-index:60;width:min(380px,calc(100vw - 24px));max-height:calc(100vh - 80px);overflow:auto;background:var(--bg);border:1px solid var(--rule);border-radius:14px;box-shadow:var(--shadow);padding:12px;display:flex;flex-direction:column;gap:10px}
+.livep .lph{display:flex;align-items:center;justify-content:space-between}.livep .lph b{display:flex;align-items:center;gap:6px;font-size:16px}
+.livep textarea{font:12px/1.35 ui-monospace,monospace;min-height:110px;resize:vertical}
+.lpst{margin:0;font-size:14px;display:flex;gap:8px;align-items:flex-start}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--mut);flex:none;margin-top:4px}.dot.ok{background:var(--ok)}.dot.bad{background:var(--warn)}
+#liveBtn.live{color:#fff;background:var(--warn);border-radius:12px}
+body.liveguest .top,body.liveguest #tabs,body.liveguest [data-act=doRender],body.liveguest [data-act=roomOpen],body.liveguest [data-act=roomQuick]{display:none!important}
+.livebar{position:fixed;left:8px;right:8px;top:8px;z-index:55;display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--rule);border-radius:12px;box-shadow:var(--shadow);padding:6px 10px;font-size:14px}
+.livebar .lbt{display:flex;align-items:center;gap:6px}.livebar .lbt .dot{margin-top:0}.livebar .lbs{flex:1;min-width:140px;color:var(--mut)}.livebar .btn{min-height:36px}
+body.liveguest #main{padding-top:58px}
+.livegate{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+.livegate .lgc{background:var(--bg);border-radius:16px;box-shadow:var(--shadow);padding:20px;max-width:400px;width:100%;display:flex;flex-direction:column;gap:10px;text-align:center}
+.livegate .lgc p{margin:0}.livegate .lgi .ico{width:40px;height:40px;color:var(--warn)}.livegate .btn{width:100%}
 </style>
 </head>
 <body>
@@ -507,6 +520,7 @@ details.flat>summary{display:none}
 <script src="vendor/OrbitControls.js" defer></script>
 <script src="js/decors.js" defer></script>
 <script src="js/engine.js" defer></script>
+<script src="js/live.js" defer></script>
 <script src="js/app.js" defer></script>
 </body>
 </html>

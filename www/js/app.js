@@ -2335,7 +2335,7 @@ function photoMat(M) {
   const src = decorImg(M), tm = M.img ? (M.tmm || 600) : 1200, key = 'img' + M.id + src.length + '|' + tm; if (matCache.has(key)) return matCache.get(key);
   const T = window.THREE, tex = new T.TextureLoader().load(src, () => kick()); tex.encoding = T.sRGBEncoding; tex.wrapS = tex.wrapT = T.RepeatWrapping;
   const k = 900 / tm; tex.repeat.set(k, k); tex.anisotropy = V.r ? Math.min(8, V.r.capabilities.getMaxAnisotropy()) : 1;
-  const m = new T.MeshStandardMaterial({ color: 0xffffff, map: tex, roughness: 0.58, envMapIntensity: 0.45 }); matCache.set(key, m); return m;
+  const m = new T.MeshStandardMaterial({ color: new T.Color(0.62, 0.6, 0.58), map: tex, roughness: 0.62, envMapIntensity: 0.35 }); matCache.set(key, m); return m;
 }
 // yüklənən şəkli kiçilt (ən çox 768 px, JPEG) — layihə faylı ağırlaşmasın
 function loadDecorImg(i, file) {

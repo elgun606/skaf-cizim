@@ -1590,11 +1590,15 @@ function genHTML(c) {
   const g = c.gen, G = E.GEN[g.t];
   return `<div class="genbox"><b>${G.label}: nümunə seçin</b><div class="gens" role="group">${Object.keys(G.v).map(v => `<button type="button" class="gen" data-act="genV" data-v="${v}" aria-pressed="${g.v === v}">${genThumb(g, v)}<span>${esc(G.v[v])}</span></button>`).join('')}</div>
     <div class="dims">${stepFld('c.gen.W', 'En', g.W, 10, 300, 6000)}${stepFld('c.gen.H', (g.t === 'tv' || g.t === 'loft') && g.v === 'wall' ? 'Rəflərin hündürlüyü' : 'Hündürlük', g.H, 10, 150, 2600)}${stepFld('c.gen.D', 'Dərinlik', g.D, 10, 150, 2000)}</div>
-    ${g.t === 'loft' ? `<div class="dims">${stepFld('c.gen.n', g.v === 'hanger' ? 'Rəf sayı (asılqanlı: 2)' : 'Rəf sayı (üst səth daxil)', g.n, 1, 2, 10)}</div>
+    ${g.t === 'loft' ? `${['hall', 'tetris', 'honey', 'stepcab', 'slatstep'].includes(g.v) ? '' : `<div class="dims">${stepFld('c.gen.n', g.v === 'hanger' ? 'Rəf sayı (asılqanlı: 2)' : 'Rəf sayı (üst səth daxil)', g.n, 1, 2, 10).replace('>mm<', '>əd.<')}</div>`}
       ${(() => { const sg = (k, items, cur) => `<div class="seg" role="group" style="flex-wrap:wrap">${items.map(([v, l]) => `<button type="button" data-set="c.gen.${k}" data-v="${v}" aria-pressed="${String(cur) === String(v)}">${l}</button>`).join('')}</div>`;
         const box = (title, info, body) => `<div class="fld"><span>${title}${info ? `<br><span class="info">${info}</span>` : ''}</span>${body}</div>`;
         const profs = E.METAL.filter(m => !m.strip && !m.rod).map(m => [m.id, m.id]), pats = Object.keys(E.BRACE_PAT).map(k => [k, E.BRACE_PAT[k]]);
         const scope = [['full', 'Bütöv (yuxarıdan aşağı)'], ['level', 'Hər iki rəf arasında']];
+        if (E.LOFT_FIXED.includes(g.v)) { const usesBr = ['ladder', 'tower', 'slats', 'corner', 'honey', 'slatstep'].includes(g.v);
+          return `<p class="info" style="margin:0">Hazır dizayn: ölçüləri, profili, rəngi və laminatı dəyişin — rəflər, metal və hesab özü yenidən qurulur. Ayrı-ayrı paneli dəyişmək üçün aşağıdakı «Panellər» siyahısından istifadə edin.</p>`
+            + box('Dirəklər (şaquli profil)', '', sg('prof', profs, g.prof)) + box('Rəfin altındakı profil', 'qalın və ya nazik', sg('fprof', profs, g.fprof))
+            + (usesBr ? box(g.v === 'ladder' ? 'Yan pillələrin materialı' : g.v === 'slats' || g.v === 'slatstep' ? 'Millərin materialı' : g.v === 'honey' ? 'Pətək naxışının materialı' : 'Bərkitmənin materialı', '', sg('bmat', E.METAL.filter(m => m.rod || m.strip || ['10x10', '15x15', '20x20'].includes(m.id)).map(m => [m.id, m.rod ? 'Katanka ' + m.id : m.strip ? 'Zolaq ' + m.id : 'Profil ' + m.id]), g.bmat)) : ''); }
         if (g.v === 'wall') return box('Dirəklər (şaquli profil)', '', sg('prof', profs, g.prof)) + box('Konsol profili', '', sg('fprof', profs, g.fprof));
         const nLv = Math.max(2, g.n || 2), nodes = [[0, 'Döşəmə']].concat(Array.from({ length: nLv }, (_, i) => [i + 1, i === nLv - 1 ? 'Üst' : 'Rəf ' + (i + 1)]));
         const FN = { back: 'Arxa', front: 'Ön', left: 'Sol yan', right: 'Sağ yan' };

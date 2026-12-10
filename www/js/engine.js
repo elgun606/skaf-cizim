@@ -30,7 +30,7 @@ const DEFAULTS = {
     { id: 'dvp', name: 'DVP (HDF) 3 mm', t: 3, L: 2745, W: 1700, price: 22, m2: 0, color: '#f1efe9', grain: false },
   ],
   def: { body: 'ldsp-white', facade: 'ldsp-white', back: 'dvp' },
-  join: 'confirmat', legPrices: {}, metalPrices: {},
+  join: 'confirmat', legPrices: {}, metalPrices: {}, metal: { stock: 6000, kerf: 3, bill: 'm', waste: 5 },
   backMount: 'nail', groove: { off: 16, d: 8, w: 4, gap: 1 },
   kerf: 4, trim: 10,
   edge: { front: 2, facade: 2, thin: 0.4, drawer: 0.4, plinth: 0.4, subtract: false, sub: 'thick', extra: 30, waste: 0, pThin: 0.5, pThick: 1.5, prices: {} },
@@ -66,6 +66,7 @@ const mountOf = (c, S) => (c && c.backType === 'dvp' ? (c.backMount || S.backMou
 const joinOf = (c, S) => (c && JOINS[c.join] ? c.join : JOINS[S.join] ? S.join : 'confirmat');
 function normSettings(s) {
   const out = deepMerge(DEFAULTS, s);
+  { const m0 = isObj(out.metal) ? out.metal : {}; out.metal = { stock: clamp(num(m0.stock, 6000), 1000, 12000), kerf: clamp(num(m0.kerf, 3), 0, 10), bill: m0.bill === 'bar' ? 'bar' : 'm', waste: clamp(num(m0.waste, 5), 0, 50) }; }
   if (!Array.isArray(out.materials) || !out.materials.length) out.materials = clone(DEFAULTS.materials);
   out.materials = out.materials.filter(isObj).map(m => {
     const r = Object.assign({ id: uid(), name: 'Material', t: 18, L: 2750, W: 1830, price: 0, m2: 0, color: '#e6e1d8', grain: false }, m);
@@ -1319,8 +1320,13 @@ function costing(project, S, cut, nests) {
   addHw('Asılqan borusu', h.rodLen / 1000, 'm', P.rod);
   addHw('Boru tutucu', h.rods * 2, 'əd.', P.rodHolder);
   addHw('Rəf tutucu', h.supports, 'əd.', P.support);
-  { const byP = {}; (cut.metal || []).forEach(m => { const k = m.prof + '|' + (m.ws || 0); byP[k] = (byP[k] || 0) + m.len * m.qty / 1000; });
-    Object.keys(byP).forEach(k => { const [id, ws] = k.split('|'); addHw(metalName(id, +ws) + ' mm', Math.round(byP[k] * 10) / 10, 'm', metalPrice(S, id, +ws)); });
+  // metal karkas — ayrıca bölmə: profil (metr və ya bütöv boru), toz boya, qaynaq, ayaq, şurup
+  const metl = [], addM = (name, q, u, unit, note) => { if (q > 0) metl.push({ k: 'metal', name, q, u, unit, sum: q * unit, note }); };
+  const mnest = metalNest(cut, S), MS = S.metal || { stock: 6000, bill: 'm', waste: 5 };
+  mnest.forEach(g => { const unitM = metalPrice(S, g.prof, g.ws), info = g.nBars + ' boru × ' + fmt(g.stock / 1000) + ' m · ~' + dec1(g.kg) + ' kq' + (g.joints ? ' · ' + g.joints + ' uzadılma' : '');
+    if (MS.bill === 'bar') addM(g.name + ' mm', g.nBars, 'boru', Math.round(unitM * g.stock / 1000 * 100) / 100, info);
+    else addM(g.name + ' mm', Math.round(g.total / 1000 * (1 + (MS.waste || 0) / 100) * 10) / 10, 'm', unitM, info + (MS.waste ? ' · +' + MS.waste + '% tullantı' : '')); });
+  { const addHw = addM;
     if ((cut.metal || []).length) { const pb = h.metalPaintBy || {}; Object.keys(pb).forEach(f => { const F0 = LEG_FIN[f] || {}; addHw('Toz boya (metal' + (F0.name ? ', ' + F0.name.toLowerCase() : '') + ')', pb[f], 'm²', Math.round(P.paintM2 * (F0.pk || 1) * 100) / 100); }); addHw('Qaynaq (birləşmə)', h.metalJoints || 0, 'əd.', P.weld); addHw('Metal ayaq tənzimləyicisi', h.metalFeet || 0, 'əd.', P.metalFoot); addHw('Şurup (rəf → metal)', h.metalScrews || 0, 'əd.', P.metalScrew); } }
   addHw('Mətbəx səthi (stoleşnitsa) 38 mm', Math.round((h.worktop || 0) / 100) / 10, 'm', P.worktopM);
   addHw('Konfirmat', h.confirmat, 'əd.', P.confirmat);
@@ -1334,18 +1340,18 @@ function costing(project, S, cut, nests) {
   const kd = h.kupe.reduce((a, k) => a + k.n, 0), kr = h.kupe.reduce((a, k) => a + k.rail * 2, 0) / 1000;
   addHw('Kupe qapı dəsti (profil, təkər)', kd, 'əd.', P.kupeSet);
   addHw('Kupe relsi (üst + alt)', kr, 'm', P.kupeRail);
-  const hwTotal = hwl.reduce((a, l) => a + l.sum, 0);
+  const hwTotal = hwl.reduce((a, l) => a + l.sum, 0), metalTotal = metl.reduce((a, l) => a + l.sum, 0), metalKgT = mnest.reduce((a, g) => a + g.kg, 0);
   const pr = project.price || {};
   const laborPct = pr.laborPct === null || pr.laborPct === undefined || pr.laborPct === '' ? S.laborPct : num(pr.laborPct);
   const delivery = pr.delivery === null || pr.delivery === undefined || pr.delivery === '' ? S.delivery : num(pr.delivery);
-  const labor = (matTotal + hwTotal) * laborPct / 100;
+  const labor = (matTotal + hwTotal + metalTotal) * laborPct / 100;
   const discount = num(pr.discount);
-  const calc = Math.max(0, matTotal + hwTotal + labor + delivery - discount);
+  const calc = Math.max(0, matTotal + hwTotal + metalTotal + labor + delivery - discount);
   const rounded = Math.ceil(calc / 10) * 10;
   const agreed = num(pr.agreed);
   const final = agreed > 0 ? agreed : rounded;
   const paid = num(pr.paid);
-  return { lines, hwl, matTotal, hwTotal, laborPct, labor, delivery, discount, calc: rounded, final, agreed, paid, rest: final - paid };
+  return { lines, hwl, metl, mnest, metalTotal, metalKg: Math.round(metalKgT * 10) / 10, matTotal, hwTotal, laborPct, labor, delivery, discount, calc: rounded, final, agreed, paid, rest: final - paid };
 }
 
 /* ---------- 2D ön görünüş: primitivlər (mm, y yuxarı) ---------- */
@@ -1724,6 +1730,26 @@ function braceBars(pat, w, h, nb, flip) {
   else if (pat === 'hex') B.push([-W2, 0, -W2 / 2, H2], [W2 / 2, H2, W2, 0], [W2, 0, W2 / 2, -H2], [-W2 / 2, -H2, -W2, 0]);
   else B.push([-W2, -H2, W2, H2], [-W2, H2, W2, -H2]);
   return B;
+}
+const dec1 = v => String(Math.round(v * 10) / 10).replace('.', ',');
+// Metal borularının 6 m-lik (S.metal.stock) uzunluqlara bölünməsi: ən uzundan başlayaraq ilk uyğun boruya (FFD), mişar kəsimi (kerf) nəzərə alınır.
+// Borudan uzun detal hissələrə bölünür (qaynaqla birləşir).
+function metalNest(cut, S) {
+  const M = (S && S.metal) || { stock: 6000, kerf: 3 }, L = M.stock, kf = M.kerf, groups = {};
+  (cut.metal || []).forEach(m => { const k = m.prof + '|' + (m.ws || 0), g = groups[k] || (groups[k] = { prof: m.prof, ws: m.ws || 0, pieces: [], joints: 0 });
+    for (let i = 0; i < m.qty; i++) { let len = m.len; while (len > L) { g.pieces.push({ len: L, no: m.no, part: true }); len -= L; g.joints++; } if (len > 0) g.pieces.push({ len, no: m.no, part: g.joints > 0 && len < m.len }); } });
+  return Object.values(groups).map(g => {
+    // hər boru üçün qalan detallardan ən dolu dəsti seç (alt-cəm DP, 1 mm addım): ən uzun detal həmişə daxil edilir
+    const bars = [], rest = g.pieces.slice().sort((a, b) => b.len - a.len), C = Math.round(L + kf);
+    while (rest.length) { const first = rest.shift(), cap = C - Math.round(first.len + kf), from = new Int32Array(cap + 1).fill(-2), item = new Int32Array(cap + 1).fill(-1); from[0] = -1;
+      if (cap > 0) rest.forEach((pc, i) => { const w = Math.round(pc.len + kf); if (w > cap) return; for (let c2 = cap; c2 >= w; c2--) if (from[c2] === -2 && from[c2 - w] !== -2) { from[c2] = c2 - w; item[c2] = i; } });
+      let best = 0; for (let c2 = Math.max(0, cap); c2 >= 0; c2--) if (from[c2] !== -2) { best = c2; break; }
+      const pick = []; for (let c2 = best; c2 > 0; c2 = from[c2]) pick.push(item[c2]);
+      const pcs = [first].concat(pick.map(i => rest[i])); pick.sort((a, b) => b - a).forEach(i => rest.splice(i, 1));
+      const used = pcs.reduce((a2, pc) => a2 + pc.len, 0) + kf * (pcs.length - 1); bars.push({ pieces: pcs, free: Math.max(0, L - used) }); }
+    const total = g.pieces.reduce((a, pc) => a + pc.len, 0), kgM = metalKg(g.prof, g.ws);
+    return { prof: g.prof, ws: g.ws, name: metalName(g.prof, g.ws), stock: L, bars: bars.map(b => ({ pieces: b.pieces, used: L - b.free, waste: b.free })), nBars: bars.length, total, joints: g.joints, kg: Math.round(total / 1000 * kgM * 10) / 10, kgBought: Math.round(bars.length * L / 1000 * kgM * 10) / 10, util: bars.length ? total / (bars.length * L) : 0 };
+  }).sort((a, b) => (a.prof > b.prof ? 1 : -1));
 }
 const metalPrice = (S, id, ws) => { const m = METAL_BY[id] || METAL[0], v = S.metalPrices && parseFloat(S.metalPrices[String(id).replace('x', '_')]), base = v >= 0 ? v : m.price; return isTubeM(m) ? Math.round(base * metalKg(id, ws) / m.kg * 100) / 100 : base; };
 const FREE_ORIENT = { flat: 'Üfüqi', front: 'Şaquli — öndən', side: 'Şaquli — yandan' };
@@ -2592,7 +2618,7 @@ function partAxes(p) {
   return { th, uAx, vAx, uLabel, vLabel, v0, u0 };
 }
 function slideName(k) { return (k[0] === 'A' ? 'Gizli rels (altdan) ' : k[0] === 'Y' ? 'Şarikli rels (yandan) ' : 'Siyirmə relsi ') + k.replace(/^[AY]/, '') + ' mm'; }
-const api = { LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
+const api = { metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
   build, cutList, edgeCode, packMaterial, nestAll, costing, frontPrims, sheetPrims, sampleProject, matById, CAT };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

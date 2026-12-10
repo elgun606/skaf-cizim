@@ -1873,6 +1873,12 @@ function shapeCards(g) {
     <div class="shgrid">${rows.map(r => `<div class="shcard"><b>№${r.no} · ${esc(r.name)}</b><span class="info">${fmt(r.cL)} × ${fmt(r.cW)} mm · ${r.qty} əd.${r.ops ? ' · ' + esc(E.opsText(r.ops)) : ''}</span>${shapeSVG(r, 360, Math.max(190, Math.min(320, 360 * r.cW / r.cL + 110)))}</div>`).join('')}</div></details>`;
 }
 // Metal profil kəsimi: profil, uzunluq (90° kəsim), say, ümumi metraj
+// boru planı: hər 6 m-lik boruda hansı detallar kəsilir, qalıq nə qədərdir
+function metalBarsHTML(cut) {
+  const G = E.metalNest(cut, S); if (!G.length) return '';
+  return `<div class="mbars"><h3>Boru planı <span class="info">${fmt(G[0].stock)} mm-lik borular, mişar ${fmt(S.metal.kerf)} mm</span></h3>${G.map(g => `<div class="mbg"><div class="mbh"><b>${esc(g.name)}</b><span>${g.nBars} boru · istifadə ${Math.round(g.util * 100)}% · ~${dec(g.kg, 1)} kq (alınan ${dec(g.kgBought, 1)} kq)${g.joints ? ' · ' + g.joints + ' uzadılma (qaynaq)' : ''}</span></div>
+    ${g.bars.map((b, i) => `<div class="mbar"><span class="mbn">${i + 1}</span><div class="mbt">${b.pieces.map(pc => `<i style="width:${(pc.len / g.stock * 100).toFixed(2)}%" title="№${pc.no} · ${fmt(pc.len)} mm"><em>${fmt(pc.len)}</em><small>№${pc.no}</small></i>`).join('')}<i class="w" style="width:${(b.waste / g.stock * 100).toFixed(2)}%" title="qalıq ${fmt(b.waste)} mm">${b.waste >= 150 ? `<em>${fmt(b.waste)}</em>` : ''}</i></div></div>`).join('')}</div>`).join('')}</div>`;
+}
 function metalTableHTML(cut) {
   const M = cut.metal || []; if (!M.length) return '';
   const byP = {}; M.forEach(m => { const k = m.prof + '|' + (m.ws || 0); byP[k] = (byP[k] || 0) + m.len * m.qty; });
@@ -1880,6 +1886,7 @@ function metalTableHTML(cut) {
   return `<div class="mhead"><h2><i class="sw8" style="background:#26282c"></i>Metal profil kəsimi<span>qaynaq + toz boya</span></h2><span>${Object.keys(byP).map(k => E.metalName(...k.split('|').map((x, i) => i ? +x : x)) + ': ' + dec(byP[k] / 1000, 2) + ' m').join(' · ')} · ~${dec(kg, 1)} kq</span></div>
     <div class="scroll"><table class="cut"><thead><tr><th class="r">№</th><th>Profil</th><th>Harada</th><th class="r">Uzunluq</th><th class="r">Say</th><th>Rəng</th></tr></thead><tbody>${M.map(m => { const pr = E.METAL_BY[m.prof] || {};
       return `<tr><td class="no">${m.no}</td><td><b>${E.metalName(m.prof, m.ws)}</b></td><td class="nm">${esc(m.names.join(', '))}${m.brace ? '<span class="ops">bərkitmə — uclar yerində kəsilir/əyilir</span>' : ''}</td><td class="n">${fmt(m.len)}</td><td class="n"><b>${m.qty}</b></td><td>${esc((E.LEG_FIN[m.fin] || {}).name || '')}</td></tr>`; }).join('')}</tbody></table></div>
+    ${metalBarsHTML(cut)}
     <p class="info" style="margin:0">Uzunluqlar 90° kəsimlə, qaynaq üçün ehtiyatsızdır. Dirəklər yerə tənzimlənən ayaqla oturur; rəflər çərçivənin üstünə şurupla bərkidilir.</p>`;
 }
 function renderKesim() {
@@ -1985,7 +1992,7 @@ function drawMaps() {
 }
 
 /* ================= Hesab ================= */
-const COSTC = { mat: '#c9a46b', edge: '#7d6a4f', hw: '#5b7083', labor: '#ffc61a', del: '#9aa3ad' };
+const COSTC = { mat: '#c9a46b', edge: '#7d6a4f', hw: '#5b7083', metal: '#2b2d31', labor: '#ffc61a', del: '#9aa3ad' };
 function renderHesab() {
   const p = P(), el = $('#hesabWrap');
   if (!p.cabinets.length) { el.innerHTML = '<h1 class="h">Hesab</h1>' + emptyHTML(); return; }
@@ -2020,7 +2027,7 @@ function renderHesabOut() {
   const c = calc().cost;
   const matOnly = c.lines.filter(l => l.k === 'mat').reduce((a, l) => a + l.sum, 0);
   const edgeOnly = c.lines.filter(l => l.k === 'edge').reduce((a, l) => a + l.sum, 0);
-  const parts = [['Material', matOnly, COSTC.mat], ['Kromka', edgeOnly, COSTC.edge], ['Furnitura', c.hwTotal, COSTC.hw], ['İşçilik', c.labor, COSTC.labor], ['Çatdırılma', c.delivery, COSTC.del]];
+  const parts = [['Material', matOnly, COSTC.mat], ['Kromka', edgeOnly, COSTC.edge], ['Furnitura', c.hwTotal, COSTC.hw]].concat(c.metalTotal ? [['Metal', c.metalTotal, COSTC.metal]] : [], [['İşçilik', c.labor, COSTC.labor]]).concat([ ['Çatdırılma', c.delivery, COSTC.del]]);
   const sum = parts.reduce((a, x) => a + Math.max(0, x[1]), 0) || 1;
   top.innerHTML = `<div class="lbl">${c.agreed > 0 ? 'Razılaşdırılmış qiymət' : 'Təxmini qiymət'}</div>
     <div class="val">${money(c.final)}</div>
@@ -2030,6 +2037,7 @@ function renderHesabOut() {
   const row = l => `<tr><td>${esc(l.name)}${l.note ? ` <span class="info">${esc(l.note)}</span>` : ''}</td><td class="n">${l.u === 'm' || l.u === 'm²' ? dec(l.q, 1) : fin(l.q)} ${l.u}</td><td class="n">${dec(l.unit, 2)}</td><td class="n">${money(l.sum)}</td></tr>`;
   tb.innerHTML = `<table class="ctable"><thead><tr><th>Maddə</th><th class="r">Miqdar</th><th class="r">Qiymət</th><th class="r">Cəmi</th></tr></thead><tbody>
     ${c.lines.map(row).join('')}${c.hwl.map(row).join('')}
+    ${(c.metl || []).length ? `<tr class="sub"><td colspan="4"><b>Metal karkas</b> <span class="info">${dec(c.metalKg, 1)} kq · ${c.mnest.map(g => g.name + ': ' + g.nBars + ' boru').join(' · ')}</span></td></tr>${c.metl.map(row).join('')}<tr><td>Metal cəmi</td><td></td><td></td><td class="n"><b>${money(c.metalTotal)}</b></td></tr>` : ''}
     <tr><td>İşçilik (${fin(c.laborPct)}%)</td><td></td><td></td><td class="n">${money(c.labor)}</td></tr>
     <tr><td>Çatdırılma və quraşdırma</td><td></td><td></td><td class="n">${money(c.delivery)}</td></tr>
     ${c.discount ? `<tr><td>Endirim</td><td></td><td></td><td class="n">−${money(c.discount)}</td></tr>` : ''}
@@ -2132,7 +2140,7 @@ function renderSettings() {
       ${setNum('set.hw.hinge', 'Petlə', H.hinge, '₼', 0, 1000)}${setNum('set.hw.slide', 'Şarikli rels (cüt)', H.slide, '₼', 0, 1000)}${setNum('set.hw.slideUnder', 'Gizli rels (cüt)', H.slideUnder, '₼', 0, 1000)}
       ${setNum('set.hw.hingeGlass', 'Şüşə qapı petləsi', H.hingeGlass, '₼', 0, 1000)}${setNum('set.hw.hingeAlu', 'Profil qapı petləsi', H.hingeAlu, '₼', 0, 1000)}${setNum('set.hw.cncM2', 'CNC frez, 1 m² fasad', H.cncM2, '₼', 0, 10000)}${setNum('set.hw.glassM2', 'Şüşə, 1 m²', H.glassM2, '₼', 0, 10000)}${setNum('set.hw.mirrorM2', 'Güzgü, 1 m²', H.mirrorM2, '₼', 0, 10000)}${setNum('set.hw.aluM', 'Alüminium profil, 1 m', H.aluM, '₼', 0, 1000)}${setNum('set.hw.plinthClip', 'Sokol klipsi', H.plinthClip, '₼', 0, 100)}${setNum('set.hw.leg', 'Ayaq', H.leg, '₼', 0, 1000)}
       ${setNum('set.hw.rod', 'Asılqan borusu, 1 m', H.rod, '₼', 0, 1000)}${setNum('set.hw.rodHolder', 'Boru tutucu', H.rodHolder, '₼', 0, 1000)}
-      ${setNum('set.hw.support', 'Rəf tutucu', H.support, '₼', 0, 100)}${setNum('set.hw.confirmat', 'Konfirmat', H.confirmat, '₼', 0, 100)}${E.METAL.map(m => setNum('set.metalPrices.' + m.id.replace('x', '_'), E.metalName(m.id) + (m.rod || m.strip ? '' : ' (standart qalınlıq; başqa qalınlıq çəkiyə görə hesablanır)') + ', 1 m', E.metalPrice(S, m.id), '₼', 0, 500)).join('')}${setNum('set.hw.paintM2', 'Toz boya, 1 m²', H.paintM2, '₼', 0, 500)}${setNum('set.hw.weld', 'Qaynaq, 1 birləşmə', H.weld, '₼', 0, 100)}${setNum('set.hw.metalFoot', 'Metal ayaq tənzimləyicisi', H.metalFoot, '₼', 0, 100)}${setNum('set.hw.metalScrew', 'Şurup (rəf → metal)', H.metalScrew, '₼', 0, 10)}${E.LEGS.filter(l => l.id !== 'std').map(l => setNum('set.legPrices.' + l.id, 'Ayaq: ' + l.name, (S.legPrices || {})[l.id] !== undefined ? S.legPrices[l.id] : l.price, '₼', 0, 1000)).join('')}${setNum('set.hw.backNail', 'DVP mismarı', H.backNail, '₼', 0, 100)}${setNum('set.hw.grooveM', 'Kanal frezi, 1 m', H.grooveM, '₼', 0, 100)}${setNum('set.hw.hProfileM', 'H-profil, 1 m', H.hProfileM, '₼', 0, 100)}${setNum('set.hw.minifix', 'Minifiks', H.minifix, '₼', 0, 100)}${setNum('set.hw.dowel', 'Şkant', H.dowel, '₼', 0, 100)}${setNum('set.hw.corner', 'Uqolnik', H.corner, '₼', 0, 100)}${setNum('set.hw.cornerScrew', 'Uqolnik şurupu', H.cornerScrew, '₼', 0, 100)}
+      ${setNum('set.hw.support', 'Rəf tutucu', H.support, '₼', 0, 100)}${setNum('set.hw.confirmat', 'Konfirmat', H.confirmat, '₼', 0, 100)}${E.METAL.map(m => setNum('set.metalPrices.' + m.id.replace('x', '_'), E.metalName(m.id) + (m.rod || m.strip ? '' : ' (standart qalınlıq; başqa qalınlıq çəkiyə görə hesablanır)') + ', 1 m', E.metalPrice(S, m.id), '₼', 0, 500)).join('')}<div class="fld" style="grid-column:1/-1"><span>Metal hesabı<br><span class="info">metr ilə (+ tullantı %) və ya bütöv boru ilə (alınan boru sayı × boru qiyməti)</span></span><div class="seg" role="group"><button type="button" data-set="set.metal.bill" data-v="m" aria-pressed="${S.metal.bill !== 'bar'}">Metr ilə</button><button type="button" data-set="set.metal.bill" data-v="bar" aria-pressed="${S.metal.bill === 'bar'}">Bütöv boru ilə</button></div></div>${setNum('set.metal.stock', 'Borunun uzunluğu', S.metal.stock, 'mm', 1000, 12000)}${setNum('set.metal.kerf', 'Mişar kəsimi (metal)', S.metal.kerf, 'mm', 0, 10)}${setNum('set.metal.waste', 'Metal tullantısı (metr ilə)', S.metal.waste, '%', 0, 50)}${setNum('set.hw.paintM2', 'Toz boya, 1 m²', H.paintM2, '₼', 0, 500)}${setNum('set.hw.weld', 'Qaynaq, 1 birləşmə', H.weld, '₼', 0, 100)}${setNum('set.hw.metalFoot', 'Metal ayaq tənzimləyicisi', H.metalFoot, '₼', 0, 100)}${setNum('set.hw.metalScrew', 'Şurup (rəf → metal)', H.metalScrew, '₼', 0, 10)}${E.LEGS.filter(l => l.id !== 'std').map(l => setNum('set.legPrices.' + l.id, 'Ayaq: ' + l.name, (S.legPrices || {})[l.id] !== undefined ? S.legPrices[l.id] : l.price, '₼', 0, 1000)).join('')}${setNum('set.hw.backNail', 'DVP mismarı', H.backNail, '₼', 0, 100)}${setNum('set.hw.grooveM', 'Kanal frezi, 1 m', H.grooveM, '₼', 0, 100)}${setNum('set.hw.hProfileM', 'H-profil, 1 m', H.hProfileM, '₼', 0, 100)}${setNum('set.hw.minifix', 'Minifiks', H.minifix, '₼', 0, 100)}${setNum('set.hw.dowel', 'Şkant', H.dowel, '₼', 0, 100)}${setNum('set.hw.corner', 'Uqolnik', H.corner, '₼', 0, 100)}${setNum('set.hw.cornerScrew', 'Uqolnik şurupu', H.cornerScrew, '₼', 0, 100)}
       ${setNum('set.hw.kupeSet', 'Kupe qapı dəsti', H.kupeSet, '₼', 0, 10000)}${setNum('set.hw.kupeRail', 'Kupe relsi, 1 m', H.kupeRail, '₼', 0, 1000)}
     </div>
     <details class="box" style="margin-top:12px"><summary>Tutacaq qiymətləri (${E.HANDLES.length} model)<svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
@@ -3535,6 +3543,7 @@ async function buildShopPdf() {
     pH2(doc, 'Metal profil kəsimi', 'qaynaq + toz boya; uzunluqlar 90° kəsimlə');
     pTable(doc, [{ h: '№', w: 0.06, a: 'r', mut: true }, { h: 'Profil', w: 0.16, b: true }, { h: 'Harada', w: 0.42 }, { h: 'Uzunluq', w: 0.13, a: 'r' }, { h: 'Say', w: 0.09, a: 'r', b: true }, { h: 'Rəng', w: 0.14, mut: true }],
       A.cut.metal.map(m => { const pr = E.METAL_BY[m.prof] || {}; return [m.no, E.metalName(m.prof, m.ws), m.names.join(', ') + (m.brace ? ' (bərkitmə)' : ''), fmt(m.len), m.qty, (E.LEG_FIN[m.fin] || {}).name || '']; }));
+    pBars(doc, E.metalNest(A.cut, S));
   }
   pH2(doc, 'Kromka və furnitura');
   const ed = A.cut.edges, hw = A.cut.hw, rows = [];
@@ -3599,7 +3608,7 @@ async function buildCustomerPdf() {
   const x = doc.ctx;
   x.fillStyle = '#f6f5f1'; x.fillRect(PG.m, doc.y, PG.w - 2 * PG.m, 250);
   x.fillStyle = '#ffc61a'; x.fillRect(PG.m, doc.y, 10, 250);
-  x.fillStyle = '#66686d'; x.font = `500 26px ${FONT}`; x.fillText(c.agreed > 0 ? 'Qiymət' : 'Qiymət (material, furnitura, istehsal, çatdırılma)', PG.m + 40, doc.y + 56);
+  x.fillStyle = '#66686d'; x.font = `500 26px ${FONT}`; x.fillText(c.agreed > 0 ? 'Qiymət' : 'Qiymət (material, furnitura' + (c.metalTotal ? ', metal karkas' : '') + ', istehsal, çatdırılma)', PG.m + 40, doc.y + 56);
   x.fillStyle = '#1b1c1e'; x.font = `800 92px ${FONT}`; x.fillText(money(c.final), PG.m + 40, doc.y + 160);
   x.font = `600 28px ${FONT}`; x.textAlign = 'right';
   if (c.paid) { x.fillText('Beh: ' + money(c.paid), PG.w - PG.m - 40, doc.y + 120); x.fillText('Qalıq: ' + money(c.rest), PG.w - PG.m - 40, doc.y + 165); }
@@ -3615,6 +3624,20 @@ async function buildCustomerPdf() {
   doc.y = y + 60;
   pdfFooters(doc);
   return pdfBlob(doc);
+}
+// PDF: boru planı — hər boru bir zolaq, detallar uzunluğu ilə
+function pBars(doc, G) {
+  if (!G.length) return;
+  pH2(doc, 'Boru planı', fmt(G[0].stock) + ' mm-lik borular · mişar ' + fmt(S.metal.kerf) + ' mm');
+  const x = doc.ctx, W0 = PG.w - 2 * PG.m - 70;
+  G.forEach(g => { needH(doc, 70 + g.bars.length * 54); const xc = doc.ctx;
+    xc.font = `700 24px ${FONT}`; xc.fillStyle = '#1b1c1e'; xc.textAlign = 'left'; xc.fillText(g.name + ' — ' + g.nBars + ' boru, istifadə ' + Math.round(g.util * 100) + '%, ~' + dec(g.kg, 1) + ' kq' + (g.joints ? ', ' + g.joints + ' uzadılma' : ''), PG.m, doc.y + 28); doc.y += 44;
+    g.bars.forEach((b, i) => { const y = doc.y; xc.font = `600 20px ${FONT}`; xc.fillStyle = '#66686d'; xc.textAlign = 'right'; xc.fillText(String(i + 1), PG.m + 40, y + 30); let bx = PG.m + 60;
+      b.pieces.forEach(pc => { const w = pc.len / g.stock * W0; xc.fillStyle = '#e9e4d8'; xc.fillRect(bx, y + 6, w - 3, 36); xc.strokeStyle = '#1b1c1e'; xc.lineWidth = 1.5; xc.strokeRect(bx, y + 6, w - 3, 36);
+        if (w > 70) { xc.fillStyle = '#1b1c1e'; xc.textAlign = 'center'; xc.font = `600 18px ${FONT}`; xc.fillText(fmt(pc.len) + (w > 150 ? '  №' + pc.no : ''), bx + w / 2, y + 31); } bx += w; });
+      const ww = b.waste / g.stock * W0; if (ww > 2) { xc.fillStyle = '#f4f1ea'; xc.fillRect(bx, y + 6, ww, 36); xc.setLineDash([6, 5]); xc.strokeStyle = '#9aa3ad'; xc.strokeRect(bx, y + 6, ww, 36); xc.setLineDash([]); if (ww > 70) { xc.fillStyle = '#9aa3ad'; xc.textAlign = 'center'; xc.fillText(fmt(b.waste), bx + ww / 2, y + 31); } }
+      xc.textAlign = 'left'; doc.y += 50; });
+    doc.y += 14; });
 }
 let pdfBusy = false;
 // PDF: formalı detalların ölçülü eskizləri (2 sütun)

@@ -187,6 +187,17 @@ for (let it = 0; it < Math.min(N / 5, 800); it++) {
       const N1 = E.loftNodes(cc, bb), f1 = N1.find(n => n.i === n1.i && n.j === n1.j && n.k === n1.k), f2 = N1.find(n => n.i === n2.i && n.j === n2.j && n.k === n2.k), xf = E.freeXf(br.free);
       const ends = br.free.bars.flatMap(q => [xf(q[0], q[1], 0), xf(q[2], q[3], 0)]), tol = Math.max(...['a', 'b'].map(k => (E.METAL_BY[gen.prof] || {})[k] || 25)) + 12;
       [f1, f2].forEach(f => { if (!ends.some(e => Math.hypot(e[0] - f.x, e[1] - f.y, e[2] - f.z) <= tol)) note('loft: bərkitmə ucu seçilən nöqtədə deyil', JSON.stringify(res.q) + ' → ' + Math.round(Math.min(...ends.map(e => Math.hypot(e[0] - f.x, e[1] - f.y, e[2] - f.z)))), cfg); }); } }
+  // boru planı: hər detal bir boruya düşməli, boru uzunluğu aşılmamalı, cəm düz olmalı; hesabda metal bölməsi
+  { const cut = E.cutList({ cabinets: [c] }, S), G = E.metalNest(cut, S), L = S.metal.stock, kf = S.metal.kerf;
+    const want = cut.metal.reduce((a2, m) => a2 + m.len * m.qty, 0), got = G.reduce((a2, g2) => a2 + g2.total, 0);
+    if (Math.abs(want - got) > 0.5) note('metal: boru planında uzunluq itib', Math.round(want) + ' ≠ ' + Math.round(got), cfg);
+    G.forEach(g2 => { g2.bars.forEach(bb2 => { const used = bb2.pieces.reduce((a2, pc) => a2 + pc.len, 0) + kf * Math.max(0, bb2.pieces.length - 1); if (used > L + 0.5) note('metal: boru aşıldı', g2.name + ' ' + Math.round(used) + ' > ' + L, cfg); if (bb2.pieces.some(pc => pc.len > L)) note('metal: detal borudan uzundur', g2.name, cfg); });
+      if (g2.nBars < Math.ceil(g2.total / L)) note('metal: boru sayı azdır', g2.name, cfg); });
+    for (const bill of ['m', 'bar']) { const S6 = Object.assign({}, S, { metal: Object.assign({}, S.metal, { bill }) }), co = E.costing({ cabinets: [c] }, S6, cut, E.nestAll(cut, S6));
+      const sm = co.metl.reduce((a2, l) => a2 + l.sum, 0); if (Math.abs(sm - co.metalTotal) > 0.01) note('metal: hesab cəmi', bill, cfg);
+      if (bill === 'bar') G.forEach(g2 => { const l = co.metl.find(x => x.name === g2.name + ' mm'); if (!l || l.q !== g2.nBars) note('metal: boru ilə hesab sayı', g2.name, cfg); });
+      if (co.hwl.some(l => /^Profil|^Katanka|^Zolaq|Toz boya|Qaynaq/.test(l.name))) note('metal: furnituraya düşüb', bill, cfg);
+      const calc = co.matTotal + co.hwTotal + co.metalTotal + co.labor + co.delivery - co.discount; if (Math.abs(Math.ceil(calc / 10) * 10 - co.calc) > 0.01) note('metal: ümumi qiymətə düşmür', bill, cfg); } }
   // bərkitmə xətləri öz düzbucaqlısının içində
   b.parts.filter(p => p.metal && p.metal.brace).forEach(p => { const L0 = p.free.loop, w = L0[1][0] - L0[0][0], h = L0[2][1] - L0[1][1]; p.free.bars.forEach(q => { if ([q[0], q[2]].some(u => Math.abs(u) > w / 2 + 0.5) || [q[1], q[3]].some(v2 => Math.abs(v2) > h / 2 + 0.5)) note('loft: bərkitmə çərçivədən çıxır', p.name, cfg); }); });
   // taxta detallar bir-birinə girməsin

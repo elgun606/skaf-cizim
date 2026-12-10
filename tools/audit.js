@@ -279,6 +279,13 @@ for (let it = 0; it < Math.min(N / 5, 800); it++) {
       meas.slice(0, -1).forEach((x, i) => { const want = i === 0 && v === 'cabinet' && gen.ch > 0 ? gen.ch : (gen.gaps || [])[i]; if (want >= 80 && !sq && Math.abs(x - want) > 0.6) note('loft: fərdi aralıq tutulmayıb', (i + 1) + ': ' + Math.round(x) + ' ≠ ' + want, cfg); }); }
     if (v === 'cabinet') { const posts = met.filter(m => /^Dirək \d+$/.test(m.name)), oZ = Math.min(...posts.map(m => m.box.z)), doors = wood.filter(w => w.name === 'Dolab qapısı'), cd = E.loftCabDepth(gen);
       doors.forEach(d => { if (Math.abs(d.box.z + d.box.sz - oZ - cd) > 0.6) note('loft: dolab dərinliyi tutulmayıb', Math.round(d.box.z + d.box.sz - oZ) + ' ≠ ' + cd, cfg); });
+      // dolab üstdəki rəfə qədər qalxmalıdır; arada boşluq yalnız orada dolaba mane olan profil varsa ola bilər
+      const cab = wood.filter(w => /^Dolab (yan|qapısı|arxası)/.test(w.name));
+      if (cab.length) { const cT = Math.max(...cab.map(w => w.box.y + w.box.sy)), sAb = Math.min(...wood.filter(w => /^(Rəf|Üst səth)$/.test(w.name) && w.box.y > cT - 5).map(w => w.box.y));
+        const bx = { x: Math.min(...cab.map(w => w.box.x)), z: Math.min(...cab.map(w => w.box.z)) }; bx.sx = Math.max(...cab.map(w => w.box.x + w.box.sx)) - bx.x; bx.sz = Math.max(...cab.map(w => w.box.z + w.box.sz)) - bx.z;
+        const doorT = Math.max(...doors.map(d => d.box.y + d.box.sy));
+        if (sAb - cT > 0.6) { const zone = { x: bx.x, sx: bx.sx, z: bx.z, sz: bx.sz, y: cT, sy: sAb - cT }; if (!met.some(m => ov(m.box, zone))) note('loft: dolabla üst rəf arasında boşluq', Math.round(sAb - cT) + ' mm', cfg); }
+        if (sAb - doorT > 2.6 + 0.0 && sAb - cT < 0.6) note('loft: qapı üst rəfə çatmır', Math.round(sAb - doorT), cfg); }
       if (doors.length && b.hw.hinges < 4) note('loft: dolab qapısında petlə yoxdur', b.hw.hinges, cfg); } }
   // bərkitmə xətləri öz düzbucaqlısının içində
   b.parts.filter(p => p.metal && p.metal.brace).forEach(p => { const L0 = p.free.loop, w = L0[1][0] - L0[0][0], h = L0[2][1] - L0[1][1]; p.free.bars.forEach(q => { if ([q[0], q[2]].some(u => Math.abs(u) > w / 2 + 0.5) || [q[1], q[3]].some(v2 => Math.abs(v2) > h / 2 + 0.5)) note('loft: bərkitmə çərçivədən çıxır', p.name, cfg); }); });

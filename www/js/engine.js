@@ -2201,7 +2201,9 @@ function genPanels(g) {
     if (v === 'hanger') { const ry = top - 260; px.forEach((x, i) => T('Asılqan dayağı ' + (i ? 'B' : 'A'), 'z', D - 2 * b, x, ry, D / 2, fr)); T('Asılqan borusu', 'x', W - 2 * a, W / 2, ry, D / 2, fr); }
     if (v === 'cabinet' && lv.length > 2) {
       // dolabın dərinliyi (arxadan qapının üzünə qədər) rəfdən az ola bilər — qapı içəri çəkilir; hündürlüyü = 1-ci aralıq
-      const yA = lv[0] + st, yB = lv[1] - fb, hh = yB - yA, inW = W - 2 * a, t0 = 18, cd = loftCabDepth(g), sd2 = cd - b - t0 - 2;
+      // dolab üstdəki rəfə qədər qalxır; yalnız altında dolaba toxunan profil varsa onun altında dayanır (yoxsa qapı ilə rəf arasında boşluq görünür)
+      const cd = loftCabDepth(g), innerS = inside && (!(frm.f && frm.b) || cover), hit = (frm.f && cd > D - fa) || (frm.b && fa > b) || ((frm.s || frm.m) && innerS) || (frm.m && cd > D / 2 - fa / 2);
+      const yA = lv[0] + st, yB = lv[1] - (hit ? fb : 0), hh = yB - yA, inW = W - 2 * a, t0 = 18, sd2 = cd - b - t0 - 2;
       F({ name: 'Dolab yan A', shape: 'rect', w: sd2, h: hh, orient: 'side', x: a + t0 / 2, y: yA, z: b + sd2 / 2, mat: 'facade' });
       F({ name: 'Dolab yan B', shape: 'rect', w: sd2, h: hh, orient: 'side', x: W - a - t0 / 2, y: yA, z: b + sd2 / 2, mat: 'facade' });
       F({ name: 'Dolab arxası', shape: 'rect', w: inW - 2 * t0, h: hh, orient: 'front', x: W / 2, y: yA, z: b + t0 / 2, mat: 'body', edge: 0 });

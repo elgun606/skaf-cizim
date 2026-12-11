@@ -74,7 +74,7 @@ for (let i = 0; i < N; i++) {
   // G. ümumi dərinlik
   const zMax = Math.max(...parts.filter(p => !p.kupe).map(p => p.box.z + p.box.sz)), zMin = Math.min(...parts.map(p => p.box.z));
   const wantD = b.Dtot, sideOff = Math.max(0, (c.fit && c.fit.l === 'in' ? c.sideOff.l : 0), (c.fit && c.fit.r === 'in' ? c.sideOff.r : 0));
-  if (Math.abs(zMax - zMin - wantD) > 1 && !(sideOff > 0) && !b.isKupe && b.parts.some(p => p.group === 'door' || p.group === 'drawer')) note('ümumi dərinlik', 'detallarla ' + (zMax - zMin) + ' ≠ Dtot ' + wantD, cfg);
+  if (Math.abs(zMax - zMin - wantD) > 1 && !(sideOff > 0) && !b.isKupe && !((b.kombi || []).length && !b.parts.some(p => /Arxa divar/.test(p.name))) && b.parts.some(p => p.group === 'door' || p.group === 'drawer')) note('ümumi dərinlik', 'detallarla ' + (zMax - zMin) + ' ≠ Dtot ' + wantD, cfg);
   // I. hər üfüqi korpus detalının iki ucu dayağa söykənirmi (yan, arakəsmə) və hər şaquli detalın altı-üstü
   const isV = p => p.box.sx < p.box.sy && p.box.sx < p.box.sz, isH = p => p.box.sy < p.box.sx && p.box.sy < p.box.sz;
   const near = (a2, b2) => Math.abs(a2 - b2) <= 0.6, yOv = (p, q) => Math.min(p.box.y + p.box.sy, q.box.y + q.box.sy) - Math.max(p.box.y, q.box.y) > -0.6;

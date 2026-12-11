@@ -1856,10 +1856,26 @@ function drawSketch() {
 }
 function secInfo(b, sc) {
   const a = ['rəf dərinliyi ' + fmt(b.shelfD) + ' mm'];
+  if (sc.kombi) a.push('kombi ' + fmt(sc.kombi.W) + '×' + fmt(sc.kombi.H) + '×' + fmt(sc.kombi.D) + ', yanlarda ' + fmt(Math.round((sc.w - sc.kombi.W) / 2)) + ' mm');
   if (sc.rod) a.push('asılqan altı ' + Math.round(sc.rod.clear) + ' mm');
   if (sc.drawers.length) a.push(sc.drawers.length + ' siyirmə × ' + Math.round(sc.drawers[0].hd) + ' mm');
   (sc.accs || []).forEach(q => a.push(E.ACC[q.kind].name.replace(/ \(.*\)/, '').toLowerCase() + (q.n > 1 ? ' × ' + q.n : '')));
   return a.join(' · ');
+}
+// Kombi bölməsi: cihazın ölçüsü/yeri, tüstü borusu, havalandırma, alt boru zonası
+function kombiHTML(c, s) {
+  const k = s.kombi, other = c.sections.findIndex(x => x.kombi && x !== s);
+  const sw = `<div class="line"><span>Kombi (qaz qazanı) bu bölmədə${other >= 0 && !k ? `<br><span class="info">indi ${other + 1}-ci bölmədədir — bura köçəcək</span>` : '<br><span class="info">arxa divar açılır, rəf qoyulmur, üstdə boru deşiyi</span>'}</span><button type="button" class="sw" role="switch" aria-checked="${!!k}" data-act="kombiTog" aria-label="Kombi bölməsi"></button></div>`;
+  if (!k) return sw;
+  const seg = (f, items) => `<div class="seg" role="group">${items.map(([v, l]) => `<button type="button" data-act="kombiSet" data-f="${f}" data-v="${v}" aria-pressed="${k[f] === v}">${l}</button>`).join('')}</div>`;
+  return sw + `<div class="card kombibox">
+    <div class="dims">${stepFld('s.kombi.W', 'Kombinin eni', k.W, 10, 250, 900)}${stepFld('s.kombi.H', 'Hündürlüyü', k.H, 10, 300, 1200)}${stepFld('s.kombi.D', 'Dərinliyi', k.D, 10, 150, 700)}${stepFld('s.kombi.y', 'Altı yerdən', k.y, 10, 0, 3000)}</div>
+    <div class="line"><span>Tüstü borusu</span>${seg('flue', [['top', 'yuxarı'], ['back', 'divara'], ['none', 'yoxdur']])}</div>
+    ${k.flue === 'top' ? `<div class="dims">${stepFld('s.kombi.fd', 'Deşik Ø', k.fd, 5, 40, 300)}${stepFld('s.kombi.fz', 'Borunun mərkəzi divardan', k.fz, 5, 40, 700)}</div>` : ''}
+    <div class="line"><span>Qapıda havalandırma<br><span class="info">aşağı və yuxarı barmaqlıq</span></span>${seg('vent', [['grille', 'barmaqlıq'], ['none', 'yoxdur']])}</div>
+    <div class="dims">${stepFld('s.kombi.pd', 'Alt panel arxadan kəsilsin (borular)', k.pd, 10, 0, 500)}</div>
+    <p class="info" style="margin:0">Yanlarda ən azı 50 mm, önündə 20 mm, üstündə 100 mm boşluq yoxlanır. Kombinin pasportundakı ölçüləri yazın.</p>
+  </div>`;
 }
 function renderSecEd() {
   if (ui.hl) { const s0 = SC(); ui.hl = s0 && s0.mode === 'manual' && s0.items.some(x => x.id === ui.hl.item) ? hlKeysFor(ui.hl.item) : null; if (!ui.hl) setTimeout(hl3D, 0); }
@@ -1877,8 +1893,9 @@ function renderSecEd() {
     </div>
     ${n > 1 ? `<div class="line"><span>En</span><div class="seg" role="group" aria-label="Bölmə eni"><button type="button" data-act="secAuto" aria-pressed="${!(s.w > 0)}">Avto</button><button type="button" data-act="secFix" aria-pressed="${s.w > 0}">Sabit</button></div></div>` : ''}
     ${n > 1 && s.w > 0 ? `<div class="line sub"><span>İç en</span>${mmIn('s.w', s.w, 100, 3000, 'in-s-w', 'mm', 'İç en')}</div>` : ''}
-    ${secPresetHTML(c, b)}
-    <div class="line"><span>Yerləşdirmə</span><div class="seg" role="group" aria-label="Yerləşdirmə"><button type="button" data-act="secMode" data-v="auto" aria-pressed="${s.mode !== 'manual'}">Avto</button><button type="button" data-act="secMode" data-v="manual" aria-pressed="${s.mode === 'manual'}">Əl ilə</button></div></div>
+    ${kombiHTML(c, s)}
+    ${s.kombi ? '' : secPresetHTML(c, b)}
+    ${s.kombi ? '' : `<div class="line"><span>Yerləşdirmə</span><div class="seg" role="group" aria-label="Yerləşdirmə"><button type="button" data-act="secMode" data-v="auto" aria-pressed="${s.mode !== 'manual'}">Avto</button><button type="button" data-act="secMode" data-v="manual" aria-pressed="${s.mode === 'manual'}">Əl ilə</button></div></div>
     ${s.mode === 'manual' ? manualHTML(b, sc, s) : `
     <div class="line"><span>Rəflər</span>${stepHTML('s.shelves', s.shelves, 1, 0, 30, 'in-s-shelves', 'Rəf sayı')}</div>
     <div class="line"><span>Asılqan borusu</span><button type="button" class="sw" role="switch" aria-checked="${s.rod}" data-toggle="s.rod" aria-label="Asılqan borusu"></button></div>
@@ -1886,7 +1903,7 @@ function renderSecEd() {
     <div class="line"><span>Siyirmələr</span>${stepHTML('s.drawers', s.drawers, 1, 0, 12, 'in-s-drawers', 'Siyirmə sayı')}</div>
     ${s.drawers > 0 ? `<div class="line sub"><span>Bütün bölməni doldursun${(s.rod || s.shelves > 0) ? '<br><span class="info">rəf və asılqan olmadıqda</span>' : ''}</span><button type="button" class="sw" role="switch" aria-checked="${s.fill}" data-toggle="s.fill" aria-label="Bütün bölməni doldursun"${(s.rod || s.shelves > 0) ? ' disabled' : ''}></button></div>
       ${!sc.fill ? `<div class="line sub"><span>Siyirmə hündürlüyü</span>${mmIn('s.dh', s.dh > 0 ? s.dh : S.drawerH, 80, 600, 'in-s-dh', 'mm', 'Siyirmə hündürlüyü')}</div>` : ''}` : ''}
-    ${accAddHTML(b, sc)}`}
+    ${accAddHTML(b, sc)}`}`}
     ${c.doors.type === 'hinged' ? `<div class="line"><span>Qapı sayı</span><div class="seg" role="group" aria-label="Qapı sayı">${[-1, 0, 1, 2].map(v => `<button type="button" data-set="s.doors" data-v="${v}" data-vt="int" aria-pressed="${s.doors === v}">${v < 0 ? 'Avto · ' + autoDoors : v}</button>`).join('')}</div></div>` : ''}
     <div class="info" data-out="secinfo">${secInfo(b, sc)}</div>`;
 }
@@ -3355,6 +3372,12 @@ function cabGroup(b, withDims) {
     gr.position.set((r.a[0] + r.b[0]) / 2, r.a[1], (r.a[2] + r.b[2]) / 2); g.add(gr);
   });
   b.secs.forEach(sc => (sc.accs || []).forEach(q => accMesh(g, q)));
+  (b.kombi || []).forEach(k => {   // kombi cihazı (ağ qutu) və tüstü borusu
+    const T2 = window.THREE, box = new T2.Mesh(new T2.BoxGeometry(k.sx, k.sy, k.sz), matFor('#f4f4f2', 'plain')); box.position.set(k.x + k.sx / 2, k.y + k.sy / 2, k.z + k.sz / 2); g.add(box);
+    const pnl = new T2.Mesh(new T2.BoxGeometry(k.sx * 0.6, 60, 4), matFor('#3d3f44', 'plain')); pnl.position.set(k.x + k.sx / 2, k.y + 70, k.z + k.sz + 2); g.add(pnl);
+    if (k.flue === 'top') { const len = Math.max(50, b.H + 150 - (k.y + k.sy)), fl = new T2.Mesh(new T2.CylinderGeometry(k.fd / 2 - 15, k.fd / 2 - 15, len, 20), matFor('#d9dbde', 'metal')); fl.position.set(k.xc, k.y + k.sy + len / 2, k.zc); g.add(fl); }
+    else if (k.flue === 'back') { const fl = new T2.Mesh(new T2.CylinderGeometry(k.fd / 2 - 15, k.fd / 2 - 15, 220, 20), matFor('#d9dbde', 'metal')); fl.rotation.x = Math.PI / 2; fl.position.set(k.xc, k.y + k.sy + 120, k.z + 60); g.add(fl); }
+  });
   b.rods.forEach(r => {
     const len = r.x1 - r.x0 - 6;
     const cyl = new T.Mesh(new T.CylinderGeometry(12, 12, len, 18), matFor('#c3c8cf', 'metal'));
@@ -4724,6 +4747,8 @@ async function act(a, t) {
     case 'planDrawX': ui.pdraw = null; if (ui.pfsAuto) { ui.pfs = false; ui.pfsAuto = false; } reRoom(); break;
     case 'planRect': p.plan.rect = !p.plan.rect; touchP(); reRoom(); break;
     case 'planWall': ui.pwall = +t.dataset.v; ui.pobj = null; reRoom(); break;
+    case 'kombiTog': { const c = C(), s = SC(); if (s.kombi) s.kombi = null; else { c.sections.forEach(x => { x.kombi = null; }); s.kombi = Object.assign({ on: true }, E.KOMBI_DEF); s.mode = 'auto'; s.shelves = 0; s.drawers = 0; s.rod = false; s.items = []; } afterEdit('s.kombi', 'btn'); break; }
+    case 'kombiSet': { const s = SC(); if (s.kombi) { s.kombi[t.dataset.f] = t.dataset.v; afterEdit('s.kombi', 'btn'); } break; }
     case 'shelfKind': shelfOpts().kind = t.dataset.v; ui.shelfOpen = true; reRoom(); break;
     case 'shelfRep': shelfOpts().replace = t.dataset.v === '1'; ui.shelfOpen = true; reRoom(); break;
     case 'shelfEq': shelfOpts().equal = t.dataset.v === '1'; ui.shelfOpen = true; reRoom(); break;

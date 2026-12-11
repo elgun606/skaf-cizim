@@ -96,6 +96,60 @@ ok(nc > 300, 'variantlar az yoxlandı', nc);
   ok(!hw2('belt', 0, 450).length, 'kəmərliyə yalançı petlə xəbərdarlığı');
   ok(!hw2('tray', Z.lift, 100).length, 'petlədən yuxarıdakı qaba xəbərdarlıq verildi', Z);
   ok(hw2('tray', Z.lift - 25, 100).length === 1, 'petləyə çox yaxın qaba xəbərdarlıq yoxdur', Z); }
+// Kombi şkafları: şablonlar xəbərdarlıqsız; kombi bölməsi boş, arxası açıq, üstdə boru deşiyi, altda boru kəsiyi, qapıda barmaqlıq; yoxlamalar işləyir
+{ const mk = (kind, f) => { const c = JSON.parse(JSON.stringify(E.normCabinet(E.newCabinet(kind, S), S))); if (f) f(c); const nc = E.normCabinet(c, S); return { c: nc, b: E.build(nc, S) }; };
+  const kw = (b, re) => b.warn.filter(w => re.test(w));
+  ['kombi2', 'kombi3', 'kombi2d'].forEach(kind => {
+    const { c, b } = mk(kind); n++;
+    ok(!b.warn.length, 'kombi şablonu xəbərdarlıq verir: ' + kind, b.warn);
+    ok(b.kombi.length === 1, 'kombi yoxdur: ' + kind);
+    const K = b.kombi[0], sc = b.secs[K.sec], kc = c.sections[K.sec].kombi;
+    ok(!sc.shelves.length && !sc.drawers.length && !b.rods.some(r => r.sec === K.sec), 'kombi bölməsində rəf var: ' + kind);
+    ok(Math.abs(K.xc - (sc.x0 + sc.x1) / 2) < 0.6 && K.sx === kc.W && K.y === kc.y, 'kombinin yeri səhv', K);
+    // arxa divar kombinin arxasında yoxdur
+    b.parts.filter(p => /Arxa divar/.test(p.name)).forEach(p => ok(p.box.x + p.box.sx <= sc.x0 + 0.6 || p.box.x >= sc.x1 - 0.6 || p.box.y >= K.y + K.sy, 'arxa divar kombinin arxasındadır: ' + kind, p.box));
+    // üst paneldə deşik: kombinin mərkəzində, divardan fz
+    const top = b.parts.find(p => p.name === 'Üst panel'), h = top && top.ops && (top.ops.holes || []).find(q => q.pipe);
+    ok(h && h.d === kc.fd && Math.abs(top.box.x + h.u - K.xc) < 0.6 && Math.abs(top.box.z + top.box.sz - h.v - K.zc) < 0.6, 'tüstü borusunun deşiyi səhv: ' + kind, h);
+    // alt panel: kombi bölməsində divardan pd qədər kəsik / dar
+    const bot = b.parts.find(p => p.name === 'Alt panel'), bo = bot.ops || {};
+    const cut = (bo.cuts || []).concat(bo.notches || []).length > 0 || bot.box.z > K.z + 1;
+    ok(cut, 'alt paneldə boru kəsiyi yoxdur: ' + kind, bo);
+    // qapılarda barmaqlıq: hər qapıda 2
+    const ds = b.doorsInfo.filter(d => d.sec === K.sec);
+    ds.forEach(d => { const dp = b.parts.find(p => p.key === d.key), v = dp.ops.vents; ok(v && v.length === 2 && v.every(q => q.x >= 0 && q.x + q.w <= d.w && q.y >= 0 && q.y + q.h <= d.h), 'qapıda barmaqlıq səhv', v); });
+    const cu = E.cutList({ cabinets: [c] }, S, false); ok(cu.hw.vents === ds.length * 2, 'barmaqlıq sayı smetada səhv', cu.hw.vents);
+    const cs = E.costing({ cabinets: [c] }, S, cu, E.nestAll(cu, S)); ok(cs.hwl.some(l => /^Havalandırma barmaqlığı/.test(l.name) && l.q === ds.length * 2), 'barmaqlıq smetada yoxdur');
+    // DXF: qapıda 2 kəsik konturu
+    const dr = cu.groups.flatMap(g => g.rows).find(r => r.ops && r.ops.vents); ok(dr && E.partGeom(dr, S).polys.filter(q => q.layer === 'CUT').length === 2, 'DXF-də barmaqlıq yuvası yoxdur');
+    // ön görünüş: kombinin qırmızı çərçivəsi
+    ok(E.frontPrims(b, {}).prims.some(q => q.t === 'rect' && q.stroke === '#c42b1c' && Math.abs(q.x - K.x) < 0.6 && Math.abs(q.w - K.sx) < 0.6), 'ön görünüşdə kombi yoxdur');
+    // yığım təlimatında qeyd
+    ok(E.assemblyPlan(b, S).key.some(l => /^Kombi: bölmə/.test(l)), 'yığım təlimatında kombi qeydi yoxdur');
+  });
+  // yoxlamalar
+  ok(kw(mk('kombi2', c => { c.sections[0].kombi.W = 520; }).b, /bölmə dardır/).length === 1, 'dar bölmə xəbərdarlıqsız');
+  ok(kw(mk('kombi2', c => { c.D = 350; }).b, /qapıya dəyir/).length === 1, 'dayaz şkaf xəbərdarlıqsız');
+  ok(kw(mk('kombi2', c => { c.sections[0].kombi.y = 1800; }).b, /bölməyə sığmır/).length === 1, 'hündür kombi xəbərdarlıqsız');
+  ok(kw(mk('kombi2', c => { c.sections[0].kombi.y = 1600; }).b, /üstündə cəmi/).length === 1, 'üstdə az boşluq xəbərdarlıqsız');
+  ok(kw(mk('kombi2', c => { c.sections[0].kombi.vent = 'none'; }).b, /havalandırma yoxdur/).length === 1, 'havalandırmasız kombi xəbərdarlıqsız');
+  ok(!kw(mk('kombi2').b, /dardır|qapıya dəyir|sığmır|üstündə cəmi|havalandırma yoxdur/).length, 'normal kombiyə yalançı xəbərdarlıq');
+  { const b = mk('kombi2', c => { c.sections[0].kombi.flue = 'back'; }).b; ok(!b.parts.some(p => p.ops && (p.ops.holes || []).some(q => q.pipe)), 'divara gedən boruda deşik açıldı'); }
+  { const b = mk('kombi2', c => { c.sections[0].kombi.pd = 0; }).b, bot = b.parts.find(p => p.name === 'Alt panel'); ok(!(bot.ops && (bot.ops.cuts || bot.ops.notches)), 'pd=0 ikən alt panel kəsildi'); }
+  { const b = mk('kombi2', c => { c.sections[0].shelves = 4; c.sections[0].rod = true; }).b; ok(kw(b, /rəf, siyirmə və asılqan qoyulmur/).length === 1 && !b.secs[0].shelves.length, 'kombi bölməsində rəf qəbul olundu'); }
+  // normallaşma: yalnız bir kombi, ölçülər sərhəddə
+  { const c = E.normCabinet(Object.assign(E.newCabinet('kombi3', S), { sections: [E.sec({ kombi: { on: true, W: 99999 } }), E.sec({ kombi: { on: true } })] }), S);
+    ok(c.sections[0].kombi.W === 900 && c.sections[1].kombi === null, 'kombi normallaşması səhv', c.sections.map(x => x.kombi)); }
+  ok(E.secPreset('shelves', 2000, 18, 180, null).kombi === null, 'hazır düzülüş kombini silmir');
+  // təsadüfi: ölçülər dəyişəndə deşik paneldə qalır, arxa divar kombinin arxasına düşmür
+  for (let t = 0; t < 300; t++) {
+    const kind = ['kombi2', 'kombi3', 'kombi2d'][t % 3], { b } = mk(kind, c => { c.W = Math.round(c.W * (0.8 + rnd() * 0.6)); c.H = Math.round(1900 + rnd() * 900); c.D = Math.round(380 + rnd() * 250); const k = c.sections.find(x => x.kombi).kombi; k.W = Math.round(350 + rnd() * 200); k.y = Math.round(900 + rnd() * 600); k.fz = Math.round(100 + rnd() * 150); });
+    n++;
+    const K = b.kombi[0], sc = b.secs[K.sec];
+    b.parts.filter(p => /Arxa divar/.test(p.name)).forEach(p => ok(p.box.x + p.box.sx <= sc.x0 + 0.6 || p.box.x >= sc.x1 - 0.6 || p.box.y >= K.y + K.sy, 'arxa divar kombinin arxasındadır (təsadüfi)', p.box));
+    b.parts.forEach(p => ((p.ops && p.ops.holes) || []).filter(q => q.pipe).forEach(q => { const inside = q.u - q.d / 2 >= 0 && q.u + q.d / 2 <= p.L && q.v - q.d / 2 >= 0 && q.v + q.d / 2 <= p.Wd; ok(inside || b.warn.some(w => /deşiyi .* kənarına çıxır/.test(w)), 'deşik paneldən çıxır, xəbərdarlıq yoxdur', { q, L: p.L, W: p.Wd }); }));
+  }
+}
 ok(n > 3000, 'az yoxlama oldu', n);
 console.log(bad ? 'bölmə düzülüşləri: ' + bad + ' problem (' + n + ' yoxlama)' : 'bölmə düzülüşləri: problem yoxdur (' + n + ' yoxlama)');
 process.exitCode = bad ? 1 : 0;

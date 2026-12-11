@@ -1829,7 +1829,7 @@ function renderSecEd() {
   if (b.isCorner) { el.innerHTML = cornerEdHTML(c, b); return; }
   const autoDoors = sc.w <= 600 ? 1 : 2;
   const n = c.sections.length;
-  el.innerHTML = `
+  el.innerHTML = `${cabCombosHTML(c, b)}
     <div class="row" style="justify-content:space-between;flex-wrap:nowrap">
       <h3>Bölmə ${ui.sec + 1}<span>iç en <b class="num" data-out="secw">${fmt(sc.w)}</b> mm</span></h3>
       <div class="row" style="flex-wrap:nowrap;gap:4px"><button type="button" class="iconbtn" data-act="secPrev" aria-label="Əvvəlki bölmə"${ui.sec === 0 ? ' disabled' : ''}>${ICO.left}</button><button type="button" class="iconbtn" data-act="secNext" aria-label="Növbəti bölmə"${ui.sec >= n - 1 ? ' disabled' : ''}>${ICO.right}</button></div>
@@ -1856,7 +1856,22 @@ const SEC_ICON = {
   hangDrw: '<rect x="3" y="3" width="30" height="40" rx="2"/><path d="M3 10h30M8 13h20M3 29h30"/><rect x="5" y="31" width="26" height="5" rx="1"/><rect x="5" y="37" width="26" height="5" rx="1"/><path d="M12 13v10M18 13v12M24 13v9" stroke-width="1.2"/>',
   shelves: '<rect x="3" y="3" width="30" height="40" rx="2"/><path d="M3 10.5h30M3 18h30M3 25.5h30M3 33h30"/>',
   drwShelf: '<rect x="3" y="3" width="30" height="40" rx="2"/><path d="M3 11h30M3 19h30M3 27h30"/><rect x="5" y="29" width="26" height="6" rx="1"/><rect x="5" y="36" width="26" height="6" rx="1"/>',
+  hangShelfDrw: '<rect x="3" y="3" width="30" height="40" rx="2"/><path d="M3 10h30M8 13h20M3 27h30"/><rect x="5" y="30" width="26" height="5" rx="1"/><rect x="5" y="36.5" width="26" height="5" rx="1"/><path d="M12 13v9M18 13v11M24 13v8" stroke-width="1.2"/>',
+  hangMid: '<rect x="3" y="3" width="30" height="40" rx="2"/><path d="M3 10h30M3 17h30M8 20h20M3 37h30"/><path d="M12 20v10M18 20v13M24 20v9" stroke-width="1.2"/>',
+  hangLow: '<rect x="3" y="3" width="30" height="40" rx="2"/><path d="M3 10h30M3 17h30M3 24h30M8 27h20"/><path d="M12 27v9M18 27v12M24 27v8" stroke-width="1.2"/>',
+  drawersMany: '<rect x="3" y="3" width="30" height="40" rx="2"/><path d="M3 12h30"/><rect x="5" y="14" width="26" height="5" rx="1"/><rect x="5" y="20" width="26" height="5" rx="1"/><rect x="5" y="26" width="26" height="5" rx="1"/><rect x="5" y="32" width="26" height="5" rx="1"/><rect x="5" y="38" width="26" height="4" rx="1"/>',
+  shelvesDense: '<rect x="3" y="3" width="30" height="40" rx="2"/><path d="M3 8h30M3 13h30M3 18h30M3 23h30M3 28h30M3 33h30M3 38h30"/>',
+  shoes: '<rect x="3" y="3" width="30" height="40" rx="2"/><path d="M3 11h30M3 19h30"/><path d="M4 27l28-3M4 33l28-3M4 39l28-3" stroke-width="1.3"/>',
+  open: '<rect x="3" y="3" width="30" height="40" rx="2"/>',
 };
+// bütöv şkaf üçün hazır variantlar: bütün bölmələr bir toxunuşla
+function cabCombosHTML(c, b) {
+  const n = c.sections.length, L = E.cabCombos(n); if (!L.length) return '';
+  const Hin = b.mainTop - b.innerBot, mins = Object.fromEntries(E.SEC_PRESETS.map(P => [P.id, P.min])), nm = Object.fromEntries(E.SEC_PRESETS.map(P => [P.id, P.name]));
+  const cards = L.map((cb, i) => { const dis = cb.some(id => Hin < mins[id]), W = 36 * n;
+    return `<button type="button" class="ccb" data-act="cabCombo" data-v="${i}"${dis ? ' disabled' : ''} title="${esc(cb.map(id => nm[id]).join(' | '))}"><svg viewBox="0 0 ${W} 46" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">${cb.map((id, k) => `<g transform="translate(${k * 36} 0)">${SEC_ICON[id]}</g>`).join('')}</svg></button>`; }).join('');
+  return `<details class="box flat ccbox"${ui.ccOpen ? ' open' : ''}><summary>Bütöv şkaf — hazır variantlar<span class="tag">${L.length} variant · ${n} bölmə</span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="ccgrid">${cards}</div><p class="info" style="margin:0">Toxunun — bütün bölmələr dəyişir; sonra hər bölməni ayrıca dəyişmək və «⇄ Güzgü» ilə tərsinə çevirmək olar.</p></details>`;
+}
 function secPresetHTML(c, b) {
   if (c.doors && c.doors.type === 'sliding' && false) return '';
   const Hin = b.mainTop - b.innerBot, n = c.sections.length;
@@ -4388,6 +4403,8 @@ async function act(a, t) {
       const c = C(), b = E.build(c, S), P = E.secPreset(t.dataset.v, b.mainTop - b.innerBot, b.t, S.drawerH); if (!P) break;
       Object.assign(SC(), P); afterEdit('s.mode', 'btn'); renderSecEd(); toast((E.SEC_PRESETS.find(x => x.id === t.dataset.v) || {}).name + ' — bölmə ' + (ui.sec + 1)); break;
     }
+    case 'cabCombo': { const c = C(), b = E.build(c, S), cb = E.cabCombos(c.sections.length)[+t.dataset.v]; if (!cb) break; const Hin = b.mainTop - b.innerBot;
+      cb.forEach((id, i) => Object.assign(c.sections[i], E.secPreset(id, Hin, b.t, S.drawerH))); ui.ccOpen = true; afterEdit('s.mode', 'btn'); renderSecEd(); toast('Variant tətbiq olundu'); break; }
     case 'secSwap': { const c = C(), j = ui.sec + (+t.dataset.v); if (j < 0 || j >= c.sections.length) break; const a = c.sections[ui.sec]; c.sections[ui.sec] = c.sections[j]; c.sections[j] = a; ui.sec = j; afterEdit('s.mode', 'btn'); renderSecEd(); break; }
     case 'secMirror': { const c = C(); c.sections.reverse(); ui.sec = c.sections.length - 1 - ui.sec; afterEdit('s.mode', 'btn'); renderSecEd(); toast('Bölmələrin sırası tərsinə çevrildi'); break; }
     case 'secMode': {

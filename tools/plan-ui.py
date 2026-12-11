@@ -112,6 +112,11 @@ with sync_playwright() as pw:
     pg.click('[data-act=secSwap][data-v="1"]'); pg.wait_for_timeout(300)
     ok(pg.evaluate("__skaf.ui().sec") == 1 and pg.evaluate("__skaf.P().cabinets[__skaf.ui().cab].sections[1].items.length") == 4, 'bölmə sağa köçmədi')
     pg.click('[data-act=secMirror]'); pg.wait_for_timeout(300)
+    # bütöv şkaf variantı: bütün bölmələr birdən
+    pg.evaluate("document.querySelector('.ccbox').open=true"); pg.wait_for_timeout(100)
+    nC = pg.locator('[data-act=cabCombo]').count(); ok(nC >= 8, 'variant az: %d' % nC)
+    pg.locator('[data-act=cabCombo]:not([disabled])').first.click(); pg.wait_for_timeout(400)
+    ok(all(m == 'manual' or m == 'auto' for m in json.loads(pg.evaluate("JSON.stringify(__skaf.P().cabinets[__skaf.ui().cab].sections.map(s=>s.mode))"))) and pg.evaluate("__skaf.P().cabinets[__skaf.ui().cab].sections[0].items.some(i=>i.type==='rod')"), 'variant bölmələrə tətbiq olunmadı')
     ok(pg.evaluate("__skaf.P().cabinets[__skaf.ui().cab].sections.map(s=>s.id).join(',')") != ids, 'güzgü işləmədi')
     br.close()
 ok(not errs, 'JS xətası: ' + '; '.join(errs[:3]))

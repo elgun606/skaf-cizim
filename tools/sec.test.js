@@ -4,7 +4,8 @@ const S = E.normSettings({});
 let bad = 0, seed = 11, n = 0;
 const ok = (c, m, x) => { if (!c) { bad++; if (bad < 25) console.log('■ düzülüş:', m, x !== undefined ? JSON.stringify(x).slice(0, 300) : ''); } };
 const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-const want = { long: { rods: 1, dr: 0 }, double: { rods: 2, dr: 0 }, hangShelf: { rods: 1, dr: 0 }, hangDrw: { rods: 1, dr: 1 }, shelves: { rods: 0, dr: 0 }, drwShelf: { rods: 0, dr: 2 } };
+const want = { long: { rods: 1, dr: 0 }, double: { rods: 2, dr: 0 }, hangShelf: { rods: 1, dr: 0 }, hangDrw: { rods: 1, dr: 1 }, shelves: { rods: 0, dr: 0 }, drwShelf: { rods: 0, dr: 2 },
+  hangShelfDrw: { rods: 1, dr: 2 }, hangMid: { rods: 1, dr: 0 }, hangLow: { rods: 1, dr: 0 }, drawersMany: { rods: 0, dr: 3 }, shelvesDense: { rods: 0, dr: 0 }, shoes: { rods: 0, dr: 0 }, open: { rods: 0, dr: 0 } };
 const kinds = Object.keys(E.PRESETS).filter(k => { try { const c = E.newCabinet(k, S); return !E.isFreeKind(c.kind) && !E.isCornerKind(c.kind) && c.sections && c.sections.length; } catch (e) { return false; } });
 for (let t = 0; t < 600; t++) {
   const k = kinds[Math.floor(rnd() * kinds.length)], c0 = E.newCabinet(k, S);
@@ -20,10 +21,27 @@ for (let t = 0; t < 600; t++) {
     const rods = b2.hw.rods - E.build(Object.assign(JSON.parse(JSON.stringify(n2)), { sections: n2.sections.map((s, i) => (i === si ? Object.assign({}, s, { mode: 'auto', rod: false, items: [] }) : s)) }), S).hw.rods;
     ok(rods === want[P.id].rods, 'asılqan sayı səhv', Object.assign({ rods }, cfg));
     ok(sc.drawers.length >= want[P.id].dr && (want[P.id].dr || sc.drawers.length === 0), 'siyirmə sayı səhv', Object.assign({ d: sc.drawers.length }, cfg));
-    if (want[P.id].rods && Hin >= 1700) ok(sc.shelves.some(y => Math.abs((b2.mainTop - y - b2.t) - 300) < 1), 'papaq rəfi yuxarıdan 300 mm-də deyil', cfg);
+    if (want[P.id].rods && Hin >= 1700 && /^(long|double|hangShelf|hangDrw|hangShelfDrw)$/.test(P.id)) ok(sc.shelves.some(y => Math.abs((b2.mainTop - y - b2.t) - 300) < 1), 'papaq rəfi yuxarıdan 300 mm-də deyil', cfg);
+    if (P.id === 'open') ok(sc.shelves.length === 0 && !sc.drawers.length, 'boş bölmə boş deyil', cfg);
+    if (P.id === 'shoes') ok(sc.shelves.filter(y => y - b2.innerBot < Math.min(Hin * 0.6, 1300)).length >= (Hin >= 1200 ? 3 : 2), 'ayaqqabılıqda sıx rəf yoxdur', cfg);
     if (P.id === 'shelves') ok(sc.shelves.length >= 1 && n2.sections[si].mode === 'auto', 'rəflər düzülüşü səhv', cfg);
   });
 }
-ok(n > 1500, 'az yoxlama oldu', n);
+// bütöv şkaf variantları: hər variant mövcud düzülüşlərdən ibarətdir, bölmə sayına uyğundur
+for (let k = 2; k <= 7; k++) { const L = E.cabCombos(k); ok(L.length >= 6, k + ' bölməli şkaf üçün az variant', L.length); L.forEach(cb => ok(cb.length === k && cb.every(id => E.SEC_PRESETS.some(P => P.id === id)), 'variant səhvdir', cb)); }
+// variant bütöv şkafa tətbiq olunanda heç bir bölmə xəbərdarlıq vermir
+let nc = 0;
+for (let t = 0; t < 300; t++) {
+  const k = kinds[Math.floor(rnd() * kinds.length)], c0 = E.newCabinet(k, S); c0.H = Math.round(1800 + rnd() * 900);
+  const c = E.normCabinet(c0, S); if (c.sections.length < 2) continue; const b = E.build(c, S), Hin = b.mainTop - b.innerBot;
+  E.cabCombos(c.sections.length).forEach(cb => {
+    if (cb.some(id => Hin < E.SEC_PRESETS.find(P => P.id === id).min)) return;
+    const c2 = JSON.parse(JSON.stringify(c)); cb.forEach((id, i) => Object.assign(c2.sections[i], E.secPreset(id, Hin, b.t, S.drawerH)));
+    const b2 = E.build(E.normCabinet(c2, S), S), ws = b2.warn.filter(w => /^Bölmə \d+:/.test(w) && !/dərinlik azdır|kupe qapılarının birləşmə/.test(w)); nc++;
+    ok(!ws.length, 'variant xəbərdarlıq verir', { k, H: c.H, cb, ws });
+  });
+}
+ok(nc > 300, 'variantlar az yoxlandı', nc);
+ok(n > 3000, 'az yoxlama oldu', n);
 console.log(bad ? 'bölmə düzülüşləri: ' + bad + ' problem (' + n + ' yoxlama)' : 'bölmə düzülüşləri: problem yoxdur (' + n + ' yoxlama)');
 process.exitCode = bad ? 1 : 0;

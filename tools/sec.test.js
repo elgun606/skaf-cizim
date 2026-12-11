@@ -51,6 +51,51 @@ ok(nc > 300, 'variantlar az yoxlandı', nc);
   ok(E.build(E.normCabinet(c1, S), S).warn.some(w => /petlənin yerinə düşür/.test(w)), 'petləyə dəyən siyirməyə xəbərdarlıq yoxdur');
   c1.sections[si].items[0].at = Z.lift;
   ok(!E.build(E.normCabinet(c1, S), S).warn.some(w => /petlənin yerinə düşür/.test(w)), 'petlədən yuxarıdakı siyirməyə xəbərdarlıq verildi'); }
+// Aksesuarlar: normallaşma, yer, üst-üstə düşmə, en/dərinlik xəbərdarlıqları, smeta, ön görünüş
+{ const base = E.normCabinet(E.newCabinet('hinged', S), S), bb = E.build(base, S), Hin = bb.mainTop - bb.innerBot, ws0 = bb.secs[0].w;
+  const mk = (items, w) => { const c = JSON.parse(JSON.stringify(base)); Object.assign(c.sections[0], { mode: 'manual', items }); if (w) c.sections[0].w = w; const nc2 = E.normCabinet(c, S); return { c: nc2, b: E.build(nc2, S) }; };
+  const own = (b2, re) => b2.warn.filter(w => /^Bölmə 1:/.test(w) && re.test(w));
+  // naməlum növ → qab; hündürlük sərhədləri
+  const nz = E.normCabinet(Object.assign(JSON.parse(JSON.stringify(base)), { sections: [{ mode: 'manual', items: [{ type: 'acc', acc: 'xyz', h: 99999 }, { type: 'acc', acc: 'lift' }] }] }), S).sections[0].items;
+  ok(nz[0].acc === 'tray' && nz[0].h === 1500 && nz[1].h === E.ACC.lift.h, 'aksesuar normallaşması səhv', nz);
+  ok(E.normCabinet(Object.assign(JSON.parse(JSON.stringify(base)), { sections: [{ mode: 'manual', items: [{ type: 'shelf', acc: 'lift' }] }] }), S).sections[0].items[0].acc === undefined, 'rəfə aksesuar sahəsi düşdü');
+  Object.keys(E.ACC).forEach(kind => { const A = E.ACC[kind];
+    const r = mk([{ id: 'a1', type: 'acc', acc: kind, from: 'bottom', at: 100, count: 2, h: A.h }]); n++;
+    const q = r.b.secs[0].accs; ok(q.length === 1 && Math.abs(q[0].y0 - r.b.innerBot - 100) < 0.6 && q[0].n === (A.stack ? 2 : 1), 'aksesuar yeri/sayı səhv', { kind, q });
+    ok(Math.abs(q[0].y1 - q[0].y0 - A.h * (A.stack ? 2 : 1)) < 0.6, 'aksesuar hündürlüyü səhv', { kind, q });
+    const inW = ws0 >= A.minW && ws0 <= A.maxW; ok(!own(r.b, /dardır|enə yoxdur/).length === inW, 'en xəbərdarlığı səhv', { kind, ws0, w: r.b.warn });
+    n++;
+    const cut = E.cutList({ cabinets: [r.c] }, S, false); ok(cut.hw.acc && cut.hw.acc[kind] > 0, 'aksesuar smetaya düşmədi', { kind, hw: cut.hw.acc });
+    const fp = E.frontPrims(r.b, {}).prims; ok(fp.some(p => p.stroke === 'acc' && ((p.t === 'rect' && Math.abs(p.y - q[0].y0) < 1 && Math.abs(p.h - (q[0].y1 - q[0].y0)) < 1) || (p.t === 'line' && Math.abs(p.y1 - (q[0].y1 - 4)) < 1))), 'ön görünüşdə aksesuar yoxdur', kind);
+  });
+  // sığmır
+  ok(own(mk([{ id: 'a', type: 'acc', acc: 'lift', from: 'top', at: Hin - 500, h: 950 }]).b, /sığmır/).length === 1, 'sığmayan lift xəbərdarlıqsız');
+  ok(own(mk([{ id: 'a', type: 'acc', acc: 'lift', from: 'bottom', at: Hin - 500, h: 950 }]).b, /sığmır/).length === 1, 'yuxarıdan çıxan lift xəbərdarlıqsız');
+  // rəflə üst-üstə: bloklayan aksesuar — xəbərdarlıq, bloklamayan (kəmərlik) — yox
+  ok(own(mk([{ id: 's', type: 'shelf', from: 'bottom', at: 300 }, { id: 'a', type: 'acc', acc: 'trouser', from: 'bottom', at: 0, h: 700 }]).b, /üst-üstə/).length === 1, 'şalvarlıq rəflə üst-üstə — xəbərdarlıq yoxdur');
+  ok(!own(mk([{ id: 's', type: 'shelf', from: 'bottom', at: 300 }, { id: 'a', type: 'acc', acc: 'belt', from: 'bottom', at: 0, h: 450 }]).b, /üst-üstə/).length, 'kəmərlik rəflə — yalançı xəbərdarlıq');
+  ok(!own(mk([{ id: 's', type: 'shelf', from: 'bottom', at: 720 }, { id: 'a', type: 'acc', acc: 'trouser', from: 'bottom', at: 0, h: 700 }]).b, /üst-üstə/).length, 'yanaşı şalvarlıq/rəf — yalançı xəbərdarlıq');
+  // asılqan aksesuarın içinə düşür
+  ok(own(mk([{ id: 'r', type: 'rod', from: 'top', at: 200 }, { id: 'a', type: 'acc', acc: 'lift', from: 'top', at: 0, h: 950 }]).b, /borusu rəfə\/siyirməyə dəyir/).length === 1, 'boru lift zonasında — xəbərdarlıq yoxdur');
+  // en: dar və geniş bölmə
+  ok(own(mk([{ id: 'a', type: 'acc', acc: 'lift', from: 'top', at: 0, h: 950 }], 300).b, /dardır/).length === 1, 'dar bölmədə lift xəbərdarlıqsız');
+  ok(own(mk([{ id: 'a', type: 'acc', acc: 'lift', from: 'top', at: 0, h: 950 }], 1400).b, /enə yoxdur/).length === 1, 'geniş bölmədə lift xəbərdarlıqsız');
+  // smeta: qiymət parametrdən
+  { const r = mk([{ id: 'a', type: 'acc', acc: 'trouser', from: 'bottom', at: 0, h: 700 }]); const S2 = E.normSettings({ hw: { acc: { trouser: 77 } } });
+    const cu = E.cutList({ cabinets: [r.c] }, S2, false), cs = E.costing({ cabinets: [r.c] }, S2, cu, E.nestAll(cu, S2)), ln = JSON.stringify(cs); const L = (cs.hwl || []).find(x => /^Şalvarlıq/.test(x.name)); ok(L && L.unit === 77 && L.q === 1, 'şalvarlıq qiyməti smetada yoxdur', ln.slice(0, 300));
+    const led = mk([{ id: 'a', type: 'acc', acc: 'led', from: 'top', at: 0, h: 20 }]); ok(Math.abs(E.cutList({ cabinets: [led.c] }, S, false).hw.acc.led - led.b.secs[0].w / 1000) < 1e-6, 'LED metrlə hesablanmadı'); }
+  // resolveItems: aksesuarın hündürlüyü nəzərə alınır (aşağıdakından ölçülən rəf)
+  { const r = mk([{ id: 's', type: 'shelf', from: 'below', at: 50 }, { id: 'a', type: 'acc', acc: 'basket', from: 'bottom', at: 0, count: 2, h: 200 }]);
+    ok(Math.abs(r.b.secs[0].shelves[0] - (r.b.innerBot + 450)) < 0.6, 'aksesuarın üstündəki rəf səhv yerdə', r.b.secs[0].shelves); }
+}
+// petləli qapıda çəkilən aksesuar (qab, şalvarlıq) petləyə dəyir — xəbərdarlıq; kəmərlik (çəkilməyən) — yox; petlədən yuxarı — yox
+{ const c = E.normCabinet(E.newCabinet('hinged', S), S), Z = E.drawerZone(c, S, 0);
+  const hw2 = (acc, at, h) => { const c1 = JSON.parse(JSON.stringify(c)); Object.assign(c1.sections[0], { mode: 'manual', items: [{ id: 'a', type: 'acc', acc, from: 'bottom', at, h }] }); return E.build(E.normCabinet(c1, S), S).warn.filter(w => /petlənin yerinə düşür/.test(w)); };
+  ok(hw2('tray', 0, 100).length === 1 && /çəkilən aksesuar/.test(hw2('tray', 0, 100)[0]), 'petləyə dəyən qaba xəbərdarlıq yoxdur', hw2('tray', 0, 100));
+  ok(hw2('trouser', 300, 700).length === 1, 'orta petləyə dəyən şalvarlığa xəbərdarlıq yoxdur');
+  ok(!hw2('belt', 0, 450).length, 'kəmərliyə yalançı petlə xəbərdarlığı');
+  ok(!hw2('tray', Z.lift, 100).length, 'petlədən yuxarıdakı qaba xəbərdarlıq verildi', Z);
+  ok(hw2('tray', Z.lift - 25, 100).length === 1, 'petləyə çox yaxın qaba xəbərdarlıq yoxdur', Z); }
 ok(n > 3000, 'az yoxlama oldu', n);
 console.log(bad ? 'bölmə düzülüşləri: ' + bad + ' problem (' + n + ' yoxlama)' : 'bölmə düzülüşləri: problem yoxdur (' + n + ' yoxlama)');
 process.exitCode = bad ? 1 : 0;

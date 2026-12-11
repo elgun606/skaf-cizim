@@ -13,6 +13,8 @@ for (let it = 0; it < 400; it++) {
   c.drawerType = pick(['internal', 'facade']); c.antresol = pick([0, 0, 300, 450, 900]);
   const ns = 1 + Math.floor(rnd() * 5);
   c.sections = Array.from({ length: ns }, () => E.sec({ shelves: Math.floor(rnd() * 8), drawers: Math.floor(rnd() * 5), rod: rnd() < 0.4, fill: rnd() < 0.3, gap: 200 + rnd() * 400, doors: pick([-1, 0, 1, 2]), w: rnd() < 0.2 ? Math.round(100 + rnd() * 900) : 0 }));
+  // bəzi bölmələr əl ilə: rəf/siyirmə/boru/aksesuar qarışığı (təsadüfi, yanlış dəyərlərlə də)
+  c.sections.forEach(sx => { if (rnd() < 0.35) { sx.mode = 'manual'; sx.items = Array.from({ length: Math.floor(rnd() * 6) }, () => ({ type: pick(['shelf', 'drawer', 'rod', 'acc', 'acc', 'bad']), acc: pick(Object.keys(E.ACC).concat(['?'])), from: pick(['top', 'bottom', 'below', 'above']), at: Math.round(rnd() * 2500) - 100, count: Math.floor(rnd() * 5), h: pick([undefined, -5, 20, 120, 700, 5000]) })); } });
   const cn = E.normCabinet(c, S);
   try {
     const t0 = Date.now();

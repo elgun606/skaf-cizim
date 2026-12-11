@@ -1320,8 +1320,10 @@ function depthInfo(c) {
   if (b.extB) parts.push('DVP ' + fmt(b.extB));
   return 'Dərinlik qapı daxil: ' + parts.join(' + ') + ' = <b>' + fmt(b.Dtot) + ' mm</b>' + (b.isKupe ? ' · kupe qapıları korpusun içindədir' : '');
 }
-const ITEM_NAME = { shelf: 'Rəf', drawer: 'Siyirmə', rod: 'Asılqan borusu' };
-const ABL = { shelf: 'rəfdən', drawer: 'siyirmədən', rod: 'borudan' };
+const ITEM_NAME = { shelf: 'Rəf', drawer: 'Siyirmə', rod: 'Asılqan borusu', acc: 'Aksesuar' };
+const ABL = { shelf: 'rəfdən', drawer: 'siyirmədən', rod: 'borudan', acc: 'aksesuardan' };
+const itName = it => it.type === 'acc' ? (E.ACC[it.acc] || E.ACC.tray).name : ITEM_NAME[it.type];
+const ACC_ORDER = ['trouser', 'lift', 'pullRod', 'tray', 'basket', 'shoe', 'laundry', 'iron', 'belt', 'mirror', 'led'];
 
 /* ---------- Seçilən elementi 3D-də və cizgidə rəngləmək ---------- */
 function hlKeysFor(itemId) {
@@ -1355,7 +1357,7 @@ function hl3D() {
     if (!o.isMesh) return;
     const u = o.userData;
     const onPart = !!pk && u.pkey === pk && (!curCab || cabOf(o) === curCab);
-    const on = onPart || !!H && ((u.pkey && keys.has(u.pkey)) || (u.pdr && H.drs.includes(u.pdr) && o.parent && o.parent.userData.cabId === H.cab) || (u.rodY !== undefined && rods.some(r => r.sec === u.rodSec && Math.abs(r.y - u.rodY) < 0.6 && (!u.rodCab || u.rodCab === r.cab))));
+    const on = onPart || (!!H && !!u.pacc && u.pacc === H.item) || !!H && ((u.pkey && keys.has(u.pkey)) || (u.pdr && H.drs.includes(u.pdr) && o.parent && o.parent.userData.cabId === H.cab) || (u.rodY !== undefined && rods.some(r => r.sec === u.rodSec && Math.abs(r.y - u.rodY) < 0.6 && (!u.rodCab || u.rodCab === r.cab))));
     if (on && !u.hlOrig) { u.hlOrig = o.material; o.material = V.hlMat; }
     else if (!on && u.hlOrig) { o.material = u.hlOrig; delete u.hlOrig; }
   });
@@ -1375,16 +1377,28 @@ function manualHTML(b, sc, s) {
     const k = 's.items.' + i, other = itemOther(b, s.items, spans, i);
     const nb = s.items[i + 1], na = s.items[i - 1];
     return `<div class="mitem${ui.hl && ui.hl.item === it.id ? ' hl' : ''}" data-item="${it.id}">
-      <div class="row" style="justify-content:space-between;flex-wrap:nowrap"><b><span class="info">${i + 1}.</span> ${ITEM_NAME[it.type]}${it.type === 'drawer' && it.count > 1 ? ' × ' + it.count : ''}</b><button type="button" class="iconbtn" data-act="delItem" data-i="${i}" aria-label="${ITEM_NAME[it.type]} sil">${ICO.trash}</button></div>
+      <div class="row" style="justify-content:space-between;flex-wrap:nowrap"><b><span class="info">${i + 1}.</span> ${itName(it)}${(it.type === 'drawer' || it.type === 'acc') && it.count > 1 ? ' × ' + it.count : ''}</b><button type="button" class="iconbtn" data-act="delItem" data-i="${i}" aria-label="${itName(it)} sil">${ICO.trash}</button></div>
       <div class="seg fromseg" role="group" aria-label="Haradan ölçülür">${[['bottom', 'Aşağıdan'], ['top', 'Yuxarıdan'], ['below', nb ? 'Aşağıdakı ' + ABL[nb.type] : 'Aşağıdakından'], ['above', na ? 'Yuxarıdakı ' + ABL[na.type] : 'Yuxarıdakından']].map(([v, l]) => `<button type="button" data-act="itemFrom" data-i="${i}" data-v="${v}" aria-pressed="${it.from === v}">${l}</button>`).join('')}</div>
-      <div class="line"><span class="info">${it.from === 'below' ? (nb ? 'aşağıdakı elementin üstündən aralıq' : 'aşağıda element yoxdur — alt paneldən') : it.from === 'above' ? (na ? 'yuxarıdakı elementin altından aralıq' : 'yuxarıda element yoxdur — üst paneldən') : it.from === 'top' ? 'üst paneldən' : 'alt panelin üstündən'}</span>${mmIn(k + '.at', it.at, 0, 3500, 'in-it-' + i + '-at', 'mm', ITEM_NAME[it.type] + ' məsafəsi')}</div>
-      ${it.type === 'drawer' ? `<div class="line"><span>Say</span>${stepHTML(k + '.count', it.count, 1, 1, 12, 'in-it-' + i + '-count', 'Siyirmə sayı')}</div><div class="line"><span>Hər birinin hündürlüyü</span>${mmIn(k + '.h', it.h, 60, 800, 'in-it-' + i + '-h', 'mm', 'Siyirmə hündürlüyü')}</div>` : ''}
+      <div class="line"><span class="info">${it.from === 'below' ? (nb ? 'aşağıdakı elementin üstündən aralıq' : 'aşağıda element yoxdur — alt paneldən') : it.from === 'above' ? (na ? 'yuxarıdakı elementin altından aralıq' : 'yuxarıda element yoxdur — üst paneldən') : it.from === 'top' ? 'üst paneldən' : 'alt panelin üstündən'}</span>${mmIn(k + '.at', it.at, 0, 3500, 'in-it-' + i + '-at', 'mm', itName(it) + ' məsafəsi')}</div>
+      ${it.type === 'acc' ? accFields(k, it, i) : ''}${it.type === 'drawer' ? `<div class="line"><span>Say</span>${stepHTML(k + '.count', it.count, 1, 1, 12, 'in-it-' + i + '-count', 'Siyirmə sayı')}</div><div class="line"><span>Hər birinin hündürlüyü</span>${mmIn(k + '.h', it.h, 60, 800, 'in-it-' + i + '-h', 'mm', 'Siyirmə hündürlüyü')}</div>` : ''}
       <div class="info" data-out="it${i}">${other}</div>
     </div>`;
   }).join('');
   return `<p class="info" style="margin:0">Siyahı yuxarıdan aşağı düzülür — ən üstdəki element 1-ci. Aşağıdan — alt panelin üstündən; yuxarıdan — ${b.antBox ? 'aşağı korpusun üstündən' : b.antY !== null ? 'antresol rəfindən' : 'üst paneldən'}. Bölmənin iç hündürlüyü ${fmt(Math.round(zt - zb))} mm.</p>
     ${rows || '<p class="info">Hələ element yoxdur — aşağıdan əlavə edin.</p>'}
-    <div class="row"><button type="button" class="btn" data-act="addItem" data-v="shelf">${ICO.plus} Rəf</button><button type="button" class="btn" data-act="addItem" data-v="drawer">${ICO.plus} Siyirmə</button><button type="button" class="btn" data-act="addItem" data-v="rod">${ICO.plus} Asılqan</button></div>`;
+    <div class="row"><button type="button" class="btn" data-act="addItem" data-v="shelf">${ICO.plus} Rəf</button><button type="button" class="btn" data-act="addItem" data-v="drawer">${ICO.plus} Siyirmə</button><button type="button" class="btn" data-act="addItem" data-v="rod">${ICO.plus} Asılqan</button></div>
+    ${accAddHTML(b, sc)}`;
+}
+function accFields(k, it, i) {
+  const A = E.ACC[it.acc] || E.ACC.tray;
+  return `<div class="line"><span>Növ</span><select class="inp" data-k="${k}.acc" data-prev="${it.acc}" aria-label="Aksesuar növü">${ACC_ORDER.map(q => `<option value="${q}"${q === it.acc ? ' selected' : ''}>${esc(E.ACC[q].name)}</option>`).join('')}</select></div>`
+    + `<div class="line"><span>Tutduğu hündürlük</span>${mmIn(k + '.h', it.h, 20, 1500, 'in-it-' + i + '-h', 'mm', 'Aksesuar hündürlüyü')}</div>`
+    + (A.stack ? `<div class="line"><span>Say</span>${stepHTML(k + '.count', it.count, 1, 1, 12, 'in-it-' + i + '-count', 'Aksesuar sayı')}</div>` : '')
+    + `<div class="info">${A.minW ? 'en ' + A.minW + '–' + (A.maxW < 9999 ? A.maxW : '…') + ' mm · ' : ''}${A.minD ? 'dərinlik ≥ ' + A.minD + ' mm' : ''}${A.block ? '' : ' · yan divara bərkidilir, rəflə birgə ola bilər'}</div>`;
+}
+function accAddHTML(b, sc) {
+  return `<details class="accbox"><summary>${ICO.plus} Aksesuar: şalvarlıq, lift, qab…</summary><div class="accgrid">${ACC_ORDER.map(q => { const A = E.ACC[q], bad = sc.w < A.minW || sc.w > A.maxW;
+    return `<button type="button" class="btn accb${bad ? ' dim' : ''}" data-act="addItem" data-v="acc" data-k="${q}" title="${bad ? 'bu bölmənin eninə uyğun deyil' : ''}">${esc(A.name)}</button>`; }).join('')}</div></details>`;
 }
 function toManual(b, sc) {
   const zb = b.innerBot, zt = b.mainTop, items = [];
@@ -1412,9 +1426,10 @@ function sortItems(b, items) {
   });
   return true;
 }
-function addItem(type) {
+function addItem(type, kind) {
+  if (SC().mode !== 'manual') convertToManual(ui.sec);
   const c = C(), s = SC(), b = E.build(c, S), sc = b.secs[ui.sec], zb = b.innerBot, zt = b.mainTop, t = b.t;
-  const blocks = sc.shelves.map(y => [y, y + t]).concat(sc.drawers.map(d => [d.y0, d.y1])).sort((a, c2) => a[0] - c2[0]);
+  const blocks = sc.shelves.map(y => [y, y + t]).concat(sc.drawers.map(d => [d.y0, d.y1]), (sc.accs || []).filter(q => q.block).map(q => [q.y0, q.y1])).sort((a, c2) => a[0] - c2[0]);
   const gaps = []; let cur = zb;
   blocks.forEach(([a, c2]) => { if (a > cur) gaps.push([cur, a]); cur = Math.max(cur, c2); });
   if (zt > cur) gaps.push([cur, zt]);
@@ -1423,7 +1438,12 @@ function addItem(type) {
   let it;
   if (type === 'shelf') it = { type, from: 'bottom', at: Math.max(0, Math.round((a + c2) / 2 - t / 2 - zb)) };
   else if (type === 'drawer') { const h = S.drawerH; it = { type, from: 'bottom', at: Math.max(0, Math.round(a - zb)), count: 1, h: Math.min(h, Math.max(60, Math.floor(c2 - a))) }; }
-  else it = { type, from: 'top', at: Math.max(25, Math.round(zt - (c2 - 50))) };
+  else if (type === 'acc') {
+    // mexanizmin ölçüsü sabitdir — boşluğa sığmasa da tam hündürlükdə qoyulur, xəbərdarlıq nə edəcəyini deyir
+    const A = E.ACC[kind] || E.ACC.tray, h = A.h;
+    // asılan aksesuarlar (lift, şalvarlıq, kəmərlik, güzgü) yuxarıdan, qalanları boşluğun altından
+    it = /^(lift|pullRod|led)$/.test(kind) ? { type, acc: kind, from: 'top', at: Math.max(0, Math.round(Math.min(zt - c2, zt - zb - h))), count: 1, h } : { type, acc: kind, from: 'bottom', at: Math.max(0, Math.round(Math.min(a - zb, zt - zb - h))), count: 1, h };
+  } else it = { type, from: 'top', at: Math.max(25, Math.round(zt - (c2 - 50))) };
   it.id = E.uid();
   s.items.push(it);
   sortItems(b, s.items);
@@ -1818,6 +1838,7 @@ function secInfo(b, sc) {
   const a = ['rəf dərinliyi ' + fmt(b.shelfD) + ' mm'];
   if (sc.rod) a.push('asılqan altı ' + Math.round(sc.rod.clear) + ' mm');
   if (sc.drawers.length) a.push(sc.drawers.length + ' siyirmə × ' + Math.round(sc.drawers[0].hd) + ' mm');
+  (sc.accs || []).forEach(q => a.push(E.ACC[q.kind].name.replace(/ \(.*\)/, '').toLowerCase() + (q.n > 1 ? ' × ' + q.n : '')));
   return a.join(' · ');
 }
 function renderSecEd() {
@@ -1844,7 +1865,8 @@ function renderSecEd() {
     ${s.rod ? `<div class="line sub"><span>Rəf arası (yuxarıdan)</span>${mmIn('s.gap', s.gap, 100, 1500, 'in-s-gap', 'mm', 'Rəf arası')}</div>` : ''}
     <div class="line"><span>Siyirmələr</span>${stepHTML('s.drawers', s.drawers, 1, 0, 12, 'in-s-drawers', 'Siyirmə sayı')}</div>
     ${s.drawers > 0 ? `<div class="line sub"><span>Bütün bölməni doldursun${(s.rod || s.shelves > 0) ? '<br><span class="info">rəf və asılqan olmadıqda</span>' : ''}</span><button type="button" class="sw" role="switch" aria-checked="${s.fill}" data-toggle="s.fill" aria-label="Bütün bölməni doldursun"${(s.rod || s.shelves > 0) ? ' disabled' : ''}></button></div>
-      ${!sc.fill ? `<div class="line sub"><span>Siyirmə hündürlüyü</span>${mmIn('s.dh', s.dh > 0 ? s.dh : S.drawerH, 80, 600, 'in-s-dh', 'mm', 'Siyirmə hündürlüyü')}</div>` : ''}` : ''}`}
+      ${!sc.fill ? `<div class="line sub"><span>Siyirmə hündürlüyü</span>${mmIn('s.dh', s.dh > 0 ? s.dh : S.drawerH, 80, 600, 'in-s-dh', 'mm', 'Siyirmə hündürlüyü')}</div>` : ''}` : ''}
+    ${accAddHTML(b, sc)}`}
     ${c.doors.type === 'hinged' ? `<div class="line"><span>Qapı sayı</span><div class="seg" role="group" aria-label="Qapı sayı">${[-1, 0, 1, 2].map(v => `<button type="button" data-set="s.doors" data-v="${v}" data-vt="int" aria-pressed="${s.doors === v}">${v < 0 ? 'Avto · ' + autoDoors : v}</button>`).join('')}</div></div>` : ''}
     <div class="info" data-out="secinfo">${secInfo(b, sc)}</div>`;
 }
@@ -2698,7 +2720,7 @@ function renderSettings() {
     <h3>Furnitura qiymətləri</h3>
     <div class="grid2">
       ${setNum('set.hw.hinge', 'Petlə', H.hinge, '₼', 0, 1000)}${setNum('set.hw.slide', 'Şarikli rels (cüt)', H.slide, '₼', 0, 1000)}${setNum('set.hw.slideUnder', 'Gizli rels (cüt)', H.slideUnder, '₼', 0, 1000)}
-      ${setNum('set.hw.hingeGlass', 'Şüşə qapı petləsi', H.hingeGlass, '₼', 0, 1000)}${setNum('set.hw.hingeAlu', 'Profil qapı petləsi', H.hingeAlu, '₼', 0, 1000)}${setNum('set.hw.cncM2', 'CNC frez, 1 m² fasad', H.cncM2, '₼', 0, 10000)}${setNum('set.hw.patinaM2', 'Qızılı patina, 1 m² fasad', H.patinaM2, '₼', 0, 10000)}${setNum('set.hw.glassM2', 'Şüşə, 1 m²', H.glassM2, '₼', 0, 10000)}${setNum('set.hw.mirrorM2', 'Güzgü, 1 m²', H.mirrorM2, '₼', 0, 10000)}${setNum('set.hw.aluM', 'Alüminium profil, 1 m', H.aluM, '₼', 0, 1000)}${setNum('set.hw.plinthClip', 'Sokol klipsi', H.plinthClip, '₼', 0, 100)}${setNum('set.hw.leg', 'Ayaq', H.leg, '₼', 0, 1000)}
+      ${setNum('set.hw.hingeGlass', 'Şüşə qapı petləsi', H.hingeGlass, '₼', 0, 1000)}${setNum('set.hw.hingeAlu', 'Profil qapı petləsi', H.hingeAlu, '₼', 0, 1000)}${setNum('set.hw.cncM2', 'CNC frez, 1 m² fasad', H.cncM2, '₼', 0, 10000)}${setNum('set.hw.patinaM2', 'Qızılı patina, 1 m² fasad', H.patinaM2, '₼', 0, 10000)}${setNum('set.hw.glassM2', 'Şüşə, 1 m²', H.glassM2, '₼', 0, 10000)}${setNum('set.hw.mirrorM2', 'Güzgü, 1 m²', H.mirrorM2, '₼', 0, 10000)}${setNum('set.hw.aluM', 'Alüminium profil, 1 m', H.aluM, '₼', 0, 1000)}${setNum('set.hw.plinthClip', 'Sokol klipsi', H.plinthClip, '₼', 0, 100)}${setNum('set.hw.leg', 'Ayaq', H.leg, '₼', 0, 1000)}${ACC_ORDER.map(q => setNum('set.hw.acc.' + q, E.ACC[q].name + (E.ACC[q].perM ? ', 1 m' : ''), (H.acc || {})[q] !== undefined ? H.acc[q] : E.ACC[q].price, '₼', 0, 10000)).join('')}
       ${setNum('set.hw.rod', 'Asılqan borusu, 1 m', H.rod, '₼', 0, 1000)}${setNum('set.hw.rodHolder', 'Boru tutucu', H.rodHolder, '₼', 0, 1000)}
       ${setNum('set.hw.support', 'Rəf tutucu', H.support, '₼', 0, 100)}${setNum('set.hw.confirmat', 'Konfirmat', H.confirmat, '₼', 0, 100)}${E.METAL.map(m => setNum('set.metalPrices.' + m.id.replace('x', '_'), E.metalName(m.id) + (m.rod || m.strip ? '' : ' (standart qalınlıq; başqa qalınlıq çəkiyə görə hesablanır)') + ', 1 m', E.metalPrice(S, m.id), '₼', 0, 500)).join('')}<div class="fld" style="grid-column:1/-1"><span>Metal hesabı<br><span class="info">metr ilə (+ tullantı %) və ya bütöv boru ilə (alınan boru sayı × boru qiyməti)</span></span><div class="seg" role="group"><button type="button" data-set="set.metal.bill" data-v="m" aria-pressed="${S.metal.bill !== 'bar'}">Metr ilə</button><button type="button" data-set="set.metal.bill" data-v="bar" aria-pressed="${S.metal.bill === 'bar'}">Bütöv boru ilə</button></div></div>${setNum('set.metal.stock', 'Borunun uzunluğu', S.metal.stock, 'mm', 1000, 12000)}${setNum('set.metal.kerf', 'Mişar kəsimi (metal)', S.metal.kerf, 'mm', 0, 10)}${setNum('set.metal.waste', 'Metal tullantısı (metr ilə)', S.metal.waste, '%', 0, 50)}${setNum('set.hw.paintM2', 'Toz boya, 1 m²', H.paintM2, '₼', 0, 500)}${setNum('set.hw.weld', 'Qaynaq, 1 birləşmə', H.weld, '₼', 0, 100)}${setNum('set.hw.metalFoot', 'Metal ayaq tənzimləyicisi', H.metalFoot, '₼', 0, 100)}${setNum('set.hw.metalScrew', 'Şurup (rəf → metal)', H.metalScrew, '₼', 0, 10)}${E.LEGS.filter(l => l.id !== 'std').map(l => setNum('set.legPrices.' + l.id, 'Ayaq: ' + l.name, (S.legPrices || {})[l.id] !== undefined ? S.legPrices[l.id] : l.price, '₼', 0, 1000)).join('')}${setNum('set.hw.backNail', 'DVP mismarı', H.backNail, '₼', 0, 100)}${setNum('set.hw.grooveM', 'Kanal frezi, 1 m', H.grooveM, '₼', 0, 100)}${setNum('set.hw.hProfileM', 'H-profil, 1 m', H.hProfileM, '₼', 0, 100)}${setNum('set.hw.minifix', 'Minifiks', H.minifix, '₼', 0, 100)}${setNum('set.hw.dowel', 'Şkant', H.dowel, '₼', 0, 100)}${setNum('set.hw.corner', 'Uqolnik', H.corner, '₼', 0, 100)}${setNum('set.hw.cornerScrew', 'Uqolnik şurupu', H.cornerScrew, '₼', 0, 100)}
       ${setNum('set.hw.kupeSet', 'Kupe qapı dəsti', H.kupeSet, '₼', 0, 10000)}${setNum('set.hw.kupeRail', 'Kupe relsi, 1 m', H.kupeRail, '₼', 0, 1000)}
@@ -2976,6 +2998,37 @@ function matFor(hex, kind) {
   matCache.set(key, m);
   return m;
 }
+// Bölmə aksesuarları — sadə metal/plastik formalar (ölçü və yer göstərmək üçün)
+function accMesh(g, q) {
+  const T = window.THREE, metal = matFor('#b9bec6', 'metal'), dark = matFor('#3d3f44', 'metal'), soft = matFor('#6b4b3a', 'plain');
+  const x0 = q.x0 + 14, x1 = q.x1 - 14, w = Math.max(20, x1 - x0), z0 = q.z0 + 20, d = Math.max(60, q.d - 50), zc = z0 + d / 2;
+  const box = (sx, sy, sz, m, x, y, z) => { const o = new T.Mesh(new T.BoxGeometry(Math.max(1, sx), Math.max(1, sy), Math.max(1, sz)), m); o.position.set(x, y, z); o.userData.pacc = q.item; o.userData.accSec = q.sec; g.add(o); return o; };
+  const cyl = (r, len, m, x, y, z, ax) => { const o = new T.Mesh(new T.CylinderGeometry(r, r, Math.max(1, len), 12), m); if (ax === 'x') o.rotation.z = Math.PI / 2; if (ax === 'z') o.rotation.x = Math.PI / 2; o.position.set(x, y, z); o.userData.pacc = q.item; o.userData.accSec = q.sec; g.add(o); return o; };
+  const cx = (x0 + x1) / 2;
+  for (let k = 0; k < q.n; k++) {
+    const y0 = q.y0 + k * q.h, h = q.h, yt = y0 + h;
+    switch (q.kind) {
+      case 'trouser': { // çərçivə + uzununa çubuqlar
+        box(w, 20, 20, metal, cx, yt - 10, z0 + d - 10); box(w, 20, 20, metal, cx, yt - 10, z0 + 10);
+        box(20, 20, d, metal, x0 + 10, yt - 10, zc); box(20, 20, d, metal, x1 - 10, yt - 10, zc);
+        const n = Math.max(3, Math.floor(w / 70)); for (let j = 1; j < n; j++) cyl(6, d - 30, dark, x0 + j * w / n, yt - 10, zc, 'z');
+        break; }
+      case 'lift': { // iki yan qol + boru
+        box(18, h * 0.9, 30, metal, x0 + 9, yt - h * 0.45, zc); box(18, h * 0.9, 30, metal, x1 - 9, yt - h * 0.45, zc);
+        cyl(12, w - 36, metal, cx, yt - 60, zc, 'x'); cyl(6, h * 0.45, dark, x1 - 40, yt - h * 0.75, z0 + d - 20);
+        break; }
+      case 'pullRod': box(20, 30, d - 20, metal, cx, yt - 15, zc); for (let j = 0; j < 5; j++) cyl(4, 40, dark, cx, yt - 50, z0 + 40 + j * (d - 80) / 4); break;
+      case 'tray': box(w, h * 0.8, d, soft, cx, y0 + h * 0.4, zc); { const nx = Math.max(2, Math.floor(w / 140)); for (let j = 1; j < nx; j++) box(4, h * 0.82, d - 8, matFor('#e6dccd', 'plain'), x0 + j * w / nx, y0 + h * 0.41, zc); } break;
+      case 'basket': box(w, 6, d, metal, cx, y0 + 3, zc); [z0 + 3, z0 + d - 3].forEach(z => box(w, h * 0.9, 4, metal, cx, y0 + h * 0.45, z)); [x0 + 2, x1 - 2].forEach(x => box(4, h * 0.9, d, metal, x, y0 + h * 0.45, zc)); break;
+      case 'shoe': { const yy = y0 + h * 0.3; cyl(6, w, metal, cx, yy, z0 + d - 20, 'x'); cyl(6, w, metal, cx, yy + h * 0.45, z0 + 40, 'x'); box(14, h * 0.6, d, metal, x0 + 7, yy + h * 0.2, zc); box(14, h * 0.6, d, metal, x1 - 7, yy + h * 0.2, zc); break; }
+      case 'laundry': box(w * 0.9, h * 0.95, d * 0.9, matFor('#d8cfc0', 'plain'), cx, y0 + h * 0.48, zc); break;
+      case 'iron': box(Math.min(w, 380), 20, d, matFor('#dfe3e8', 'plain'), cx, y0 + h - 30, zc); box(Math.min(w, 380), 40, 30, metal, cx, y0 + h - 60, z0 + d - 15); break;
+      case 'belt': box(30, h, d - 30, metal, x1 - 15, y0 + h / 2, zc); for (let j = 0; j < 6; j++) cyl(4, 50, dark, x1 - 45, y0 + h * 0.2 + j * h * 0.12, z0 + 40 + j * (d - 90) / 5, 'x'); break;
+      case 'mirror': { const o = box(8, h, d - 40, matFor('#dde6ee', 'metal'), x1 - 10, y0 + h / 2, zc); o.material = matFor('#dde6ee', 'metal'); break; }
+      case 'led': box(w, 8, 18, matFor('#fff6d8', 'plain'), cx, yt - 4, z0 + d - 20); break;
+    }
+  }
+}
 // Render üçün: kənarları yumrulanmış qutu (kromka işığı tutur); tekstura ən böyük üzə proyeksiya olunur
 function roundBoxGeo(sx, sy, sz) {
   const T = window.THREE, d = { x: sx, y: sy, z: sz }, th = ['x', 'y', 'z'].reduce((a, k) => d[k] < d[a] ? k : a, 'z');
@@ -3244,6 +3297,7 @@ function cabGroup(b, withDims) {
     cyl.userData.own = true; cyl.rotation.z = Math.PI / 2; const gr = new T.Group(); gr.add(cyl); gr.rotation.y = -Math.atan2(dz, dx);
     gr.position.set((r.a[0] + r.b[0]) / 2, r.a[1], (r.a[2] + r.b[2]) / 2); g.add(gr);
   });
+  b.secs.forEach(sc => (sc.accs || []).forEach(q => accMesh(g, q)));
   b.rods.forEach(r => {
     const len = r.x1 - r.x0 - 6;
     const cyl = new T.Mesh(new T.CylinderGeometry(12, 12, len, 18), matFor('#c3c8cf', 'metal'));
@@ -4415,7 +4469,7 @@ async function act(a, t) {
       s.mode = v; afterEdit('s.mode', 'btn');
       break;
     }
-    case 'addItem': addItem(t.dataset.v); afterEdit('s.items', 'btn'); break;
+    case 'addItem': addItem(t.dataset.v, t.dataset.k); afterEdit('s.items', 'btn'); break;
     case 'pmCorner': { const m = target('pm'); const i = +t.dataset.i; m.corners = [0, 1, 2, 3].map(j => !!(m.corners && m.corners[j])); m.corners[i] = !m.corners[i]; if (m.corners[i] && !(m.r > 0)) m.r = 50; afterEdit('pm.corners', 'btn'); break; }
     case 'pmHoleAdd': { const info = partInfo(); if (!info) break; const m = target('pm'); m.holes = m.holes || []; const shelfLike = /Rəf/.test(info.p.name); m.holes.push({ id: E.uid(), d: 60, u: Math.round(info.p.L / 2), v: Math.round(shelfLike ? Math.max(30, info.p.Wd - 60) : info.p.Wd / 2) }); afterEdit('pm.holes', 'btn'); break; }
     case 'pmHoleDel': { const m = target('pm'); m.holes.splice(+t.dataset.i, 1); afterEdit('pm.holes', 'btn'); break; }
@@ -4733,6 +4787,7 @@ function bind() {
     if ((t.dataset.type || 'text') === 'num') t.value = fin(v);
     if (k.startsWith('p.plan')) { if (getPath(k) !== v) { setPath(k, v); planMirror(k, v); P().plan = E.normPlan(P().plan); touchP(); } reRoom(); mark3D(); return; }
     if (k.startsWith('p.layout')) { if (getPath(k) !== v) { setPath(k, v); touchP(); } const rb = $('#roomBox'); if (rb) { const o = rb.open; rb.outerHTML = roomBoxHTML(); $('#roomBox').open = o; drawRoom(); } mark3D(); return; }
+    if (/^s\.items\.\d+\.acc$/.test(k) && E.ACC[v]) { const it = getPath(k.replace(/\.acc$/, '')); if (it && t.dataset.prev !== v) { t.dataset.prev = v; it.acc = v; it.h = E.ACC[v].h; it.count = 1; afterEdit(k, 'change'); renderSecEd(); } return; }
     if (getPath(k) !== v) { setPath(k, v); afterEdit(k, 'change'); }
     else if (/^s\.items\.\d+\.(at|h|count)$/.test(k) || k === 'pi.at' || k === 'c.antresol' || k.startsWith('c.gen.') || k.startsWith('fp.')) afterEdit(k, 'change');
     if (k === 'c.name') renderChips();

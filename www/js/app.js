@@ -462,7 +462,7 @@ function renderCust() {
 function renderChips() {
   const p = P();
   $('#cabChips').innerHTML = p.cabinets.map((c, i) => `<span class="chipw"><button type="button" class="chip" data-act="cab" data-i="${i}" aria-pressed="${i === ui.cab}"><b>${esc(c.name)}</b><span>${fmt(c.W)}×${fmt(c.H)}×${fmt(c.D)}</span></button><button type="button" class="chipx" data-act="delCabI" data-i="${i}" aria-label="${esc(c.name)} — sil" title="Sil">×</button></span>`).join('')
-    + `<button type="button" class="chip add" data-act="addCabSheet">${ICO.plus} Şkaf</button>`;
+    + `<button type="button" class="chip add" data-act="addCabSheet">${ICO.plus} Şkaf</button><button type="button" class="chip add" data-act="aiOpen">✨ AI</button>`;
 }
 const stepHTML = (k, v, step, min, max, id, label) => `<div class="step" data-k="${k}" data-step="${step}" data-min="${min}" data-max="${max}"><button type="button" data-act="dec" aria-label="${label} azalt">−</button><input id="${id}" inputmode="numeric" data-k="${k}" data-type="num" data-min="${min}" data-max="${max}" value="${fin(v)}" aria-label="${label}"><button type="button" data-act="inc" aria-label="${label} artır">+</button></div>`;
 const METAL_FINS = () => Object.keys(E.LEG_FIN).filter(k => E.LEG_FIN[k].metal || k === 'white');
@@ -2867,14 +2867,14 @@ function openTpl() {
     rest = Object.keys(E.PRESETS).filter(k => !seen.has(k));
   if (rest.length) G.push({ id: 'other', label: 'Digər', desc: '', kinds: rest });
   const cur = G.some(g => g.id === ui.tplGrp) ? ui.tplGrp : 'all';
-  $('#tplGrid').innerHTML = `<div class="tplnav" role="group" aria-label="Bölmə">${[{ id: 'all', label: 'Hamısı' }].concat(G).map(g => `<button type="button" data-act="tplGrp" data-v="${g.id}" aria-pressed="${cur === g.id}">${esc(g.label)}</button>`).join('')}</div>`
+  $('#tplGrid').innerHTML = `<button type="button" class="btn pri" data-act="aiOpen" style="width:100%;margin-bottom:10px">✨ AI ilə qur — təsvir yazın və ya eskizin şəklini yükləyin</button><div class="tplnav" role="group" aria-label="Bölmə">${[{ id: 'all', label: 'Hamısı' }].concat(G).map(g => `<button type="button" data-act="tplGrp" data-v="${g.id}" aria-pressed="${cur === g.id}">${esc(g.label)}</button>`).join('')}</div>`
     + G.filter(g => cur === 'all' || g.id === cur).map(g => `<section class="tplgrp"><h3>${esc(g.label)}<span>${esc(g.desc)} · ${g.kinds.length}</span></h3><div class="tpls">${g.kinds.map(card).join('')}</div></section>`).join('');
   if ($('#shTpl').hidden) openSheet('#shTpl');
 }
 
 /* ================= Vərəqələr, dialoq, bildiriş ================= */
 function openSheet(id) {
-  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust'].forEach(s => { $(s).hidden = s !== id; });
+  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust', '#shAi'].forEach(s => { $(s).hidden = s !== id; });
   if (ui.part) { ui.part = null; drawFront(); hl3D(); }
   $('#scrim').hidden = false;
   if (id === '#shProjects') renderProjects();
@@ -2884,7 +2884,7 @@ function openSheet(id) {
 }
 function closeSheets() {
   const wasSettings = !$('#shSettings').hidden;
-  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust'].forEach(s => { $(s).hidden = true; });
+  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust', '#shAi'].forEach(s => { $(s).hidden = true; });
   $('#scrim').hidden = true;
   if (ui.part) { ui.part = null; drawFront(); hl3D(); }
   if (wasSettings) { S = E.normSettings(S); const p = P(); p.cabinets = p.cabinets.map(c => E.normCabinet(c, S)); REV++; saveLocal(); renderAll(); }
@@ -4501,6 +4501,93 @@ async function buildAsmPdf() {
   pdfFooters(doc);
   return pdfBlob(doc);
 }
+/* ================= AI ilə şkaf qur ================= */
+// İstifadəçinin öz API açarı ilə (Claude və ya OpenAI) birbaşa brauzerdən; cavab yalnız JSON kimi qəbul edilir və normCabinet-dən keçir
+const AITK = 'skaf.aitext';
+const AI_DEF_MODEL = { anthropic: 'claude-sonnet-5-5', openai: '' };
+function aiTCfg() { const c = Object.assign({ prov: 'anthropic', key: '', model: '' }, LS.get(AITK) || {}); if (!c.model) c.model = AI_DEF_MODEL[c.prov] || ''; return c; }
+function aiKey(c) { return c.key || (c.prov === 'openai' ? aiCfg().key : ''); }
+const AI_EX = ['Pəncərənin altında 1800 en, 850 hündür, 400 dərin şkaf: ortada açıq niş 700 mm, iki yanda qapılı rəflər', '2400×2600×600 kupe: solda asılqan, ortada 4 siyirmə və rəflər, sağda iki qat asılqan', 'Dəhliz üçün 1200 en ayaqqabılıq + üstündə asılqan, 2100 hündür, 350 dərin', 'Dairəvi jurnal masası Ø800, 450 hündür, altında rəf'];
+function renderAi() {
+  const c = aiTCfg(), cur = C(), st = ui.aiSt || {}, key = aiKey(c);
+  $('#aiBody').innerHTML = `<div class="aibox form">
+    <p class="info" style="margin:0">Müştərinin istədiyini sözlə yazın (ölçülər, bölmələr, qapılar). İstəsəniz eskizin və ya nümunənin şəklini əlavə edin. AI şkafı proqramın öz detalları ilə qurur — sonra adi qaydada düzəldə bilərsiniz.</p>
+    <textarea id="aiTxt" placeholder="Məs.: 1500 en, 2400 hündür, 450 dərin balkon şkafı, ortada kombi, solda rəflər…">${esc(ui.aiTxt || '')}</textarea>
+    <div class="aiex">${AI_EX.map((x, i) => `<button type="button" class="btn ghost" data-act="aiEx" data-v="${i}">${esc(x.slice(0, 38))}…</button>`).join('')}</div>
+    <div class="aiimg"><label class="btn"><input type="file" accept="image/*" capture="environment" id="aiImgIn" hidden>📷 Şəkil / eskiz</label>${ui.aiImg ? `<img src="${ui.aiImg}" alt="Əlavə edilmiş şəkil"><button type="button" class="btn ghost" data-act="aiImgDel">Sil</button>` : '<span class="info">şəkil məcburi deyil</span>'}</div>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn pri" data-act="aiRun" data-v="new"${st.busy ? ' disabled' : ''}>✨ Yeni şkaf qur</button><button type="button" class="btn" data-act="aiRun" data-v="edit"${st.busy || !cur ? ' disabled' : ''}>«${esc(cur ? cur.name : '—')}» şkafını dəyiş</button>${ui.aiUndo ? '<button type="button" class="btn ghost" data-act="aiUndo">↶ Geri al</button>' : ''}</div>
+    ${st.busy ? '<div class="aistat"><b>AI düşünür…</b><span class="info">adətən 10–40 saniyə</span></div>' : st.err ? `<div class="aistat err"><b>Alınmadı</b><span>${esc(st.err)}</span></div>` : st.note ? `<div class="aistat"><b>Hazırdır</b><span>${esc(st.note)}</span>${(st.warn || []).map(w => `<span class="warn-t">⚠ ${esc(w)}</span>`).join('')}</div>` : ''}
+    <details class="box flat"${key ? '' : ' open'}><summary>AI ayarları${key ? '' : ' — <b class="warn-t">API açarı lazımdır</b>'}</summary>
+      <div class="form" style="padding:8px 0">
+      <div class="seg" role="group"><button type="button" data-act="aiTProv" data-v="anthropic" aria-pressed="${c.prov === 'anthropic'}">Claude (Anthropic)</button><button type="button" data-act="aiTProv" data-v="openai" aria-pressed="${c.prov === 'openai'}">OpenAI</button></div>
+      <label class="fld"><span>API açarı</span><input class="inp" type="password" autocomplete="off" data-ait="key" value="${esc(c.key)}" placeholder="${c.prov === 'anthropic' ? 'sk-ant-…' : 'sk-…' + (aiCfg().key ? ' (render açarı istifadə olunur)' : '')}"></label>
+      <label class="fld"><span>Model</span><input class="inp" data-ait="model" value="${esc(c.model)}" placeholder="${c.prov === 'openai' ? 'model adı, məs. OpenAI saytındakı ən yeni' : ''}"></label>
+      <p class="info" style="margin:0">${c.prov === 'anthropic' ? 'Açar: console.anthropic.com → API Keys. Bir şkaf təxminən 1–5 qəpik.' : 'Açar: platform.openai.com → API keys.'} Açar yalnız bu cihazda saxlanır, layihə ilə paylaşılmır.</p>
+      </div></details>
+  </div>`;
+}
+function aiOpen() { openSheet('#shAi'); renderAi(); }
+async function aiImgLoad(file) {
+  if (!file) return;
+  const url = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
+  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+  const k = Math.min(1, 1568 / Math.max(img.width, img.height)), cv = document.createElement('canvas');
+  cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+  ui.aiImg = cv.toDataURL('image/jpeg', 0.85); renderAi();
+}
+async function aiCall(cfg, system, text, img) {
+  const key = aiKey(cfg); if (!key) throw new Error('Əvvəl AI ayarlarında API açarını yazın');
+  if (!cfg.model) throw new Error('Model adını yazın');
+  let r, j;
+  try {
+    if (cfg.prov === 'anthropic') {
+      const content = (img ? [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: img.split(',')[1] } }] : []).concat([{ type: 'text', text }]);
+      r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+        body: JSON.stringify({ model: cfg.model, max_tokens: 8000, system, messages: [{ role: 'user', content }] }) });
+      j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(aiErr(r.status, j.error && j.error.message));
+      return (j.content || []).filter(q => q.type === 'text').map(q => q.text).join('\n');
+    }
+    const content = [{ type: 'text', text }].concat(img ? [{ type: 'image_url', image_url: { url: img } }] : []);
+    r = await fetch('https://api.openai.com/v1/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
+      body: JSON.stringify({ model: cfg.model, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: system }, { role: 'user', content }] }) });
+    j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(aiErr(r.status, j.error && j.error.message));
+    return ((j.choices || [])[0] || {}).message ? j.choices[0].message.content : '';
+  } catch (e) { if (e instanceof TypeError) throw new Error('İnternetə qoşulmaq olmadı — bağlantını yoxlayın'); throw e; }
+}
+function aiErr(code, msg) {
+  if (code === 401 || code === 403) return 'API açarı səhvdir və ya icazəsi yoxdur';
+  if (code === 429) return 'Limit dolub və ya hesabda balans yoxdur — bir az sonra yenidən yoxlayın';
+  if (code === 404) return 'Model tapılmadı — model adını yoxlayın' + (msg ? ' (' + msg + ')' : '');
+  return 'Xəta ' + code + (msg ? ': ' + msg : '');
+}
+async function aiRun(mode) {
+  const txt = ($('#aiTxt') && $('#aiTxt').value.trim()) || '';
+  ui.aiTxt = txt;
+  if (!txt && !ui.aiImg) { ui.aiSt = { err: 'Nə qurmaq lazım olduğunu yazın və ya şəkil əlavə edin' }; renderAi(); return; }
+  const p = P(), cur = mode === 'edit' ? C() : null;
+  const user = (cur ? 'Mövcud şkaf (JSON):\n' + JSON.stringify(E.aiCabJSON(cur)) + '\n\nDəyişiklik: ' : 'Yeni şkaf: ') + (txt || 'şəkildəki kimi');
+  ui.aiSt = { busy: true }; renderAi();
+  try {
+    const out = await aiCall(aiTCfg(), E.aiPrompt(), user, ui.aiImg);
+    const r = E.aiApply(out, S);
+    ui.aiUndo = JSON.stringify({ cabinets: p.cabinets, cab: ui.cab });
+    if (cur) {
+      const nc = r.cabinets[0], keep = ['id', 'pw', 'pgap', 'px', 'pz', 'prot'];
+      keep.forEach(k => { if (cur[k] !== undefined) nc[k] = cur[k]; });
+      p.cabinets[ui.cab] = E.normCabinet(nc, S);
+      r.cabinets.slice(1).forEach(c => { c.name = uniqueName(c.name); p.cabinets.push(c); });
+    } else {
+      r.cabinets.forEach(c => { c.name = uniqueName(c.name); if (p.plan && p.plan.on) c.pw = Math.min(ui.pwall | 0, p.plan.walls.length - 1); p.cabinets.push(c); });
+      ui.cab = p.cabinets.length - r.cabinets.length;
+    }
+    ui.sec = 0;
+    ui.aiSt = { note: r.note || (r.cabinets.length + ' şkaf quruldu'), warn: [].concat(...r.warn).filter(w => !/furnitura təxminidir/.test(w)).slice(0, 6) };
+    touchP(); mark3D(); renderAll(); renderAi();
+    toast(cur ? 'Şkaf dəyişdirildi' : r.cabinets.length + ' şkaf quruldu');
+  } catch (e) { ui.aiSt = { err: e.message || String(e) }; renderAi(); }
+}
 async function makePdf(kind, btn) {
   if (pdfBusy) return;
   pdfBusy = true;
@@ -4628,6 +4715,12 @@ async function act(a, t) {
     case 'tab': setTab(t.dataset.t); break;
     case 'cab': ui.hl = null; ui.cab = +t.dataset.i; ui.sec = 0; ensureCur(); renderChips(); renderCabArea(); mark3D(); render3DTools(); saveLocal(); break;
     case 'addCabSheet': openTpl(); break;
+    case 'aiOpen': aiOpen(); break;
+    case 'aiRun': aiRun(t.dataset.v); break;
+    case 'aiEx': ui.aiTxt = AI_EX[+t.dataset.v]; renderAi(); break;
+    case 'aiImgDel': ui.aiImg = null; renderAi(); break;
+    case 'aiTProv': { const c = aiTCfg(); c.prov = t.dataset.v; c.model = AI_DEF_MODEL[c.prov] || ''; LS.set(AITK, c); renderAi(); break; }
+    case 'aiUndo': if (ui.aiUndo) { const u = JSON.parse(ui.aiUndo); p.cabinets = u.cabinets; ui.cab = Math.min(u.cab, Math.max(0, p.cabinets.length - 1)); ui.sec = 0; ui.aiUndo = null; ui.aiSt = null; touchP(); mark3D(); renderAll(); renderAi(); toast('Geri qaytarıldı'); } break;
     case 'tplGrp': ui.tplGrp = t.dataset.v; openTpl(); { const sb = $('#tplGrid').closest('.sh-b'); if (sb) sb.scrollTop = 0; } break;
     case 'addCab': {
       const kind = t.dataset.kind, pr = E.PRESETS[kind];
@@ -4988,6 +5081,7 @@ function bind() {
   document.addEventListener('input', e => {
     const t = e.target;
     if (t.id === 'pSearch') { ui.q = t.value; renderPList(); return; }
+    if (t.id === 'aiTxt') { ui.aiTxt = t.value; return; }
     const k = t.dataset && t.dataset.k;
     if (!k || k === 'secs' || k.startsWith('ph.') || k.startsWith('hp.')) return;
     const v = parseVal(t, false);
@@ -4998,6 +5092,8 @@ function bind() {
   document.addEventListener('change', e => {
     const t = e.target;
     if (t.id === 'fileIn') { importFile(t.files && t.files[0]); t.value = ''; return; }
+    if (t.id === 'aiImgIn') { aiImgLoad(t.files && t.files[0]).catch(() => toast('Şəkil açılmadı')); t.value = ''; return; }
+    if (t.dataset && t.dataset.ait) { const c = aiTCfg(); c[t.dataset.ait] = t.value.trim(); LS.set(AITK, c); return; }   // yenidən çəkmə yox: düyməyə basanda blur zamanı DOM dəyişməsin
     if (t.id === 'std-kind') { ui.stdKind = t.value; renderSettings(); return; }
     if (t.dataset && t.dataset.std) {
       const f = t.dataset.std, raw = String(t.value).trim();

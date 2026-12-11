@@ -19,7 +19,8 @@
     "audit": "node tools/audit.js 4000 && node tools/fuzz.js && node tools/engine.test.js && node tools/live.test.js && node tools/plan.test.js",
     "test:live": "python3 tools/live-e2e.py",
     "live:login": "npx -y firebase-tools@13 login",
-    "live:deploy": "npx -y firebase-tools@13 deploy --only hosting,database --project"
+    "live:deploy": "npx -y firebase-tools@13 deploy --only hosting,database --project",
+    "test:plan-ui": "python3 tools/plan-ui.py"
   },
   "dependencies": {
     "@capacitor/android": "^9.1.1",

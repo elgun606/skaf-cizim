@@ -1873,6 +1873,8 @@ function kombiHTML(c, s) {
     <div class="line"><span>Tüstü borusu</span>${seg('flue', [['top', 'yuxarı'], ['back', 'divara'], ['none', 'yoxdur']])}</div>
     ${k.flue === 'top' ? `<div class="dims">${stepFld('s.kombi.fd', 'Deşik Ø', k.fd, 5, 40, 300)}${stepFld('s.kombi.fz', 'Borunun mərkəzi divardan', k.fz, 5, 40, 700)}</div>` : ''}
     <div class="line"><span>Qapıda havalandırma<br><span class="info">aşağı və yuxarı barmaqlıq</span></span>${seg('vent', [['grille', 'barmaqlıq'], ['none', 'yoxdur']])}</div>
+    <div class="line"><span>Kombinin altında<br><span class="info">borulardan önə qədər, kombidən 150 mm aşağı</span></span>${seg('below', [['none', 'boş'], ['drawers', 'siyirmə'], ['shelves', 'rəf']])}</div>
+    ${k.below !== 'none' ? `<div class="line sub"><span>${k.below === 'drawers' ? 'Siyirmə' : 'Rəf'} sayı</span>${stepHTML('s.kombi.bn', k.bn, 1, 1, 8, 'in-s-kombi-bn', 'Say')}</div>` : ''}
     <div class="dims">${stepFld('s.kombi.pd', 'Alt panel arxadan kəsilsin (borular)', k.pd, 10, 0, 500)}</div>
     <p class="info" style="margin:0">Yanlarda ən azı 50 mm, önündə 20 mm, üstündə 100 mm boşluq yoxlanır. Kombinin pasportundakı ölçüləri yazın.</p>
   </div>`;

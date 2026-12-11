@@ -661,8 +661,21 @@ function build(cab, S) {
     }
     const zb = innerBot, zt = mainTop;
     if (s.kombi) {
-      sc.kombi = s.kombi;
-      if (s.mode === 'manual' ? s.items.length : (s.shelves || s.drawers || s.rod)) W1(label + ': kombi bölməsində rəf, siyirmə və asılqan qoyulmur — nəzərə alınmadı');
+      const K = sc.kombi = s.kombi;
+      if (s.mode === 'manual' ? s.items.length : (s.shelves || s.drawers || s.rod)) W1(label + ': kombi bölməsində adi rəf, siyirmə və asılqan qoyulmur — nəzərə alınmadı (kombinin altına siyirmə və ya rəf kombi ayarlarından seçilir)');
+      // kombinin altında: siyirmə və ya rəf (boruların önündə — dərinlik borular qədər az)
+      const ztK = Math.min(zt, K.y - KOMBI_CLR);
+      if (K.below === 'shelves') {
+        const N = K.bn, clear = (ztK - zb - N * t) / (N + 1);
+        if (clear < 150) W1(label + ': kombinin altında ' + N + ' rəfə yer yoxdur — rəf sayını azaldın');
+        else for (let k = 1; k <= N; k++) sc.shelves.push(Math.round(zb + k * clear + (k - 1) * t));
+        sc.shDep = Math.max(0, Math.round(Math.max(0, -extB + K.pd - backInset)));
+      } else if (K.below === 'drawers') {
+        const dh = S.drawerH, lift = isHinged && !facadeDr && !isKupe ? Math.max(0, Math.ceil(S.hingeOffset + HINGE_ZONE + 2 - t)) : 0;
+        let N = K.bn; while (N > 0 && lift + N * dh > ztK - zb) N--;
+        if (N < K.bn) W1(label + ': kombinin altına ' + K.bn + ' siyirmə sığmır' + (N ? ' — ' + N + ' qoyuldu' : ''));
+        for (let j = 0; j < N; j++) sc.drawers.push({ y0: zb + lift + j * dh, y1: zb + lift + (j + 1) * dh, hd: dh });
+      }
     } else if (s.mode === 'manual') manualLayout(sc, zb, zt, label, ws);
     else {
     let m = s.drawers;
@@ -709,7 +722,8 @@ function build(cab, S) {
     }
     }
     sc.shelves.forEach((y, k) => {
-      add({ key: sc.shelfKeys ? sc.shelfKeys[k] : 'sh:' + s.id + ':' + k, item: sc.shelfItems ? sc.shelfItems[k] : null, sec: sc.i, name: 'Rəf', mat: 'body', L: ws, Wd: shelfD, edges: [FR, 0, 0, 0], box: { x: sc.x0, y, z: backInset, sx: ws, sy: t, sz: shelfD } });
+      const sd = shelfD - (sc.shDep || 0);
+      add({ key: sc.shelfKeys ? sc.shelfKeys[k] : 'sh:' + s.id + ':' + k, item: sc.shelfItems ? sc.shelfItems[k] : null, sec: sc.i, name: 'Rəf', mat: 'body', L: ws, Wd: sd, edges: [FR, 0, 0, 0], box: { x: sc.x0, y, z: backInset + (sc.shDep || 0), sx: ws, sy: t, sz: sd } });
       hw.supports += 4;
     });
 
@@ -727,9 +741,9 @@ function build(cab, S) {
       const bw = WS - 2 * sg;
       const fz = facadeDr ? D - 2 : (isKupe ? zPartFront - 2 : (isHinged ? D - 25 : D - 2));
       const frontT = facadeDr ? 0 : t;
-      const avail = fz - frontT - backInset - 10;
+      const avail = fz - frontT - backInset - 10 - (sc.kombi ? Math.max(0, -extB + sc.kombi.pd - backInset) : 0);   // kombi: borular arxada
       let Lr = RAILS.filter(r => r <= avail).pop();
-      if (!Lr) { Lr = Math.max(100, Math.floor(avail / 10) * 10); W1(label + ': siyirmə üçün dərinlik azdır'); }
+      if (!Lr) { Lr = Math.max(100, Math.floor(avail / 10) * 10); W1(label + ': siyirmə üçün dərinlik azdır' + (sc.kombi ? ' — arxada kombi boruları ' + fmt(sc.kombi.pd) + ' mm tutur, siyirmə ' + fmt(Lr) + ' mm qalır (rels ən azı 250): şkafın dərinliyini ' + fmt(Math.ceil(D + 250 - avail)) + ' mm edin və ya boru zonasını azaldın' : '')); }
       sc.drawers.forEach((d, j) => {
         const bh = clamp(Math.round((d.hd - 60) / 10) * 10, 60, 250);
         // yandan: şarikli rels, qutu = rels uzunluğu, dib altdan mıxlanır
@@ -836,6 +850,11 @@ function build(cab, S) {
           const nDef = dh <= 900 ? 2 : dh <= 1600 ? 3 : dh <= 2000 ? 4 : 5, nH = md.hingeN >= 2 ? md.hingeN : nDef;
           let hp = Array.isArray(md.hingePos) && md.hingePos.length === nH ? md.hingePos.slice() : defHinges(dh, nH);
           hp = hp.map(v => clamp(v, 40, dh - 40)).sort((a, c) => a - c);
+          // kombinin altındakı siyirmələr: orta petlələr siyirmə zonasından yuxarı köçürülür (alt və üst petlə yerində qalır)
+          if (!(md.hingePos && md.hingePos.length === nH) && secs[i].kombi && secs[i].drawers.length && !facadeDr && hp.length > 2) {
+            const yb = ya + gap / 2, z1 = Math.max(...secs[i].drawers.map(q => q.y1)) - yb, lo = r05(z1 + HINGE_ZONE + 2), top = hp[hp.length - 1], mid = hp.slice(1, -1);
+            if (mid.some(v => v - HINGE_ZONE < z1) && lo < top - HINGE_ZONE * 2) hp = [hp[0]].concat(mid.map((_, k) => r05(lo + (top - lo) * k / mid.length)), [top]);
+          }
           dp.hinges = { side: hinge, pos: hp, n: nH, edge: S.hingeEdge, d: 35, custom: !!(md.hingePos && md.hingePos.length === nH) };
           if (style === 'glass' || style === 'alu') {
             dp.noCut = true;
@@ -3222,12 +3241,14 @@ function cncPaths(c, w, h) {
    Standartlar: papaq rəfi yuxarıdan 300 mm, asılqan borusu rəfin 60 mm altında, asılqanın altında ən azı 900–1000 mm,
    rəflər arası ~350 mm, siyirmə 180 mm. Nəticə: bölmənin yeni sahələri (mode, items …). */
 // Kombi (qaz qazanı) bölməsi: cihazın ölçüsü və yeri, tüstü borusu, havalandırma, alt boru zonası
-const KOMBI_DEF = { W: 440, H: 720, D: 340, y: 1300, flue: 'top', fd: 130, fz: 170, vent: 'grille', pd: 150 };
+const KOMBI_DEF = { W: 440, H: 720, D: 340, y: 1300, flue: 'top', fd: 130, fz: 170, vent: 'grille', pd: 150, below: 'none', bn: 2 };
+const KOMBI_CLR = 150;   // kombinin altında kran və borular üçün boş zona
 function normKombi(k) {
   if (!isObj(k) || !k.on) return null;
   return { on: true, W: clamp(num(k.W, KOMBI_DEF.W), 250, 900), H: clamp(num(k.H, KOMBI_DEF.H), 300, 1200), D: clamp(num(k.D, KOMBI_DEF.D), 150, 700), y: clamp(num(k.y, KOMBI_DEF.y), 0, 3000),
     flue: ['top', 'back', 'none'].includes(k.flue) ? k.flue : 'top', fd: clamp(num(k.fd, KOMBI_DEF.fd), 40, 300), fz: clamp(num(k.fz, KOMBI_DEF.fz), 40, 700),
-    vent: ['grille', 'none'].includes(k.vent) ? k.vent : 'grille', pd: clamp(num(k.pd, KOMBI_DEF.pd), 0, 500) };
+    vent: ['grille', 'none'].includes(k.vent) ? k.vent : 'grille', pd: clamp(num(k.pd, KOMBI_DEF.pd), 0, 500),
+    below: ['none', 'drawers', 'shelves'].includes(k.below) ? k.below : 'none', bn: clamp(int(k.bn, KOMBI_DEF.bn), 1, 8) };
 }
 // Bölmə aksesuarları: h — tutduğu hündürlük (zona), block — eni tutur (rəf/siyirmə ilə üst-üstə düşməməlidir),
 // minW/maxW — bölmənin iç eni (mexanizmin ölçüləri), minD — rəf dərinliyi, price — standart qiymət (₼, Parametrlərdə dəyişir)

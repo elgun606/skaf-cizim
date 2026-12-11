@@ -137,6 +137,28 @@ ok(nc > 300, 'variantlar az yoxlandı', nc);
   { const b = mk('kombi2', c => { c.sections[0].kombi.flue = 'back'; }).b; ok(!b.parts.some(p => p.ops && (p.ops.holes || []).some(q => q.pipe)), 'divara gedən boruda deşik açıldı'); }
   { const b = mk('kombi2', c => { c.sections[0].kombi.pd = 0; }).b, bot = b.parts.find(p => p.name === 'Alt panel'); ok(!(bot.ops && (bot.ops.cuts || bot.ops.notches)), 'pd=0 ikən alt panel kəsildi'); }
   { const b = mk('kombi2', c => { c.sections[0].shelves = 4; c.sections[0].rod = true; }).b; ok(kw(b, /rəf, siyirmə və asılqan qoyulmur/).length === 1 && !b.secs[0].shelves.length, 'kombi bölməsində rəf qəbul olundu'); }
+  // kombinin altında siyirmə və ya rəf: boruların önündə, kombidən 150 mm aşağı, petləyə dəymir
+  ['kombi2', 'kombi3', 'kombi2d'].forEach(kind => ['drawers', 'shelves'].forEach(below => [1, 2, 3].forEach(bn => {
+    const { b } = mk(kind, c => { c.D = 500; const k = c.sections.find(x => x.kombi).kombi; k.below = below; k.bn = bn; }); n++;
+    const K = b.kombi[0], sc = b.secs[K.sec], pipeZ = K.z + 150;
+    ok(!b.warn.length, 'kombi altı xəbərdarlıq verir', { kind, below, bn, w: b.warn });
+    if (below === 'drawers') {
+      ok(sc.drawers.length === bn && Math.max(...sc.drawers.map(d => d.y1)) <= K.y - 150 + 0.5, 'kombi altındakı siyirmələr səhv', { kind, bn, d: sc.drawers });
+      ok(b.parts.filter(p => p.group === 'drawer' && p.sec === K.sec).every(p => p.box.z >= pipeZ - 0.5), 'siyirmə borulara dəyir', kind);
+    } else {
+      const sh = b.parts.filter(p => p.name === 'Rəf' && p.sec === K.sec);
+      ok(sh.length === bn && sh.every(p => p.box.z >= pipeZ - 0.5 && p.box.y + p.box.sy <= K.y - 150 + 0.5 && Math.abs(p.Wd - p.box.sz) < 0.1), 'kombi altındakı rəflər səhv', { kind, bn, sh: sh.map(p => [p.box.y, p.box.z, p.Wd]) });
+    }
+  })));
+  ok(kw(mk('kombi2', c => { c.D = 500; const k = c.sections[0].kombi; k.below = 'drawers'; k.bn = 8; }).b, /altına 8 siyirmə sığmır — \d qoyuldu/).length === 1, 'çox siyirməyə xəbərdarlıq yoxdur');
+  ok(kw(mk('kombi2', c => { const k = c.sections[0].kombi; k.below = 'drawers'; k.bn = 2; }).b, /siyirmə üçün dərinlik azdır — arxada kombi boruları/).length === 1, 'dayaz kombi siyirməsinə izah yoxdur');
+  ok(kw(mk('kombi2', c => { const k = c.sections[0].kombi; k.below = 'shelves'; k.bn = 8; }).b, /rəfə yer yoxdur/).length === 1, 'çox rəfə xəbərdarlıq yoxdur');
+  { const r = mk('kombi2', c => { c.D = 500; const k = c.sections[0].kombi; k.below = 'drawers'; k.bn = 3; });
+    const d = r.b.doorsInfo.find(q => q.sec === 0), z1 = Math.max(...r.b.secs[0].drawers.map(q => q.y1)) - d.y;
+    ok(d.hinges.pos.slice(1, -1).every(v => v - E.HINGE_ZONE >= z1 - 0.5) && d.hinges.pos[0] === 100, 'orta petlələr siyirmədən yuxarı köçmədi', d.hinges.pos); }
+  { const r0 = mk('kombi2', c => { c.D = 500; const k = c.sections[0].kombi; k.below = 'drawers'; k.bn = 3; }), d0 = r0.b.doorsInfo.find(q => q.sec === 0), mine = [100, 600, 1200, 1700, 2217];
+    const c2 = JSON.parse(JSON.stringify(r0.c)); c2.mods = { [d0.key]: { hingeN: 5, hingePos: mine } }; const r = { b: E.build(E.normCabinet(c2, S), S) };
+    ok(JSON.stringify(r.b.doorsInfo.find(q => q.sec === 0).hinges.pos) === JSON.stringify(mine), 'əl ilə verilmiş petlə yerləri dəyişdirildi'); }
   // normallaşma: yalnız bir kombi, ölçülər sərhəddə
   { const c = E.normCabinet(Object.assign(E.newCabinet('kombi3', S), { sections: [E.sec({ kombi: { on: true, W: 99999 } }), E.sec({ kombi: { on: true } })] }), S);
     ok(c.sections[0].kombi.W === 900 && c.sections[1].kombi === null, 'kombi normallaşması səhv', c.sections.map(x => x.kombi)); }

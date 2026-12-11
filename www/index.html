@@ -146,6 +146,8 @@ body.liveguest .vtools{top:var(--lbh,64px)}
 #planWrap.pfs{position:fixed;inset:0;z-index:80;background:var(--bg);overflow:auto;padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
 #planWrap.pfs .figbox{flex:none}
 .pfsbtn{position:absolute;right:8px;bottom:8px;z-index:4;min-height:36px;padding:0 10px;font-size:13px;background:var(--bg);box-shadow:var(--shadow)}
+.plive{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:6;background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:12px;font-size:17px;box-shadow:var(--shadow);pointer-events:none;white-space:nowrap}
+.pnudge{display:flex;align-items:center;gap:4px;flex-wrap:nowrap}@media (max-width:600px){.pnudge .btn{padding:0 6px!important;font-size:13px!important}.pnudge>span{font-size:12px!important}.pnudge b{min-width:46px!important;font-size:15px!important}}.pnudge>span{font-size:13px;color:var(--mut);margin-right:4px}.pnudge .btn{min-height:36px;padding:0 9px;font-size:14px}.pnudge b{min-width:58px;text-align:center;font-size:16px}
 .pinl{position:absolute;width:106px;height:40px;z-index:5;text-align:center;font-weight:700;box-shadow:var(--shadow)}
 #planWrap>*{flex:none}
 .pdlen{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center}

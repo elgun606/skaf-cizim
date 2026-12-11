@@ -33,6 +33,14 @@ with sync_playwright() as pw:
     drag((2000, 1500), (4000, 1500)); ok(pts() == [[0, 0]], 'son nöqtədən uzaqda başlayan sürüşdürmə nöqtə qoydu: %s' % pts())
     drag((0, 0), (3000, 80)); ok(pts() == [[0, 0], [3000, 0]], 'son nöqtədən çəkmə işləmədi: %s' % pts())
     tap(3000, 0); ok(len(pts()) == 2, 'son nöqtəyə yerində toxunuş nöqtə qoydu')
+    # son divarı ±10/±100 ilə dəqiqləşdir
+    pg.click('[data-act=planNudge][data-v="100"]'); pg.click('[data-act=planNudge][data-v="-10"]'); pg.wait_for_timeout(200)
+    ok(pts() == [[0, 0], [3090, 0]], 'son divarın dəqiqləşdirilməsi səhv: %s' % pts())
+    pg.click('[data-act=planNudge][data-v="-100"]'); pg.click('[data-act=planNudge][data-v="10"]'); pg.wait_for_timeout(200)
+    # sürüşdürərkən uzunluq yuxarıda görünür
+    x, y = scr(3000, 0); x2, y2 = scr(3000, 1500); ev('pointerdown', x, y); ev('pointermove', x2, y2)
+    ok(pg.evaluate("!document.getElementById('planLive').hidden") and 'mm' in pg.inner_text('#planLive'), 'sürüşdürərkən uzunluq yazısı görünmür')
+    ev('pointercancel', x2, y2); pg.wait_for_timeout(150)
     drag((3000, 0), (3000, 2400)); drag((3000, 2400), (0, 2400))
     ok(vb() == v0, 'otaq sahəyə sığdığı halda miqyas dəyişdi: %s → %s' % (v0, vb()))
     drag((0, 2400), (0, 10))   # başlanğıca qayıt — bağlanır

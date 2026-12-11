@@ -624,9 +624,11 @@ function planBoxHTML() {
       <div class="line pskseg"><span>Bucaq</span><div class="seg" role="group">${[[90, '90°'], [45, '45°'], [15, '15°'], [0, 'sərbəst']].map(([v, l]) => `<button type="button" data-act="planSnap" data-v="${v}" aria-pressed="${ui.pdraw.snap === v}">${l}</button>`).join('')}</div></div>
       <div class="pdlen"><label class="fld" style="margin:0"><span>Növbəti divar<span class="info pskhint"> — yazın və istiqaməti basın · kompüterdə: rəqəm + Enter</span></span><div class="inpmm" data-u="mm"><input class="inp" id="pdLen" inputmode="numeric" enterkeyhint="done" placeholder="məs. 3300" aria-label="Növbəti divarın uzunluğu"></div></label>
         <div class="pdpad" role="group" aria-label="İstiqamət">${(ui.pdraw.snap === 90 ? [null, [270, '↑'], null, [180, '←'], null, [0, '→'], null, [90, '↓'], null] : [[225, '↖'], [270, '↑'], [315, '↗'], [180, '←'], null, [0, '→'], [135, '↙'], [90, '↓'], [45, '↘']]).map(c => c ? `<button type="button" class="btn" data-act="planDir" data-v="${c[0]}" aria-label="İstiqamət ${c[1]}">${c[1]}</button>` : '<span></span>').join('')}</div></div>
+      ${ui.pdraw.pts.length >= 2 ? (() => { const P2 = ui.pdraw.pts, a = P2[P2.length - 2], b = P2[P2.length - 1], L = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]));
+        return `<div class="pnudge"><span>Son divar ${E.PLAN_NAMES[P2.length - 2] || ''}</span><button type="button" class="btn" data-act="planNudge" data-v="-100">−100</button><button type="button" class="btn" data-act="planNudge" data-v="-10">−10</button><b class="num">${fmt(L)}</b><button type="button" class="btn" data-act="planNudge" data-v="10">+10</button><button type="button" class="btn" data-act="planNudge" data-v="100">+100</button></div>`; })() : ''}
       <div class="pskact"><button type="button" class="btn" data-act="planUndo"${ui.pdraw.pts.length ? '' : ' disabled'}>↶ Geri al</button><button type="button" class="btn" data-act="planDrawEnd"${ui.pdraw.pts.length >= 2 ? '' : ' disabled'}>Bitir (açıq)</button>${ui.pdraw.pts.length >= 3 ? '<button type="button" class="btn pri" data-act="planDrawClose">Bağla</button>' : ''}<button type="button" class="btn" data-act="planFit"${ui.pdraw.pts.length ? '' : ' disabled'}>⤢ Sığdır</button><button type="button" class="btn ghost" data-act="planDrawX">Ləğv et</button></div></div>`
       : `<div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn pri" data-act="planDraw">✏️ Əllə çək</button><span class="info" style="align-self:center">və ya ölçüləri aşağıda yazın; künclərin dairəsini sürüşdürmək olar</span></div>`}
-    <div class="figbox"><button type="button" class="btn pfsbtn" data-act="planFS" aria-label="${ui.pfs ? 'Kiçilt' : 'Tam ekran'}">${ui.pfs ? '⤡ Kiçilt' : '⛶ Tam ekran'}</button><div id="planSvg" role="img" aria-label="Otağın planı, üstdən"></div></div>
+    <div class="figbox"><div id="planLive" class="plive" hidden></div><button type="button" class="btn pfsbtn" data-act="planFS" aria-label="${ui.pfs ? 'Kiçilt' : 'Tam ekran'}">${ui.pfs ? '⤡ Kiçilt' : '⛶ Tam ekran'}</button><div id="planSvg" role="img" aria-label="Otağın planı, üstdən"></div></div>
     </div>
     <p class="info" style="margin:0">Divara toxunun — seçilir; obyektlər və yeni şkaflar seçilmiş divara gedir. A divarından başlayıb saat əqrəbi istiqamətində ölçün; uzunluq — divarın içdən ölçüsü.</p>
     <div class="dims">${stepFld('p.plan.H', 'Otağın hündürlüyü', pl.H, 10, 2000, 6000)}${stepFld('p.plan.upY', 'Asma şkafların altı', pl.upY, 10, 1000, 2400)}</div>
@@ -752,7 +754,8 @@ function sketchSnap(el, raw) {
   if (!pts.length) return { q: [Math.round(raw[0] / 100) * 100, Math.round(raw[1] / 100) * 100] };
   const pr = pts[pts.length - 1]; let th = Math.atan2(raw[1] - pr[1], raw[0] - pr[0]), L = Math.hypot(raw[0] - pr[0], raw[1] - pr[1]);
   if (D.snap > 0) { const st = D.snap * Math.PI / 180; th = Math.round(th / st) * st; }
-  L = Math.round(L / 10) * 10;
+  // barmaq ~25 mm/piksel dəqiqlikdədir: kiçik miqyasda 50 mm-ə yuvarlaq (sonra ±10 ilə dəqiqləşdirilir)
+  const st2 = 1 / el._tf.k > 12 ? 50 : 10; L = Math.round(L / st2) * st2;
   return { q: [Math.round(pr[0] + L * Math.cos(th)), Math.round(pr[1] + L * Math.sin(th))] };
 }
 const angBetween = (a, b, c) => { const u = [a[0] - b[0], a[1] - b[1]], v = [c[0] - b[0], c[1] - b[1]], d = Math.hypot(...u) * Math.hypot(...v); return d ? Math.round(Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1]) / d))) * 1800 / Math.PI) / 10 : 0; };
@@ -798,6 +801,10 @@ function drawPlanSketch(el) {
   if (D && !pts.length) svg += `<text x="${f1(Wb / 2)}" y="${f1(Hb / 2)}" text-anchor="middle" font-size="15" font-weight="650" fill="var(--ink)">1) Başlanğıc küncə toxunun</text><text x="${f1(Wb / 2)}" y="${f1(Hb / 2 + 22)}" text-anchor="middle" font-size="13" fill="var(--mut)">və ya yuxarıda uzunluğu yazıb oxu basın</text>`;
   // son nöqtə — barmaqla buradan çəkilir
   if (D && pts.length && !(cur && cur.close)) { const L0 = pts[pts.length - 1]; svg += `<circle cx="${f1(X(L0[0]))}" cy="${f1(Z(L0[1]))}" r="22" fill="var(--acc)" fill-opacity="0.18" stroke="var(--acc)" stroke-width="2"/>`; if (pts.length === 1) svg += `<text x="${f1(X(L0[0]))}" y="${f1(Z(L0[1]) - 30)}" text-anchor="middle" font-size="13" font-weight="650" fill="var(--ink)" paint-order="stroke" stroke="var(--bg)" stroke-width="3">2) buradan barmağı sürüşdürün</text>`; }
+  // barmağın altında görünməyən uzunluq və bucaq — yuxarıda böyük yazı
+  { const lv = $('#planLive'); if (lv) { const show = D && D.down && curQ && pts.length; lv.hidden = !show;
+    if (show) { const pr = pts[pts.length - 1], L = Math.round(Math.hypot(curQ[0] - pr[0], curQ[1] - pr[1])), an = pts.length >= 2 ? angBetween(pts[pts.length - 2], pr, curQ) : null;
+      lv.innerHTML = cur && cur.close ? '<b>Bağla</b> — başlanğıc nöqtə' : `<b>${E.PLAN_NAMES[pts.length - 1] || ''} ${fmt(L)} mm</b>${an !== null ? ' · ' + fin(an) + '°' : ''}`; } } }
   el.classList.toggle('drawing', !!D);
   el.style.height = f1(Hb) + 'px';
   el.innerHTML = `<svg width="${Wb}" height="${f1(Hb)}" viewBox="0 0 ${Wb} ${f1(Hb)}" style="touch-action:none">${svg}</svg>`;
@@ -4444,6 +4451,8 @@ async function act(a, t) {
       if (window.innerWidth < 700 && !ui.pfs) { ui.pfs = true; ui.pfsAuto = true; } reRoom(); break; }
     case 'planDir': { const i = $('#pdLen'), L = parseFloat(String(i && i.value || '').replace(',', '.')); if (!Number.isFinite(L)) { toast('Əvvəlcə uzunluğu yazın'); if (i) i.focus(); break; } planPlaceLen(L, +t.dataset.v); setTimeout(() => { const j = $('#pdLen'); if (j) j.focus(); }, 30); break; }
     case 'planFS': ui.pfs = !ui.pfs; ui.pfsAuto = false; if (ui.pdraw) ui.pdraw.mH = 0; reRoom(); { const w = $('#planWrap'); if (w && !ui.pfs) w.scrollIntoView({ block: 'nearest' }); } break;
+    case 'planNudge': { const D = ui.pdraw; if (!D || D.pts.length < 2) break; const P2 = D.pts, a = P2[P2.length - 2], b = P2[P2.length - 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!L) break;
+      const nL = Math.max(100, Math.round(L + +t.dataset.v)); P2[P2.length - 1] = [Math.round(a[0] + (b[0] - a[0]) / L * nL), Math.round(a[1] + (b[1] - a[1]) / L * nL)]; reRoom(); break; }
     case 'planFit': planFitVB(); reRoom(); break;
     case 'planSnap': if (ui.pdraw) { ui.pdraw.snap = +t.dataset.v; reRoom(); } break;
     case 'planUndo': if (ui.pdraw) { ui.pdraw.pts.pop(); reRoom(); } break;

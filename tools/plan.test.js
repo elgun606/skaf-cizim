@@ -111,5 +111,54 @@ for (let t = 0; t < 500; t++) {
   pl.objs.forEach(o => { if (o.w >= 0) ok(o.w < pl.walls.length && o.x >= 0 && o.x + o.W <= pl.walls[o.w].L + 0.5, 'obyekt divardan çıxır', { o, L: pl.walls[o.w] && pl.walls[o.w].L }); ok(o.y >= 0 && o.y <= pl.H, 'obyektin hündürlüyü səhv', o); });
   try { E.planGeom(pl); E.computeLayout(E.normProject({ plan: Object.assign(pl, { on: true }), cabinets: [E.newCabinet('base', S)] }, S), S); } catch (e) { ok(false, 'otaq hesablanmadı', e.message); }
 }
+// Mağaza rəfləri: divar avtomatik doldurulur — yeni rəflər öz yerində, qapı/pəncərə/şkaflara dəyməzlər, köhnə şkaflar yerindən tərpənmir
+{ let sd = 77; const R2 = () => (sd = sd * 16807 % 2147483647) / 2147483647, pk = a => a[Math.floor(R2() * a.length)];
+  let nf = 0;
+  for (let it = 0; it < 250; it++) {
+    const A = 2500 + Math.round(R2() * 6000), B = 2000 + Math.round(R2() * 5000);
+    let p = E.normProject({ cabinets: [] }, S);
+    p.plan = E.normPlan({ on: true, walls: [{ L: A, ang: 90, s: pk(['L', 'R']) }, { L: B, ang: 90, s: pk(['L', 'R']) }, { L: A, ang: 90, s: pk(['L', 'R']) }, { L: B, ang: 90, s: pk(['L', 'R']) }], closed: true, objs: Array.from({ length: Math.floor(R2() * 4) }, () => ({ t: pk(['door', 'window', 'column', 'radiator', 'socket', 'opening']), w: Math.floor(R2() * 4), x: Math.round(R2() * 2000), W: 300 + Math.round(R2() * 900) })) });
+    for (let k = 0; k < Math.floor(R2() * 3); k++) { const c = E.normCabinet(E.newCabinet(pk(['hinged', 'base', 'wall', 'open']), S), S); c.pw = Math.floor(R2() * 4); c.pgap = Math.round(R2() * 1500); p.cabinets.push(c); }
+    const before = E.computeLayout(p, S), oldPos = new Map(before.items.map(q => [p.cabinets[q.i].id, [q.wi, Math.round(q.s), Math.round(q.y0)]]));
+    const o = { kind: pk(['loft', 'open']), modW: pk([600, 800, 1000, 1200]), H: pk([1800, 2000, 2200]), D: pk([300, 400, 500]), n: 5, equal: R2() < 0.6, gapA: pk([0, 0, 100]), gapB: pk([0, 50]) };
+    const wi = Math.floor(R2() * 4), pv = E.planShelfPlan(p, S, wi, o), r = E.planShelfFill(p, S, wi, o);
+    if (!r.added.length) { ok(!pv.mods.length, 'rəf düzülmədi', { o, pv }); continue; }
+    nf++;
+    const L2 = E.computeLayout(r.project, S), g = L2.geom.walls[wi];
+    // köhnə şkaflar eyni yerdə
+    L2.items.forEach(q => { const c = r.project.cabinets[q.i], op = oldPos.get(c.id); if (op) ok(op[0] === q.wi && Math.abs(op[1] - Math.round(q.s)) <= 1, 'köhnə şkaf yerindən tərpəndi', { name: c.name, op, s: q.s }); });
+    // yeni rəflər: plandakı yerdə, divara sığır, öz eni
+    const news = L2.items.filter(q => r.added.includes(r.project.cabinets[q.i].id)).sort((x, y) => x.s - y.s);
+    ok(news.length === pv.mods.length, 'rəf sayı plana uyğun deyil', [news.length, pv.mods.length]);
+    news.forEach((q, k) => { const m = pv.mods[k]; ok(m && Math.abs(q.s - m.s) <= 1 && Math.abs(q.W - m.w) <= 1, 'rəf planlaşdırılan yerdə deyil', { s: q.s, W: q.W, m }); ok(q.s >= (o.gapA || 0) - 1 && q.s + q.W <= g.L - (o.gapB || 0) + 1, 'rəf divardan çıxır', { s: q.s, W: q.W, L: g.L }); ok(Math.abs(q.y1 - q.y0 - o.H) <= 1 && Math.abs(q.D - o.D) <= 1, 'rəfin ölçüsü səhv', q); });
+    // yeni rəflərə aid xəbərdarlıq olmamalıdır (toqquşma, obyekt, divara sığmama)
+    const nums = news.map(q => '№' + (q.i + 1) + ' şkaf');
+    const bad2 = L2.warn.filter(w => nums.some(n => w.includes(n + ' ') || w.endsWith(n)) || (w.startsWith(g.name + ' divarına sığmır') && !before.warn.some(x => x.startsWith(g.name + ' divarına sığmır'))));
+    ok(!bad2.length, 'rəflər xəbərdarlıq verir', { o, wi, bad2 });
+    // bərabər rejimdə modul eni ±25% daxilində
+    if (o.equal) news.forEach(q => ok(q.W >= Math.max(200, o.modW * 0.5) - 1 && q.W <= o.modW * 1.42 + 1, 'bərabər bölgüdə en həddən kənar', { W: q.W, mod: o.modW }));
+    if (o.equal) news.forEach(q => { const seg = pv.segs.find(sg => q.s >= sg[0] - 1 && q.s < sg[1]), len = seg[1] - seg[0], k = news.filter(z => z.s >= seg[0] - 1 && z.s < seg[1]).length; [k - 1, k + 1].forEach(k2 => { if (k2 >= 1 && len / k2 >= Math.max(200, o.modW * 0.5)) ok(Math.abs(Math.log(len / k / o.modW)) <= Math.abs(Math.log(len / k2 / o.modW)) + 1e-9, 'bölgü modula ən yaxın deyil', { len, k, k2, mod: o.modW }); }); });
+    else news.forEach(q => ok(Math.abs(q.W - o.modW) <= 1, 'sabit en dəyişib', q.W));
+  }
+  ok(nf > 150, 'az doldurma yoxlandı', nf);
+  // konkret: 5 m divar, 1 m-lik 5 rəf (mağaza nümunəsi)
+  { let p = E.normProject({ cabinets: [] }, S); p.plan = E.normPlan({ on: true, walls: [{ L: 5000, ang: 90 }, { L: 4000, ang: 90 }, { L: 5000, ang: 90 }, { L: 4000, ang: 90 }], closed: true, objs: [] });
+    const r = E.planShelfFill(p, S, 0, { kind: 'open', modW: 1000, H: 2000, D: 400, n: 5, equal: false });
+    ok(r.added.length === 5 && r.project.cabinets.every(c => c.W === 1000 && c.D === 400 && c.H === 2000), '5 m divara 5 × 1000 rəf düzülmədi', r.plan.mods);
+    const d = E.planShelfFill(p, S, 1, { kind: 'open', modW: 1000, H: 2000, D: 400, n: 5, equal: true, gapA: 0 });
+    ok(d.plan.mods.length === 4 && d.plan.mods.every(m => m.w === 1000), '4 m divar səhv', d.plan.mods);
+    const r2 = E.planShelfFill(r.project, S, 1, { kind: 'open', modW: 1000, H: 2000, D: 400, n: 5, equal: true });
+    ok(r2.plan.segs[0][0] >= 399, 'küncdə qonşu divarın rəfi nəzərə alınmadı', r2.plan.segs); }
+  // qapı keçilir
+  { let p = E.normProject({ cabinets: [] }, S); p.plan = E.normPlan({ on: true, walls: [{ L: 5000, ang: 90 }, { L: 4000, ang: 90 }, { L: 5000, ang: 90 }, { L: 4000, ang: 90 }], closed: true, objs: [{ t: 'door', w: 0, x: 2000, W: 900 }, { t: 'socket', w: 0, x: 100 }] });
+    const pv = E.planShelfPlan(p, S, 0, { kind: 'loft', modW: 1000, H: 2000, D: 400, n: 5, equal: true });
+    ok(pv.segs.length === 2 && Math.abs(pv.segs[0][1] - 2000) < 1 && Math.abs(pv.segs[1][0] - 2900) < 1 && pv.mods.every(m => m.s + m.w <= 2000 + 0.5 || m.s >= 2900 - 0.5), 'qapı keçilmədi', pv); }
+  // hündürdəki pəncərə alçaq rəfə mane olmur, alçaqdakı olur
+  { let p = E.normProject({ cabinets: [] }, S); p.plan = E.normPlan({ on: true, walls: [{ L: 5000, ang: 90 }, { L: 4000, ang: 90 }, { L: 5000, ang: 90 }, { L: 4000, ang: 90 }], closed: true, objs: [{ t: 'window', w: 0, x: 1500, W: 1200, y: 1900, H: 600 }] });
+    ok(E.planShelfPlan(p, S, 0, { kind: 'open', modW: 1000, H: 1800, D: 400, n: 5, equal: false }).mods.length === 5, 'yuxarıdakı pəncərə rəfə mane oldu');
+    ok(E.planShelfPlan(p, S, 0, { kind: 'open', modW: 1000, H: 2200, D: 400, n: 5, equal: false }).mods.length < 5, 'pəncərə hündür rəfə mane olmadı'); }
+  // shelfFit
+  ok(JSON.stringify(E.shelfFit(5000, { modW: 1000, equal: true })) === JSON.stringify([1000, 1000, 1000, 1000, 1000]) && E.shelfFit(5500, { modW: 1000, equal: false }).length === 5 && E.shelfFit(5500, { modW: 1000, equal: true }).length === 6 && E.shelfFit(5500, { modW: 1000, equal: true }).every(w => w === 916) && E.shelfFit(300, { modW: 1000, equal: true }).length === 0, 'shelfFit səhv', E.shelfFit(5500, { modW: 1000, equal: true }));
+}
 console.log(bad ? 'ölçülmüş otaq: ' + bad + ' problem' : 'ölçülmüş otaq: problem yoxdur');
 process.exitCode = bad ? 1 : 0;

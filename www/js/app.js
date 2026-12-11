@@ -612,6 +612,24 @@ function reRoom(src) {
   drawRoom();
 }
 const PLAN_ICON = { window: '▭', door: '⌒', opening: '▯', column: '■', beam: '▬', radiator: '≋', pipe: '●', gas: 'G', socket: '⏻', switch: '◐', light: '☀', water: '💧', drain: '⊚', vent: '▦' };
+// Mağaza rəfləri: seçilmiş divarı avtomatik doldur (önizləmə + bir düymə)
+function shelfOpts() { if (!ui.shelf) ui.shelf = { kind: 'loft', modW: 1000, H: 2000, D: 400, n: 5, equal: true, gapA: 0, gapB: 0 }; return ui.shelf; }
+function shelfFillHTML(sw) {
+  const o = shelfOpts(), NM = E.PLAN_NAMES, pv = E.planShelfPlan(P(), S, sw, o);
+  const ws = {}; pv.mods.forEach(m => { ws[m.w] = (ws[m.w] || 0) + 1; });
+  const sum = pv.mods.length ? Object.keys(ws).map(w => ws[w] + ' × ' + fmt(+w) + ' mm').join(' + ') : 'sığmır';
+  const why = { door: 'qapı', opening: 'keçid', window: 'pəncərə', column: 'kalon', beam: 'rigel', radiator: 'radiator', pipe: 'boru', gas: 'qaz borusu', cab: 'şkaf' };
+  const skip = [...new Set(pv.blocks.filter(b => b[1] > 0 && b[0] < pv.L).map(b => why[b[2]] || b[2]))];
+  return `<details class="card shelfbox" id="shelfBox"${ui.shelfOpen ? ' open' : ''}><summary><b>Rəfləri avtomatik düz</b> <span class="info">— ${NM[sw]} divarı, mağaza / anbar / kitabxana</span></summary>
+    <div class="line"><span>Növ</span><div class="seg" role="group">${Object.keys(E.SHELF_KINDS).map(k => `<button type="button" data-act="shelfKind" data-v="${k}" aria-pressed="${o.kind === k}">${E.SHELF_KINDS[k]}</button>`).join('')}</div></div>
+    <div class="dims">${stepFld('sf.modW', 'Bir rəfin eni', o.modW, 50, 300, 3000)}${stepFld('sf.H', 'Hündürlük', o.H, 50, 400, 3500)}${stepFld('sf.D', 'Dərinlik', o.D, 10, 150, 1000)}
+      <div class="fld"><span>Rəf (polka) sayı</span>${stepHTML('sf.n', o.n, 1, 2, 9, 'in-sf-n', 'Rəf sayı')}</div>
+      ${stepFld('sf.gapA', 'Soldan boşluq', o.gapA, 10, 0, 20000)}${stepFld('sf.gapB', 'Sağdan boşluq', o.gapB, 10, 0, 20000)}</div>
+    <div class="line"><span>Eni<br><span class="info">bərabər — divar tam dolur, en bir az dəyişir</span></span><div class="seg" role="group"><button type="button" data-act="shelfEq" data-v="1" aria-pressed="${!!o.equal}">Bərabər böl</button><button type="button" data-act="shelfEq" data-v="0" aria-pressed="${!o.equal}">Dəqiq ${fmt(o.modW)} mm</button></div></div>
+    <div class="shelfpv" data-out="shelfpv"><b>${pv.mods.length ? pv.mods.length + ' rəf: ' + sum : pv.free < 1 ? 'Divar doludur' : 'Boş yer rəf üçün azdır'}</b><span class="info">boş yer ${fmt(Math.round(pv.free))} mm · dolur ${fmt(Math.round(pv.used))} mm${pv.left > 0.5 ? ' · <b>qalır ' + fmt(Math.round(pv.left)) + ' mm</b>' : ''}${skip.length ? ' · keçilir: ' + esc(skip.join(', ')) : ''}</span></div>
+    <div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn pri" data-act="shelfFill"${pv.mods.length ? '' : ' disabled'}>${NM[sw]} divarını doldur</button>${ui.shelfUndo ? '<button type="button" class="btn" data-act="shelfUndo">↶ Geri al</button>' : ''}</div>
+  </details>`;
+}
 function planBoxHTML() {
   const p = P(), c = C(), pl = p.plan, R = E.computeLayout(p, S), G = R.geom, sw = Math.min(ui.pwall | 0, pl.walls.length - 1), W0 = G.walls[sw];
   const ob = pl.objs.find(o => o.id === ui.pobj), T = E.PLAN_OBJ, NM = E.PLAN_NAMES;
@@ -659,6 +677,7 @@ function planBoxHTML() {
       ${ob.t === 'pipe' ? `<div class="line"><span>Boru</span>${segB('planObjSet', [['v', 'şaquli'], ['h', 'üfüqi']], ob.dir, 'dir')}</div>` : ''}
     </div>`;
   }
+  h += shelfFillHTML(sw);
   if (c) {
     const it = R.items.find(x => x.i === ui.cab);
     h += `<h4 class="ph">${ui.cab + 1}. ${esc(c.name)} — yeri</h4>
@@ -4478,6 +4497,7 @@ function target(pre) {
     case 's': return SC();
     case 'set': return S;
     case 'm': return S.materials;
+    case 'sf': return shelfOpts();
     case 'n': { const c = C(); if (!c) return null; if (!c.niche) c.niche = { gap: 10 }; return c.niche; }
     case 'pm': { const c = C(); if (!c || !ui.part) return null; if (!c.mods) c.mods = {}; return c.mods[ui.part] || (c.mods[ui.part] = { Wd: 0, L: 0, align: 'left', r: 0, corners: [false, false, false, false], holes: [], note: '' }); }
     case 'ps': { const c = C(), i = partSecIndex(); return c && i >= 0 ? c.sections[i] : null; }
@@ -4511,6 +4531,7 @@ function levelOf(k) {
 }
 function afterEdit(k, src) {
   const pre = k.split('.')[0];
+  if (pre === 'sf') { ui.shelfOpen = true; if (src !== 'input') reRoom(); else { const o = $('[data-out=shelfpv]'); if (o) { const b = document.createElement('div'); b.innerHTML = shelfFillHTML(Math.min(ui.pwall | 0, P().plan.walls.length - 1)); const n = b.querySelector('[data-out=shelfpv]'); if (n) o.innerHTML = n.innerHTML; } } return; }
   if (k.startsWith('c.gen.')) { if (src !== 'input') regenFree(); return; }
   if (pre === 'fp') {
     { const c0 = C(); if (c0 && c0.gen && !/^fp\.(add|dup|del)$/.test(k)) c0.gen.edited = true; }
@@ -4702,6 +4723,14 @@ async function act(a, t) {
     case 'planDrawX': ui.pdraw = null; if (ui.pfsAuto) { ui.pfs = false; ui.pfsAuto = false; } reRoom(); break;
     case 'planRect': p.plan.rect = !p.plan.rect; touchP(); reRoom(); break;
     case 'planWall': ui.pwall = +t.dataset.v; ui.pobj = null; reRoom(); break;
+    case 'shelfKind': shelfOpts().kind = t.dataset.v; ui.shelfOpen = true; reRoom(); break;
+    case 'shelfEq': shelfOpts().equal = t.dataset.v === '1'; ui.shelfOpen = true; reRoom(); break;
+    case 'shelfFill': { const wi = Math.min(ui.pwall | 0, p.plan.walls.length - 1), r = E.planShelfFill(p, S, wi, shelfOpts());
+      if (!r.added.length) { toast('Bu divara rəf sığmır'); break; }
+      ui.shelfUndo = JSON.stringify(p.cabinets); p.cabinets = r.project.cabinets.map(c => E.normCabinet(c, S));
+      ui.cab = Math.max(0, p.cabinets.findIndex(c => c.id === r.added[0])); ui.shelfOpen = true;
+      touchP(); mark3D(); renderChips(); reRoom(); toast(r.added.length + ' rəf ' + E.PLAN_NAMES[wi] + ' divarına düzüldü'); break; }
+    case 'shelfUndo': if (ui.shelfUndo) { p.cabinets = JSON.parse(ui.shelfUndo); ui.shelfUndo = null; ui.cab = Math.min(ui.cab, Math.max(0, p.cabinets.length - 1)); touchP(); mark3D(); renderChips(); reRoom(); toast('Geri qaytarıldı'); } break;
     case 'planWallAdd': { const pl = p.plan; if (pl.walls.length >= 16) break; pl.walls.push({ L: 2000, ang: 90, s: 'L' }); p.plan = E.normPlan(pl); ui.pwall = p.plan.walls.length - 1; touchP(); reRoom(); mark3D(); break; }
     case 'planWallDel': { const pl = p.plan, i = +t.dataset.v; if (pl.walls.length <= 3) break;
       pl.walls.splice(i, 1); pl.objs = pl.objs.filter(o => o.w !== i).map(o => (o.w > i ? Object.assign(o, { w: o.w - 1 }) : o));

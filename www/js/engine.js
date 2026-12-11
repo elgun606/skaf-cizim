@@ -2941,6 +2941,94 @@ function computePlanLayout(project, S) {
   const usedA = runs[0] ? Math.max(runs[0].low, runs[0].up) : 0;
   return { plan: true, isL: false, side: 'left', items, runs, usedA, usedB: 0, A: G.walls[0] ? G.walls[0].L : 0, B: 0, warn, info, geom: G };
 }
+
+// ===== Mağaza rəfləri: seçilmiş divarı boş yerlərə görə modullarla avtomatik doldurmaq =====
+// Boş yer: divarın uzunluğu − (başlanğıc/son boşluq) − qapı/keçid/pəncərə/kalon/radiator − divarda (və küncdə qonşu divarda) duran şkaflar.
+// Hər boş hissəyə modullar düzülür: "bərabər" rejimdə hissə tam doldurulur (en modula ən yaxın olan bölgü ilə), "sabit" rejimdə eni dəqiq modul, qalıq boş qalır.
+const SHELF_KINDS = { loft: 'Metal stelaj (loft)', open: 'LDSP açıq rəf' };
+function shelfCab(kind, w, o, S) {
+  let c;
+  if (kind === 'loft') { c = newCabinet('loft', S); Object.assign(c.gen, { W: w, H: o.H, D: o.D, n: clamp(o.n + 1, 2, 10) }); c.panels = genPanels(c.gen); }
+  else { c = newCabinet('open', S); Object.assign(c, { W: w, H: o.H, D: o.D, sections: [sec({ shelves: clamp(o.n - 1, 0, 30) })] }); }
+  return c;
+}
+function planFreeSegs(project, S, wi, o) {
+  const plan = project.plan, G = planGeom(plan), g = G.walls[wi], R = computePlanLayout(project, S);
+  const H = o.H, D = o.D, blocks = [];
+  // şkaflar (istənilən divarda): divarın önündəki D zolağına düşən hissəsi
+  R.items.forEach(it => {
+    if (segX(0, H, it.y0, it.y1) <= 1) return;
+    const ts = it.world.map(P => (P[0] - g.p0[0]) * g.d[0] + (P[1] - g.p0[1]) * g.d[1]), ns = it.world.map(P => (P[0] - g.p0[0]) * g.n[0] + (P[1] - g.p0[1]) * g.n[1]);
+    if (Math.max(...ns) <= 1 || Math.min(...ns) >= D - 1) return;
+    blocks.push([Math.min(...ts), Math.max(...ts), 'cab']);
+  });
+  plan.objs.forEach(ob => {
+    if (ob.w !== wi) return;
+    const T0 = PLAN_OBJ[ob.t]; if (!T0 || T0.g === 'point') return;
+    const oh = ob.H || plan.H, oy = ob.y < 0 ? plan.H - oh : ob.y;
+    if (segX(0, H, oy, oy + oh) <= 1) return;
+    blocks.push([ob.x, ob.x + ob.W, ob.t]);
+  });
+  const a = Math.max(0, o.gapA || 0), b = g.L - Math.max(0, o.gapB || 0);
+  const bl = blocks.map(q => [Math.max(a, q[0]), Math.min(b, q[1])]).filter(q => q[1] > q[0]).sort((x, y) => x[0] - y[0]);
+  const segs = []; let cur = a;
+  bl.forEach(([x0, x1]) => { if (x0 > cur) segs.push([cur, x0]); cur = Math.max(cur, x1); });
+  if (b > cur) segs.push([cur, b]);
+  return { segs: segs.filter(q => q[1] - q[0] >= 1), blocks, L: g.L, g };
+}
+function shelfFit(len, o) {
+  const mod = o.modW, min = Math.max(200, Math.round(mod * 0.5));
+  if (len < min) return [];
+  if (o.equal) {
+    // modula ən yaxın en (nisbətcə): 5500/1000 → 6 × 916, 1130/800 → 1 × 1130
+    let n = 1, best = Infinity;
+    for (let k = 1; k <= Math.floor(len / min); k++) { const d = Math.abs(Math.log(len / k / mod)); if (d < best - 1e-9) { best = d; n = k; } }
+    const w = Math.floor(len / n);
+    if (w < min) return [];
+    return Array.from({ length: n }, () => w);
+  }
+  return Array.from({ length: Math.floor(len / mod) }, () => mod);
+}
+function planShelfPlan(project, S, wi, o) {
+  const F = planFreeSegs(project, S, wi, o), mods = [];
+  F.segs.forEach(([x0, x1]) => { let t = x0; shelfFit(x1 - x0, o).forEach(w => { mods.push({ s: t, w }); t += w; }); });
+  const used = mods.reduce((q, m) => q + m.w, 0), free = F.segs.reduce((q, s2) => q + s2[1] - s2[0], 0);
+  return { mods, segs: F.segs, blocks: F.blocks, used, free, left: free - used, L: F.L };
+}
+// rəfləri layihəyə əlavə edir: divardakı şkafların sırası və «əvvəldən boşluq»ları yenidən hesablanır ki, hər biri öz yerində dursun
+function planShelfFill(project, S, wi, o) {
+  const p = clone(project), plan = p.plan, G = planGeom(plan), g = G.walls[wi];
+  const pl = planShelfPlan(p, S, wi, o);
+  if (!pl.mods.length) return { project: p, added: [], plan: pl };
+  const R = computePlanLayout(p, S), want = new Map();
+  R.items.forEach(it => { if (it.wi === wi) want.set(p.cabinets[it.i], it.off); });
+  const added = [];
+  pl.mods.forEach((m, k) => {
+    const c = normCabinet(shelfCab(o.kind, m.w, o, S), S);
+    c.name = (o.name || 'Rəf') + ' ' + (k + 1); c.pw = wi; c.pgap = 0; c.elev = 0;
+    const W = build(c, S).Wtot;
+    want.set(c, g.s === 'R' ? g.L - m.s - W : m.s);
+    added.push(c);
+  });
+  // yuva: divarın şkaflarının indekslərı + sonda yeni yerlər; ardıcıllıq — divar boyu (off) artan
+  const slots = p.cabinets.map((c, i) => (want.has(c) ? i : -1)).filter(i => i >= 0);
+  added.forEach((_, k) => slots.push(p.cabinets.length + k));
+  const list = p.cabinets.concat(added.map(() => null));
+  const order = [...want.keys()].sort((x, y) => want.get(x) - want.get(y));
+  slots.forEach((si, k) => { list[si] = order[k]; });
+  p.cabinets = list;
+  // «əvvəldən boşluq»: computePlanLayout-un qaydası ilə (hündür şkaf hər iki sırada yer tutur)
+  const run = { low: 0, up: 0 };
+  p.cabinets.forEach(c => {
+    if (!want.has(c)) return;
+    const b = build(c, S), Ht = b.Htot + (b.worktop ? b.worktop.t : 0) + (c.elev || 0), tall = !(c.elev > 0) && Ht > plan.upY, lv = c.elev > 0 ? 'up' : 'low', W = b.Wtot;
+    const start = tall ? Math.max(run.low, run.up) : run[lv];
+    c.pgap = Math.max(0, Math.round((want.get(c) - start) * 2) / 2);
+    const end = start + c.pgap + W;
+    if (tall) run.low = run.up = end; else run[lv] = end;
+  });
+  return { project: p, added: added.map(c => c.id), plan: pl };
+}
 function computeLayout(project, S) {
   if (project.plan && project.plan.on) return computePlanLayout(project, S);
   const L = project.layout || { type: 'line', side: 'left' }, side = L.side === 'right' ? 'right' : 'left';
@@ -3265,7 +3353,7 @@ function assemblyPlan(b, S) {
   return { steps, key, W: b.Wtot || b.W, H: b.Htot || b.H, D: b.D };
 }
 
-const api = { ASM_STEPS, assemblyPlan, asmStepOf, ACC, SEC_PRESETS, secPreset, cabCombos, drawerZone, HINGE_ZONE, PLAN_OBJ, PLAN_NAMES, normPlan, planGeom, planClose, planFromPoints, polyHit, MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
+const api = { SHELF_KINDS, planFreeSegs, shelfFit, planShelfPlan, planShelfFill, ASM_STEPS, assemblyPlan, asmStepOf, ACC, SEC_PRESETS, secPreset, cabCombos, drawerZone, HINGE_ZONE, PLAN_OBJ, PLAN_NAMES, normPlan, planGeom, planClose, planFromPoints, polyHit, MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
   build, cutList, edgeCode, packMaterial, nestAll, costing, frontPrims, sheetPrims, sampleProject, matById, CAT };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

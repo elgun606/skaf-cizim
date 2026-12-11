@@ -20,7 +20,7 @@
     "test:live": "python3 tools/live-e2e.py",
     "live:login": "npx -y firebase-tools@13 login",
     "live:deploy": "npx -y firebase-tools@13 deploy --only hosting,database --project",
-    "test:plan-ui": "python3 tools/plan-ui.py"
+    "test:plan-ui": "python3 tools/plan-ui.py && python3 tools/plan-touch.py"
   },
   "dependencies": {
     "@capacitor/android": "^9.1.1",

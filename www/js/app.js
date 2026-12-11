@@ -693,7 +693,7 @@ function drawPlan() {
   if (pl.closed && G.gap > 5 && pl.walls.length >= 3) svg += `<line x1="${f1(X(G.end[0]))}" y1="${f1(Z(G.end[1]))}" x2="${f1(X(0))}" y2="${f1(Z(0))}" stroke="var(--warn)" stroke-width="2" stroke-dasharray="6 4"/>`;
   // şkaflar
   const poly = (it, up) => { const sel = it.i === ui.cab, cx = it.world.reduce((a, q) => a + q[0], 0) / it.world.length, cz = it.world.reduce((a, q) => a + q[1], 0) / it.world.length;
-    return `<g data-act="cab" data-i="${it.i}" style="cursor:pointer"><polygon points="${it.world.map(pt).join(' ')}" fill="${sel ? 'var(--sel)' : up ? 'none' : 'var(--board)'}" fill-opacity="0.92" stroke="${sel ? 'var(--acc)' : 'var(--ink)'}" stroke-width="${sel ? 3 : 1.2}"${up ? ' stroke-dasharray="5 3"' : ''}/>
+    return `<g data-act="cab" data-i="${it.i}" style="cursor:move;touch-action:none"><polygon points="${it.world.map(pt).join(' ')}" fill="${sel ? 'var(--sel)' : up ? 'none' : 'var(--board)'}" fill-opacity="0.92" stroke="${sel ? 'var(--acc)' : 'var(--ink)'}" stroke-width="${sel ? 3 : 1.2}"${up ? ' stroke-dasharray="5 3"' : ''}/>
       <text x="${f1(X(cx))}" y="${f1(Z(cz) + 4)}" text-anchor="middle" font-size="12" font-weight="650" fill="var(--ink)">${it.i + 1}</text></g>`; };
   svg += R.items.filter(it => !(it.elev > 0)).map(it => poly(it, false)).join('') + R.items.filter(it => it.elev > 0).map(it => poly(it, true)).join('');
   // obyektlər
@@ -717,7 +717,7 @@ function drawPlan() {
       else { const c0 = at(g, o.x + o.W / 2, 90), col = { socket: '#d9534f', switch: '#e08a2e', light: '#e6c200', water: '#2f8fd8', drain: '#555', vent: '#888' }[o.t];
         g2 = `<circle cx="${f1(X(c0[0]))}" cy="${f1(Z(c0[1]))}" r="${sel ? 8 : 6}" fill="${col}" stroke="${sel ? 'var(--acc)' : '#fff'}" stroke-width="2"/>`; }
     }
-    svg += `<g data-act="planObj" data-v="${o.id}" style="cursor:pointer">${g2}<title>${esc(T[o.t].name)}</title></g>`;
+    svg += `<g data-act="planObj" data-v="${o.id}" style="cursor:move;touch-action:none">${g2}<title>${esc(T[o.t].name)} — sürüşdürmək olar</title></g>`;
   });
   // künclər: bucaq yazısı və sürüşdürmək üçün dairə
   const cps = planPts(pl);
@@ -797,6 +797,8 @@ function planPointer(e) {
     if (e.type === 'pointerup' && D.down) { D.down = false; if (D.cur.close) { D.cur = null; planSketchDone(true); return; } D.pts.push(D.cur.q); if (e.pointerType !== 'mouse') D.cur = null; e.preventDefault(); reRoom(); return; }
     planRedraw(); e.preventDefault(); return;
   }
+  // obyekti və ya şkafı sürüşdürmək
+  if (planMove(el, e)) return;
   // küncü sürüşdürmək
   if (e.type === 'pointerdown') { const c = e.target.closest && e.target.closest('[data-corner]'); if (!c) return;
     const pl = P().plan, pts = planPts(pl), G = E.planGeom(pl), m = 1500;
@@ -867,6 +869,68 @@ function planInline(el, lab) {
     setPath(k, cl); planMirror(k, cl); P().plan = E.normPlan(P().plan); touchP(); reRoom(); mark3D(); };
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); apply(true); } else if (e.key === 'Escape') { e.preventDefault(); apply(false); } });
   inp.addEventListener('blur', () => apply(true));
+}
+let planDragged = 0;
+// planda divara ən yaxın nöqtə: divarın nömrəsi, divar boyu məsafə və divardan aralılıq
+function planNearestWall(G, w, cur) {
+  let best = null, mine = null;
+  G.walls.forEach(g => { const t = (w[0] - g.p0[0]) * g.d[0] + (w[1] - g.p0[1]) * g.d[1], tc = Math.max(0, Math.min(g.L, t)), q = [g.p0[0] + g.d[0] * tc, g.p0[1] + g.d[1] * tc], d = Math.hypot(w[0] - q[0], w[1] - q[1]); const r = { i: g.i, t, d }; if (g.i === cur) mine = r; if (!best || d < best.d) best = r; });
+  // indiki divarda qalmağa üstünlük: başqa divar xeyli yaxın olanda keçir (küncdə titrəməsin)
+  return mine && best.i !== mine.i && best.d > mine.d - 350 ? mine : best;
+}
+// divardakı obyekt divar boyu (yaxın divara keçə bilər), ortadakı kalon və şkaf — sərbəst; divardakı şkaf — divar boyu, sırası və «əvvəl boşluq» özü dəyişir
+function planMove(el, e) {
+  const M = ui.pmove, p = P();
+  if (e.type === 'pointerdown') {
+    const g = e.target.closest && e.target.closest('#planSvg [data-act=planObj], #planSvg [data-act=cab]'); if (!g) return false;
+    const w = toWorld(el, e), isCab = g.dataset.act === 'cab';
+    const m = { kind: isCab ? 'cab' : 'obj', sx: e.clientX, sy: e.clientY, started: false, w0: w };
+    if (isCab) { const c = p.cabinets[+g.dataset.i], it = E.computeLayout(p, S).items.find(x => x.i === +g.dataset.i); if (!c || !it) return false;
+      m.cab = c; m.W = it.W; m.snap = p.cabinets.map(x => [x, x.pw, x.pgap]); const G = E.planGeom(p.plan); if (c.pw >= 0) { const gw = G.walls[c.pw]; m.grab = ((w[0] - gw.p0[0]) * gw.d[0] + (w[1] - gw.p0[1]) * gw.d[1]) - it.s; } else m.grab = [w[0] - c.px, w[1] - c.pz]; }
+    else { const o = p.plan.objs.find(x => x.id === g.dataset.v); if (!o) return false; m.id = o.id; m.grab = o.w < 0 ? [w[0] - o.px, w[1] - o.pz] : null; }
+    ui.pmove = m; try { el.setPointerCapture(e.pointerId); } catch (x) { /* yox */ }
+    return true;
+  }
+  if (!M) return false;
+  if (e.type === 'pointermove') {
+    if (!M.started) { if (Math.hypot(e.clientX - M.sx, e.clientY - M.sy) < 6) return true; M.started = true; }
+    const w = toWorld(el, e), G = E.planGeom(p.plan), r10 = v => Math.round(v / 10) * 10;
+    if (M.kind === 'obj') { const o = p.plan.objs.find(x => x.id === M.id); if (!o) return true;
+      if (o.w < 0) { o.px = r10(w[0] - M.grab[0]); o.pz = r10(w[1] - M.grab[1]); }
+      else { const nw = planNearestWall(G, w, o.w); o.w = nw.i; o.x = r10(nw.t - o.W / 2); ui.pwall = nw.i; }
+      p.plan = E.normPlan(p.plan); }
+    else { const c = M.cab;
+      if (c.pw < 0) { c.px = r10(w[0] - M.grab[0]); c.pz = r10(w[1] - M.grab[1]); }
+      else { const nw = planNearestWall(G, w, c.pw), gw = G.walls[nw.i], same = nw.i === M.snap.find(q => q[0] === c)[1];
+        // hər hərəkətdə başlanğıc vəziyyətdən hesablanır — qonşuların boşluqları yığılıb pozulmasın
+        p.cabinets.length = 0; M.snap.forEach(([x, pw, pg]) => { x.pw = pw; x.pgap = pg; p.cabinets.push(x); });
+        planCabTo(c, nw.i, r10(nw.t - (same ? M.grab : M.W / 2)), gw, M.W); ui.pwall = nw.i; }
+      ui.cab = p.cabinets.indexOf(c); }
+    e.preventDefault(); planRedraw(); return true;
+  }
+  if (e.type === 'pointerup' || e.type === 'pointercancel') {
+    ui.pmove = null;
+    if (M.started) { planDragged = Date.now(); if (M.kind === 'obj') ui.pobj = M.id; else ui.cab = p.cabinets.indexOf(M.cab);
+      touchP(); mark3D(); if (M.kind === 'cab') { renderChips(); renderCabArea(); } else reRoom(); }
+    return true;
+  }
+  return false;
+}
+// şkafı divarın verilən yerinə qoy: eyni sıradakı şkaflar arasında yerini tapır, layihədəki sırasını və «əvvəl boşluq»u dəyişir
+function planCabTo(c, wi, sTarget, gw, W) {
+  const p = P(), offT = Math.max(0, gw.s === 'R' ? gw.L - sTarget - W : sTarget), lvl = x => (x.elev > 0 ? 'u' : 'l'), myL = lvl(c);
+  c.pw = wi; c.pgap = 0;
+  p.cabinets.splice(p.cabinets.indexOf(c), 1);
+  // eyni divarın eyni sırasındakı digər şkaflar (bu şkaf olmadan)
+  const R = E.computeLayout(p, S), row = R.items.filter(it => it.wi === wi && (it.lv === 'both' || lvl(p.cabinets[it.i]) === myL)).sort((a, b2) => a.off - b2.off);
+  const before = row.filter(it => it.off + it.W / 2 <= offT + W / 2), last = before[before.length - 1], next = row.find(it => !before.includes(it));
+  const nextCab = next ? p.cabinets[next.i] : null, idx = last ? p.cabinets.indexOf(p.cabinets[last.i]) + 1 : nextCab ? p.cabinets.indexOf(nextCab) : p.cabinets.length;
+  p.cabinets.splice(idx, 0, c);
+  const runEnd = last ? last.off + last.W : 0;
+  // arxadakı qonşu: əvvəlki boşluğu varsa yerində qalır, yoxsa bu şkafın eni qədər itələnir
+  const room = nextCab ? next.off - runEnd - W : Infinity;
+  c.pgap = Math.max(0, Math.round(Math.min(offT - runEnd, Math.max(0, room))));
+  if (nextCab) nextCab.pgap = Math.max(0, Math.round(next.off - runEnd - c.pgap - W));
 }
 function planSketchDone(closed) { const D = ui.pdraw; ui.pdraw = null; if (!D || D.pts.length < 2) { toast('Çəkmə ləğv edildi'); reRoom(); return; } planApplyPts(D.pts, closed); toast(closed ? 'Otaq çəkildi — ölçüləri dəqiq yaza bilərsiniz' : 'Divarlar çəkildi (açıq otaq)'); }
 // 3D: ölçülmüş otağın divarları (pəncərə/qapı yerləri boş), döşəmə və divardakı obyektlər
@@ -4506,6 +4570,7 @@ function bind() {
   document.addEventListener('pointercancel', dragEnd);
   document.addEventListener('click', e => {
     if (Date.now() - frontDragged < 350 && e.target.closest && e.target.closest('#front')) return;
+    if (Date.now() - planDragged < 400 && e.target.closest && e.target.closest('#planSvg')) return;
     const ptEl = e.target.closest && e.target.closest('#front [data-part]');
     if (ptEl) { openPart(ptEl.getAttribute('data-part')); return; }
     const sec = e.target.closest && e.target.closest('#front [data-sec]');

@@ -50,6 +50,32 @@ with sync_playwright() as pw:
     c = pg.locator('#planSvg circle[data-corner="2"]'); b = c.bounding_box(); before = pg.evaluate("JSON.stringify(__skaf.P().plan.walls)")
     pg.mouse.move(b['x'] + 9, b['y'] + 9); pg.mouse.down(); pg.mouse.move(b['x'] + 50, b['y'] + 40, steps=5); pg.mouse.up(); pg.wait_for_timeout(400)
     ok(pg.evaluate("JSON.stringify(__skaf.P().plan.walls)") != before, 'küncü sürüşdürmək divarları dəyişmədi')
+    # sürüşdürmə: pəncərə divar boyu və başqa divara, şkaf sırada və başqa divara
+    pg.evaluate("()=>{const p=__skaf.P(); p.cabinets.length=0; p.plan = Engine.normPlan({on:true});}")
+    pg.click('.pwname[data-v="0"]'); pg.wait_for_timeout(200)
+    pg.click('#cabChips [data-act=addCabSheet]'); pg.wait_for_timeout(300); pg.click('[data-act=addCab][data-kind=base]'); pg.wait_for_timeout(400)
+    for k in ['baseDrawers', 'sink']:
+        pg.click('#cabChips [data-act=addCabSheet]'); pg.wait_for_timeout(300); pg.click('[data-act=addCab][data-kind=%s]' % k); pg.wait_for_timeout(400)
+    pg.click('[data-act=pane][data-v=room]'); pg.wait_for_timeout(300)
+    pg.click('[data-act=planAdd][data-v=window]'); pg.wait_for_timeout(300); pg.locator('#planSvg').scroll_into_view_if_needed()
+    def drag(a, b):
+        x, y = scr(*a); pg.mouse.move(x, y); pg.mouse.down(); x2, y2 = scr(*b); pg.mouse.move(x2, y2, steps=8); pg.mouse.up(); pg.wait_for_timeout(450)
+    L0 = pg.evaluate("__skaf.P().plan.walls[0].L"); wx = pg.evaluate("__skaf.P().plan.objs[0].x"); ww = pg.evaluate("__skaf.P().plan.objs[0].W")
+    drag((wx + ww / 2, -55), (wx + ww / 2 - 300, -55))
+    ok(abs(pg.evaluate("__skaf.P().plan.objs[0].x") - (wx - 300)) <= 20 and pg.evaluate("__skaf.P().plan.objs[0].w") == 0, 'pəncərə divar boyu sürüşmədi')
+    st = lambda: json.loads(pg.evaluate("JSON.stringify(__skaf.P().cabinets.map(c=>[c.kind,c.pw,c.pgap]))"))
+    drag((300, 300), (300 + 2300, 300))
+    s1 = st(); ok([k for k, _, _ in s1] == ['baseDrawers', 'sink', 'base'] and s1[2][2] > 0, 'şkaf sırada yerini dəyişmədi: ' + str(s1))
+    # ortadakı (sink) sola sürüşdürülür — arxadakı şkaf yerində qalmalıdır
+    R0 = json.loads(pg.evaluate("JSON.stringify(__skaf.P().cabinets.map((c,i)=>i))"))
+    before = pg.evaluate("(()=>{const p=__skaf.P();return p.cabinets.map(c=>c.pgap)})()")
+    ok(pg.evaluate("__skaf.P().plan.walls[0].L") == L0, 'sürüşdürmə divarı dəyişdi')
+    # bir hərəkətdə irəli-geri: başlanğıc vəziyyətə qayıtmalıdır (qonşuların boşluğu yığılıb pozulmamalıdır)
+    s0 = st(); x, y = scr(300, 300); pg.mouse.move(x, y); pg.mouse.down()
+    for tx in [900, 1500, 2100, 2700, 1500, 900, 300]:
+        x2, y2 = scr(tx, 300); pg.mouse.move(x2, y2, steps=4)
+    pg.mouse.up(); pg.wait_for_timeout(450)
+    ok(st() == s0, 'irəli-geri sürüşdürəndən sonra sıra/boşluq pozuldu: %s → %s' % (s0, st()))
     br.close()
 ok(not errs, 'JS xətası: ' + '; '.join(errs[:3]))
 print('otaq planı (brauzer): ' + (str(len(bad)) + ' problem' if bad else 'problem yoxdur'))

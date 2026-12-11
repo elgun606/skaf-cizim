@@ -2369,6 +2369,42 @@ function joinNote(cut) {
   if (!js.length) return '';
   return 'Yığım: ' + js.map(j => E.JOINS[j].note).join(' ') + (js.includes('confirmat') ? '' : ' Siyirmə qutuları konfirmatla yığılır.');
 }
+// Kəsim siyahısı (E görünüşü): kromka sözlə, deşmə ayrıca sütunda ikonla
+function edgeHuman(e) {
+  const out = [];
+  [...new Set(e.filter(v => v > 0))].sort((a, b) => b - a).forEach(th => {
+    const u = e.slice(0, 2).filter(v => v === th).length, q = e.slice(2).filter(v => v === th).length;
+    out.push(String(th).replace('.', ',') + ' mm: ' + [u ? u + ' uzun' : '', q ? q + ' qısa' : ''].filter(Boolean).join(', '));
+  });
+  return out.length ? out : ['kromkasız'];
+}
+function edgeCell(e) {
+  const st = v => v >= 1 ? 'stroke="var(--ink)" stroke-width="3.6"' : v > 0 ? 'stroke="#c98a00" stroke-width="2.2"' : 'stroke="var(--rule)" stroke-width="1" stroke-dasharray="3 3"';
+  return `<span class="egE"><svg width="40" height="24" viewBox="0 0 40 24" aria-hidden="true"><line x1="3" y1="3" x2="37" y2="3" ${st(e[0])}/><line x1="3" y1="21" x2="37" y2="21" ${st(e[1])}/><line x1="3" y1="3" x2="3" y2="21" ${st(e[2])}/><line x1="37" y1="3" x2="37" y2="21" ${st(e[3])}/></svg><span>${edgeHuman(e).map(x => `<span>${esc(x)}</span>`).join('')}</span></span>`;
+}
+// əməliyyatları ayrı-ayrı maddəyə bölür: başlıq (iri) + təfərrüat (kiçik, mövqelər)
+function opsItems(o) {
+  if (!o) return [];
+  const out = [], one = (k, ob) => { const t = E.opsText(ob); if (!t) return; const i = t.indexOf(': '); const T = i > 0 ? t.slice(0, i) : t, D = i > 0 ? t.slice(i + 2) : ''; out.push({ k, t: T.charAt(0).toUpperCase() + T.slice(1), d: D }); };
+  if (o.hinges) one('hinge', { hinges: o.hinges });
+  if (o.handle) one('handle', { handle: o.handle });
+  if (o.holes) one('hole', { holes: o.holes });
+  if (o.r) one('cut', { r: o.r, corners: o.corners || [] });
+  ['shape', 'thick', 'contour', 'groove', 'frame', 'cnc', 'cuts', 'notches'].forEach(k => { if (o[k]) one(k === 'groove' || k === 'frame' || k === 'cnc' ? 'mill' : 'cut', { [k]: o[k] }); });
+  if (o.note) out.push({ k: 'note', t: o.note, d: '' });
+  return out;
+}
+const DR_ICO = {
+  hinge: '<circle cx="8" cy="8" r="5.5" fill="none" stroke="#b25e00" stroke-width="2"/>',
+  handle: '<circle cx="3.5" cy="8" r="2.4" fill="currentColor"/><circle cx="12.5" cy="8" r="2.4" fill="currentColor"/>',
+  hole: '<circle cx="8" cy="8" r="3" fill="currentColor"/>',
+  mill: '<path d="M2 12h12M4 4h8v8" fill="none" stroke="currentColor" stroke-width="1.8"/>',
+  cut: '<path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="1.8"/>',
+  note: '<path d="M3 4h10M3 8h10M3 12h6" stroke="currentColor" stroke-width="1.6"/>',
+};
+function drillHTML(items) {
+  return items.map(it => `<div class="dri"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">${DR_ICO[it.k] || DR_ICO.note}</svg><div><b>${esc(it.t)}</b>${it.d ? `<span>${esc(it.d)}</span>` : ''}</div></div>`).join('');
+}
 function edgeGlyph(e) {
   const st = v => v >= 1 ? 'stroke="var(--ink)" stroke-width="3.2"' : v > 0 ? 'stroke="var(--ink)" stroke-width="1.3"' : 'stroke="var(--rule)" stroke-width="1" stroke-dasharray="2 2"';
   const code = E.edgeCode(e);
@@ -2486,10 +2522,11 @@ function renderKesim() {
       let pre = '';
       if (ui.byCab && r.ci !== lastCi) { lastCi = r.ci; const c = p.cabinets[r.ci]; pre = `<tr class="cabh"><td colspan="6">Ş${r.ci + 1} · ${esc(c ? c.name : '')}</td></tr>`; }
       const refs = !ui.byCab && p.cabinets.length > 1 ? Object.keys(r.cabs).map(ci => 'Ş' + (+ci + 1) + (r.cabs[ci] > 1 ? '×' + r.cabs[ci] : '')).join(', ') : '';
-      return pre + `<tr><td class="no">${r.no}</td><td class="nm"><b>${esc(r.name)}</b>${isShaped(r) ? ' <span class="shtag">forma — eskizə bax</span>' : ''}${r.ops ? `<span class="ops">${esc(E.opsText(r.ops))}</span>` : ''}${refs ? `<span>${refs}</span>` : ''}</td><td class="n">${fmt(r.cL)}</td><td class="n">${fmt(r.cW)}</td><td class="n"><b>${r.qty}</b></td><td class="ed">${edgeGlyph(r.edges)}</td></tr>`;
+      const dr = opsItems(r.ops);
+      return pre + `<tr${dr.length ? ' class="has-dr"' : ''}><td class="no"><span class="nob">${r.no}</span></td><td class="nm"><b>${esc(r.name)}</b>${isShaped(r) ? ' <span class="shtag">forma — eskizə bax</span>' : ''}${refs ? `<span>${refs}</span>` : ''}<span class="edm">Kromka: ${esc(edgeHuman(r.edges).join(' · '))}</span></td><td class="sz"><span class="szp">${fmt(r.cL)} <i>×</i> ${fmt(r.cW)}</span></td><td class="q${r.qty > 1 ? ' qm' : ''}"><b>${r.qty}</b></td><td class="ed">${edgeCell(r.edges)}</td><td class="dr">${dr.length ? drillHTML(dr) : '<span class="mut">—</span>'}</td></tr>${dr.length ? `<tr class="drrow"><td></td><td colspan="4">${drillHTML(dr)}</td></tr>` : ''}`;
     }).join('');
-    return `<div class="mhead"><h2><i class="sw8" style="background:${esc(M.color)}"></i>${esc(M.name)}<span>${fmt(M.t)} mm</span></h2><span>${g.count} detal · ${dec(g.area, 2)} m² · ${sheetsOf(n)} list${M.grain ? ' · tekstura boyunca' : ''}</span></div>
-      <div class="scroll"><table class="cut"><thead><tr><th class="r">№</th><th>Detal</th><th class="r">Uzunluq</th><th class="r">En</th><th class="r">Say</th><th>Kromka</th></tr></thead><tbody>${rows}</tbody></table></div>${shapeCards(g)}`;
+    return `<div class="mhead mhy"><h2><i class="sw8" style="background:${esc(M.color)}"></i>${esc(M.name)}<span>${fmt(M.t)} mm</span></h2><span>${g.count} detal · ${dec(g.area, 2)} m² · ${sheetsOf(n)} list${M.grain ? ' · tekstura boyunca' : ''}</span></div>
+      <div class="scroll"><table class="cut cutE"><thead><tr><th class="c">№</th><th>Detal</th><th>Ölçü (U × E)</th><th class="c">Say</th><th>Kromka</th><th class="dr">Deşmə</th></tr></thead><tbody>${rows}</tbody></table></div>${shapeCards(g)}`;
   }).join('');
   const hw = A.cut.hw;
   const hwRows = [];

@@ -157,6 +157,15 @@ for (let t = 0; t < 500; t++) {
   { let p = E.normProject({ cabinets: [] }, S); p.plan = E.normPlan({ on: true, walls: [{ L: 5000, ang: 90 }, { L: 4000, ang: 90 }, { L: 5000, ang: 90 }, { L: 4000, ang: 90 }], closed: true, objs: [{ t: 'window', w: 0, x: 1500, W: 1200, y: 1900, H: 600 }] });
     ok(E.planShelfPlan(p, S, 0, { kind: 'open', modW: 1000, H: 1800, D: 400, n: 5, equal: false }).mods.length === 5, 'yuxarıdakı pəncərə rəfə mane oldu');
     ok(E.planShelfPlan(p, S, 0, { kind: 'open', modW: 1000, H: 2200, D: 400, n: 5, equal: false }).mods.length < 5, 'pəncərə hündür rəfə mane olmadı'); }
+  // köhnə rəfləri əvəz et: əl ilə qoyulmuş stelaj (1000×1800) silinir, yeniləri bərabər düzülür; başqa şkaf və başqa divar qalır; təkrar doldurma eyni nəticə
+  { let p = E.normProject({ cabinets: [] }, S); p.plan = E.normPlan({ on: true, walls: [{ L: 3600, ang: 90 }, { L: 4000, ang: 90 }, { L: 3600, ang: 90 }, { L: 4000, ang: 90 }], closed: true, objs: [] });
+    const lf = E.normCabinet(E.newCabinet('loft', S), S); lf.pw = 0; const hg = E.normCabinet(E.newCabinet('hinged', S), S); hg.pw = 2; const lf2 = E.normCabinet(E.newCabinet('loft', S), S); lf2.pw = 1; p.cabinets.push(lf, hg, lf2);
+    const o = { kind: 'loft', modW: 1000, H: 2000, D: 400, n: 5, equal: true, replace: true };
+    const pv = E.planShelfPlan(p, S, 0, o); ok(pv.removed === 1 && pv.mods.length === 3 && pv.mods.every(m => m.w === 1083) && Math.abs(pv.segs[0][1] - 3250) < 1, 'köhnə rəf əvəz olunmadı', pv);
+    const r = E.planShelfFill(p, S, 0, o), ids = r.project.cabinets.map(c => c.id);
+    ok(!ids.includes(lf.id) && ids.includes(hg.id) && ids.includes(lf2.id) && r.project.cabinets.filter(c => c.pw === 0).every(c => c.H === 2000 && c.W === 1083), 'əvəz etmə səhv', r.project.cabinets.map(c => [c.kind, c.pw, c.W, c.H]));
+    const r2 = E.planShelfFill(r.project, S, 0, o); ok(r2.project.cabinets.length === r.project.cabinets.length && r2.plan.removed === 3, 'təkrar doldurma rəfləri artırdı', [r2.project.cabinets.length, r.project.cabinets.length]);
+    const k = E.planShelfFill(p, S, 0, Object.assign({}, o, { replace: false })); ok(k.project.cabinets.map(c => c.id).includes(lf.id) && k.plan.removed === 0, 'saxla rejimi köhnə rəfi sildi'); }
   // shelfFit
   ok(JSON.stringify(E.shelfFit(5000, { modW: 1000, equal: true })) === JSON.stringify([1000, 1000, 1000, 1000, 1000]) && E.shelfFit(5500, { modW: 1000, equal: false }).length === 5 && E.shelfFit(5500, { modW: 1000, equal: true }).length === 6 && E.shelfFit(5500, { modW: 1000, equal: true }).every(w => w === 916) && E.shelfFit(300, { modW: 1000, equal: true }).length === 0, 'shelfFit səhv', E.shelfFit(5500, { modW: 1000, equal: true }));
 }

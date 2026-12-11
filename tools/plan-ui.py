@@ -145,6 +145,8 @@ with sync_playwright() as pw:
     cs = json.loads(pg.evaluate("JSON.stringify(__skaf.P().cabinets.map(c=>[c.kind,c.W,c.pw]))"))
     ok(len(cs) == 5 and all(c[0] == 'loft' and c[1] == 1000 and c[2] == 0 for c in cs), 'rəflər düzülmədi: %s' % cs)
     ok(not pg.locator('#roomBox .warn').count(), 'rəflərdən sonra xəbərdarlıq: ' + (pg.locator('#roomBox .warn').first.inner_text() if pg.locator('#roomBox .warn').count() else ''))
+    pg.click('[data-act=shelfFill]'); pg.wait_for_timeout(600)
+    ok(pg.evaluate("__skaf.P().cabinets.length") == 5 and 'əvəz olunur: 5' in pg.inner_text('[data-out=shelfpv]'), 'təkrar doldurma rəfləri artırdı və ya əvəz yazılmadı')
     pg.click('button.pwname[data-v="1"]'); pg.wait_for_timeout(300)
     pg.click('[data-act=shelfKind][data-v=open]'); pg.wait_for_timeout(300)
     pv = pg.inner_text('[data-out=shelfpv]'); ok('qapı' in pv, 'qapı keçildiyi yazılmayıb: ' + pv)

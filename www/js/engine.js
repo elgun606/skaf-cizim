@@ -2989,16 +2989,25 @@ function shelfFit(len, o) {
   }
   return Array.from({ length: Math.floor(len / mod) }, () => mod);
 }
+// «köhnə rəfləri əvəz et»: bu divarda duran stelaj / açıq rəflər çıxarılır, yerinə yeniləri düzülür
+const isShelfCab = c => c.kind === 'loft' || c.kind === 'open';
+function shelfBase(project, wi, o) {
+  if (!o.replace) return { project, removed: 0 };
+  const keep = project.cabinets.filter(c => !(c.pw === wi && isShelfCab(c)));
+  return { project: Object.assign({}, project, { cabinets: keep }), removed: project.cabinets.length - keep.length };
+}
 function planShelfPlan(project, S, wi, o) {
+  const B0 = shelfBase(project, wi, o); project = B0.project;
   const F = planFreeSegs(project, S, wi, o), mods = [];
   F.segs.forEach(([x0, x1]) => { let t = x0; shelfFit(x1 - x0, o).forEach(w => { mods.push({ s: t, w }); t += w; }); });
   const used = mods.reduce((q, m) => q + m.w, 0), free = F.segs.reduce((q, s2) => q + s2[1] - s2[0], 0);
-  return { mods, segs: F.segs, blocks: F.blocks, used, free, left: free - used, L: F.L };
+  return { mods, segs: F.segs, blocks: F.blocks, used, free, left: free - used, L: F.L, removed: B0.removed };
 }
 // rəfləri layihəyə əlavə edir: divardakı şkafların sırası və «əvvəldən boşluq»ları yenidən hesablanır ki, hər biri öz yerində dursun
 function planShelfFill(project, S, wi, o) {
-  const p = clone(project), plan = p.plan, G = planGeom(plan), g = G.walls[wi];
-  const pl = planShelfPlan(p, S, wi, o);
+  const p = clone(shelfBase(project, wi, o).project), plan = p.plan, G = planGeom(plan), g = G.walls[wi];
+  const pl = planShelfPlan(p, S, wi, Object.assign({}, o, { replace: false }));
+  pl.removed = project.cabinets.length - p.cabinets.length;
   if (!pl.mods.length) return { project: p, added: [], plan: pl };
   const R = computePlanLayout(p, S), want = new Map();
   R.items.forEach(it => { if (it.wi === wi) want.set(p.cabinets[it.i], it.off); });

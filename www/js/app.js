@@ -613,7 +613,7 @@ function reRoom(src) {
 }
 const PLAN_ICON = { window: '▭', door: '⌒', opening: '▯', column: '■', beam: '▬', radiator: '≋', pipe: '●', gas: 'G', socket: '⏻', switch: '◐', light: '☀', water: '💧', drain: '⊚', vent: '▦' };
 // Mağaza rəfləri: seçilmiş divarı avtomatik doldur (önizləmə + bir düymə)
-function shelfOpts() { if (!ui.shelf) ui.shelf = { kind: 'loft', modW: 1000, H: 2000, D: 400, n: 5, equal: true, gapA: 0, gapB: 0 }; return ui.shelf; }
+function shelfOpts() { if (!ui.shelf) ui.shelf = { kind: 'loft', modW: 1000, H: 2000, D: 400, n: 5, equal: true, gapA: 0, gapB: 0, replace: true }; return ui.shelf; }
 function shelfFillHTML(sw) {
   const o = shelfOpts(), NM = E.PLAN_NAMES, pv = E.planShelfPlan(P(), S, sw, o);
   const ws = {}; pv.mods.forEach(m => { ws[m.w] = (ws[m.w] || 0) + 1; });
@@ -626,7 +626,8 @@ function shelfFillHTML(sw) {
       <div class="fld"><span>Rəf (polka) sayı</span>${stepHTML('sf.n', o.n, 1, 2, 9, 'in-sf-n', 'Rəf sayı')}</div>
       ${stepFld('sf.gapA', 'Soldan boşluq', o.gapA, 10, 0, 20000)}${stepFld('sf.gapB', 'Sağdan boşluq', o.gapB, 10, 0, 20000)}</div>
     <div class="line"><span>Eni<br><span class="info">bərabər — divar tam dolur, en bir az dəyişir</span></span><div class="seg" role="group"><button type="button" data-act="shelfEq" data-v="1" aria-pressed="${!!o.equal}">Bərabər böl</button><button type="button" data-act="shelfEq" data-v="0" aria-pressed="${!o.equal}">Dəqiq ${fmt(o.modW)} mm</button></div></div>
-    <div class="shelfpv" data-out="shelfpv"><b>${pv.mods.length ? pv.mods.length + ' rəf: ' + sum : pv.free < 1 ? 'Divar doludur' : 'Boş yer rəf üçün azdır'}</b><span class="info">boş yer ${fmt(Math.round(pv.free))} mm · dolur ${fmt(Math.round(pv.used))} mm${pv.left > 0.5 ? ' · <b>qalır ' + fmt(Math.round(pv.left)) + ' mm</b>' : ''}${skip.length ? ' · keçilir: ' + esc(skip.join(', ')) : ''}</span></div>
+    <div class="line"><span>Bu divarda olan rəflər<br><span class="info">stelaj və açıq rəflər; digər şkaflar qalır</span></span><div class="seg" role="group"><button type="button" data-act="shelfRep" data-v="1" aria-pressed="${!!o.replace}">Yenisi ilə əvəz et</button><button type="button" data-act="shelfRep" data-v="0" aria-pressed="${!o.replace}">Saxla</button></div></div>
+    <div class="shelfpv" data-out="shelfpv"><b>${pv.mods.length ? pv.mods.length + ' rəf: ' + sum : pv.free < 1 ? 'Divar doludur' : 'Boş yer rəf üçün azdır'}</b><span class="info">boş yer ${fmt(Math.round(pv.free))} mm · dolur ${fmt(Math.round(pv.used))} mm${pv.left > 0.5 ? ' · <b>qalır ' + fmt(Math.round(pv.left)) + ' mm</b>' : ''}${skip.length ? ' · keçilir: ' + esc(skip.join(', ')) : ''}${pv.removed ? ' · <b>əvəz olunur: ' + pv.removed + ' köhnə rəf</b>' : ''}</span></div>
     <div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn pri" data-act="shelfFill"${pv.mods.length ? '' : ' disabled'}>${NM[sw]} divarını doldur</button>${ui.shelfUndo ? '<button type="button" class="btn" data-act="shelfUndo">↶ Geri al</button>' : ''}</div>
   </details>`;
 }
@@ -4724,6 +4725,7 @@ async function act(a, t) {
     case 'planRect': p.plan.rect = !p.plan.rect; touchP(); reRoom(); break;
     case 'planWall': ui.pwall = +t.dataset.v; ui.pobj = null; reRoom(); break;
     case 'shelfKind': shelfOpts().kind = t.dataset.v; ui.shelfOpen = true; reRoom(); break;
+    case 'shelfRep': shelfOpts().replace = t.dataset.v === '1'; ui.shelfOpen = true; reRoom(); break;
     case 'shelfEq': shelfOpts().equal = t.dataset.v === '1'; ui.shelfOpen = true; reRoom(); break;
     case 'shelfFill': { const wi = Math.min(ui.pwall | 0, p.plan.walls.length - 1), r = E.planShelfFill(p, S, wi, shelfOpts());
       if (!r.added.length) { toast('Bu divara rəf sığmır'); break; }

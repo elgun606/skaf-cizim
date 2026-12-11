@@ -3004,6 +3004,34 @@ function cncPaths(c, w, h) {
 
 // Əl ilə yerləşdirmədə elementlərin hündürlükləri. Siyahı yuxarıdan aşağı düzülüb:
 // bottom — alt paneldən, top — üst paneldən, below — aşağıdakı elementin üstündən, above — yuxarıdakı elementin altından
+/* ---------- Bölmənin hazır düzülüşləri (praktikada işlənən 6 forma) ----------
+   Hin — bölmənin iç hündürlüyü (alt paneldən üst panelə/antresola), t — rəf qalınlığı.
+   Standartlar: papaq rəfi yuxarıdan 300 mm, asılqan borusu rəfin 60 mm altında, asılqanın altında ən azı 900–1000 mm,
+   rəflər arası ~350 mm, siyirmə 180 mm. Nəticə: bölmənin yeni sahələri (mode, items …). */
+const SEC_PRESETS = [
+  { id: 'long', name: 'Uzun asılqan', min: 1300 },
+  { id: 'double', name: 'İki qat asılqan', min: 2100 },
+  { id: 'hangShelf', name: 'Asılqan + rəflər', min: 1700 },
+  { id: 'hangDrw', name: 'Asılqan + siyirmə', min: 1500 },
+  { id: 'shelves', name: 'Yalnız rəflər', min: 0 },
+  { id: 'drwShelf', name: 'Siyirmə + rəflər', min: 600 },
+];
+function secPreset(id, Hin, t, drawerH) {
+  const it = (type, from, at, extra) => Object.assign({ id: uid(), type, from, at: Math.max(0, Math.round(at)), count: 1, h: 200 }, extra || {});
+  const dh = drawerH > 0 ? drawerH : 180, hat = Hin >= 1700 ? 300 : 0, rodTop = hat ? hat + t + 60 : 60, rodY = Hin - rodTop;
+  const top = (hat ? [it('shelf', 'top', hat)] : []).concat([it('rod', 'top', rodTop)]);
+  const shelvesFrom = (y0, y1, step) => { const out = []; const n = Math.max(0, Math.floor((y1 - y0) / step)); if (n < 1) return out; const st = (y1 - y0) / (n + 1); for (let k = 1; k <= n; k++) out.push(it('shelf', 'bottom', y0 + st * k)); return out; };
+  const base = { mode: 'manual', rod: false, shelves: 0, drawers: 0, fill: false };
+  switch (id) {
+    case 'long': return Object.assign(base, { items: top });
+    case 'double': { const hb = Math.max(1000, Math.round((Hin - hat - t) / 2)); return Object.assign(base, { items: top.concat([it('shelf', 'bottom', hb), it('rod', 'bottom', hb - 60)]) }); }
+    case 'hangShelf': { const lim = rodY - 1000 - t; let sh = []; for (let y = 350; y <= lim; y += 350) sh.push(it('shelf', 'bottom', y)); if (!sh.length) sh = [it('shelf', 'bottom', Math.max(200, Math.min(350, rodY - 700 - t)))]; return Object.assign(base, { items: top.concat(sh) }); }
+    case 'hangDrw': { let cnt = 3; while (cnt > 1 && rodY - (cnt * dh + 10 + t) < 900) cnt--; return Object.assign(base, { items: top.concat([it('drawer', 'bottom', 0, { count: cnt, h: dh }), it('shelf', 'bottom', cnt * dh + 10)]) }); }
+    case 'shelves': return Object.assign(base, { mode: 'auto', items: [], shelves: Math.max(1, Math.round(Hin / 350) - 1) });
+    case 'drwShelf': { const cnt = Hin >= 1200 ? 3 : 2, y0 = cnt * dh + 10; return Object.assign(base, { items: [it('drawer', 'bottom', 0, { count: cnt, h: dh }), it('shelf', 'bottom', y0)].concat(shelvesFrom(y0 + t, Hin - 120, 350)) }); }
+  }
+  return null;
+}
 function resolveItems(items, zb, zt, t) {
   const H = it => it.type === 'shelf' ? t : it.type === 'drawer' ? it.count * it.h : 0;
   const out = items.map(() => null), n = items.length;
@@ -3035,7 +3063,7 @@ function partAxes(p) {
   return { th, uAx, vAx, uLabel, vLabel, v0, u0 };
 }
 function slideName(k) { return (k[0] === 'A' ? 'Gizli rels (altdan) ' : k[0] === 'Y' ? 'Şarikli rels (yandan) ' : 'Siyirmə relsi ') + k.replace(/^[AY]/, '') + ' mm'; }
-const api = { PLAN_OBJ, PLAN_NAMES, normPlan, planGeom, planClose, planFromPoints, polyHit, MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
+const api = { SEC_PRESETS, secPreset, PLAN_OBJ, PLAN_NAMES, normPlan, planGeom, planClose, planFromPoints, polyHit, MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
   build, cutList, edgeCode, packMaterial, nestAll, costing, frontPrims, sheetPrims, sampleProject, matById, CAT };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

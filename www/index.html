@@ -137,6 +137,8 @@ body.liveguest .vtools{top:var(--lbh,64px)}
 .pchips{display:flex;flex-wrap:wrap;gap:6px}.chipb{border:1px solid var(--rule);background:var(--bg);border-radius:999px;padding:6px 10px;font-size:13px;cursor:pointer}.chipb[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .card.pobj{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--rule);border-radius:12px}
 .ph{margin:10px 0 0;font-size:15px}
+.spgrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}@media (max-width:600px){.spgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.spb{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;border:1px solid var(--rule);border-radius:12px;background:var(--bg);color:var(--ink);cursor:pointer;font:inherit;font-size:12px;line-height:1.15;text-align:center;min-height:86px}.spb svg{width:34px;height:44px}.spb:disabled{opacity:.35;cursor:not-allowed}.spb:not(:disabled):hover{border-color:var(--ink)}
 .psk{display:flex;flex-direction:column;gap:8px;padding:10px;border:2px solid var(--acc);border-radius:12px;flex:none}
 .pskh{display:flex;flex-direction:column;gap:2px}.pskact{display:flex;flex-wrap:wrap;gap:6px}.pskact .btn{min-height:40px;padding:0 12px}
 #planSvg.drawing{cursor:crosshair}

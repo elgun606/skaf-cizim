@@ -1812,6 +1812,7 @@ function renderSecEd() {
     </div>
     ${n > 1 ? `<div class="line"><span>En</span><div class="seg" role="group" aria-label="Bölmə eni"><button type="button" data-act="secAuto" aria-pressed="${!(s.w > 0)}">Avto</button><button type="button" data-act="secFix" aria-pressed="${s.w > 0}">Sabit</button></div></div>` : ''}
     ${n > 1 && s.w > 0 ? `<div class="line sub"><span>İç en</span>${mmIn('s.w', s.w, 100, 3000, 'in-s-w', 'mm', 'İç en')}</div>` : ''}
+    ${secPresetHTML(c, b)}
     <div class="line"><span>Yerləşdirmə</span><div class="seg" role="group" aria-label="Yerləşdirmə"><button type="button" data-act="secMode" data-v="auto" aria-pressed="${s.mode !== 'manual'}">Avto</button><button type="button" data-act="secMode" data-v="manual" aria-pressed="${s.mode === 'manual'}">Əl ilə</button></div></div>
     ${s.mode === 'manual' ? manualHTML(b, sc, s) : `
     <div class="line"><span>Rəflər</span>${stepHTML('s.shelves', s.shelves, 1, 0, 30, 'in-s-shelves', 'Rəf sayı')}</div>
@@ -1822,6 +1823,26 @@ function renderSecEd() {
       ${!sc.fill ? `<div class="line sub"><span>Siyirmə hündürlüyü</span>${mmIn('s.dh', s.dh > 0 ? s.dh : S.drawerH, 80, 600, 'in-s-dh', 'mm', 'Siyirmə hündürlüyü')}</div>` : ''}` : ''}`}
     ${c.doors.type === 'hinged' ? `<div class="line"><span>Qapı sayı</span><div class="seg" role="group" aria-label="Qapı sayı">${[-1, 0, 1, 2].map(v => `<button type="button" data-set="s.doors" data-v="${v}" data-vt="int" aria-pressed="${s.doors === v}">${v < 0 ? 'Avto · ' + autoDoors : v}</button>`).join('')}</div></div>` : ''}
     <div class="info" data-out="secinfo">${secInfo(b, sc)}</div>`;
+}
+// bölmənin hazır düzülüşü: 6 forma kiçik şəkillə; bölməni sola/sağa köçürmək (asılqan o biri tərəfdə olsun)
+const SEC_ICON = {
+  long: '<rect x="3" y="3" width="30" height="40" rx="2"/><path d="M3 10h30M8 13h20"/><path d="M12 13v16M18 13v22M24 13v18" stroke-width="1.2"/>',
+  double: '<rect x="3" y="3" width="30" height="40" rx="2"/><path d="M3 10h30M8 13h20M3 25h30M8 28h20"/><path d="M12 13v8M18 13v9M24 13v7M12 28v9M18 28v11M24 28v8" stroke-width="1.2"/>',
+  hangShelf: '<rect x="3" y="3" width="30" height="40" rx="2"/><path d="M3 10h30M8 13h20M3 30h30M3 36.5h30"/><path d="M12 13v12M18 13v14M24 13v11" stroke-width="1.2"/>',
+  hangDrw: '<rect x="3" y="3" width="30" height="40" rx="2"/><path d="M3 10h30M8 13h20M3 29h30"/><rect x="5" y="31" width="26" height="5" rx="1"/><rect x="5" y="37" width="26" height="5" rx="1"/><path d="M12 13v10M18 13v12M24 13v9" stroke-width="1.2"/>',
+  shelves: '<rect x="3" y="3" width="30" height="40" rx="2"/><path d="M3 10.5h30M3 18h30M3 25.5h30M3 33h30"/>',
+  drwShelf: '<rect x="3" y="3" width="30" height="40" rx="2"/><path d="M3 11h30M3 19h30M3 27h30"/><rect x="5" y="29" width="26" height="6" rx="1"/><rect x="5" y="36" width="26" height="6" rx="1"/>',
+};
+function secPresetHTML(c, b) {
+  if (c.doors && c.doors.type === 'sliding' && false) return '';
+  const Hin = b.mainTop - b.innerBot, n = c.sections.length;
+  const btns = E.SEC_PRESETS.map(P => {
+    let dis = Hin < P.min, why = dis ? 'bölmə alçaqdır (' + fmt(Math.round(Hin)) + ' mm)' : '';
+    if (!dis && /Drw|drw/.test(P.id)) { try { const c2 = JSON.parse(JSON.stringify(c)); Object.assign(c2.sections[ui.sec], E.secPreset(P.id, Hin, b.t, S.drawerH)); if (E.build(E.normCabinet(c2, S), S).warn.some(w => /dərinlik azdır/.test(w))) { dis = true; why = 'siyirmə üçün dərinlik azdır'; } } catch (e) { /* yox */ } }
+    return `<button type="button" class="spb" data-act="secPreset" data-v="${P.id}"${dis ? ' disabled' : ''} title="${esc(P.name + (why ? ' — ' + why : ''))}"><svg viewBox="0 0 36 46" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">${SEC_ICON[P.id]}</svg><span>${P.name}</span></button>`;
+  }).join('');
+  return `<div class="fld"><span>Hazır düzülüş<br><span class="info">bir toxunuşla — sonra hər şeyi dəyişmək olar</span></span><div class="spgrid">${btns}</div></div>
+    ${n > 1 ? `<div class="line"><span>Bölmənin yeri</span><div class="row" style="flex-wrap:nowrap;gap:4px"><button type="button" class="btn" data-act="secSwap" data-v="-1"${ui.sec === 0 ? ' disabled' : ''}>← Sola</button><button type="button" class="btn" data-act="secSwap" data-v="1"${ui.sec >= n - 1 ? ' disabled' : ''}>Sağa →</button><button type="button" class="btn ghost" data-act="secMirror" title="Bütün bölmələrin sırasını tərsinə çevir">⇄ Güzgü</button></div></div>` : ''}`;
 }
 function consTag(c) {
   const d = { none: 'Qapısız', hinged: 'Petləli', sliding: 'Kupe' }[c.doors.type];
@@ -4339,6 +4360,12 @@ async function act(a, t) {
     case 'secPrev': if (ui.sec > 0) { ui.sec--; drawFront(); renderSecEd(); } break;
     case 'secNext': if (ui.sec < C().sections.length - 1) { ui.sec++; drawFront(); renderSecEd(); } break;
     case 'secAuto': SC().w = 0; afterEdit('s.w', 'btn'); break;
+    case 'secPreset': {
+      const c = C(), b = E.build(c, S), P = E.secPreset(t.dataset.v, b.mainTop - b.innerBot, b.t, S.drawerH); if (!P) break;
+      Object.assign(SC(), P); afterEdit('s.mode', 'btn'); renderSecEd(); toast((E.SEC_PRESETS.find(x => x.id === t.dataset.v) || {}).name + ' — bölmə ' + (ui.sec + 1)); break;
+    }
+    case 'secSwap': { const c = C(), j = ui.sec + (+t.dataset.v); if (j < 0 || j >= c.sections.length) break; const a = c.sections[ui.sec]; c.sections[ui.sec] = c.sections[j]; c.sections[j] = a; ui.sec = j; afterEdit('s.mode', 'btn'); renderSecEd(); break; }
+    case 'secMirror': { const c = C(); c.sections.reverse(); ui.sec = c.sections.length - 1 - ui.sec; afterEdit('s.mode', 'btn'); renderSecEd(); toast('Bölmələrin sırası tərsinə çevrildi'); break; }
     case 'secMode': {
       const s = SC(), v = t.dataset.v;
       if (s.mode === v) break;

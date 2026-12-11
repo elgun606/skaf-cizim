@@ -474,7 +474,8 @@ const mmIn = (k, v, min, max, id, unit, label) => `<div class="inpmm" data-u="${
 function renderCabArea() {
   const c = C(), el = $('#cabArea');
   if (!c) {
-    el.innerHTML = `<div class="card empty"><b>Bu layihədə hələ şkaf yoxdur</b><span class="mut small">Şablon seçin — ölçüləri sonra dəyişəcəksiniz.</span><button type="button" class="btn pri" data-act="addCabSheet">${ICO.plus} Şkaf əlavə et</button></div>`;
+    if (P().plan && P().plan.on) { el.innerHTML = `<div class="card empty" style="margin-bottom:10px"><b>Otaq ölçülür</b><span class="mut small">Divarları və obyektləri yazın, sonra şkafları əlavə edin — seçilmiş divara düzüləcək.</span><button type="button" class="btn pri" data-act="addCabSheet">${ICO.plus} Şkaf əlavə et</button></div>${roomBoxHTML()}`; drawRoom(); return; }
+    el.innerHTML = `<div class="card empty"><b>Bu layihədə hələ şkaf yoxdur</b><button type="button" class="btn" data-act="planStart" style="margin:6px 0">Əvvəlcə otağı ölç</button><span class="mut small">Şablon seçin — ölçüləri sonra dəyişəcəksiniz.</span><button type="button" class="btn pri" data-act="addCabSheet">${ICO.plus} Şkaf əlavə et</button></div>`;
     return;
   }
   if (E.isFreeKind(c.kind)) {
@@ -551,6 +552,7 @@ function showPane(scroll) {
 /* ---------- Otaq planı (L-forma divarlar) ---------- */
 function roomBoxHTML() { try { return roomBoxHTMLInner(); } catch (e) { logErr(e, 'roomBox'); return '<div class="info">Otaq planını göstərmək olmadı.</div>'; } }
 function roomBoxHTMLInner() {
+  if (P().plan && P().plan.on) return planBoxHTML();
   const p = P(), c = C(), L = p.layout || { type: 'line', side: 'left' }, R = E.computeLayout(p, S);
   const mode = R.isL ? (R.side === 'right' ? 'Lr' : 'Ll') : 'line', corner = c && E.isCornerKind(c.kind);
   const it = c ? R.items.find(x => x.i === ui.cab) : null;
@@ -558,7 +560,7 @@ function roomBoxHTMLInner() {
   const order = c && !corner && p.cabinets.length > 1 ? `<div class="line"><span>Sırası${it ? `<br><span class="info">küncdən ${fmt(it.off)} mm</span>` : ''}</span><div class="row" style="flex-wrap:nowrap;gap:4px"><button type="button" class="btn" data-act="cabMove" data-v="-1"${ui.cab === 0 ? ' disabled' : ''}>Küncə yaxın</button><button type="button" class="btn" data-act="cabMove" data-v="1"${ui.cab >= p.cabinets.length - 1 ? ' disabled' : ''}>Küncdən uzaq</button></div></div>` : '';
   const free = (len, used) => len > 0 ? ` · <span${used > len ? ' class="warn"' : ''}>${used > len ? 'artıq ' + fmt(used - len) : 'boş ' + fmt(len - used)} mm</span>` : '';
   return `<details class="box flat" id="roomBox" open><summary>Otaq planı<span class="tag">${R.isL ? 'L-forma, ' + (R.side === 'right' ? 'sağ' : 'sol') + ' künc' : 'düz divar'}</span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="cons">
-    <div class="seg" role="group" aria-label="Divarların forması"><button type="button" data-act="layout" data-v="line" aria-pressed="${mode === 'line'}"${R.isL && p.cabinets.some(x => E.isCornerKind(x.kind)) ? ' disabled' : ''}>Düz divar</button><button type="button" data-act="layout" data-v="Ll" aria-pressed="${mode === 'Ll'}">L — sol künc</button><button type="button" data-act="layout" data-v="Lr" aria-pressed="${mode === 'Lr'}">L — sağ künc</button></div>
+    <div class="seg" role="group" aria-label="Divarların forması"><button type="button" data-act="layout" data-v="line" aria-pressed="${mode === 'line'}"${R.isL && p.cabinets.some(x => E.isCornerKind(x.kind)) ? ' disabled' : ''}>Düz divar</button><button type="button" data-act="layout" data-v="Ll" aria-pressed="${mode === 'Ll'}">L — sol künc</button><button type="button" data-act="layout" data-v="Lr" aria-pressed="${mode === 'Lr'}">L — sağ künc</button><button type="button" data-act="layout" data-v="plan" aria-pressed="false">Ölçülmüş otaq</button></div>
     <div class="line"><span>${R.isL ? 'A divarının uzunluğu' : 'Divarın uzunluğu'}<br><span class="info">şkaflar ${fmt(R.usedA)} mm${free(L.A, R.usedA)}</span></span>${mmIn('p.layout.A', L.A || 0, 0, 20000, 'in-room-a', 'mm', 'A divarı')}</div>
     ${R.isL ? `<div class="line"><span>B divarının uzunluğu<br><span class="info">şkaflar ${fmt(R.usedB)} mm${free(L.B, R.usedB)}</span></span>${mmIn('p.layout.B', L.B || 0, 0, 20000, 'in-room-b', 'mm', 'B divarı')}</div>` : ''}
     <div class="figbox"><div id="roomPlan" role="img" aria-label="Otaq planı, üstdən"></div></div>
@@ -568,6 +570,7 @@ function roomBoxHTMLInner() {
   </div></details>`;
 }
 function drawRoom() {
+  if (P().plan && P().plan.on) { drawPlan(); return; }
   const el = $('#roomPlan'); if (!el) return;
   const p = P(), R = E.computeLayout(p, S);
   if (!R.items.length) { el.innerHTML = ''; return; }
@@ -599,6 +602,178 @@ function drawRoom() {
   el.style.height = f1(Hb) + 'px';
   el.innerHTML = `<svg width="${Wb}" height="${f1(Hb)}" viewBox="0 0 ${Wb} ${f1(Hb)}">${svg}</svg>
     <div class="info" style="margin-top:4px">${R.items.map(it => `${it.i + 1} — ${esc(p.cabinets[it.i].name)}${it.elev > 0 ? ' (asma)' : ''}`).join(' · ')}</div>`;
+}
+/* ---------- Ölçülmüş otaq: divarlar, künclər, divardakı obyektlər, şkafların yeri ---------- */
+// düzbucaqlı otaq: qarşı divar avtomatik eyni olur (4 divar, hamısı 90°)
+function planMirror(k, v) { const pl = P().plan, m = /^p\.plan\.walls\.(\d)\.L$/.exec(k); if (!m || !pl.rect || pl.walls.length !== 4 || pl.walls.some(w => w.ang !== 90)) return; pl.walls[(+m[1] + 2) % 4].L = v; }
+function reRoom(src) {
+  const rb = $('#roomBox');
+  if (rb && src !== 'input') { const o = rb.open; const ae = document.activeElement, aid = ae && ae.id; rb.outerHTML = roomBoxHTML(); $('#roomBox').open = o; if (aid && $('#' + aid) && ae.tagName === 'INPUT') { /* fokus itməsin */ } }
+  drawRoom();
+}
+const PLAN_ICON = { window: '▭', door: '⌒', opening: '▯', column: '■', beam: '▬', radiator: '≋', pipe: '●', gas: 'G', socket: '⏻', switch: '◐', light: '☀', water: '💧', drain: '⊚', vent: '▦' };
+function planBoxHTML() {
+  const p = P(), c = C(), pl = p.plan, R = E.computeLayout(p, S), G = R.geom, sw = Math.min(ui.pwall | 0, pl.walls.length - 1), W0 = G.walls[sw];
+  const ob = pl.objs.find(o => o.id === ui.pobj), T = E.PLAN_OBJ, NM = E.PLAN_NAMES;
+  const segB = (act, items, cur, f) => `<div class="seg" role="group" style="flex-wrap:wrap">${items.map(([v, l]) => `<button type="button" data-act="${act}"${f ? ` data-f="${f}"` : ''} data-v="${v}" aria-pressed="${String(v) === String(cur)}">${l}</button>`).join('')}</div>`;
+  const used = W0 ? Math.max(R.runs[sw].low, R.runs[sw].up) : 0;
+  let h = `<details class="box flat" id="roomBox" open><summary>Otaq planı<span class="tag">ölçülmüş otaq · ${pl.walls.length} divar</span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="cons">
+    <div class="seg" role="group" aria-label="Divarların forması"><button type="button" data-act="layout" data-v="line" aria-pressed="false">Düz divar</button><button type="button" data-act="layout" data-v="Ll" aria-pressed="false">L-forma</button><button type="button" data-act="layout" data-v="plan" aria-pressed="true">Ölçülmüş otaq</button></div>
+    <div class="figbox"><div id="planSvg" role="img" aria-label="Otağın planı, üstdən"></div></div>
+    <p class="info" style="margin:0">Divara toxunun — seçilir; obyektlər və yeni şkaflar seçilmiş divara gedir. A divarından başlayıb saat əqrəbi istiqamətində ölçün; uzunluq — divarın içdən ölçüsü.</p>
+    <div class="dims">${stepFld('p.plan.H', 'Otağın hündürlüyü', pl.H, 10, 2000, 6000)}${stepFld('p.plan.upY', 'Asma şkafların altı', pl.upY, 10, 1000, 2400)}</div>
+    <button type="button" class="btn ghost" data-act="planUpY">Bütün asma şkafları ${fmt(pl.upY)} mm-ə qoy</button>
+    <div class="pwalls">${pl.walls.map((w, i) => `<div class="pwrow${i === sw ? ' sel' : ''}"><button type="button" class="pwname" data-act="planWall" data-v="${i}" aria-pressed="${i === sw}">${NM[i]}</button>
+      ${mmIn('p.plan.walls.' + i + '.L', w.L, 100, 30000, 'pw-L-' + i, 'mm', NM[i] + ' divarının uzunluğu')}
+      <span class="info pwa">künc</span>${mmIn('p.plan.walls.' + i + '.ang', w.ang, 30, 330, 'pw-a-' + i, '°', NM[i] + ' divarından sonrakı künc')}
+      ${pl.walls.length > 3 ? `<button type="button" class="iconbtn" data-act="planWallDel" data-v="${i}" aria-label="${NM[i]} divarını sil">✕</button>` : ''}</div>`).join('')}</div>
+    <p class="info" style="margin:0">Künc: 90° — adi künc, 270° — içəri çıxan künc (məs. kalonun ətrafı), 135° — çəp divar.${G.gap > 5 && pl.walls.length >= 3 ? ` <b class="warn-t">Otaq ${fmt(Math.round(G.gap))} mm açıq qalır.</b>` : ''}</p>
+    ${pl.walls.length === 4 && pl.walls.every(w => w.ang === 90) ? `<div class="line"><span>Düzbucaqlı otaq<br><span class="info">qarşı divar özü eyni ölçü alır</span></span><button type="button" class="sw" role="switch" aria-checked="${pl.rect}" data-act="planRect" aria-label="Düzbucaqlı otaq"></button></div>` : ''}
+    <div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn" data-act="planWallAdd">+ Divar</button><button type="button" class="btn" data-act="planClose"${pl.walls.length < 3 ? ' disabled' : ''}>Otağı bağla (son divarı hesabla)</button></div>
+    <h4 class="ph">${NM[sw]} divarı · ${fmt(W0.L)} mm</h4>
+    <div class="line"><span>Şkaflar bu divarda<br><span class="info">tutur ${fmt(used)} mm · ${used > W0.L ? '<b class="warn-t">artıq ' + fmt(used - W0.L) + ' mm</b>' : 'boş ' + fmt(W0.L - used) + ' mm'}</span></span>${segB('planWallS', [['L', 'soldan'], ['R', 'sağdan']], W0.s)}</div>
+    <div class="info">Divara əlavə et:</div>
+    <div class="pobjs">${Object.keys(T).map(k => `<button type="button" class="btn" data-act="planAdd" data-v="${k}"><span aria-hidden="true">${PLAN_ICON[k]}</span> ${T[k].name}</button>`).join('')}</div>
+    ${pl.objs.filter(o => o.w === sw).length ? `<div class="pchips">${pl.objs.filter(o => o.w === sw).sort((a, b) => a.x - b.x).map(o => `<button type="button" class="chipb" data-act="planObj" data-v="${o.id}" aria-pressed="${o.id === ui.pobj}">${PLAN_ICON[o.t]} ${T[o.t].name} · ${fmt(o.x)}</button>`).join('')}</div>` : ''}`;
+  if (ob) {
+    const T0 = T[ob.t], full = ob.t === 'column' || ob.t === 'pipe';
+    h += `<div class="card pobj"><div class="line"><b>${PLAN_ICON[ob.t]} ${T0.name}</b><button type="button" class="btn ghost" data-act="planObjDel">Sil</button></div>
+      <div class="line"><span>Divar</span>${segB('planObjSet', pl.walls.map((w, i) => [i, NM[i]]).concat(ob.t === 'column' ? [[-1, 'Ortada']] : []), ob.w, 'w')}</div>
+      <div class="dims">${ob.w >= 0 ? stepFld(`p.plan.objs.${pl.objs.indexOf(ob)}.x`, 'Soldan (küncdən)', ob.x, 10, 0, 30000) : stepFld(`p.plan.objs.${pl.objs.indexOf(ob)}.px`, 'X (A küncündən)', ob.px, 10, -30000, 30000) + stepFld(`p.plan.objs.${pl.objs.indexOf(ob)}.pz`, 'Z (A divarından)', ob.pz, 10, -30000, 30000)}
+        ${stepFld(`p.plan.objs.${pl.objs.indexOf(ob)}.y`, 'Yerdən', ob.y, 10, 0, pl.H)}
+        ${stepFld(`p.plan.objs.${pl.objs.indexOf(ob)}.W`, ob.t === 'pipe' ? 'Diametr' : 'En', ob.W, 10, 20, 30000)}
+        ${stepFld(`p.plan.objs.${pl.objs.indexOf(ob)}.H`, full ? 'Hündürlük (0 = tavana qədər)' : 'Hündürlük', ob.H, 10, 0, pl.H)}
+        ${T0.g === 'build' || ob.t === 'window' ? stepFld(`p.plan.objs.${pl.objs.indexOf(ob)}.D`, ob.t === 'window' ? 'Pəncərə altı (podokonnik) eni' : ob.t === 'pipe' ? 'Divardan aralı' : 'Divardan çıxıntı', ob.D, 10, 0, 3000) : ''}</div>
+      ${ob.t === 'door' ? `<div class="line"><span>Petlə</span>${segB('planObjSet', [['L', 'solda'], ['R', 'sağda']], ob.hinge, 'hinge')}</div><div class="line"><span>Açılır</span>${segB('planObjSet', [['in', 'otağa'], ['out', 'çölə']], ob.open, 'open')}</div>` : ''}
+      ${ob.t === 'socket' ? `<div class="line"><span>Neçəli</span>${segB('planObjSet', [[1, '1'], [2, '2'], [3, '3'], [4, '4']], ob.n, 'n')}</div>` : ''}
+      ${ob.t === 'pipe' ? `<div class="line"><span>Boru</span>${segB('planObjSet', [['v', 'şaquli'], ['h', 'üfüqi']], ob.dir, 'dir')}</div>` : ''}
+    </div>`;
+  }
+  if (c) {
+    const it = R.items.find(x => x.i === ui.cab);
+    h += `<h4 class="ph">${ui.cab + 1}. ${esc(c.name)} — yeri</h4>
+      <div class="line"><span>Divar</span>${segB('cabPw', pl.walls.map((w, i) => [i, NM[i]]).concat([[-1, 'Ortada']]), c.pw)}</div>
+      ${c.pw >= 0 ? `<div class="dims">${stepFld('c.pgap', 'Özündən əvvəl boşluq', c.pgap, 10, 0, 20000)}</div>
+      <div class="line"><span>Sırası${it ? `<br><span class="info">${NM[c.pw]} divarında ${G.walls[c.pw].s === 'R' ? 'sağ' : 'sol'} küncdən ${fmt(it.off)} mm</span>` : ''}</span><div class="row" style="flex-wrap:nowrap;gap:4px"><button type="button" class="btn" data-act="cabMove" data-v="-1"${ui.cab === 0 ? ' disabled' : ''} aria-label="Əvvələ">←</button><button type="button" class="btn" data-act="cabMove" data-v="1"${ui.cab >= p.cabinets.length - 1 ? ' disabled' : ''} aria-label="Sona">→</button></div></div>`
+      : `<div class="dims">${stepFld('c.px', 'X (A küncündən)', c.px, 10, -30000, 30000)}${stepFld('c.pz', 'Z (A divarından)', c.pz, 10, -30000, 30000)}</div>
+      <div class="line"><span>Dönmə</span>${segB('cabRot', [[0, '0°'], [90, '90°'], [180, '180°'], [270, '270°']], c.prot)}</div>`}
+      <p class="info" style="margin:0">Eyni divardakı şkaflar layihədəki sıra ilə düzülür; asma şkaflar ayrıca sırada sayılır. Pəncərə, soyuducu yeri üçün «əvvəl boşluq» verin.</p>`;
+  }
+  h += R.warn.map(w => `<div class="warn">${esc(w)}</div>`).join('') + R.info.map(w => `<div class="info">ℹ ${esc(w)}</div>`).join('');
+  return h + '</div></details>';
+}
+function drawPlan() {
+  const el = $('#planSvg'); if (!el) return;
+  const p = P(), pl = p.plan, R = E.computeLayout(p, S), G = R.geom, sw = Math.min(ui.pwall | 0, pl.walls.length - 1);
+  let x0 = G.box.x0, x1 = G.box.x1, z0 = G.box.z0, z1 = G.box.z1;
+  R.items.forEach(it => it.world.forEach(([x, z]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }));
+  pl.objs.filter(o => o.w < 0).forEach(o => { x0 = Math.min(x0, o.px); x1 = Math.max(x1, o.px + o.W); z0 = Math.min(z0, o.pz); z1 = Math.max(z1, o.pz + o.D); });
+  const Wb = el.clientWidth || 340, pad = 44, k = Math.min((Wb - 2 * pad) / Math.max(1, x1 - x0), 420 / Math.max(1, z1 - z0)), Hb = (z1 - z0) * k + 2 * pad;
+  const ox = pad + ((Wb - 2 * pad) - (x1 - x0) * k) / 2, X = x => ox + (x - x0) * k, Z = z => pad + (z - z0) * k;
+  const at = (g, s2, off) => [g.p0[0] + g.d[0] * s2 + g.n[0] * off, g.p0[1] + g.d[1] * s2 + g.n[1] * off];
+  const pt = q => f1(X(q[0])) + ',' + f1(Z(q[1]));
+  let svg = '';
+  // döşəmə
+  svg += `<polygon points="${G.poly.concat([G.end]).map(pt).join(' ')}" fill="var(--surf2)" stroke="none"/>`;
+  G.walls.forEach(g => {
+    const a = at(g, 0, -60), b = at(g, g.L, -60), sel = g.i === sw, m = at(g, g.L / 2, -60), lab = [X(m[0]) - g.n[0] * 14, Z(m[1]) - g.n[1] * 14];
+    let ang = Math.atan2(g.d[1], g.d[0]) * 180 / Math.PI; if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
+    svg += `<g data-act="planWall" data-v="${g.i}" style="cursor:pointer"><line x1="${f1(X(a[0]))}" y1="${f1(Z(a[1]))}" x2="${f1(X(b[0]))}" y2="${f1(Z(b[1]))}" stroke="${sel ? 'var(--acc)' : 'var(--ink)'}" stroke-width="${sel ? 7 : 5}" stroke-linecap="square"/>
+      <line x1="${f1(X(a[0]))}" y1="${f1(Z(a[1]))}" x2="${f1(X(b[0]))}" y2="${f1(Z(b[1]))}" stroke="transparent" stroke-width="26"/>
+      <text x="${f1(lab[0])}" y="${f1(lab[1])}" text-anchor="middle" dominant-baseline="middle" transform="rotate(${f1(ang)} ${f1(lab[0])} ${f1(lab[1])})" font-size="12" font-weight="${sel ? 750 : 600}" fill="${sel ? 'var(--ink)' : 'var(--mut)'}">${g.name} · ${fmt(g.L)}</text></g>`;
+  });
+  if (pl.closed && G.gap > 5 && pl.walls.length >= 3) svg += `<line x1="${f1(X(G.end[0]))}" y1="${f1(Z(G.end[1]))}" x2="${f1(X(0))}" y2="${f1(Z(0))}" stroke="var(--warn)" stroke-width="2" stroke-dasharray="6 4"/>`;
+  // şkaflar
+  const poly = (it, up) => { const sel = it.i === ui.cab, cx = it.world.reduce((a, q) => a + q[0], 0) / it.world.length, cz = it.world.reduce((a, q) => a + q[1], 0) / it.world.length;
+    return `<g data-act="cab" data-i="${it.i}" style="cursor:pointer"><polygon points="${it.world.map(pt).join(' ')}" fill="${sel ? 'var(--sel)' : up ? 'none' : 'var(--board)'}" fill-opacity="0.92" stroke="${sel ? 'var(--acc)' : 'var(--ink)'}" stroke-width="${sel ? 3 : 1.2}"${up ? ' stroke-dasharray="5 3"' : ''}/>
+      <text x="${f1(X(cx))}" y="${f1(Z(cz) + 4)}" text-anchor="middle" font-size="12" font-weight="650" fill="var(--ink)">${it.i + 1}</text></g>`; };
+  svg += R.items.filter(it => !(it.elev > 0)).map(it => poly(it, false)).join('') + R.items.filter(it => it.elev > 0).map(it => poly(it, true)).join('');
+  // obyektlər
+  const T = E.PLAN_OBJ;
+  pl.objs.forEach(o => {
+    const sel = o.id === ui.pobj, st = sel ? 'var(--acc)' : 'var(--ink)';
+    let g2 = '';
+    if (o.w < 0) { g2 = `<rect x="${f1(X(o.px))}" y="${f1(Z(o.pz))}" width="${f1(o.W * k)}" height="${f1(Math.max(o.D, 50) * k)}" fill="#9a958d" stroke="${st}" stroke-width="${sel ? 3 : 1}"/>`; }
+    else {
+      const g = G.walls[o.w]; if (!g) return;
+      const a = at(g, o.x, 0), b = at(g, o.x + o.W, 0), quad = (d1, d2) => [at(g, o.x, d1), at(g, o.x + o.W, d1), at(g, o.x + o.W, d2), at(g, o.x, d2)].map(pt).join(' ');
+      if (o.t === 'window') g2 = `<polygon points="${quad(-110, 0)}" fill="#cfe6f7" stroke="#4a90c8" stroke-width="${sel ? 3 : 1.5}"/>` + (o.D ? `<polygon points="${quad(0, Math.min(o.D, 400))}" fill="none" stroke="#4a90c8" stroke-dasharray="3 3"/>` : '');
+      else if (o.t === 'door' || o.t === 'opening') {
+        g2 = `<polygon points="${quad(-110, 0)}" fill="var(--bg)" stroke="${st}" stroke-width="${sel ? 3 : 1}"/>`;
+        if (o.t === 'door') { const hx = o.hinge === 'R' ? o.x + o.W : o.x, sg = o.open === 'out' ? -1 : 1, hp = at(g, hx, 0), lp = at(g, hx, sg * o.W), ep = at(g, o.hinge === 'R' ? o.x : o.x + o.W, 0);
+          g2 += `<line x1="${f1(X(hp[0]))}" y1="${f1(Z(hp[1]))}" x2="${f1(X(lp[0]))}" y2="${f1(Z(lp[1]))}" stroke="${st}" stroke-width="1.5"/><path d="M${pt(lp)} A${f1(o.W * k)} ${f1(o.W * k)} 0 0 ${(o.hinge === 'R') === (sg > 0) ? 0 : 1} ${pt(ep)}" fill="none" stroke="${st}" stroke-dasharray="4 3"/>`; }
+      }
+      else if (o.t === 'column' || o.t === 'radiator' || o.t === 'gas') g2 = `<polygon points="${quad(0, Math.max(o.D, 30))}" fill="${o.t === 'column' ? '#9a958d' : o.t === 'gas' ? '#e8c547' : '#f0b089'}" stroke="${st}" stroke-width="${sel ? 3 : 1}"/>`;
+      else if (o.t === 'beam') g2 = `<polygon points="${quad(0, Math.max(o.D, 30))}" fill="none" stroke="${st}" stroke-width="${sel ? 3 : 1.5}" stroke-dasharray="8 4"/>`;
+      else if (o.t === 'pipe') { const c0 = at(g, o.x + o.W / 2, o.D + o.W / 2); g2 = `<circle cx="${f1(X(c0[0]))}" cy="${f1(Z(c0[1]))}" r="${f1(Math.max(4, o.W / 2 * k))}" fill="#8aa0b0" stroke="${st}" stroke-width="${sel ? 3 : 1}"/>`; }
+      else { const c0 = at(g, o.x + o.W / 2, 90), col = { socket: '#d9534f', switch: '#e08a2e', light: '#e6c200', water: '#2f8fd8', drain: '#555', vent: '#888' }[o.t];
+        g2 = `<circle cx="${f1(X(c0[0]))}" cy="${f1(Z(c0[1]))}" r="${sel ? 8 : 6}" fill="${col}" stroke="${sel ? 'var(--acc)' : '#fff'}" stroke-width="2"/>`; }
+    }
+    svg += `<g data-act="planObj" data-v="${o.id}" style="cursor:pointer">${g2}<title>${esc(T[o.t].name)}</title></g>`;
+  });
+  el.style.height = f1(Hb) + 'px';
+  el.innerHTML = `<svg width="${Wb}" height="${f1(Hb)}" viewBox="0 0 ${Wb} ${f1(Hb)}">${svg}</svg>`;
+}
+// 3D: ölçülmüş otağın divarları (pəncərə/qapı yerləri boş), döşəmə və divardakı obyektlər
+function buildPlanRoom(pl, RM) {
+  const T = window.THREE, g = new T.Group(), G = E.planGeom(pl), Hh = pl.H, on = !!RM.on;
+  const std = (hex, rough, metal, extra) => { const m = Object.assign(new T.MeshStandardMaterial({ color: new T.Color(hex).convertSRGBToLinear(), roughness: rough === undefined ? 0.8 : rough, metalness: metal || 0 }), extra || {}); m.userData.own = true; return m; };
+  const add = (geo, mat, x, y, z) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; m.userData.own = true; g.add(m); return m; };
+  const wallCol = on ? RM.wall || '#e8e3da' : '#ece9e4', wt = on ? wallTex(RM.wallT) : null;
+  const normUV = (geo, w, h) => { const pos = geo.attributes.position, uv = new Float32Array(pos.count * 2); for (let i = 0; i < pos.count; i++) { uv[i * 2] = pos.getX(i) / w; uv[i * 2 + 1] = pos.getY(i) / h; } geo.setAttribute('uv', new T.BufferAttribute(uv, 2)); };
+  G.walls.forEach(w => {
+    const sh = new T.Shape(); sh.moveTo(0, 0); sh.lineTo(w.L, 0); sh.lineTo(w.L, Hh); sh.lineTo(0, Hh); sh.lineTo(0, 0);
+    pl.objs.filter(o => o.w === w.i && (o.t === 'window' || o.t === 'door' || o.t === 'opening')).forEach(o => {
+      const a = Math.max(1, o.x), b = Math.min(w.L - 1, o.x + o.W), y0 = Math.max(1, o.y), y1 = Math.min(Hh - 1, o.y + o.H); if (b - a < 10 || y1 - y0 < 10) return;
+      const hp = new T.Path(); hp.moveTo(a, y0); hp.lineTo(a, y1); hp.lineTo(b, y1); hp.lineTo(b, y0); hp.lineTo(a, y0); sh.holes.push(hp);
+    });
+    const geo = new T.ShapeGeometry(sh); normUV(geo, w.L, Hh);
+    const m = new T.Mesh(geo, texMat(wt, wallCol, w.L, Hh)); m.material.side = T.FrontSide; m.userData.own = true; m.receiveShadow = true;
+    const d = new T.Vector3(w.d[0], 0, w.d[1]), up = new T.Vector3(0, 1, 0), n = new T.Vector3(w.n[0], 0, w.n[1]);
+    m.matrix.makeBasis(d, up, n).setPosition(w.p0[0], 0, w.p0[1]); m.matrixAutoUpdate = false; g.add(m);
+  });
+  // döşəmə
+  { const sh = new T.Shape(); G.poly.forEach((q, i) => (i ? sh.lineTo(q[0], -q[1]) : sh.moveTo(q[0], -q[1]))); const geo = new T.ShapeGeometry(sh), bx = G.box;
+    const pos = geo.attributes.position, uv = new Float32Array(pos.count * 2); for (let i = 0; i < pos.count; i++) { uv[i * 2] = (pos.getX(i) - bx.x0) / Math.max(1, bx.x1 - bx.x0); uv[i * 2 + 1] = (pos.getY(i) + bx.z1) / Math.max(1, bx.z1 - bx.z0); } geo.setAttribute('uv', new T.BufferAttribute(uv, 2));
+    const fl = new T.Mesh(geo, on ? texMat(floorTex(RM.floor), '#ffffff', bx.x1 - bx.x0, bx.z1 - bx.z0, 0.62) : std('#f4f2ee', 0.9)); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; fl.userData.own = true; g.add(fl); }
+  // divardakı obyektlər
+  const frame = std('#f7f7f5', 0.4), glass = std('#dfeefa', 0.1, 0, { emissive: new T.Color('#cfe6f7'), emissiveIntensity: 0.6 }), grey = std('#a7a29a', 0.85), metal = std('#cfd4d8', 0.35, 0.6);
+  const onWall = (w, o, s2, y, off, obj) => { const q = new T.Group(); q.add(obj); q.matrix.makeBasis(new T.Vector3(w.d[0], 0, w.d[1]), new T.Vector3(0, 1, 0), new T.Vector3(w.n[0], 0, w.n[1])).setPosition(w.p0[0] + w.d[0] * s2 + w.n[0] * off, y, w.p0[1] + w.d[1] * s2 + w.n[1] * off); q.matrixAutoUpdate = false; g.add(q); return q; };
+  const box = (sx, sy, sz, mat, cx, cy, cz) => { const m = new T.Mesh(new T.BoxGeometry(sx, sy, sz), mat); m.position.set(cx, cy, cz); m.castShadow = m.receiveShadow = true; m.userData.own = true; return m; };
+  pl.objs.forEach(o => {
+    const oh = o.H || Hh;
+    if (o.w < 0) { if (o.t === 'column') add(new T.BoxGeometry(o.W, oh, Math.max(50, o.D)), grey, o.px + o.W / 2, o.y + oh / 2, o.pz + Math.max(50, o.D) / 2); return; }
+    const w = G.walls[o.w]; if (!w) return;
+    const grp = new T.Group();
+    if (o.t === 'window') {
+      grp.add(box(o.W - 40, oh - 40, 6, glass, o.W / 2, oh / 2, -40));
+      [[o.W / 2, 25, o.W, 50], [o.W / 2, oh - 25, o.W, 50], [25, oh / 2, 50, oh], [o.W - 25, oh / 2, 50, oh]].forEach(([x, y, a, b]) => grp.add(box(a, b, 70, frame, x, y, -35)));
+      if (o.D > 0) grp.add(box(o.W + 100, 30, Math.min(o.D, 500), frame, o.W / 2, -15, Math.min(o.D, 500) / 2 - 60));
+      onWall(w, o, o.x, o.y, 0, grp);
+    } else if (o.t === 'door') {
+      [[25, oh / 2, 50, oh], [o.W - 25, oh / 2, 50, oh], [o.W / 2, oh - 25, o.W, 50]].forEach(([x, y, a, b]) => grp.add(box(a, b, 90, frame, x, y, -20)));
+      const leaf = new T.Group(), lw = o.W - 60; leaf.add(box(lw, oh - 40, 40, std('#d8cbb8', 0.6), (o.hinge === 'R' ? -1 : 1) * lw / 2, (oh - 40) / 2, 0));
+      leaf.position.set(o.hinge === 'R' ? o.W - 30 : 30, 0, o.open === 'out' ? -60 : 30); leaf.rotation.y = (o.hinge === 'R' ? 1 : -1) * (o.open === 'out' ? -1 : 1) * 0.5; grp.add(leaf);
+      onWall(w, o, o.x, o.y, 0, grp);
+    } else if (o.t === 'column' || o.t === 'gas' || o.t === 'radiator' || o.t === 'beam') {
+      const dd = Math.max(20, o.D), mat = o.t === 'gas' ? std('#e8c547', 0.5, 0.3) : o.t === 'radiator' ? std('#f3f3f1', 0.35, 0.2) : grey;
+      grp.add(box(o.W, oh, dd, mat, o.W / 2, oh / 2, dd / 2));
+      if (o.t === 'radiator') for (let x = 40; x < o.W - 20; x += 80) grp.add(box(20, oh - 40, dd + 8, mat, x, oh / 2, dd / 2));
+      onWall(w, o, o.x, o.y, 0, grp);
+    } else if (o.t === 'pipe') {
+      const r = o.W / 2, cyl = new T.Mesh(new T.CylinderGeometry(r, r, o.dir === 'h' ? o.W : oh, 18), metal); cyl.castShadow = true; cyl.userData.own = true;
+      if (o.dir === 'h') { const len = Math.max(o.W, o.H || 1000); cyl.geometry.dispose(); cyl.geometry = new T.CylinderGeometry(r, r, len, 18); cyl.rotation.z = Math.PI / 2; cyl.position.set(len / 2, r, o.D + r); }
+      else cyl.position.set(r, oh / 2, o.D + r);
+      grp.add(cyl); onWall(w, o, o.x, o.y, 0, grp);
+    } else {
+      const col = { socket: '#ffffff', switch: '#ffffff', light: '#fff4c8', water: '#c8d8e8', drain: '#6b6b6b', vent: '#e6e6e6' }[o.t];
+      const n = o.t === 'socket' ? o.n || 1 : 1, plate = std(col, 0.45, 0, o.t === 'light' ? { emissive: new T.Color('#ffe9a8'), emissiveIntensity: 0.8 } : undefined);
+      for (let k2 = 0; k2 < n; k2++) { grp.add(box(o.W, o.H || o.W, 12, plate, o.W / 2 + k2 * (o.W + 4), (o.H || o.W) / 2, 6)); if (o.t === 'socket') grp.add(box(o.W * 0.5, o.W * 0.5, 4, std('#d0d0d0', 0.6), o.W / 2 + k2 * (o.W + 4), o.W / 2, 13)); }
+      onWall(w, o, o.x, o.y, 0, grp);
+    }
+  });
+  g.traverse(q => { q.userData.own = true; if (q.isMesh && q.material) q.material.userData.own = true; });
+  return g;
 }
 function cornerEdHTML(c, b) {
   const K = c.corner, L = K.type === 'L', hinged = c.doors.type === 'hinged';
@@ -2472,12 +2647,12 @@ function mark3D() {
 function render3DTools() {
   const p = P(), c = C();
   if (!p) return;
-  $('#scopeSeg').hidden = p.cabinets.length < 2;
+  $('#scopeSeg').hidden = p.cabinets.length < 2 && !(p.plan && p.plan.on && p.cabinets.length);
   $$('[data-door]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.door === ui.door)));
   $$('[data-scope]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.scope === ui.scope)));
   $('#dimsBtn').setAttribute('aria-pressed', String(ui.dims));
   $('#roomBtn').setAttribute('aria-pressed', String(!!(p.room && p.room.on)));
-  $('#vinfo').innerHTML = c ? (ui.scope === 'all' && p.cabinets.length > 1 ? `${p.cabinets.length} şkaf ${E.computeLayout(p, S).isL ? 'L-forma düzülüb' : 'yan-yana'}` : `${esc(c.name)} · <b>${fmt(c.W)} × ${fmt(c.H)} × ${fmt(c.D)}</b> mm`) : '';
+  $('#vinfo').innerHTML = c ? (ui.scope === 'all' && p.cabinets.length > 1 ? `${p.cabinets.length} şkaf ${p.plan && p.plan.on ? 'ölçülmüş otaqda' : E.computeLayout(p, S).isL ? 'L-forma düzülüb' : 'yan-yana'}` : `${esc(c.name)} · <b>${fmt(c.W)} × ${fmt(c.H)} × ${fmt(c.D)}</b> mm`) : '';
 }
 const matCache = new Map();
 function matFor(hex, kind) {
@@ -2862,9 +3037,10 @@ function rebuild3D(instant) {
   V.dirty = false;
   disposeRoot();
   if (V.floor) { V.scene.remove(V.floor); V.floor.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); V.floor = null; }
-  if (!p.cabinets.length) { msg3D('Şkaf əlavə edin.'); kick(); return; }
-  const multi = ui.scope === 'all' && p.cabinets.length > 1;
-  const idx = multi ? p.cabinets.map((c, i) => i) : [ui.cab];
+  const planOn = !!(p.plan && p.plan.on) && (ui.scope === 'all' || !p.cabinets.length);
+  if (!p.cabinets.length && !planOn) { msg3D('Şkaf əlavə edin.'); kick(); return; }
+  const multi = (ui.scope === 'all' && p.cabinets.length > 1) || (planOn && p.cabinets.length > 0);
+  const idx = !p.cabinets.length ? [] : multi ? p.cabinets.map((c, i) => i) : [ui.cab];
   V.root = new T.Group();
   const LY = multi ? E.computeLayout(p, S) : null;
   idx.forEach(i => {
@@ -2873,14 +3049,15 @@ function rebuild3D(instant) {
     if (multi) { const it = LY.items.find(x => x.i === i); if (it) { g.position.set(it.x, c.elev, it.z); g.rotation.y = it.rot; } }
     V.root.add(g);
   });
-  if (multi && ui.dims && LY) runDims3D(V.root, LY);
+  if (multi && ui.dims && LY && !LY.plan) runDims3D(V.root, LY);
+  if (planOn) { try { const rg = buildPlanRoom(p.plan, p.room || {}); rg.userData.room = true; V.root.add(rg); } catch (e) { console.warn(e); } }
   V.scene.add(V.root);
   if (ui.hl || ui.part) { try { hl3D(); } catch (e) { /* yox */ } }
   const box = new T.Box3().setFromObject(V.root), ctr = box.getCenter(new T.Vector3()), size = box.getSize(new T.Vector3());
   V.root.position.x -= ctr.x; V.root.position.z -= ctr.z;
-  const RM = p.room || {}, roomOn = !!RM.on && !V.noRoom;
+  const RM = p.room || {}, roomOn = !!RM.on && !V.noRoom && !planOn;
   if (roomOn) { try { const rg = buildRoom(box, multi ? E.computeLayout(p, S) : null, RM); rg.userData.room = true; V.root.add(rg); } catch (e) { console.warn(e); } }
-  setShadows(roomOn, box);
+  setShadows(roomOn || planOn, box);
   // döşəmə: kölgə və tor
   V.floor = new T.Group();
   const cv = document.createElement('canvas'); cv.width = cv.height = 128;
@@ -2893,7 +3070,7 @@ function rebuild3D(instant) {
   const grid = new T.GridHelper(gs, gs / 250, gc, gc);
   grid.material.transparent = true; grid.material.opacity = 0.55; V.floor.add(grid);
   V.scene.add(V.floor);
-  V.floor.visible = !roomOn;
+  V.floor.visible = !roomOn && !planOn;
   const key = p.id + '|' + idx.join(',') + '|' + Math.round(size.x / 100) + '|' + Math.round(size.y / 100);
   if (key !== V.fitKey) { V.fitKey = key; fitCam('iso'); }
   applyMode(true);
@@ -3830,6 +4007,8 @@ function afterEdit(k, src) {
   renderTop();
   if (pre === 'pr') { if (ui.tab === 'hesab') renderHesabOut(); return; }
   if (ui.tab !== 'olcu') { if (pre === 'p' || pre === 'c') renderView(); return; }
+  if (k.startsWith('p.plan')) { planMirror(k, getPath(k)); if (src !== 'input') P().plan = E.normPlan(P().plan); }
+  if (k.startsWith('p.plan') || /^c\.(pgap|px|pz|prot|elev|H)$/.test(k)) { reRoom(src); mark3D(); }
   if (k.startsWith('p.layout') || k === 'c.W' || k === 'c.D' || k === 'c.corner.W2') { const rb = $('#roomBox'); if (rb && src !== 'input') { const o = rb.open; rb.outerHTML = roomBoxHTML(); $('#roomBox').open = o; drawRoom(); } else drawRoom(); }
   if (k.startsWith('p.room')) { renderRoomSheet(); render3DTools(); mark3D(); }
   if (pre === 'p') { renderCustSummary(); if (lvl === 'status') $$('[data-set="p.status"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === P().status))); return; }
@@ -3875,8 +4054,9 @@ async function act(a, t) {
       const dec = [c0.facade, c0.body].filter(id => E.ensureDecor(S, id)).length; if (dec) touchS();
       const c = dec ? E.normCabinet(Object.assign(c0, { panels: c0.gen ? E.genPanels(c0.gen) : c0.panels }), S) : c0;
       if (E.isCornerKind(kind)) { p.layout = Object.assign({}, p.layout || {}, { type: 'L' }); c.corner.side = (p.layout.side === 'right') ? 'right' : 'left'; p.cabinets.unshift(c); ui.cab = 0; ui.sec = 0; touchP(); mark3D(); closeSheets(); setTab('olcu'); toast(pr.label + ' küncə qoyuldu'); break; }
+      if (p.plan && p.plan.on) { c.pw = Math.min(ui.pwall | 0, p.plan.walls.length - 1); if (c.elev > 0 && E.kitchenOf(c) === 'wall') c.elev = p.plan.upY; }
       p.cabinets.push(c); ui.cab = p.cabinets.length - 1; ui.sec = 0;
-      touchP(); mark3D(); closeSheets(); setTab('olcu'); toast(pr.label + ' əlavə edildi');
+      touchP(); mark3D(); closeSheets(); setTab('olcu'); toast(pr.label + ' əlavə edildi' + (p.plan && p.plan.on ? ' — ' + E.PLAN_NAMES[c.pw] + ' divarına' : ''));
       break;
     }
     case 'dupCab': { const c = cloneCab(C()); c.name = uniqueName(C().name); p.cabinets.splice(ui.cab + 1, 0, c); ui.cab++; touchP(); renderOlcu(); mark3D(); toast('Şkaf kopyalandı'); break; }
@@ -3951,7 +4131,10 @@ async function act(a, t) {
     case 'hApplyAll': { const c = C(), m = target('pm'); if (!c || !m) break; c.handle = curHandle(m, c); Object.keys(c.mods || {}).forEach(k => { if (c.mods[k]) delete c.mods[k].handle; }); afterEdit('pm.handle', 'btn'); toast('Tutacaq şkafın bütün fasadlarına tətbiq olundu'); break; }
     case 'hReset': { const m = target('pm'); if (m) delete m.handle; afterEdit('pm.handle', 'btn'); break; }
     case 'layout': {
-      const v = t.dataset.v; p.layout = Object.assign({}, p.layout || {}, { type: v === 'line' ? 'line' : 'L', side: v === 'Lr' ? 'right' : 'left' });
+      const v = t.dataset.v;
+      if (v === 'plan') { p.plan = E.normPlan(Object.assign({}, p.plan, { on: true })); ui.scope = 'all'; ui.pwall = ui.pwall || 0; touchP(); mark3D(); reRoom(); render3DTools(); break; }
+      if (p.plan) p.plan.on = false;
+      p.layout = Object.assign({}, p.layout || {}, { type: v === 'line' ? 'line' : 'L', side: v === 'Lr' ? 'right' : 'left' });
       p.cabinets.forEach((c, i) => { if (E.isCornerKind(c.kind)) { c.corner.side = p.layout.side; p.cabinets[i] = E.normCabinet(c, S); } });
       ui.openRoom = true; touchP(); mark3D(); renderCabArea(); break;
     }
@@ -3960,6 +4143,24 @@ async function act(a, t) {
       p.cabinets.forEach((c, i) => { if (E.isCornerKind(c.kind)) { c.corner.side = v; p.cabinets[i] = E.normCabinet(c, S); } });
       touchP(); mark3D(); renderCabArea(); renderMini(); break;
     }
+    case 'planStart': { p.plan = E.normPlan(Object.assign({}, p.plan, { on: true })); ui.scope = 'all'; ui.pwall = 0; touchP(); renderCabArea(); mark3D(); break; }
+    case 'planRect': p.plan.rect = !p.plan.rect; touchP(); reRoom(); break;
+    case 'planWall': ui.pwall = +t.dataset.v; ui.pobj = null; reRoom(); break;
+    case 'planWallAdd': { const pl = p.plan; if (pl.walls.length >= 16) break; pl.walls.push({ L: 2000, ang: 90, s: 'L' }); p.plan = E.normPlan(pl); ui.pwall = p.plan.walls.length - 1; touchP(); reRoom(); mark3D(); break; }
+    case 'planWallDel': { const pl = p.plan, i = +t.dataset.v; if (pl.walls.length <= 3) break;
+      pl.walls.splice(i, 1); pl.objs = pl.objs.filter(o => o.w !== i).map(o => (o.w > i ? Object.assign(o, { w: o.w - 1 }) : o));
+      p.cabinets.forEach(c => { if (c.pw === i) c.pw = 0; else if (c.pw > i) c.pw--; });
+      p.plan = E.normPlan(pl); ui.pwall = Math.min(ui.pwall | 0, p.plan.walls.length - 1); touchP(); reRoom(); mark3D(); break; }
+    case 'planClose': { p.plan = E.normPlan(E.planClose(p.plan)); touchP(); reRoom(); mark3D(); toast('Son divar və künclər hesablandı'); break; }
+    case 'planWallS': { const w = p.plan.walls[ui.pwall | 0]; if (w) { w.s = t.dataset.v === 'R' ? 'R' : 'L'; touchP(); reRoom(); mark3D(); } break; }
+    case 'planAdd': { const ty = t.dataset.v, pl = p.plan, wi = Math.min(ui.pwall | 0, pl.walls.length - 1); const o = { id: 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), t: ty, w: wi };
+      pl.objs.push(o); p.plan = E.normPlan(pl); ui.pobj = o.id; touchP(); reRoom(); mark3D(); break; }
+    case 'planObj': ui.pobj = t.dataset.v; { const o = p.plan.objs.find(x => x.id === ui.pobj); if (o && o.w >= 0) ui.pwall = o.w; } reRoom(); break;
+    case 'planObjDel': { p.plan.objs = p.plan.objs.filter(o => o.id !== ui.pobj); ui.pobj = null; touchP(); reRoom(); mark3D(); break; }
+    case 'planObjSet': { const o = p.plan.objs.find(x => x.id === ui.pobj); if (!o) break; const f = t.dataset.f, v = t.dataset.v; o[f] = f === 'w' ? +v : v; if (f === 'w' && +v >= 0) ui.pwall = +v; p.plan = E.normPlan(p.plan); touchP(); reRoom(); mark3D(); break; }
+    case 'planUpY': { let n = 0; p.cabinets.forEach((c, i) => { if (c.elev > 0) { c.elev = p.plan.upY; p.cabinets[i] = E.normCabinet(c, S); n++; } }); touchP(); reRoom(); mark3D(); toast(n ? n + ' asma şkaf yerdən ' + fmt(p.plan.upY) + ' mm-ə qoyuldu' : 'Asma şkaf yoxdur'); break; }
+    case 'cabPw': { const c = C(); c.pw = +t.dataset.v; if (c.pw >= 0) ui.pwall = c.pw; touchP(); reRoom(); mark3D(); break; }
+    case 'cabRot': { const c = C(); c.prot = (+t.dataset.v + 360) % 360; touchP(); reRoom(); mark3D(); break; }
     case 'cabWall': { const c = C(); c.wall = t.dataset.v; touchP(); mark3D(); ui.openRoom = true; renderCabArea(); break; }
     case 'cabMove': {
       const d = +t.dataset.v, j = ui.cab + d; if (j < 0 || j >= p.cabinets.length) break;
@@ -4197,6 +4398,7 @@ function bind() {
     const v = parseVal(t, true);
     if (v === undefined) return;
     if ((t.dataset.type || 'text') === 'num') t.value = fin(v);
+    if (k.startsWith('p.plan')) { if (getPath(k) !== v) { setPath(k, v); planMirror(k, v); P().plan = E.normPlan(P().plan); touchP(); } reRoom(); mark3D(); return; }
     if (k.startsWith('p.layout')) { if (getPath(k) !== v) { setPath(k, v); touchP(); } const rb = $('#roomBox'); if (rb) { const o = rb.open; rb.outerHTML = roomBoxHTML(); $('#roomBox').open = o; drawRoom(); } mark3D(); return; }
     if (getPath(k) !== v) { setPath(k, v); afterEdit(k, 'change'); }
     else if (/^s\.items\.\d+\.(at|h|count)$/.test(k) || k === 'pi.at' || k === 'c.antresol' || k.startsWith('c.gen.') || k.startsWith('fp.')) afterEdit(k, 'change');

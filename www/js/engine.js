@@ -325,6 +325,9 @@ function normCabinet(c, S) {
   });
   o.mods = mods;
   o.wall = o.wall === 'B' ? 'B' : 'A';
+  // ölçülmüş otaqda yeri: pw — divarın nömrəsi (0 = A …), -1 = otağın ortasında (px, pz, prot); pgap — özündən əvvəl boşluq
+  o.pw = clamp(int(o.pw, 0), -1, 15); o.pgap = clamp(num(o.pgap), 0, 20000);
+  o.px = clamp(num(o.px, 1000), -30000, 30000); o.pz = clamp(num(o.pz, 1000), -30000, 30000); o.prot = ((Math.round(num(o.prot)) % 360) + 360) % 360;
   // Dərinlik həmişə ümumi ölçüdür (qapı/fasad və DVP daxil). Köhnə «yalnız korpus» şkaflar bir dəfə çevrilir — korpus eyni qalır
   if (legacyDepth && S && !isCornerKind(o.kind)) {
     try {
@@ -383,6 +386,7 @@ function normProject(p, S) {
     views: (Array.isArray(RM.views) ? RM.views : ['iso', 'isoR', 'rFront']).filter(v => ['cur', 'iso', 'isoR', 'rFront', 'close', 'high'].includes(v)).slice(0, 6),
     q: [8, 32, 64, 128, 256].includes(+RM.q) ? +RM.q : 32, px: [1920, 2400, 3200].includes(+RM.px) ? +RM.px : 2400,
     objs: { window: RO.window !== false, plant: RO.plant !== false, lamp: RO.lamp !== false, rug: RO.rug !== false, chair: !!RO.chair } };
+  o.plan = normPlan(o.plan);
   o.layout = { type: L.type === 'L' ? 'L' : 'line', side: L.side === 'right' ? 'right' : 'left', A: clamp(num(L.A), 0, 20000), B: clamp(num(L.B), 0, 20000) };
   return o;
 }
@@ -2761,7 +2765,135 @@ function cornerPrims(b) {
   return { prims: P, dims, w: W, h: hgt, x0: 0, plan: true };
 }
 // Otaq planı: şkafların divarlar boyunca yeri (künc x=0,z=0; A divarı x oxu, B divarı z oxu)
+/* ---------- Ölçülmüş otaq: divarlar (daxili üzlə), künclər, divardakı obyektlər ---------- */
+// divarlar saat əqrəbi istiqamətində (üstdən baxanda) gedir; A divarı x oxu boyu, otaq onun +z tərəfindədir.
+// x — divarın başlanğıcından (otaqdan divara baxanda sol küncdən), y — döşəmədən; ang — divarın sonundakı daxili künc bucağı
+const PLAN_OBJ = {
+  window: { name: 'Pəncərə', W: 1200, H: 1400, y: 850, D: 250, g: 'open' },
+  door: { name: 'Qapı', W: 900, H: 2100, y: 0, D: 0, g: 'open' },
+  opening: { name: 'Keçid (arka)', W: 1000, H: 2100, y: 0, D: 0, g: 'open' },
+  column: { name: 'Kalon', W: 400, H: 0, y: 0, D: 400, g: 'build' },
+  beam: { name: 'Rigel', W: 1500, H: 300, y: -1, D: 300, g: 'build' },
+  radiator: { name: 'Radiator', W: 800, H: 550, y: 150, D: 100, g: 'build' },
+  pipe: { name: 'Boru (stoyak)', W: 110, H: 0, y: 0, D: 80, g: 'build' },
+  gas: { name: 'Qaz borusu / sayğac', W: 250, H: 300, y: 1500, D: 120, g: 'build' },
+  socket: { name: 'Rozetka', W: 80, H: 80, y: 300, D: 0, g: 'point' },
+  switch: { name: 'İşıq açarı', W: 80, H: 80, y: 900, D: 0, g: 'point' },
+  light: { name: 'İşıq çıxışı', W: 100, H: 100, y: 2000, D: 0, g: 'point' },
+  water: { name: 'Su çıxışı', W: 60, H: 60, y: 500, D: 0, g: 'point' },
+  drain: { name: 'Kanalizasiya', W: 110, H: 110, y: 300, D: 0, g: 'point' },
+  vent: { name: 'Ventilyasiya', W: 200, H: 200, y: 2300, D: 0, g: 'point' },
+};
+const PLAN_NAMES = 'ABCDEFGHIJKLMNOP';
+function normPlan(PL) {
+  PL = isObj(PL) ? PL : {};
+  const def = [[3600, 90], [3000, 90], [3600, 90], [3000, 90]].map(([L, ang]) => ({ L, ang }));
+  const walls = (Array.isArray(PL.walls) && PL.walls.length ? PL.walls : def).slice(0, 16).filter(isObj)
+    .map(w => ({ L: clamp(Math.round(num(w.L, 3000)), 100, 30000), ang: clamp(Math.round(num(w.ang, 90) * 100) / 100, 30, 330), s: w.s === 'R' ? 'R' : 'L' }));
+  if (!walls.length) walls.push({ L: 3000, ang: 90, s: 'L' });
+  const H = clamp(Math.round(num(PL.H, 2700)), 2000, 6000), n = walls.length;
+  const objs = (Array.isArray(PL.objs) ? PL.objs : []).filter(o => isObj(o) && PLAN_OBJ[o.t]).slice(0, 150).map(o0 => {
+    const T0 = PLAN_OBJ[o0.t], w = clamp(int(o0.w, 0), -1, n - 1), L = w >= 0 ? walls[w].L : 30000;
+    const W = clamp(Math.round(num(o0.W, T0.W)), 20, Math.max(20, L)), Hh = clamp(Math.round(num(o0.H, T0.H)), 0, H);
+    const o = { id: typeof o0.id === 'string' && o0.id ? o0.id.slice(0, 24) : uid(), t: o0.t, w, x: clamp(Math.round(num(o0.x, Math.max(0, (L - W) / 2))), 0, Math.max(0, L - W)),
+      y: clamp(Math.round(num(o0.y, T0.y < 0 ? H - (Hh || T0.H) : T0.y)), 0, H), W, H: Hh, D: clamp(Math.round(num(o0.D, T0.D)), 0, 3000) };
+    if (w < 0) { o.px = clamp(Math.round(num(o0.px, 1000)), -30000, 30000); o.pz = clamp(Math.round(num(o0.pz, 1000)), -30000, 30000); }
+    if (o.t === 'door') { o.hinge = o0.hinge === 'R' ? 'R' : 'L'; o.open = o0.open === 'out' ? 'out' : 'in'; }
+    if (o.t === 'socket') o.n = clamp(int(o0.n, 1), 1, 6);
+    if (o.t === 'pipe') o.dir = o0.dir === 'h' ? 'h' : 'v';
+    return o;
+  });
+  return { on: !!PL.on, H, walls, closed: PL.closed !== false, rect: PL.rect !== false, objs, upY: clamp(Math.round(num(PL.upY, 1500)), 1000, 2400) };
+}
+// divarların həndəsəsi: hər divar üçün p0, p1, istiqamət d, otağa baxan normal n
+function planGeom(plan) {
+  const out = []; let x = 0, z = 0, dx = 1, dz = 0;
+  plan.walls.forEach((w, i) => {
+    const p0 = [x, z], p1 = [x + dx * w.L, z + dz * w.L], n = [-dz, dx];
+    out.push({ i, name: PLAN_NAMES[i], L: w.L, ang: w.ang, s: w.s, p0, p1, d: [dx, dz], n, rot: Math.atan2(-dz, dx) });
+    x = p1[0]; z = p1[1];
+    const t = (180 - w.ang) * Math.PI / 180, ndx = dx * Math.cos(t) + n[0] * Math.sin(t), ndz = dz * Math.cos(t) + n[1] * Math.sin(t), q = Math.hypot(ndx, ndz);
+    dx = ndx / q; dz = ndz / q;
+  });
+  const gap = Math.hypot(x, z), poly = out.map(w => w.p0);
+  const xs = out.flatMap(w => [w.p0[0], w.p1[0]]), zs = out.flatMap(w => [w.p0[1], w.p1[1]]);
+  return { walls: out, gap, end: [x, z], poly, box: { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) } };
+}
+// otağı bağla: son divar başlanğıca qayıdacaq uzunluq və künclər hesablanır
+function planClose(plan) {
+  const n = plan.walls.length; if (n < 3) return plan;
+  const P2 = clone(plan); P2.walls = P2.walls.slice(0, n - 1);
+  const G = planGeom(P2), last = G.walls[G.walls.length - 1], E2 = G.end, v = [-E2[0], -E2[1]], L = Math.hypot(v[0], v[1]);
+  if (L < 100) return plan;
+  const ang = (a, b) => Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]) * 180 / Math.PI;
+  const vd = [v[0] / L, v[1] / L], t1 = ang(last.d, vd), t2 = ang(vd, [1, 0]);
+  const a1 = Math.round((180 - t1) * 100) / 100, a2 = Math.round((180 - t2) * 100) / 100;
+  if (a1 < 30 || a1 > 330 || a2 < 30 || a2 > 330 || L > 30000) return plan;   // bu formada bağlamaq olmur (divarlar kəsişir)
+  const out = clone(plan);
+  out.walls[n - 2].ang = a1; out.walls[n - 1].L = Math.round(L); out.walls[n - 1].ang = a2;
+  return out;
+}
+const segX = (a0, a1, b0, b1) => Math.min(a1, b1) - Math.max(a0, b0);
+// qabarıq çoxbucaqlıların kəsişməsi (ayırıcı ox üsulu); toxunma sayılmır
+function polyHit(A, B, eps) {
+  for (const P0 of [A, B]) for (let i = 0; i < P0.length; i++) {
+    const a = P0[i], b = P0[(i + 1) % P0.length], ax = -(b[1] - a[1]), az = b[0] - a[0];
+    let mn1 = Infinity, mx1 = -Infinity, mn2 = Infinity, mx2 = -Infinity;
+    A.forEach(p => { const v = p[0] * ax + p[1] * az; mn1 = Math.min(mn1, v); mx1 = Math.max(mx1, v); });
+    B.forEach(p => { const v = p[0] * ax + p[1] * az; mn2 = Math.min(mn2, v); mx2 = Math.max(mx2, v); });
+    const q = Math.hypot(ax, az) || 1; if ((Math.min(mx1, mx2) - Math.max(mn1, mn2)) / q <= (eps || 1)) return false;
+  }
+  return true;
+}
+function computePlanLayout(project, S) {
+  const plan = project.plan, G = planGeom(plan), builds = project.cabinets.map(c => build(c, S));
+  const runs = G.walls.map(() => ({ low: 0, up: 0 })), items = [], warn = [], info = [];
+  const lvlOf = (c, b) => (c.elev > 0 ? 'up' : 'low');
+  project.cabinets.forEach((c, i) => {
+    const b = builds[i], W = b.Wtot, Dt = b.Dtot, Ht = b.Htot + (b.worktop ? b.worktop.t : 0) + (c.elev || 0);
+    const foot = b.foot && isCornerKind(c.kind) ? b.foot : [[0, 0], [W, 0], [W, Dt], [0, Dt]];
+    let it;
+    if (c.pw < 0 || c.pw >= G.walls.length) {
+      const rot = (c.prot || 0) * Math.PI / 180;
+      it = { i, wall: 'F', wi: -1, off: 0, s: 0, W, D: Dt, elev: c.elev, rot, x: c.px, z: c.pz, foot, y0: c.elev || 0, y1: Ht };
+    } else {
+      // penal kimi hündür şkaf (asma şkafların zonasına çatır) hər iki sırada yer tutur
+      const g = G.walls[c.pw], tallC = !(c.elev > 0) && Ht > plan.upY, lv = tallC ? 'both' : lvlOf(c, b), r = runs[c.pw];
+      let off;
+      if (tallC) { off = Math.max(r.low, r.up) + c.pgap; r.low = r.up = off + W; } else { r[lv] += c.pgap; off = r[lv]; r[lv] += W; }
+      const sp = g.s === 'R' ? g.L - off - W : off;
+      it = { i, wall: g.name, wi: g.i, off, s: sp, W, D: Dt, elev: c.elev, rot: g.rot, x: g.p0[0] + g.d[0] * sp, z: g.p0[1] + g.d[1] * sp, foot, y0: c.elev || 0, y1: Ht, lv };
+    }
+    const cs = Math.cos(it.rot), sn = Math.sin(it.rot);
+    it.world = it.foot.map(([x, z]) => [it.x + x * cs + z * sn, it.z - x * sn + z * cs]);
+    items.push(it);
+  });
+  const nm = it => '№' + (it.i + 1) + ' şkaf';
+  G.walls.forEach((g, wi) => { const r = runs[wi], u = Math.max(r.low, r.up); if (u > g.L + 0.5) warn.push(g.name + ' divarına sığmır: şkaflar ' + fmt(u) + ' mm, divar ' + fmt(g.L) + ' mm'); });
+  if (plan.closed && G.walls.length >= 3 && G.gap > 5) warn.push('Otaq bağlanmır: son divarın ucu başlanğıcdan ' + fmt(Math.round(G.gap)) + ' mm aralıdır — ölçüləri yoxlayın və ya «Otağı bağla» basın');
+  // divardakı obyektlərlə toqquşma (pəncərə, qapı, kalon, radiator, boru …) və şkafın arxasında qalan nöqtələr
+  items.forEach(it => {
+    if (it.wi < 0) return;
+    plan.objs.forEach(o => {
+      if (o.w !== it.wi) return;
+      const T0 = PLAN_OBJ[o.t], oh = o.H || plan.H, ox = segX(it.s, it.s + it.W, o.x, o.x + o.W), oy = segX(it.y0, it.y1, o.y, o.y + oh);
+      if (ox <= 1 || oy <= 1) return;
+      if (T0.g === 'point') info.push(T0.name + ' ' + it.wall + ' divarında ' + nm(it) + 'ın arxasında qalır (soldan ' + fmt(o.x) + ' mm, yerdən ' + fmt(o.y) + ' mm)');
+      else warn.push(nm(it) + ' (' + project.cabinets[it.i].name + ') ' + it.wall + ' divarında ' + T0.name.toLowerCase() + ' ilə üst-üstə düşür — ' + fmt(Math.round(ox)) + ' mm');
+    });
+  });
+  // şkafların bir-birinə girməsi (xüsusən künclərdə); asma və alt şkaf hündürlükcə kəsişmirsə sayılmır
+  for (let a = 0; a < items.length; a++) for (let b2 = a + 1; b2 < items.length; b2++) {
+    const A = items[a], B = items[b2];
+    if (segX(A.y0, A.y1, B.y0, B.y1) <= 1) continue;
+    if (isCornerKind(project.cabinets[A.i].kind) || isCornerKind(project.cabinets[B.i].kind)) continue;
+    if (polyHit(A.world, B.world, 1)) warn.push(nm(A) + ' ilə ' + nm(B) + ' bir-birinə girir' + (A.wi >= 0 && B.wi >= 0 && A.wi !== B.wi ? ' (küncdə) — birinə «əvvəldən boşluq» verin' : ''));
+  }
+  const usedA = runs[0] ? Math.max(runs[0].low, runs[0].up) : 0;
+  return { plan: true, isL: false, side: 'left', items, runs, usedA, usedB: 0, A: G.walls[0] ? G.walls[0].L : 0, B: 0, warn, info, geom: G };
+}
 function computeLayout(project, S) {
+  if (project.plan && project.plan.on) return computePlanLayout(project, S);
   const L = project.layout || { type: 'line', side: 'left' }, side = L.side === 'right' ? 'right' : 'left';
   const hasCorner = project.cabinets.some(c => isCornerKind(c.kind));
   const isL = L.type === 'L' || hasCorner;
@@ -2881,7 +3013,7 @@ function partAxes(p) {
   return { th, uAx, vAx, uLabel, vLabel, v0, u0 };
 }
 function slideName(k) { return (k[0] === 'A' ? 'Gizli rels (altdan) ' : k[0] === 'Y' ? 'Şarikli rels (yandan) ' : 'Siyirmə relsi ') + k.replace(/^[AY]/, '') + ' mm'; }
-const api = { MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
+const api = { PLAN_OBJ, PLAN_NAMES, normPlan, planGeom, planClose, polyHit, MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
   build, cutList, edgeCode, packMaterial, nestAll, costing, frontPrims, sheetPrims, sampleProject, matById, CAT };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

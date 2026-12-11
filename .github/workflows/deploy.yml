@@ -1,0 +1,45 @@
+# Hər push-dan sonra: yoxlamalar keçərsə, skaf-sex.web.app avtomatik yenilənir (kompüter lazım deyil).
+# Bir dəfəlik: GitHub → Settings → Secrets and variables → Actions → New repository secret
+#   FIREBASE_TOKEN  — kompüterdə `npx -y firebase-tools@13 login:ci` əmrinin verdiyi açar
+#   (və ya FIREBASE_SERVICE_ACCOUNT — Firebase xidmət hesabının JSON açarı)
+name: Yoxla və yayımla
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Yoxlamalar (audit)
+        run: npm run audit
+      - name: Versiya nömrəsi
+        run: |
+          SHA=$(git rev-parse --short HEAD)
+          AT=$(TZ=Asia/Baku date '+%d.%m.%Y %H:%M')
+          printf "// Avtomatik yazılıb (GitHub Actions)\nwindow.SKAF_BUILD = { sha: '%s', at: '%s' };\n" "$SHA" "$AT" > www/js/build.js
+          sed -i "s/^const VERSION = '[^']*';/const VERSION = 'skaf-$SHA';/" www/sw.js
+          grep -q "skaf-$SHA" www/sw.js
+      - name: Firebase-ə yayımla
+        env:
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+          FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          PROJECT: ${{ vars.FIREBASE_PROJECT || 'skaf-sex' }}
+        run: |
+          if [ -n "$FIREBASE_SA" ]; then
+            printf '%s' "$FIREBASE_SA" > "$RUNNER_TEMP/sa.json"
+            export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+            npx -y firebase-tools@13 deploy --only hosting,database --project "$PROJECT" --non-interactive
+          elif [ -n "$FIREBASE_TOKEN" ]; then
+            npx -y firebase-tools@13 deploy --only hosting,database --project "$PROJECT" --non-interactive --token "$FIREBASE_TOKEN"
+          else
+            echo "::warning::FIREBASE_TOKEN yoxdur — yoxlamalar keçdi, amma yayım edilmədi. Secrets-ə FIREBASE_TOKEN əlavə edin."
+          fi

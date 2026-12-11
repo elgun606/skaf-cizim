@@ -2752,6 +2752,7 @@ function renderSettings() {
   const H = S.hw;
   $('#setBody').innerHTML = `
     <p class="note head">Ayarlar bütün layihələrə aiddir. Qiymətlər nümunədir — öz qiymətlərinizi yazın.</p>
+    <p class="info" style="margin:0" id="buildInfo">Versiya: ${esc((window.SKAF_BUILD && window.SKAF_BUILD.sha) || 'yerli')}${window.SKAF_BUILD && window.SKAF_BUILD.at ? ' · ' + esc(window.SKAF_BUILD.at) : ''}</p>
     <h4 class="ph4 tabmark" data-tl="Əsas">Əsas</h4>
     <h3>Sex</h3>
     <div class="grid2"><label class="fld"><span>Sexin adı</span><input class="inp" id="s-shop" data-k="set.shop.name" value="${esc(S.shop.name)}" placeholder="PDF başlığında görünür"></label><label class="fld"><span>Telefon</span><input class="inp" id="s-phone" type="tel" data-k="set.shop.phone" value="${esc(S.shop.phone)}"></label></div>

@@ -2524,7 +2524,7 @@ function renderKesim() {
     </div>
     <div class="acts">
       <button type="button" class="btn pri" data-act="copyCut">${ICO.copy} Mətni kopyala</button>
-      <button type="button" class="btn" data-act="pdfShop">${ICO.file} PDF — sex üçün</button>
+      <button type="button" class="btn" data-act="pdfShop">${ICO.file} PDF — sex üçün</button><button type="button" class="btn" data-act="pdfAsm">${ICO.file} PDF — yığım ustası üçün</button>
       <button type="button" class="btn" data-act="csv">${ICO.down} CSV (Excel)</button>
       <button type="button" class="btn" data-act="dxf" data-v="parts" title="Hər detalın konturu, deşiklər, petlə kasaları, kanal və CNC frez — laylara bölünüb">${ICO.down} DXF — detallar (CNC)</button>
       <button type="button" class="btn" data-act="dxf" data-v="sheets" title="List xəritəsi: detallar listin üstündə yerləşdirilib">${ICO.down} DXF — list xəritəsi (CNC)</button>
@@ -4150,6 +4150,9 @@ async function buildShopPdf() {
     [i, i + 1].forEach((j, k) => { if (j < p.cabinets.length) pFront(doc, j, PG.m + k * (fw + 40), fw, h); });
     doc.y += h + 24;
   }
+  // yığım qeydləri: usta üst/alt panelin harada durduğunu səhv salmasın (tam təlimat — ayrıca PDF)
+  pH2(doc, 'Yığım qeydləri', 'ətraflı: «PDF — yığım ustası üçün»');
+  p.cabinets.forEach((c, i) => { try { const k = E.assemblyPlan(E.build(c, S), S).key; if (k.length) pText(doc, 'Ş' + (i + 1) + ' · ' + c.name + ': ' + k.join(' · '), { size: 23 }); } catch (e) { /* yox */ } });
   A.cut.groups.forEach((g, gi) => {
     addPage(doc);
     pH2(doc, g.mat.name + ', ' + fmt(g.mat.t) + ' mm', g.count + ' detal · ' + dec(g.area, 2) + ' m² · ' + sheetsOf(A.nests[gi]) + ' list');
@@ -4285,6 +4288,136 @@ function pShapes(doc, g) {
     doc.y += h + 30;
   }
 }
+
+/* ---------- Yığım təlimatı (usta üçün): addım-addım şəkil + sözlə izah ---------- */
+// Çəkiliş: ön üz düz ölçüdə, dərinlik yuxarı-sağa (kabinet proyeksiyası) — ustanın gözü ilə önündən baxış
+function asmNumMap(ci) {
+  const cut = E.cutList(P(), S, true), rows = [];
+  cut.groups.forEach(g => g.rows.forEach(r => { if (r.ci === ci) rows.push(r); }));
+  return p => { const r = rows.find(q => q.name === p.name && Math.abs(q.L - p.L) < 0.6 && Math.abs(q.W - p.Wd) < 0.6) || rows.find(q => q.name === p.name && Math.abs(q.L - p.Wd) < 0.6 && Math.abs(q.W - p.L) < 0.6); return r ? r.no : null; };
+}
+function asmOffset(bx, dir, W) {
+  if (!dir) return [0, 0, 0];
+  const sx = dir[0] ? (bx.x + bx.sx / 2 < W / 2 ? -1 : 1) * 260 : 0;
+  return [sx, dir[1] * 320, dir[2] * 340];
+}
+function asmDraw(x, X0, Y0, w, h, b, done, cur, opt) {
+  opt = opt || {};
+  const D = b.D, kx = 0.36, ky = 0.27, W = b.Wtot || b.W;
+  const pr = (px, py, pz) => [px + (D - pz) * kx, py + (D - pz) * ky];
+  const items = [];
+  done.forEach(o => items.push({ bx: o.box, st: 'done', o }));
+  cur.forEach(o => { const off = asmOffset(o.box, opt.dir, W), bx = Object.assign({}, o.box, { x: o.box.x + off[0], y: o.box.y + off[1], z: o.box.z + off[2] }); items.push({ bx, st: 'cur', o, from: o.box, off }); });
+  if (!items.length) return;
+  let mnx = 1e9, mny = 1e9, mxx = -1e9, mxy = -1e9;
+  items.forEach(({ bx }) => [[bx.x, bx.y, bx.z], [bx.x + bx.sx, bx.y + bx.sy, bx.z], [bx.x, bx.y, bx.z + bx.sz], [bx.x + bx.sx, bx.y + bx.sy, bx.z + bx.sz]].forEach(([a, c, d]) => { const [u, v] = pr(a, c, d); mnx = Math.min(mnx, u); mxx = Math.max(mxx, u); mny = Math.min(mny, v); mxy = Math.max(mxy, v); }));
+  const k = Math.min((w - 40) / (mxx - mnx || 1), (h - 40) / (mxy - mny || 1)), ox = X0 + (w - (mxx - mnx) * k) / 2, oy = Y0 + h - (h - (mxy - mny) * k) / 2;
+  const S2 = (a, c, d) => { const [u, v] = pr(a, c, d); return [ox + (u - mnx) * k, oy - (v - mny) * k]; };
+  const poly = (pts, fill, stroke, lw, dash) => { x.beginPath(); pts.forEach((q, i) => (i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]))); x.closePath(); if (fill) { x.fillStyle = fill; x.fill(); } x.setLineDash(dash || []); x.strokeStyle = stroke; x.lineWidth = lw; x.stroke(); x.setLineDash([]); };
+  const COL = { done: ['#efede7', '#f8f7f3', '#dcd9d1', '#8a8c90', 1.1], cur: ['#ffd24a', '#ffe48c', '#e8b62a', '#1b1c1e', 2.2], rod: ['#b9bec6', '#d4d8dd', '#9ea4ad', '#3d3f44', 1.6] };
+  const box = (bx, st, kind) => {
+    const c = kind === 'rod' ? COL.rod : COL[st], x1 = bx.x + bx.sx, y1 = bx.y + bx.sy, z1 = bx.z + bx.sz, dash = kind === 'acc' ? [7, 5] : null;
+    if (kind === 'acc') { poly([S2(bx.x, bx.y, z1), S2(x1, bx.y, z1), S2(x1, y1, z1), S2(bx.x, y1, z1)], st === 'cur' ? 'rgba(255,210,74,.35)' : null, c[3], c[4], dash); return; }
+    poly([S2(bx.x, y1, z1), S2(x1, y1, z1), S2(x1, y1, bx.z), S2(bx.x, y1, bx.z)], c[1], c[3], c[4] * 0.7);      // üst
+    poly([S2(x1, bx.y, z1), S2(x1, bx.y, bx.z), S2(x1, y1, bx.z), S2(x1, y1, z1)], c[2], c[3], c[4] * 0.7);      // sağ yan
+    poly([S2(bx.x, bx.y, z1), S2(x1, bx.y, z1), S2(x1, y1, z1), S2(bx.x, y1, z1)], c[0], c[3], c[4]);           // ön
+  };
+  const order = (a, c) => (a.bx.z + a.bx.sz) - (c.bx.z + c.bx.sz) || a.bx.y - c.bx.y || a.bx.x - c.bx.x;
+  items.filter(i => i.st === 'done').sort(order).forEach(i => box(i.bx, 'done', i.o.kind));
+  const cs = items.filter(i => i.st === 'cur').sort(order);
+  x.save(); if (opt.alpha) x.globalAlpha = opt.alpha;
+  cs.forEach(i => box(i.bx, 'cur', i.o.kind));
+  x.restore();
+  // oxlar: yerindən çıxarılmış detal hara gedir
+  cs.forEach(i => {
+    if (!(Math.abs(i.off[0]) + Math.abs(i.off[1]) + Math.abs(i.off[2]))) return;
+    const f = i.from, a = S2(i.bx.x + i.bx.sx / 2, i.bx.y + i.bx.sy / 2, i.bx.z + i.bx.sz), c = S2(f.x + f.sx / 2, f.y + f.sy / 2, f.z + f.sz);
+    const L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < 30) return;
+    const ux = (c[0] - a[0]) / L, uy = (c[1] - a[1]) / L, e = [c[0] - ux * 12, c[1] - uy * 12];
+    x.strokeStyle = '#c47f00'; x.lineWidth = 3; x.setLineDash([10, 7]); x.beginPath(); x.moveTo(a[0] + ux * 26, a[1] + uy * 26); x.lineTo(e[0], e[1]); x.stroke(); x.setLineDash([]);
+    x.fillStyle = '#c47f00'; x.beginPath(); x.moveTo(c[0], c[1]); x.lineTo(e[0] - uy * 9 - ux * 10, e[1] + ux * 9 - uy * 10); x.lineTo(e[0] + uy * 9 - ux * 10, e[1] - ux * 9 - uy * 10); x.closePath(); x.fill();
+  });
+  // nömrələr
+  const tags = opt.tags || (i => i.o.no);
+  const placed = [];
+  (opt.tagAll ? items : cs).forEach(i => {
+    const n = tags(i); if (n == null || n === '') return;
+    const bx = i.bx, c = S2(bx.x + bx.sx / 2, bx.y + bx.sy / 2, bx.z + bx.sz), r = 19;
+    if (placed.some(q => q.n === n && (opt.uniq || Math.hypot(q.c[0] - c[0], q.c[1] - c[1]) < 60))) return;
+    for (let g = 0; g < 6 && placed.some(q => Math.hypot(q.c[0] - c[0], q.c[1] - c[1]) < 2 * r + 4); g++) c[0] += 2 * r + 6;
+    placed.push({ n, c });
+    x.beginPath(); x.arc(c[0], c[1], r, 0, 2 * Math.PI); x.fillStyle = '#ffffff'; x.fill(); x.lineWidth = 2.4; x.strokeStyle = '#1b1c1e'; x.stroke();
+    x.fillStyle = '#1b1c1e'; x.font = `760 ${String(n).length > 2 ? 15 : 19}px ${FONT}`; x.textAlign = 'center'; x.fillText(String(n), c[0], c[1] + 7); x.textAlign = 'left';
+  });
+}
+function asmFasteners(ci) {
+  const hw = E.cutList({ cabinets: [P().cabinets[ci]] }, S, false).hw, a = [];
+  if (hw.confirmat) a.push('Konfirmat ~' + hw.confirmat);
+  if (hw.minifix) a.push('Minifiks ~' + hw.minifix);
+  if (hw.dowels) a.push('Şkant ~' + hw.dowels);
+  if (hw.corners) a.push('Uqolnik ~' + hw.corners);
+  if (hw.supports) a.push('Rəf tutucu ' + hw.supports);
+  if (hw.hinges) a.push('Petlə ' + hw.hinges);
+  Object.keys(hw.slides || {}).forEach(L => a.push(E.slideName(L) + ' ' + hw.slides[L] + ' cüt'));
+  if (hw.handles) a.push('Tutacaq ' + hw.handles);
+  if (hw.legs) a.push('Ayaq ' + hw.legs);
+  if (hw.rods) a.push('Boru tutucu ' + hw.rods * 2);
+  if (hw.backScrews) a.push('DVP mismarı ~' + hw.backScrews);
+  return a;
+}
+function pAsmCabinet(doc, ci) {
+  const c = P().cabinets[ci], b = E.build(c, S), plan = E.assemblyPlan(b, S), numOf = asmNumMap(ci);
+  const tag = p => { const n = numOf(p); return n == null ? '' : n; };
+  addPage(doc);
+  pH2(doc, 'Ş' + (ci + 1) + ' · ' + c.name + ' — yığım', fmt(c.W) + ' × ' + fmt(c.H) + ' × ' + fmt(c.D) + ' mm');
+  // əsas qeydlər — sarı qutu
+  if (plan.key.length) { const x = doc.ctx, lines = plan.key, lh = 42, hBox = 30 + lines.length * lh + 20;
+    needH(doc, hBox + 20);
+    x.fillStyle = '#fff4cc'; x.fillRect(PG.m, doc.y, PG.w - 2 * PG.m, hBox); x.fillStyle = '#ffc61a'; x.fillRect(PG.m, doc.y, 10, hBox);
+    x.fillStyle = '#1b1c1e'; x.font = `760 26px ${FONT}`; x.fillText('DİQQƏT — bu şkaf belə yığılır:', PG.m + 30, doc.y + 38);
+    x.font = `650 27px ${FONT}`; lines.forEach((l, i) => x.fillText(fitTxt(x, '• ' + l, PG.w - 2 * PG.m - 60), PG.m + 30, doc.y + 38 + (i + 1) * lh));
+    doc.y += hBox + 22; }
+  { const fz = asmFasteners(ci); if (fz.length) pText(doc, 'Bərkidicilər: ' + fz.join(' · '), { size: 23, color: '#3a3c40' }); }
+  pText(doc, 'Dairədəki rəqəm — kəsim hesabatındakı detal nömrəsidir (detalın etiketi). Sarı — bu addımda qoyulan detal, boz — artıq yığılıb. Ox detalın yerinə gedişini göstərir.', { size: 21, color: '#66686d' });
+  doc.y += 6;
+  // ümumi görünüş (qapısız)
+  { const all = b.parts.filter(p => p.box && !p.leg && E.asmStepOf(p) !== 'doors' && E.asmStepOf(p) !== 'drawers'), h = 720;
+    needH(doc, h + 20);
+    asmDraw(doc.ctx, PG.m, doc.y, PG.w - 2 * PG.m, h, b, all.map(p => ({ box: p.box, no: tag(p) })), [], { tagAll: true, tags: i => i.o.no });
+    doc.y += h + 20; }
+  const done = [];
+  plan.steps.forEach((stp, si) => {
+    const cur = [];
+    stp.groups.forEach(g => g.parts.forEach(p => cur.push({ box: p.box, no: tag(p), name: p.name })));
+    stp.extra.forEach(e => cur.push({ box: e.box, kind: e.kind, no: '' }));
+    const lines = [];
+    stp.notes.forEach(n => lines.push({ s: n, b: true }));
+    stp.groups.forEach(g => { const n = tag(g.parts[0]); lines.push({ s: (n !== '' ? '№' + n + '  ' : '') + g.name + ' ' + fmt(g.L) + ' × ' + fmt(g.W) + (g.qty > 1 ? '  × ' + g.qty + ' əd.' : '') + (g.text ? ' — ' + g.text : '') }); });
+    stp.extra.forEach(e => lines.push({ s: e.s }));
+    // mətnin hündürlüyü
+    let x = doc.ctx; const tw = (PG.w - 2 * PG.m) * 0.45; x.font = `500 23px ${FONT}`;
+    const wrapped = lines.map(l => ({ b: l.b, ls: wrapTxt(x, l.s, tw) }));
+    const textH = wrapped.reduce((a, l) => a + l.ls.length * 32 + 10, 0), drawH = Math.max(560, Math.min(820, textH + 60)), blockH = Math.max(drawH, textH + 70) + 30;
+    needH(doc, Math.min(blockH, PG.h - PG.m * 2 - 200));
+    const y0 = doc.y, dw = (PG.w - 2 * PG.m) * 0.53;
+    x = doc.ctx;   // needH yeni səhifə aça bilər
+    x.fillStyle = '#1b1c1e'; x.beginPath(); x.arc(PG.m + 26, y0 + 26, 26, 0, 2 * Math.PI); x.fill();
+    x.fillStyle = '#ffffff'; x.font = `800 28px ${FONT}`; x.textAlign = 'center'; x.fillText(String(si + 1), PG.m + 26, y0 + 36); x.textAlign = 'left';
+    x.fillStyle = '#1b1c1e'; x.font = `760 30px ${FONT}`; x.fillText(stp.title, PG.m + 66, y0 + 36);
+    x.strokeStyle = '#e4e1d9'; x.lineWidth = 2; x.strokeRect(PG.m, y0 + 60, dw, drawH);
+    asmDraw(x, PG.m, y0 + 60, dw, drawH, b, done.slice(), cur, { uniq: cur.length > 10, dir: stp.dir, alpha: stp.id === 'back' ? 0.6 : stp.id === 'doors' ? 0.92 : 0 });
+    let ty = y0 + 90; const tx = PG.m + dw + 34;
+    wrapped.forEach(l => { x.font = `${l.b ? 700 : 500} 23px ${FONT}`; x.fillStyle = l.b ? '#8a5a00' : '#1b1c1e'; l.ls.forEach(t => { if (ty > PG.h - PG.m - 40) return; x.fillText(t, tx, ty); ty += 32; }); ty += 10; });
+    doc.y = Math.max(y0 + 60 + drawH, ty) + 34;
+    cur.forEach(o => { if (stp.id !== 'doors') done.push(o); });
+  });
+}
+async function buildAsmPdf() {
+  const p = P(), doc = pdfDoc('Yığım təlimatı');
+  p.cabinets.forEach((c, ci) => pAsmCabinet(doc, ci));
+  pdfFooters(doc);
+  return pdfBlob(doc);
+}
 async function makePdf(kind, btn) {
   if (pdfBusy) return;
   pdfBusy = true;
@@ -4292,8 +4425,8 @@ async function makePdf(kind, btn) {
   toast('PDF hazırlanır…');
   try {
     try { await document.fonts.load(`700 24px "Archivo"`); } catch (e) { /* şrift olmadan da işləyir */ }
-    const blob = kind === 'shop' ? await buildShopPdf() : await buildCustomerPdf();
-    await saveFile((kind === 'shop' ? 'Kesim hesabati ' : 'Teklif ') + fileBase() + '.pdf', blob);
+    const blob = kind === 'shop' ? await buildShopPdf() : kind === 'asm' ? await buildAsmPdf() : await buildCustomerPdf();
+    await saveFile((kind === 'shop' ? 'Kesim hesabati ' : kind === 'asm' ? 'Yigim telimati ' : 'Teklif ') + fileBase() + '.pdf', blob);
   } catch (e) { console.error(e); toast('PDF yaradılmadı'); }
   finally { pdfBusy = false; if (btn) btn.disabled = false; }
 }
@@ -4658,6 +4791,7 @@ async function act(a, t) {
     case 'dxf': { saveFile((t.dataset.v === 'sheets' ? 'CNC list ' : 'CNC detallar ') + fileBase() + '.dxf', E.dxfExport(P(), S, t.dataset.v)); toast('DXF hazırdır — laylar: CUT, DRILL, HINGE, HANDLE, GROOVE, CNC'); break; }
     case 'csv': saveFile('Kesim ' + fileBase() + '.csv', csvText()); break;
     case 'pdfShop': makePdf('shop', t); break;
+    case 'pdfAsm': makePdf('asm', t); break;
     case 'pdfCustomer': makePdf('customer', t); break;
     case 'newProject': newProject(); break;
     case 'openProject': ui.cur = t.dataset.id; ui.cab = 0; ui.sec = 0; ensureCur(); closeSheets(); V.fitKey = ''; setTab('olcu'); renderTop(); mark3D(); break;

@@ -3160,7 +3160,112 @@ function partAxes(p) {
   return { th, uAx, vAx, uLabel, vLabel, v0, u0 };
 }
 function slideName(k) { return (k[0] === 'A' ? 'Gizli rels (altdan) ' : k[0] === 'Y' ? 'Şarikli rels (yandan) ' : 'Siyirmə relsi ') + k.replace(/^[AY]/, '') + ' mm'; }
-const api = { ACC, SEC_PRESETS, secPreset, cabCombos, drawerZone, HINGE_ZONE, PLAN_OBJ, PLAN_NAMES, normPlan, planGeom, planClose, planFromPoints, polyHit, MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
+
+// ===== Yığım təlimatı: detallar addımlara bölünür, hər detalın harada durduğu sözlə yazılır =====
+// Mətn həndəsədən çıxarılır (adlardan yox) — məs. üst panel yanların üstündədirsə "ÜSTÜNƏ", arasındadırsa "ARASINA"
+const ASM_STEPS = [
+  { id: 'metal', title: 'Metal karkas', dir: [0, 0, 0] },
+  { id: 'base', title: 'Alt hissə: sokol və alt panel', dir: [0, 0, 0] },
+  { id: 'sides', title: 'Yan panellər', dir: [1, 0, 0] },
+  { id: 'top', title: 'Üst hissə', dir: [0, 1, 0] },
+  { id: 'parts', title: 'Arakəsmələr', dir: [0, 0, 1] },
+  { id: 'antresol', title: 'Antresol', dir: [0, 1, 0] },
+  { id: 'inside', title: 'Rəflər, asılqan, aksesuarlar', dir: [0, 0, 1] },
+  { id: 'drawers', title: 'Siyirmələr', dir: [0, 0, 1] },
+  { id: 'back', title: 'Arxa divar', dir: [0, 0, -1] },
+  { id: 'doors', title: 'Qapılar', dir: [0, 0, 1] },
+];
+function asmStepOf(p) {
+  const n = p.name || '';
+  if (p.group === 'door' || /qapı|qapağı/i.test(n)) return 'doors';
+  if (p.group === 'drawer' || /^Siyirmə (dibi|yanı|ön|arxa|fasadı)/.test(n)) return 'drawers';
+  if (p.group === 'metal') return /Asılqan/.test(n) ? 'inside' : 'metal';
+  if (/Arxa|arxası|arxa paneli/.test(n)) return 'back';
+  if (/Antresol|Aşağı korpusun üstü|\(aşağı korpus\)|\(antresol\)/.test(n)) return 'antresol';
+  if (/Sokol|sokolu/.test(n)) return 'base';
+  if (/Arakəsmə|Bağlayıcı/.test(n)) return 'parts';
+  if (/Rəf|rəfi|Siyirmə dayaq|Asılqan/.test(n)) return 'inside';
+  if (/^Alt|altı/.test(n)) return 'base';
+  if (/^Üst|üstü|Masa üstü|İş masası|Piştaxta|səth/.test(n)) return 'top';
+  if (/[Yy]an|[Dd]ayaq|Künc/.test(n)) return 'sides';
+  return 'inside';
+}
+function assemblyPlan(b, S) {
+  const parts = (b.parts || []).filter(p => p.box && !p.leg);
+  const st = {}; parts.forEach(p => { (st[asmStepOf(p)] = st[asmStepOf(p)] || []).push(p); });
+  const t = b.t || 18, R = v => Math.round(v * 2) / 2;
+  const isVert = p => p.box.sy > p.box.sx && p.box.sy > Math.min(p.box.sz, 60) && p.box.sy > 3 * t;
+  const sides = (st.sides || []).filter(isVert), verts = sides.concat((st.antresol || []).filter(p => isVert(p) && /yan/i.test(p.name)));
+  const sTop = sides.length ? Math.max(...sides.map(q => q.box.y + q.box.sy)) : null, sBot = sides.length ? Math.min(...sides.map(q => q.box.y)) : null;
+  // üfüqi detalın yanlara münasibəti: yalnız hündürlükcə ona toxunan yanlar (antresol qutusunun öz yanları var)
+  const rel = p => {
+    const bx = p.box;
+    if (b.isCorner || !verts.length || isVert(p) || bx.sy > bx.sx || bx.sy > 3 * t) return null;   // künc şkafda detallar bucaq altındadır — söz yox, şəkil kifayət
+    const near = verts.filter(q => q.box.y - 0.6 <= bx.y + bx.sy && q.box.y + q.box.sy + 0.6 >= bx.y);
+    if (!near.length) return null;
+    const ov = near.filter(q => q.box.x < bx.x + bx.sx - 0.5 && q.box.x + q.box.sx > bx.x + 0.5);
+    if (ov.length) {
+      if (bx.y >= Math.min(...ov.map(q => q.box.y + q.box.sy)) - 0.5) return { k: 'on', s: 'yanların ÜSTÜNƏ qoyulur (tam en ' + R(bx.sx) + ' mm, yanları örtür)' };
+      if (bx.y + bx.sy <= Math.max(...ov.map(q => q.box.y)) + 0.5) return { k: 'under', s: 'yanlar onun ÜSTÜNDƏ dayanır (tam en ' + R(bx.sx) + ' mm)' };
+      return null;
+    }
+    return { k: 'between', s: 'yanların ARASINA girir (' + R(bx.sx) + ' mm)' };
+  };
+  const yTxt = p => { const y = p.box.y + p.box.sy; return 'üst üzü yerdən ' + R(y) + ' mm'; };
+  const steps = [];
+  ASM_STEPS.forEach(D => {
+    const ps = st[D.id] || [];
+    const extra = [];
+    if (D.id === 'inside') {
+      (b.rods || []).forEach(r => extra.push({ kind: 'rod', box: { x: r.x0, y: r.y - 12, z: r.z - 12, sx: r.x1 - r.x0, sy: 24, sz: 24 }, s: 'Asılqan borusu ' + R(r.x1 - r.x0 - 4) + ' mm — yerdən ' + R(r.y) + ' mm, 2 tutucu ilə' }));
+      (b.secs || []).forEach(sc => (sc.accs || []).forEach(a => { const A = ACC[a.kind]; extra.push({ kind: 'acc', box: { x: a.x0 + 10, y: a.y0, z: a.z0 + 20, sx: a.x1 - a.x0 - 20, sy: a.y1 - a.y0, sz: a.d - 40 }, s: A.name + (a.n > 1 ? ' × ' + a.n : '') + ' — bölmə ' + (sc.i + 1) + ', yerdən ' + R(a.y0) + '–' + R(a.y1) + ' mm' }); }));
+    }
+    if (D.id === 'doors') (b.kupe || []).forEach((k, j) => extra.push({ kind: 'kupe', box: { x: k.x, y: k.y, z: b.D - 40, sx: k.w, sy: k.h, sz: 20 }, s: 'Kupe qapı ' + (j + 1) + ': ' + R(k.w) + ' × ' + R(k.h) + ' mm — ' + (k.track ? 'ön' : 'arxa') + ' relsə' }));
+    if (!ps.length && !extra.length) return;
+    const notes = [];
+    if (D.id === 'base') {
+      if (b.pt === 'legs' && (b.legs || []).length) notes.push('Ayaqlar: ' + b.legs.length + ' ədəd, hündürlük ' + R(b.legs[0].h) + ' mm — alt panelin altına bərkidilir');
+      const sk = ps.find(p => /^Sokol/.test(p.name) && !/dayağı/.test(p.name)), fr = sides.length ? Math.max(...sides.map(q => q.box.z + q.box.sz)) : null;
+      if (sk && fr !== null && !b.isCorner) { const g = R(fr - sk.box.z - sk.box.sz); notes.push(g > 0.5 ? 'Sokol yanların ön kənarından ' + g + ' mm içəridə' : 'Sokol yanların ön kənarı ilə bir xətdə'); }
+    }
+    if (D.id === 'sides' && sides.length) {
+      const bot = (st.base || []).filter(p => /^Alt|altı/.test(p.name) && !isVert(p));
+      const r0 = bot.length ? rel(bot[0]) : null;
+      notes.push('Yanlar ' + (sBot < 1 ? 'yerdən başlayır' : 'yerdən ' + R(sBot) + ' mm-dən başlayır') + (r0 && r0.k === 'between' ? ' — alt panel onların ARASINDADIR' : r0 && r0.k === 'under' ? ' — alt panelin ÜSTÜNDƏ dayanır' : ''));
+    }
+    if (D.id === 'back') { const m = mountOf(b.cab, S); notes.push(m === 'groove' ? 'Arxa divar yanlardakı KANALA girir — korpusu yığarkən qoyulur' : m === 'confirmat' ? 'Arxa divar LDSP-dir — konfirmatla bərkidilir' : 'Arxa divar arxadan üstə qoyulub mismarlanır' + (b.hw && b.hw.backScrews ? ' (' + b.hw.backScrews + ' mismar)' : '')); }
+    if (D.id === 'antresol' && b.cab) notes.push(b.antBox ? 'Antresol AYRICA QUTUDUR — aşağı korpusun üstünə qoyulur və bir-birinə bərkidilir' : 'Antresol ümumi yanlara bərkidilir (ayrıca qutu deyil)');
+    // eyni ölçülü detallar birləşir
+    const groups = [];
+    ps.forEach(p => {
+      const key = p.name + '|' + R(p.L) + '|' + R(p.Wd);
+      let g = groups.find(x => x.key === key);
+      if (!g) { g = { key, name: p.name, L: R(p.L), W: R(p.Wd), qty: 0, keys: [], parts: [] }; groups.push(g); }
+      g.qty++; g.keys.push(p.key); g.parts.push(p);
+    });
+    groups.forEach(g => {
+      const p = g.parts[0], r = /^(base|top|antresol|inside)$/.test(D.id) ? rel(p) : null, bits = [];
+      if (r) bits.push(r.s);
+      if (!isVert(p) && (D.id === 'inside' || D.id === 'antresol' || D.id === 'parts') && g.qty === 1) bits.push(yTxt(p));
+      if (!isVert(p) && D.id === 'inside' && g.qty > 1) bits.push('yerdən: ' + g.parts.map(q => R(q.box.y + q.box.sy)).sort((a, c) => a - c).join(', ') + ' mm');
+      if (isVert(p) && D.id === 'parts' && !b.isCorner) bits.push('soldan ' + g.parts.map(q => R(q.box.x)).sort((a, c) => a - c).join(', ') + ' mm');
+      if (D.id === 'doors' && p.hinges) bits.push('petlə ' + p.hinges.n + ' əd. — altdan ' + p.hinges.pos.map(R).join(', ') + ' mm');
+      g.text = bits.join('; ');
+    });
+    steps.push({ id: D.id, title: D.title, dir: D.dir, groups, extra, notes });
+  });
+  // Əsas qeydlər: ustanın səhv salmaması üçün ən vacib 3-4 cümlə
+  const key = [];
+  const topP = (st.top || []).find(p => !isVert(p)), botP = (st.base || []).find(p => /^Alt|altı/.test(p.name) && !isVert(p));
+  const tr = topP ? rel(topP) : null;
+  if (topP && tr) key.push((/planka/i.test(topP.name) ? 'Üstdə tam panel yoxdur — ' + topP.name.toLowerCase() + ' (ön və arxa)' : topP.name) + ': ' + (tr.k === 'on' ? 'yanların ÜSTÜNDƏ' : tr.k === 'between' ? 'yanların ARASINDA' : tr.s));
+  if (botP) { const r = rel(botP); if (r) key.push(botP.name + ': ' + (r.k === 'under' ? 'yanların ALTINDA (yanlar onun üstündə)' : r.k === 'between' ? 'yanların ARASINDA' : r.s)); }
+  if ((st.antresol || []).length) { const ap = st.antresol.find(p => !isVert(p)); key.push((b.antBox ? 'Antresol: ayrıca qutu' : 'Antresol: ümumi yanlarda') + (ap ? ', rəfin üst üzü yerdən ' + R(ap.box.y + ap.box.sy) + ' mm' : '')); }
+  if (sides.length) key.push('Yan panel: ' + R(sides[0].L) + ' mm' + (tr && tr.k === 'on' && sTop !== null && Math.abs(sTop - topP.box.y) < 0.6 ? ' (üst panelin qalınlığı qədər qısa — üst panel üstə gəlir)' : ''));
+  return { steps, key, W: b.Wtot || b.W, H: b.Htot || b.H, D: b.D };
+}
+
+const api = { ASM_STEPS, assemblyPlan, asmStepOf, ACC, SEC_PRESETS, secPreset, cabCombos, drawerZone, HINGE_ZONE, PLAN_OBJ, PLAN_NAMES, normPlan, planGeom, planClose, planFromPoints, polyHit, MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
   build, cutList, edgeCode, packMaterial, nestAll, costing, frontPrims, sheetPrims, sampleProject, matById, CAT };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

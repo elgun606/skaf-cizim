@@ -2789,7 +2789,7 @@ function normPlan(PL) {
   PL = isObj(PL) ? PL : {};
   const def = [[3600, 90], [3000, 90], [3600, 90], [3000, 90]].map(([L, ang]) => ({ L, ang }));
   const walls = (Array.isArray(PL.walls) && PL.walls.length ? PL.walls : def).slice(0, 16).filter(isObj)
-    .map(w => ({ L: clamp(Math.round(num(w.L, 3000)), 100, 30000), ang: clamp(Math.round(num(w.ang, 90) * 100) / 100, 30, 330), s: w.s === 'R' ? 'R' : 'L' }));
+    .map(w => ({ L: clamp(Math.round(num(w.L, 3000)), 100, 30000), ang: clamp(Math.round(num(w.ang, 90) * 100) / 100, 5, 355), s: w.s === 'R' ? 'R' : 'L' }));
   if (!walls.length) walls.push({ L: 3000, ang: 90, s: 'L' });
   const H = clamp(Math.round(num(PL.H, 2700)), 2000, 6000), n = walls.length;
   const objs = (Array.isArray(PL.objs) ? PL.objs : []).filter(o => isObj(o) && PLAN_OBJ[o.t]).slice(0, 150).map(o0 => {
@@ -2803,11 +2803,12 @@ function normPlan(PL) {
     if (o.t === 'pipe') o.dir = o0.dir === 'h' ? 'h' : 'v';
     return o;
   });
-  return { on: !!PL.on, H, walls, closed: PL.closed !== false, rect: PL.rect !== false, objs, upY: clamp(Math.round(num(PL.upY, 1500)), 1000, 2400) };
+  const a0 = Math.round(((num(PL.a0) % 360 + 540) % 360 - 180) * 100) / 100;
+  return { on: !!PL.on, H, walls, closed: PL.closed !== false, rect: PL.rect !== false, a0, objs, upY: clamp(Math.round(num(PL.upY, 1500)), 1000, 2400) };
 }
 // divarların həndəsəsi: hər divar üçün p0, p1, istiqamət d, otağa baxan normal n
 function planGeom(plan) {
-  const out = []; let x = 0, z = 0, dx = 1, dz = 0;
+  const a0 = (plan.a0 || 0) * Math.PI / 180, out = []; let x = 0, z = 0, dx = Math.cos(a0), dz = Math.sin(a0);
   plan.walls.forEach((w, i) => {
     const p0 = [x, z], p1 = [x + dx * w.L, z + dz * w.L], n = [-dz, dx];
     out.push({ i, name: PLAN_NAMES[i], L: w.L, ang: w.ang, s: w.s, p0, p1, d: [dx, dz], n, rot: Math.atan2(-dz, dx) });
@@ -2826,12 +2827,33 @@ function planClose(plan) {
   const G = planGeom(P2), last = G.walls[G.walls.length - 1], E2 = G.end, v = [-E2[0], -E2[1]], L = Math.hypot(v[0], v[1]);
   if (L < 100) return plan;
   const ang = (a, b) => Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]) * 180 / Math.PI;
-  const vd = [v[0] / L, v[1] / L], t1 = ang(last.d, vd), t2 = ang(vd, [1, 0]);
+  const vd = [v[0] / L, v[1] / L], t1 = ang(last.d, vd), t2 = ang(vd, G.walls[0].d);
   const a1 = Math.round((180 - t1) * 100) / 100, a2 = Math.round((180 - t2) * 100) / 100;
-  if (a1 < 30 || a1 > 330 || a2 < 30 || a2 > 330 || L > 30000) return plan;   // bu formada bağlamaq olmur (divarlar kəsişir)
+  if (a1 < 5 || a1 > 355 || a2 < 5 || a2 > 355 || L > 30000) return plan;   // bu formada bağlamaq olmur (divarlar kəsişir)
   const out = clone(plan);
   out.walls[n - 2].ang = a1; out.walls[n - 1].L = Math.round(L); out.walls[n - 1].ang = a2;
   return out;
+}
+// əllə çəkilmiş künc nöqtələrindən divarlar: uzunluq, künc bucağı və A divarının istiqaməti (a0)
+// nöqtələr istənilən istiqamətdə çəkilə bilər — otaq içəridə qalsın deyə lazım olanda sıra çevrilir
+function planFromPoints(pts, closed, base) {
+  let P0 = pts.map(q => [Math.round(q[0]), Math.round(q[1])]).filter((q, i, a) => i === 0 || Math.hypot(q[0] - a[i - 1][0], q[1] - a[i - 1][1]) >= 100);
+  if (closed && P0.length > 2 && Math.hypot(P0[0][0] - P0[P0.length - 1][0], P0[0][1] - P0[P0.length - 1][1]) < 100) P0.pop();
+  if (P0.length < 2) return null;
+  if (closed && P0.length < 3) closed = false;
+  let area = 0; for (let i = 0; i < P0.length; i++) { const a = P0[i], b = P0[(i + 1) % P0.length]; area += a[0] * b[1] - b[0] * a[1]; }
+  let flipped = false;
+  // saat əqrəbinin əksinə çəkilibsə sıra çevrilir; birinci çəkilən divar yenə A olsun deyə ikinci nöqtədən başlanır
+  if (closed && area < 0) { P0 = [P0[1], P0[0]].concat(P0.slice(2).reverse()); flipped = true; }
+  const n = P0.length, segs = [];
+  for (let i = 0; i < (closed ? n : n - 1); i++) { const a = P0[i], b = P0[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]); segs.push({ L, d: [(b[0] - a[0]) / L, (b[1] - a[1]) / L] }); }
+  const ang = (a, b) => Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]) * 180 / Math.PI;
+  const old = base && Array.isArray(base.walls) ? base.walls : [];
+  const walls = segs.map((sg, i) => { const nx = segs[(i + 1) % segs.length]; const a = closed || i < segs.length - 1 ? 180 - ang(sg.d, nx.d) : 90;
+    return { L: Math.round(sg.L), ang: Math.round(a * 100) / 100, s: old[i] && old[i].s === 'R' ? 'R' : 'L' }; });
+  const out = Object.assign({}, base || {}, { walls, closed: !!closed, a0: Math.round(Math.atan2(segs[0].d[1], segs[0].d[0]) * 18000 / Math.PI) / 100, rect: false });
+  out.objs = ((base && base.objs) || []).filter(o => o.w < walls.length);
+  return { plan: normPlan(out), flipped, origin: P0[0] };
 }
 const segX = (a0, a1, b0, b1) => Math.min(a1, b1) - Math.max(a0, b0);
 // qabarıq çoxbucaqlıların kəsişməsi (ayırıcı ox üsulu); toxunma sayılmır
@@ -3013,7 +3035,7 @@ function partAxes(p) {
   return { th, uAx, vAx, uLabel, vLabel, v0, u0 };
 }
 function slideName(k) { return (k[0] === 'A' ? 'Gizli rels (altdan) ' : k[0] === 'Y' ? 'Şarikli rels (yandan) ' : 'Siyirmə relsi ') + k.replace(/^[AY]/, '') + ' mm'; }
-const api = { PLAN_OBJ, PLAN_NAMES, normPlan, planGeom, planClose, polyHit, MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
+const api = { PLAN_OBJ, PLAN_NAMES, normPlan, planGeom, planClose, planFromPoints, polyHit, MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
   build, cutList, edgeCode, packMaterial, nestAll, costing, frontPrims, sheetPrims, sampleProject, matById, CAT };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

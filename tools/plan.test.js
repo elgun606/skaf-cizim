@@ -81,12 +81,33 @@ for (let t = 0; t < 400; t++) {
   ok(!RA.warn.some(w => /pəncərə/.test(w)), 'pəncərənin altındakı alt şkafa xəbərdarlıq verildi', RA.warn);
   const pB = proj([{ L: 3000 }, { L: 3000 }, { L: 3000 }, { L: 3000 }], [{ k: 'tall', set: { pw: 0, pgap: 1000 } }], objs), RB = E.computeLayout(pB, S);
   ok(RB.warn.some(w => /pəncərə/.test(w)), 'pəncərənin qarşısındakı penala xəbərdarlıq verilmədi', RB.warn); }
+// 8) əllə çəkilmiş nöqtələr: otaq eyni formada qurulur, istiqamətdən asılı olmayaraq A — birinci çəkilən divardır
+for (let t = 0; t < 300; t++) {
+  // təsadüfi ortoqonal və ya çəp çoxbucaqlı (qabarıq): mərkəz ətrafında bucaqlar üzrə
+  const n = 3 + Math.floor(rnd() * 6), cx = rnd() * 3000, cz = rnd() * 3000, base = rnd() * Math.PI * 2, pts = [];
+  const angs = Array.from({ length: n }, (_, i) => base + (i + 0.2 + rnd() * 0.6) * 2 * Math.PI / n);
+  angs.forEach(a => { const r = 1500 + rnd() * 2500; pts.push([Math.round(cx + r * Math.cos(a)), Math.round(cz + r * Math.sin(a))]); });
+  if (rnd() < 0.5) pts.reverse();
+  const r = E.planFromPoints(pts, true, { on: true, objs: [] });
+  ok(r && r.plan.walls.length === n, 'çəkilmiş otağın divar sayı səhv', { n, got: r && r.plan.walls.length });
+  if (!r) continue;
+  const G = E.planGeom(r.plan), o = r.origin, back = G.poly.map(q => [q[0] + o[0], q[1] + o[1]]);
+  ok(G.gap < 3, 'çəkilmiş otaq bağlanmır', G.gap);
+  ok(back.every(q => pts.some(p0 => Math.hypot(p0[0] - q[0], p0[1] - q[1]) < 3)), 'çəkilmiş künclər yerində deyil', { pts, back });
+  const A = [back[0], back[1 % n]], f = [pts[0], pts[1]], same = (u, v) => Math.hypot(u[0] - v[0], u[1] - v[1]) < 3;
+  ok((same(A[0], f[0]) && same(A[1], f[1])) || (same(A[0], f[1]) && same(A[1], f[0])), 'A divarı birinci çəkilən divar deyil', { A, f });
+  // otaq içəridə: A divarının normalı çoxbucaqlının mərkəzinə baxır
+  const w = G.walls[0], m = [w.p0[0] + w.d[0] * w.L / 2, w.p0[1] + w.d[1] * w.L / 2], c = [G.poly.reduce((s2, q) => s2 + q[0], 0) / n, G.poly.reduce((s2, q) => s2 + q[1], 0) / n];
+  ok((c[0] - m[0]) * w.n[0] + (c[1] - m[1]) * w.n[1] > 0, 'çəkilmiş otaqda divarın içi çöldədir', { pts });
+}
+{ const r = E.planFromPoints([[0, 0], [3000, 0], [3000, 2000]], false, {}); ok(r && r.plan.walls.length === 2 && !r.plan.closed && r.plan.walls[0].ang === 90, 'açıq divarlar səhv', r && r.plan.walls); }
+{ const r = E.planFromPoints([[0, 0], [20, 0], [3000, 0], [3000, 2000], [0, 2000], [0, 30]], true, {}); ok(r && r.plan.walls.length === 4, 'çox yaxın nöqtələr birləşdirilmədi', r && r.plan.walls); }
 // 7) normPlan təsadüfi məlumatla dağılmır, obyekt divara sığır
 for (let t = 0; t < 500; t++) {
   const junk = { on: rnd() < 0.5, H: pick([null, -5, 'x', 9999, 2500]), walls: pick([null, [], [{}], Array.from({ length: 1 + Math.floor(rnd() * 20) }, () => ({ L: pick([-1, 0, 50, 3000, 'a', 99999]), ang: pick([0, 90, 400, 'q', 135.55]) }))]),
     objs: Array.from({ length: Math.floor(rnd() * 8) }, () => ({ t: pick(Object.keys(E.PLAN_OBJ).concat(['xx'])), w: pick([-3, -1, 0, 1, 5, 40]), x: pick([-100, 0, 50000, 'z']), W: pick([0, 10, 99999]), H: pick([-1, 0, 500]), y: pick([-1, 99999, 400]) })) };
   let pl; try { pl = E.normPlan(junk); } catch (e) { ok(false, 'normPlan xəta verdi', e.message); continue; }
-  ok(pl.walls.length >= 1 && pl.walls.every(w => w.L >= 100 && w.ang >= 30 && w.ang <= 330), 'divarlar normallaşmadı', pl.walls);
+  ok(pl.walls.length >= 1 && pl.walls.every(w => w.L >= 100 && w.ang >= 5 && w.ang <= 355), 'divarlar normallaşmadı', pl.walls);
   pl.objs.forEach(o => { if (o.w >= 0) ok(o.w < pl.walls.length && o.x >= 0 && o.x + o.W <= pl.walls[o.w].L + 0.5, 'obyekt divardan çıxır', { o, L: pl.walls[o.w] && pl.walls[o.w].L }); ok(o.y >= 0 && o.y <= pl.H, 'obyektin hündürlüyü səhv', o); });
   try { E.planGeom(pl); E.computeLayout(E.normProject({ plan: Object.assign(pl, { on: true }), cabinets: [E.newCabinet('base', S)] }, S), S); } catch (e) { ok(false, 'otaq hesablanmadı', e.message); }
 }

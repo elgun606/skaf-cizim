@@ -619,13 +619,17 @@ function planBoxHTML() {
   const used = W0 ? Math.max(R.runs[sw].low, R.runs[sw].up) : 0;
   let h = `<details class="box flat" id="roomBox" open><summary>Otaq planı<span class="tag">ölçülmüş otaq · ${pl.walls.length} divar</span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="cons">
     <div class="seg" role="group" aria-label="Divarların forması"><button type="button" data-act="layout" data-v="line" aria-pressed="false">Düz divar</button><button type="button" data-act="layout" data-v="Ll" aria-pressed="false">L-forma</button><button type="button" data-act="layout" data-v="plan" aria-pressed="true">Ölçülmüş otaq</button></div>
+    ${ui.pdraw ? `<div class="psk"><b>Əllə çəkmə</b><span class="info">Künc nöqtələrinə toxunun (barmağı sürüşdürüb yerini dəqiqləşdirin). Başlanğıc nöqtəyə toxunanda otaq bağlanır.</span>
+      <div class="line"><span>Bucaq addımı</span><div class="seg" role="group">${[[90, '90°'], [45, '45°'], [15, '15°'], [0, 'sərbəst']].map(([v, l]) => `<button type="button" data-act="planSnap" data-v="${v}" aria-pressed="${ui.pdraw.snap === v}">${l}</button>`).join('')}</div></div>
+      <div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn" data-act="planUndo"${ui.pdraw.pts.length ? '' : ' disabled'}>↶ Geri al</button><button type="button" class="btn" data-act="planDrawEnd"${ui.pdraw.pts.length >= 2 ? '' : ' disabled'}>Bitir (açıq divar)</button>${ui.pdraw.pts.length >= 3 ? '<button type="button" class="btn pri" data-act="planDrawClose">Bağla</button>' : ''}<button type="button" class="btn ghost" data-act="planDrawX">Ləğv et</button></div></div>`
+      : `<div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn pri" data-act="planDraw">✏️ Əllə çək</button><span class="info" style="align-self:center">və ya ölçüləri aşağıda yazın; künclərin dairəsini sürüşdürmək olar</span></div>`}
     <div class="figbox"><div id="planSvg" role="img" aria-label="Otağın planı, üstdən"></div></div>
     <p class="info" style="margin:0">Divara toxunun — seçilir; obyektlər və yeni şkaflar seçilmiş divara gedir. A divarından başlayıb saat əqrəbi istiqamətində ölçün; uzunluq — divarın içdən ölçüsü.</p>
     <div class="dims">${stepFld('p.plan.H', 'Otağın hündürlüyü', pl.H, 10, 2000, 6000)}${stepFld('p.plan.upY', 'Asma şkafların altı', pl.upY, 10, 1000, 2400)}</div>
     <button type="button" class="btn ghost" data-act="planUpY">Bütün asma şkafları ${fmt(pl.upY)} mm-ə qoy</button>
     <div class="pwalls">${pl.walls.map((w, i) => `<div class="pwrow${i === sw ? ' sel' : ''}"><button type="button" class="pwname" data-act="planWall" data-v="${i}" aria-pressed="${i === sw}">${NM[i]}</button>
       ${mmIn('p.plan.walls.' + i + '.L', w.L, 100, 30000, 'pw-L-' + i, 'mm', NM[i] + ' divarının uzunluğu')}
-      <span class="info pwa">künc</span>${mmIn('p.plan.walls.' + i + '.ang', w.ang, 30, 330, 'pw-a-' + i, '°', NM[i] + ' divarından sonrakı künc')}
+      <span class="info pwa">künc</span>${mmIn('p.plan.walls.' + i + '.ang', w.ang, 5, 355, 'pw-a-' + i, '°', NM[i] + ' divarından sonrakı künc')}
       ${pl.walls.length > 3 ? `<button type="button" class="iconbtn" data-act="planWallDel" data-v="${i}" aria-label="${NM[i]} divarını sil">✕</button>` : ''}</div>`).join('')}</div>
     <p class="info" style="margin:0">Künc: 90° — adi künc, 270° — içəri çıxan künc (məs. kalonun ətrafı), 135° — çəp divar.${G.gap > 5 && pl.walls.length >= 3 ? ` <b class="warn-t">Otaq ${fmt(Math.round(G.gap))} mm açıq qalır.</b>` : ''}</p>
     ${pl.walls.length === 4 && pl.walls.every(w => w.ang === 90) ? `<div class="line"><span>Düzbucaqlı otaq<br><span class="info">qarşı divar özü eyni ölçü alır</span></span><button type="button" class="sw" role="switch" aria-checked="${pl.rect}" data-act="planRect" aria-label="Düzbucaqlı otaq"></button></div>` : ''}
@@ -664,6 +668,8 @@ function planBoxHTML() {
 }
 function drawPlan() {
   const el = $('#planSvg'); if (!el) return;
+  if (ui.pdraw || ui.pdrag) { drawPlanSketch(el); return; }
+  el.classList.remove('drawing');
   const p = P(), pl = p.plan, R = E.computeLayout(p, S), G = R.geom, sw = Math.min(ui.pwall | 0, pl.walls.length - 1);
   let x0 = G.box.x0, x1 = G.box.x1, z0 = G.box.z0, z1 = G.box.z1;
   R.items.forEach(it => it.world.forEach(([x, z]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }));
@@ -711,9 +717,105 @@ function drawPlan() {
     }
     svg += `<g data-act="planObj" data-v="${o.id}" style="cursor:pointer">${g2}<title>${esc(T[o.t].name)}</title></g>`;
   });
+  // künclər: bucaq yazısı və sürüşdürmək üçün dairə
+  const cps = planPts(pl);
+  cps.forEach((q, i) => {
+    const wIn = G.walls[(i - 1 + G.walls.length) % G.walls.length], wOut = G.walls[i];
+    if (pl.closed || (i > 0 && i < G.walls.length)) {
+      const a = wIn.ang, bx = (wIn.n[0] + wOut.n[0]), bz = (wIn.n[1] + wOut.n[1]), bl = Math.hypot(bx, bz) || 1, lx = X(q[0]) + bx / bl * 26, lz = Z(q[1]) + bz / bl * 26;
+      svg += `<text x="${f1(lx)}" y="${f1(lz)}" text-anchor="middle" dominant-baseline="middle" font-size="11" font-weight="700" fill="${Math.abs(a - 90) < 0.01 ? 'var(--mut)' : 'var(--acc-ink,#9a6b00)'}">${fin(a)}°</text>`;
+    }
+    svg += `<circle data-corner="${i}" cx="${f1(X(q[0]))}" cy="${f1(Z(q[1]))}" r="9" fill="var(--bg)" stroke="var(--ink)" stroke-width="2" style="cursor:grab;touch-action:none"><title>Küncü sürüşdür</title></circle>`;
+  });
   el.style.height = f1(Hb) + 'px';
   el.innerHTML = `<svg width="${Wb}" height="${f1(Hb)}" viewBox="0 0 ${Wb} ${f1(Hb)}">${svg}</svg>`;
+  el._tf = { ox, x0, z0, k, pad };
+  el.onpointerdown = planPointer; el.onpointermove = planPointer; el.onpointerup = planPointer; el.onpointercancel = planPointer;
 }
+// planın künc nöqtələri (açıq otaqda son ucu da daxil)
+function planPts(pl) { const G = E.planGeom(pl); return pl.closed ? G.poly.slice() : G.poly.concat([G.end]); }
+const toWorld = (el, e) => { const r = el.getBoundingClientRect(), t = el._tf; return [(e.clientX - r.left - t.ox) / t.k + t.x0, (e.clientY - r.top - t.pad) / t.k + t.z0]; };
+// əllə çəkmə: nöqtə əvvəlkindən seçilən bucaq addımı ilə (90°/45°/15°) və 10 mm-ə yuvarlaq uzunluqla gedir
+function sketchSnap(el, raw) {
+  const D = ui.pdraw, pts = D.pts;
+  if (pts.length >= 3 && Math.hypot(raw[0] - pts[0][0], raw[1] - pts[0][1]) < 22 / el._tf.k) return { q: pts[0].slice(), close: true };
+  if (!pts.length) return { q: [Math.round(raw[0] / 100) * 100, Math.round(raw[1] / 100) * 100] };
+  const pr = pts[pts.length - 1]; let th = Math.atan2(raw[1] - pr[1], raw[0] - pr[0]), L = Math.hypot(raw[0] - pr[0], raw[1] - pr[1]);
+  if (D.snap > 0) { const st = D.snap * Math.PI / 180; th = Math.round(th / st) * st; }
+  L = Math.round(L / 10) * 10;
+  return { q: [Math.round(pr[0] + L * Math.cos(th)), Math.round(pr[1] + L * Math.sin(th))] };
+}
+const angBetween = (a, b, c) => { const u = [a[0] - b[0], a[1] - b[1]], v = [c[0] - b[0], c[1] - b[1]], d = Math.hypot(...u) * Math.hypot(...v); return d ? Math.round(Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1]) / d))) * 1800 / Math.PI) / 10 : 0; };
+function drawPlanSketch(el) {
+  const D = ui.pdraw, G2 = ui.pdrag, pts = D ? D.pts : G2.pts, closed = D ? false : G2.closed, cur = D ? D.cur : null;
+  const vb = (D || G2).vb, Wb = el.clientWidth || 340, pad = 30, k = Math.min((Wb - 2 * pad) / (vb.x1 - vb.x0), 460 / (vb.z1 - vb.z0)), Hb = (vb.z1 - vb.z0) * k + 2 * pad;
+  const ox = pad + ((Wb - 2 * pad) - (vb.x1 - vb.x0) * k) / 2, X = x => ox + (x - vb.x0) * k, Z = z => pad + (z - vb.z0) * k, pt = q => f1(X(q[0])) + ',' + f1(Z(q[1]));
+  let svg = '';
+  for (let x = Math.ceil(vb.x0 / 500) * 500; x <= vb.x1; x += 500) svg += `<line x1="${f1(X(x))}" y1="${f1(Z(vb.z0))}" x2="${f1(X(x))}" y2="${f1(Z(vb.z1))}" stroke="var(--grid)" stroke-width="${x % 1000 ? 0.5 : 1}"/>`;
+  for (let z = Math.ceil(vb.z0 / 500) * 500; z <= vb.z1; z += 500) svg += `<line x1="${f1(X(vb.x0))}" y1="${f1(Z(z))}" x2="${f1(X(vb.x1))}" y2="${f1(Z(z))}" stroke="var(--grid)" stroke-width="${z % 1000 ? 0.5 : 1}"/>`;
+  const all = pts.concat(cur && cur.q ? [cur.q] : []);
+  if (closed && pts.length > 2) svg += `<polygon points="${pts.map(pt).join(' ')}" fill="var(--surf2)" stroke="none"/>`;
+  const segN = closed ? pts.length : all.length - 1;
+  for (let i = 0; i < segN; i++) {
+    const a = all[i], b = all[(i + 1) % all.length], L = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1])), preview = D && i === all.length - 2 && cur;
+    const mx = (X(a[0]) + X(b[0])) / 2, mz = (Z(a[1]) + Z(b[1])) / 2; let ang = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI; if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
+    svg += `<line x1="${f1(X(a[0]))}" y1="${f1(Z(a[1]))}" x2="${f1(X(b[0]))}" y2="${f1(Z(b[1]))}" stroke="${preview ? 'var(--acc)' : 'var(--ink)'}" stroke-width="${preview ? 4 : 5}"${preview ? ' stroke-dasharray="8 5"' : ''} stroke-linecap="round"/>`;
+    svg += `<text x="${f1(mx)}" y="${f1(mz - 9)}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)" transform="rotate(${f1(ang)} ${f1(mx)} ${f1(mz)})" paint-order="stroke" stroke="var(--bg)" stroke-width="3">${E.PLAN_NAMES[i] || ''} ${fmt(L)}</text>`;
+  }
+  // künc bucaqları
+  const nC = all.length;
+  for (let i = 0; i < nC; i++) {
+    const hasPrev = closed || i > 0, hasNext = closed || i < nC - 1; if (!hasPrev || !hasNext) continue;
+    const a = all[(i - 1 + nC) % nC], b = all[i], c = all[(i + 1) % nC], an = angBetween(a, b, c);
+    svg += `<text x="${f1(X(b[0]) + 14)}" y="${f1(Z(b[1]) - 12)}" font-size="12" font-weight="750" fill="${Math.abs(an - 90) < 0.05 ? 'var(--mut)' : 'var(--acc-ink,#9a6b00)'}" paint-order="stroke" stroke="var(--bg)" stroke-width="3">${fin(an)}°</text>`;
+  }
+  pts.forEach((q, i) => { svg += `<circle cx="${f1(X(q[0]))}" cy="${f1(Z(q[1]))}" r="${i === 0 && D && pts.length >= 3 ? 11 : 7}" fill="${i === 0 ? 'var(--acc)' : 'var(--bg)'}" stroke="var(--ink)" stroke-width="2"/>`; });
+  if (cur && cur.close) svg += `<circle cx="${f1(X(pts[0][0]))}" cy="${f1(Z(pts[0][1]))}" r="16" fill="none" stroke="var(--acc)" stroke-width="3"/>`;
+  if (D && !pts.length) svg += `<text x="${f1(Wb / 2)}" y="${f1(Hb / 2)}" text-anchor="middle" font-size="14" fill="var(--mut)">Birinci küncə toxunun</text>`;
+  el.classList.toggle('drawing', !!D);
+  el.style.height = f1(Hb) + 'px';
+  el.innerHTML = `<svg width="${Wb}" height="${f1(Hb)}" viewBox="0 0 ${Wb} ${f1(Hb)}" style="touch-action:none">${svg}</svg>`;
+  el._tf = { ox, x0: vb.x0, z0: vb.z0, k, pad };
+  el.onpointerdown = planPointer; el.onpointermove = planPointer; el.onpointerup = planPointer; el.onpointercancel = planPointer;
+}
+let planRAF = 0;
+const planRedraw = () => { if (planRAF) return; planRAF = requestAnimationFrame(() => { planRAF = 0; drawPlan(); }); };
+function planPointer(e) {
+  const el = e.currentTarget;
+  if (ui.pdraw) {
+    const D = ui.pdraw;
+    if (e.type === 'pointerdown') { D.down = true; try { el.setPointerCapture(e.pointerId); } catch (x) { /* yox */ } }
+    if (e.type === 'pointercancel') { D.down = false; D.cur = null; planRedraw(); return; }
+    D.cur = sketchSnap(el, toWorld(el, e));
+    if (e.type === 'pointerup' && D.down) { D.down = false; if (D.cur.close) { D.cur = null; planSketchDone(true); return; } D.pts.push(D.cur.q); if (e.pointerType !== 'mouse') D.cur = null; e.preventDefault(); reRoom(); return; }
+    planRedraw(); e.preventDefault(); return;
+  }
+  // küncü sürüşdürmək
+  if (e.type === 'pointerdown') { const c = e.target.closest && e.target.closest('[data-corner]'); if (!c) return;
+    const pl = P().plan, pts = planPts(pl), G = E.planGeom(pl), m = 1500;
+    ui.pdrag = { i: +c.dataset.corner, pts, closed: pl.closed, vb: { x0: G.box.x0 - m, x1: G.box.x1 + m, z0: G.box.z0 - m, z1: G.box.z1 + m }, moved: false };
+    try { el.setPointerCapture(e.pointerId); } catch (x) { /* yox */ } e.preventDefault(); planRedraw(); return; }
+  const G2 = ui.pdrag; if (!G2) return;
+  if (e.type === 'pointermove') {
+    const w = toWorld(el, e), q = [Math.round(w[0] / 10) * 10, Math.round(w[1] / 10) * 10], n = G2.pts.length;
+    // qonşu künclə eyni xəttə gətir (30 mm yaxınlıqda) — düz bucaq saxlamaq asan olsun
+    [G2.pts[(G2.i - 1 + n) % n], G2.pts[(G2.i + 1) % n]].forEach(nb => { if (!nb) return; if (Math.abs(q[0] - nb[0]) < 30) q[0] = nb[0]; if (Math.abs(q[1] - nb[1]) < 30) q[1] = nb[1]; });
+    G2.pts[G2.i] = q; G2.moved = true; planRedraw(); e.preventDefault(); return;
+  }
+  if (e.type === 'pointerup' || e.type === 'pointercancel') { const done = G2.moved && e.type === 'pointerup'; const pts = G2.pts, closed = G2.closed; ui.pdrag = null; if (done) planApplyPts(pts, closed); else drawPlan(); }
+}
+// çəkilmiş və ya dəyişdirilmiş nöqtələrdən otaq; ortadakı şkaflar və obyektlər yerində qalsın deyə koordinatlar sürüşdürülür
+function planApplyPts(pts, closed) {
+  const p = P(), r = E.planFromPoints(pts, closed, p.plan);
+  if (!r) { toast('Ən azı iki künc lazımdır'); drawPlan(); return; }
+  const [ox, oz] = r.origin, G0 = E.planGeom(p.plan), o0 = G0.poly[0];
+  const dx = o0[0] - ox, dz = o0[1] - oz;
+  r.plan.objs.forEach(o => { if (o.w < 0) { o.px += dx; o.pz += dz; } });
+  p.cabinets.forEach(c => { if (c.pw < 0) { c.px += dx; c.pz += dz; } else if (c.pw >= r.plan.walls.length) c.pw = 0; });
+  p.plan = Object.assign(r.plan, { on: true }); ui.pwall = Math.min(ui.pwall | 0, p.plan.walls.length - 1);
+  touchP(); reRoom(); mark3D();
+}
+function planSketchDone(closed) { const D = ui.pdraw; ui.pdraw = null; if (!D || D.pts.length < 2) { toast('Çəkmə ləğv edildi'); reRoom(); return; } planApplyPts(D.pts, closed); toast(closed ? 'Otaq çəkildi — ölçüləri dəqiq yaza bilərsiniz' : 'Divarlar çəkildi (açıq otaq)'); }
 // 3D: ölçülmüş otağın divarları (pəncərə/qapı yerləri boş), döşəmə və divardakı obyektlər
 function buildPlanRoom(pl, RM) {
   const T = window.THREE, g = new T.Group(), G = E.planGeom(pl), Hh = pl.H, on = !!RM.on;
@@ -4144,6 +4246,13 @@ async function act(a, t) {
       touchP(); mark3D(); renderCabArea(); renderMini(); break;
     }
     case 'planStart': { p.plan = E.normPlan(Object.assign({}, p.plan, { on: true })); ui.scope = 'all'; ui.pwall = 0; touchP(); renderCabArea(); mark3D(); break; }
+    case 'planDraw': { const G = E.planGeom(p.plan), w = Math.max(8000, G.box.x1 - G.box.x0 + 3000), h = Math.max(6000, G.box.z1 - G.box.z0 + 3000);
+      ui.pdraw = { pts: [], snap: 90, cur: null, vb: { x0: -1000, x1: -1000 + w, z0: -1000, z1: -1000 + h } }; ui.pobj = null; reRoom(); break; }
+    case 'planSnap': if (ui.pdraw) { ui.pdraw.snap = +t.dataset.v; reRoom(); } break;
+    case 'planUndo': if (ui.pdraw) { ui.pdraw.pts.pop(); reRoom(); } break;
+    case 'planDrawEnd': planSketchDone(false); break;
+    case 'planDrawClose': planSketchDone(true); break;
+    case 'planDrawX': ui.pdraw = null; reRoom(); break;
     case 'planRect': p.plan.rect = !p.plan.rect; touchP(); reRoom(); break;
     case 'planWall': ui.pwall = +t.dataset.v; ui.pobj = null; reRoom(); break;
     case 'planWallAdd': { const pl = p.plan; if (pl.walls.length >= 16) break; pl.walls.push({ L: 2000, ang: 90, s: 'L' }); p.plan = E.normPlan(pl); ui.pwall = p.plan.walls.length - 1; touchP(); reRoom(); mark3D(); break; }

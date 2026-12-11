@@ -619,13 +619,15 @@ function planBoxHTML() {
   const used = W0 ? Math.max(R.runs[sw].low, R.runs[sw].up) : 0;
   let h = `<details class="box flat" id="roomBox" open><summary>Otaq planı<span class="tag">ölçülmüş otaq · ${pl.walls.length} divar</span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="cons">
     <div class="seg" role="group" aria-label="Divarların forması"><button type="button" data-act="layout" data-v="line" aria-pressed="false">Düz divar</button><button type="button" data-act="layout" data-v="Ll" aria-pressed="false">L-forma</button><button type="button" data-act="layout" data-v="plan" aria-pressed="true">Ölçülmüş otaq</button></div>
+    <div id="planWrap"${ui.pfs ? ' class="pfs"' : ''}>
     ${ui.pdraw ? `<div class="psk"><b>Əllə çəkmə</b><span class="info">Künc nöqtələrinə toxunun (barmağı sürüşdürüb yerini dəqiqləşdirin). Başlanğıc nöqtəyə toxunanda otaq bağlanır.</span>
       <div class="line"><span>Bucaq addımı</span><div class="seg" role="group">${[[90, '90°'], [45, '45°'], [15, '15°'], [0, 'sərbəst']].map(([v, l]) => `<button type="button" data-act="planSnap" data-v="${v}" aria-pressed="${ui.pdraw.snap === v}">${l}</button>`).join('')}</div></div>
       <div class="pdlen"><label class="fld" style="margin:0"><span>Növbəti divarın uzunluğu<br><span class="info">yazın və istiqaməti basın · kompüterdə: rəqəm + Enter</span></span><div class="inpmm" data-u="mm"><input class="inp" id="pdLen" inputmode="numeric" enterkeyhint="done" placeholder="məs. 3300" aria-label="Növbəti divarın uzunluğu"></div></label>
         <div class="pdpad" role="group" aria-label="İstiqamət">${(ui.pdraw.snap === 90 ? [null, [270, '↑'], null, [180, '←'], null, [0, '→'], null, [90, '↓'], null] : [[225, '↖'], [270, '↑'], [315, '↗'], [180, '←'], null, [0, '→'], [135, '↙'], [90, '↓'], [45, '↘']]).map(c => c ? `<button type="button" class="btn" data-act="planDir" data-v="${c[0]}" aria-label="İstiqamət ${c[1]}">${c[1]}</button>` : '<span></span>').join('')}</div></div>
       <div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn" data-act="planUndo"${ui.pdraw.pts.length ? '' : ' disabled'}>↶ Geri al</button><button type="button" class="btn" data-act="planDrawEnd"${ui.pdraw.pts.length >= 2 ? '' : ' disabled'}>Bitir (açıq divar)</button>${ui.pdraw.pts.length >= 3 ? '<button type="button" class="btn pri" data-act="planDrawClose">Bağla</button>' : ''}<button type="button" class="btn ghost" data-act="planDrawX">Ləğv et</button></div></div>`
       : `<div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn pri" data-act="planDraw">✏️ Əllə çək</button><span class="info" style="align-self:center">və ya ölçüləri aşağıda yazın; künclərin dairəsini sürüşdürmək olar</span></div>`}
-    <div class="figbox"><div id="planSvg" role="img" aria-label="Otağın planı, üstdən"></div></div>
+    <div class="figbox"><button type="button" class="btn pfsbtn" data-act="planFS" aria-label="${ui.pfs ? 'Kiçilt' : 'Tam ekran'}">${ui.pfs ? '⤡ Kiçilt' : '⛶ Tam ekran'}</button><div id="planSvg" role="img" aria-label="Otağın planı, üstdən"></div></div>
+    </div>
     <p class="info" style="margin:0">Divara toxunun — seçilir; obyektlər və yeni şkaflar seçilmiş divara gedir. A divarından başlayıb saat əqrəbi istiqamətində ölçün; uzunluq — divarın içdən ölçüsü.</p>
     <div class="dims">${stepFld('p.plan.H', 'Otağın hündürlüyü', pl.H, 10, 2000, 6000)}${stepFld('p.plan.upY', 'Asma şkafların altı', pl.upY, 10, 1000, 2400)}</div>
     <button type="button" class="btn ghost" data-act="planUpY">Bütün asma şkafları ${fmt(pl.upY)} mm-ə qoy</button>
@@ -676,7 +678,7 @@ function drawPlan() {
   let x0 = G.box.x0, x1 = G.box.x1, z0 = G.box.z0, z1 = G.box.z1;
   R.items.forEach(it => it.world.forEach(([x, z]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }));
   pl.objs.filter(o => o.w < 0).forEach(o => { x0 = Math.min(x0, o.px); x1 = Math.max(x1, o.px + o.W); z0 = Math.min(z0, o.pz); z1 = Math.max(z1, o.pz + o.D); });
-  const Wb = el.clientWidth || 340, pad = 52, k = Math.min((Wb - 2 * pad) / Math.max(1, x1 - x0), 420 / Math.max(1, z1 - z0)), Hb = (z1 - z0) * k + 2 * pad;
+  const Wb = el.clientWidth || 340, pad = 52, k = Math.min((Wb - 2 * pad) / Math.max(1, x1 - x0), planMaxH(el, 420) / Math.max(1, z1 - z0)), Hb = (z1 - z0) * k + 2 * pad;
   const ox = pad + ((Wb - 2 * pad) - (x1 - x0) * k) / 2, X = x => ox + (x - x0) * k, Z = z => pad + (z - z0) * k;
   const at = (g, s2, off) => [g.p0[0] + g.d[0] * s2 + g.n[0] * off, g.p0[1] + g.d[1] * s2 + g.n[1] * off];
   const pt = q => f1(X(q[0])) + ',' + f1(Z(q[1]));
@@ -739,6 +741,8 @@ function drawPlan() {
 // bucaq yazısı — toxunmaq asan olsun deyə kiçik «həb» formasında
 const angPill = (edit, x, y, a) => { const t = fin(a) + '°', w = 10 + t.length * 7.2, odd = Math.abs(a - 90) > 0.05;
   return `<g data-edit="${edit}" style="cursor:pointer"><rect x="${f1(x - w / 2)}" y="${f1(y - 11)}" width="${f1(w)}" height="22" rx="11" fill="var(--bg)" stroke="${odd ? 'var(--acc)' : 'var(--rule)'}" stroke-width="1.5"/><text x="${f1(x)}" y="${f1(y + 4)}" text-anchor="middle" font-size="12" font-weight="750" fill="${odd ? 'var(--acc-ink,#9a6b00)' : 'var(--mut)'}">${t}</text></g>`; };
+// planın hündürlüyü: tam ekranda ekranın qalan hissəsi qədər
+function planMaxH(el, def) { if (!ui.pfs) return def; const top = el.getBoundingClientRect().top; return Math.max(260, window.innerHeight - Math.max(0, top) - 90); }
 function planPts(pl) { const G = E.planGeom(pl); return pl.closed ? G.poly.slice() : G.poly.concat([G.end]); }
 const toWorld = (el, e) => { const r = el.getBoundingClientRect(), t = el._tf; return [(e.clientX - r.left - t.ox) / t.k + t.x0, (e.clientY - r.top - t.pad) / t.k + t.z0]; };
 // əllə çəkmə: nöqtə əvvəlkindən seçilən bucaq addımı ilə (90°/45°/15°) və 10 mm-ə yuvarlaq uzunluqla gedir
@@ -754,7 +758,14 @@ function sketchSnap(el, raw) {
 const angBetween = (a, b, c) => { const u = [a[0] - b[0], a[1] - b[1]], v = [c[0] - b[0], c[1] - b[1]], d = Math.hypot(...u) * Math.hypot(...v); return d ? Math.round(Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1]) / d))) * 1800 / Math.PI) / 10 : 0; };
 function drawPlanSketch(el) {
   const D = ui.pdraw, G2 = ui.pdrag, pts = D ? D.pts : G2.pts, closed = D ? false : G2.closed, cur = D ? D.cur : null;
-  const vb = (D || G2).vb, Wb = el.clientWidth || 340, pad = 30, k = Math.min((Wb - 2 * pad) / (vb.x1 - vb.x0), 460 / (vb.z1 - vb.z0)), Hb = (vb.z1 - vb.z0) * k + 2 * pad;
+  const vb = (D || G2).vb;
+  // iş sahəsi divarlara görə özü böyüyür (heç vaxt kiçilmir): bütün nöqtələr və önizləmə ətrafında 1,2 m boş yer
+  pts.concat(cur && cur.q ? [cur.q] : []).forEach(q => { const m = 1200; vb.x0 = Math.min(vb.x0, q[0] - m); vb.x1 = Math.max(vb.x1, q[0] + m); vb.z0 = Math.min(vb.z0, q[1] - m); vb.z1 = Math.max(vb.z1, q[1] + m); });
+  if (D && D.buf && pts.length) { const pr = pts[pts.length - 1], L = parseFloat(D.buf) || 0, m = 1200; vb.x0 = Math.min(vb.x0, pr[0] - L - m); vb.x1 = Math.max(vb.x1, pr[0] + L + m); vb.z0 = Math.min(vb.z0, pr[1] - L - m); vb.z1 = Math.max(vb.z1, pr[1] + L + m); }
+  const Wb = el.clientWidth || 340, pad = 30, mH = planMaxH(el, 460);
+  // tam ekranda iş sahəsi ekranın formasına uyğunlaşır (boş yer qalmasın)
+  if (ui.pfs) { const ta = (Wb - 2 * pad) / mH, w = vb.x1 - vb.x0, h = vb.z1 - vb.z0; if (w / h > ta) { const nh = w / ta, d = (nh - h) / 2; vb.z0 -= d; vb.z1 += d; } else { const nw = h * ta, d = (nw - w) / 2; vb.x0 -= d; vb.x1 += d; } }
+  const k = Math.min((Wb - 2 * pad) / (vb.x1 - vb.x0), mH / (vb.z1 - vb.z0)), Hb = (vb.z1 - vb.z0) * k + 2 * pad;
   const ox = pad + ((Wb - 2 * pad) - (vb.x1 - vb.x0) * k) / 2, X = x => ox + (x - vb.x0) * k, Z = z => pad + (z - vb.z0) * k, pt = q => f1(X(q[0])) + ',' + f1(Z(q[1]));
   let svg = '';
   for (let x = Math.ceil(vb.x0 / 500) * 500; x <= vb.x1; x += 500) svg += `<line x1="${f1(X(x))}" y1="${f1(Z(vb.z0))}" x2="${f1(X(x))}" y2="${f1(Z(vb.z1))}" stroke="var(--grid)" stroke-width="${x % 1000 ? 0.5 : 1}"/>`;
@@ -4383,6 +4394,7 @@ async function act(a, t) {
     case 'planDraw': { const G = E.planGeom(p.plan), w = Math.max(8000, G.box.x1 - G.box.x0 + 3000), h = Math.max(6000, G.box.z1 - G.box.z0 + 3000);
       ui.pdraw = { pts: [], snap: 90, cur: null, vb: { x0: -1000, x1: -1000 + w, z0: -1000, z1: -1000 + h } }; ui.pobj = null; reRoom(); break; }
     case 'planDir': { const i = $('#pdLen'), L = parseFloat(String(i && i.value || '').replace(',', '.')); if (!Number.isFinite(L)) { toast('Əvvəlcə uzunluğu yazın'); if (i) i.focus(); break; } planPlaceLen(L, +t.dataset.v); setTimeout(() => { const j = $('#pdLen'); if (j) j.focus(); }, 30); break; }
+    case 'planFS': ui.pfs = !ui.pfs; reRoom(); { const w = $('#planWrap'); if (w && !ui.pfs) w.scrollIntoView({ block: 'nearest' }); } break;
     case 'planSnap': if (ui.pdraw) { ui.pdraw.snap = +t.dataset.v; reRoom(); } break;
     case 'planUndo': if (ui.pdraw) { ui.pdraw.pts.pop(); reRoom(); } break;
     case 'planDrawEnd': planSketchDone(false); break;
@@ -4663,6 +4675,7 @@ function bind() {
     if (ui.pdraw && e.key === 'Enter' && e.target && e.target.id === 'pdLen') { const L = parseFloat(String(e.target.value).replace(',', '.')); if (Number.isFinite(L)) { e.preventDefault(); planPlaceLen(L, null); setTimeout(() => { const j = $('#pdLen'); if (j) j.focus(); }, 30); } return; }
     if (ui.pdraw && !(document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) && planKey(e)) { e.preventDefault(); return; }
     if (e.key !== 'Escape') return;
+    if (ui.pfs && !(document.activeElement && document.activeElement.classList.contains('pinl'))) { ui.pfs = false; reRoom(); return; }
     if (!$('#dlg').hidden) closeDialog(undefined);
     else if (!$('#scrim').hidden) closeSheets();
   });

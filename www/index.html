@@ -139,6 +139,10 @@ body.liveguest .vtools{top:var(--lbh,64px)}
 .ph{margin:10px 0 0;font-size:15px}
 .psk{display:flex;flex-direction:column;gap:8px;padding:10px;border:2px solid var(--acc);border-radius:12px}
 #planSvg.drawing{cursor:crosshair}
+#planWrap{display:flex;flex-direction:column;gap:8px}
+#planWrap.pfs{position:fixed;inset:0;z-index:80;background:var(--bg);overflow:auto;padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+#planWrap.pfs .figbox{flex:none}
+.pfsbtn{position:absolute;right:8px;bottom:8px;z-index:4;min-height:36px;padding:0 10px;font-size:13px;background:var(--bg);box-shadow:var(--shadow)}
 .pinl{position:absolute;width:106px;height:40px;z-index:5;text-align:center;font-weight:700;box-shadow:var(--shadow)}
 .pdlen{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}
 .pdpad{display:grid;grid-template-columns:repeat(3,44px);gap:4px}.pdpad .btn{min-height:40px;padding:0;font-size:18px}

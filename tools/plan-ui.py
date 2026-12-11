@@ -29,6 +29,18 @@ with sync_playwright() as pw:
     pg.locator('#planSvg text[data-edit="S:0"]').dispatch_event('pointerdown'); pg.wait_for_timeout(150)
     pg.keyboard.press('Control+a'); pg.keyboard.type('3500'); pg.keyboard.press('Enter'); pg.wait_for_timeout(250)
     ok(pg.evaluate("JSON.stringify(__skaf.ui().pdraw.pts)") == '[[0,0],[3500,0],[3500,2500],[200,2500]]', 'çəkərkən uzunluq düzəlişi səhv: ' + pg.evaluate("JSON.stringify(__skaf.ui().pdraw.pts)"))
+    # çəkərkən küncün bucağına toxunub dəyiş: sonrakı nöqtələr fırlanır, uzunluqlar dəyişmir
+    pg.locator('#planSvg [data-edit="C:1"]').dispatch_event('pointerdown'); pg.wait_for_timeout(150)
+    ok(pg.locator('.pinl').count() == 1, 'çəkərkən bucağa toxunanda qutu açılmadı')
+    pg.keyboard.press('Control+a'); pg.keyboard.type('120'); pg.keyboard.press('Enter'); pg.wait_for_timeout(250)
+    P2 = json.loads(pg.evaluate("JSON.stringify(__skaf.ui().pdraw.pts)"))
+    import math
+    def angb(a, b, c):
+        u = (a[0]-b[0], a[1]-b[1]); v = (c[0]-b[0], c[1]-b[1]); return math.degrees(math.acos((u[0]*v[0]+u[1]*v[1]) / (math.hypot(*u)*math.hypot(*v))))
+    ok(abs(angb(P2[0], P2[1], P2[2]) - 120) < 0.5 and abs(math.hypot(P2[2][0]-P2[1][0], P2[2][1]-P2[1][1]) - 2500) < 2, 'çəkərkən bucaq düzəlişi səhv: %s' % P2)
+    pg.locator('#planSvg [data-edit="C:1"]').dispatch_event('pointerdown'); pg.wait_for_timeout(150)
+    pg.keyboard.press('Control+a'); pg.keyboard.type('90'); pg.keyboard.press('Enter'); pg.wait_for_timeout(250)
+    ok(json.loads(pg.evaluate("JSON.stringify(__skaf.ui().pdraw.pts)")) == [[0,0],[3500,0],[3500,2500],[200,2500]], 'bucaq 90-a qaytarılanda nöqtələr yerinə qayıtmadı: ' + pg.evaluate("JSON.stringify(__skaf.ui().pdraw.pts)"))
     pg.click('[data-act=planUndo]'); pg.wait_for_timeout(200)
     pg.fill('#pdLen', '3500'); pg.press('#pdLen', 'Enter'); pg.wait_for_timeout(250)   # Enter: əvvəlki istiqamət (↓) — səhv olsa da sınayırıq
     pg.click('[data-act=planUndo]'); pg.wait_for_timeout(200)
@@ -41,7 +53,7 @@ with sync_playwright() as pw:
     ok(pg.locator('.pinl').count() == 1 and pg.evaluate("document.activeElement.classList.contains('pinl')"), 'yazıya toxunanda düzəliş qutusu açılmadı')
     pg.keyboard.press('Control+a'); pg.keyboard.type('2600'); pg.keyboard.press('Enter'); pg.wait_for_timeout(300)
     ok(pg.evaluate("__skaf.P().plan.walls[1].L") == 2600, 'divarın uzunluğu yazıdan dəyişmədi')
-    pg.locator('#planSvg text[data-edit="A:0"]').dispatch_event('pointerdown'); pg.wait_for_timeout(150)
+    pg.locator('#planSvg [data-edit="A:0"]').dispatch_event('pointerdown'); pg.wait_for_timeout(150)
     pg.keyboard.press('Control+a'); pg.keyboard.type('91,5'); pg.keyboard.press('Enter'); pg.wait_for_timeout(300)
     ok(pg.evaluate("__skaf.P().plan.walls[0].ang") == 91.5, 'bucaq yazıdan dəyişmədi')
     pg.locator('#planSvg text[data-edit="L:2"]').dispatch_event('pointerdown'); pg.wait_for_timeout(150); pg.keyboard.press('Escape'); pg.wait_for_timeout(200)

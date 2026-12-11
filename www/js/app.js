@@ -4846,7 +4846,12 @@ function liveGuestJoin(withMic) {
 }
 function start(hot) {
   if (hot && hot.ui && typeof hot.ui === 'object') Object.assign(ui, hot.ui);
-  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !/^(localhost|127\.)/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !/^(localhost|127\.)/.test(location.hostname)) {
+    // yeni versiya quraşdırılanda səhifə bir dəfə özü yenilənsin (köhnə keşdə ilişib qalmasın)
+    const had = !!navigator.serviceWorker.controller; let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !reloaded && !LIVE_Q) { reloaded = true; saveNow(); location.reload(); } });
+    navigator.serviceWorker.register('sw.js').then(r => r.update && r.update()).catch(() => {});
+  }
   ensureCur();
   bind();
   installGuards();

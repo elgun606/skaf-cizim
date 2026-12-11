@@ -29,5 +29,9 @@ ok(/auth != null/.test(R['.read']) && /host\/uid/.test(R['.write']) && R.g && R.
 const app = fs.readFileSync(path.join(__dirname, '..', 'www', 'js', 'app.js'), 'utf8');
 ok(/delete o\.price/.test(app) && /\['hw', 'legPrices', 'metalPrices'/.test(app), 'müştəriyə gedən məlumatdan qiymətlər silinmir');
 ok(fs.readFileSync(path.join(__dirname, '..', 'www', 'sw.js'), 'utf8').includes("'js/live.js'"), 'live.js keşdə yoxdur');
+// keş: proqramın faylları əvvəlcə internetdən (yoxsa web.app-də köhnə versiya ilişib qalır)
+{ const sw = fs.readFileSync(path.join(__dirname, '..', 'www', 'sw.js'), 'utf8');
+  ok(/network-first/.test(sw) && /fetch\(e\.request, \{ cache: 'no-store' \}\)\.then\(put\)\.catch/.test(sw), 'sw.js proqram fayllarını keşdən verir (yeniləmə gəlməz)');
+  ok(/controllerchange/.test(app), 'yeni versiya gələndə səhifə yenilənmir'); }
 console.log(bad ? 'canlı göstər: ' + bad + ' problem' : 'canlı göstər: problem yoxdur');
 process.exitCode = bad ? 1 : 0;

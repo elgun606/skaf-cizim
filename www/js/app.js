@@ -4511,11 +4511,12 @@ const AI_EX = ['Pəncərənin altında 1800 en, 850 hündür, 400 dərin şkaf: 
 function renderAi() {
   const c = aiTCfg(), cur = C(), st = ui.aiSt || {}, key = aiKey(c);
   $('#aiBody').innerHTML = `<div class="aibox form">
-    <p class="info" style="margin:0">Müştərinin istədiyini sözlə yazın (ölçülər, bölmələr, qapılar). İstəsəniz eskizin və ya nümunənin şəklini əlavə edin. AI şkafı proqramın öz detalları ilə qurur — sonra adi qaydada düzəldə bilərsiniz.</p>
+    <p class="info" style="margin:0">Müştərinin istədiyini sözlə yazın (növ, ölçülər, qapı sayı, asılqan/siyirmə/rəf). Əvvəl <b>öz bazamızdan</b> — şablonlar və bölmə düzülüşləri — ən uyğunları seçilir (pulsuz, internetsiz). Bazada uyğun yoxdursa, AI həmin şablonu əsas götürüb dəyişir.</p>
     <textarea id="aiTxt" placeholder="Məs.: 1500 en, 2400 hündür, 450 dərin balkon şkafı, ortada kombi, solda rəflər…">${esc(ui.aiTxt || '')}</textarea>
     <div class="aiex">${AI_EX.map((x, i) => `<button type="button" class="btn ghost" data-act="aiEx" data-v="${i}">${esc(x.slice(0, 38))}…</button>`).join('')}</div>
     <div class="aiimg"><label class="btn"><input type="file" accept="image/*" capture="environment" id="aiImgIn" hidden>📷 Şəkil / eskiz</label>${ui.aiImg ? `<img src="${ui.aiImg}" alt="Əlavə edilmiş şəkil"><button type="button" class="btn ghost" data-act="aiImgDel">Sil</button>` : '<span class="info">şəkil məcburi deyil</span>'}</div>
-    <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn pri" data-act="aiRun" data-v="new"${st.busy ? ' disabled' : ''}>✨ Yeni şkaf qur</button><button type="button" class="btn" data-act="aiRun" data-v="edit"${st.busy || !cur ? ' disabled' : ''}>«${esc(cur ? cur.name : '—')}» şkafını dəyiş</button>${ui.aiUndo ? '<button type="button" class="btn ghost" data-act="aiUndo">↶ Geri al</button>' : ''}</div>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn pri" data-act="aiMatch">🔎 Bazadan tap</button><button type="button" class="btn" data-act="aiRun" data-v="new"${st.busy ? ' disabled' : ''}>✨ AI ilə qur</button><button type="button" class="btn" data-act="aiRun" data-v="edit"${st.busy || !cur ? ' disabled' : ''}>«${esc(cur ? cur.name : '—')}» şkafını dəyiş</button>${ui.aiUndo ? '<button type="button" class="btn ghost" data-act="aiUndo">↶ Geri al</button>' : ''}</div>
+    ${ui.aiCands && ui.aiCands.length ? `<div class="aicands"><b>Bazadan uyğun şablonlar</b><div class="tpls">${ui.aiCands.map((r, i) => aiCandCard(r, i)).join('')}</div><span class="info">Kartı basın — şkaf əlavə olunur. Tam uyğun deyilsə, «AI ilə qur» birinci kartı əsas götürüb dəyişəcək.</span></div>` : ''}
     ${st.busy ? '<div class="aistat"><b>AI düşünür…</b><span class="info">adətən 10–40 saniyə</span></div>' : st.err ? `<div class="aistat err"><b>Alınmadı</b><span>${esc(st.err)}</span></div>` : st.note ? `<div class="aistat"><b>Hazırdır</b><span>${esc(st.note)}</span>${(st.warn || []).map(w => `<span class="warn-t">⚠ ${esc(w)}</span>`).join('')}</div>` : ''}
     <details class="box flat"${key ? '' : ' open'}><summary>AI ayarları${key ? '' : ' — <b class="warn-t">API açarı lazımdır</b>'}</summary>
       <div class="form" style="padding:8px 0">
@@ -4527,6 +4528,21 @@ function renderAi() {
   </div>`;
 }
 function aiOpen() { openSheet('#shAi'); renderAi(); }
+function aiCandCard(r, i) {
+  const b = E.build(r.cab, S), fp = E.frontPrims(b, { compact: true }), pen = svgPen();
+  layoutFront(fp, 150, 110, pen, { compact: true, scale: 0.6 });
+  return `<button type="button" class="tpl" data-act="aiCand" data-i="${i}"><div class="th"><svg viewBox="0 0 150 110" aria-hidden="true">${pen.out.join('')}</svg></div><b>${esc(E.PRESETS[r.kind] ? E.PRESETS[r.kind].label : r.cab.name)}</b><span>${fmt(r.cab.W)}×${fmt(r.cab.H)}×${fmt(r.cab.D)} · ${esc(r.why)}</span>${r.warn.length ? `<span class="warn-t">⚠ ${esc(r.warn[0])}</span>` : ''}</button>`;
+}
+function aiMatch() {
+  const txt = ($('#aiTxt') && $('#aiTxt').value.trim()) || ''; ui.aiTxt = txt;
+  if (!txt) { ui.aiSt = { err: 'Nə qurmaq lazım olduğunu yazın' }; ui.aiCands = null; renderAi(); return; }
+  ui.aiCands = E.matchTemplates(txt, S, 3); ui.aiSt = null; renderAi();
+}
+function aiAddCabs(list) {
+  const p = P(); ui.aiUndo = JSON.stringify({ cabinets: p.cabinets, cab: ui.cab });
+  list.forEach(c => { c = E.normCabinet(Object.assign(E.clone(c), { id: E.uid() }), S); c.name = uniqueName(c.name); if (p.plan && p.plan.on) c.pw = Math.min(ui.pwall | 0, p.plan.walls.length - 1); p.cabinets.push(c); });
+  ui.cab = p.cabinets.length - list.length; ui.sec = 0;
+}
 async function aiImgLoad(file) {
   if (!file) return;
   const url = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
@@ -4567,7 +4583,8 @@ async function aiRun(mode) {
   ui.aiTxt = txt;
   if (!txt && !ui.aiImg) { ui.aiSt = { err: 'Nə qurmaq lazım olduğunu yazın və ya şəkil əlavə edin' }; renderAi(); return; }
   const p = P(), cur = mode === 'edit' ? C() : null;
-  const user = (cur ? 'Mövcud şkaf (JSON):\n' + JSON.stringify(E.aiCabJSON(cur)) + '\n\nDəyişiklik: ' : 'Yeni şkaf: ') + (txt || 'şəkildəki kimi');
+  const baseC = !cur && txt ? (E.matchTemplates(txt, S, 1)[0] || {}).cab : null;
+  const user = (cur ? 'Mövcud şkaf (JSON):\n' + JSON.stringify(E.aiCabJSON(cur)) + '\n\nDəyişiklik: ' : (baseC ? 'Bazadan ən yaxın şablon (başlanğıc, JSON):\n' + JSON.stringify(E.aiCabJSON(baseC)) + '\n\n' : '') + 'Yeni şkaf: ') + (txt || 'şəkildəki kimi');
   ui.aiSt = { busy: true }; renderAi();
   try {
     const out = await aiCall(aiTCfg(), E.aiPrompt(), user, ui.aiImg);
@@ -4579,8 +4596,7 @@ async function aiRun(mode) {
       p.cabinets[ui.cab] = E.normCabinet(nc, S);
       r.cabinets.slice(1).forEach(c => { c.name = uniqueName(c.name); p.cabinets.push(c); });
     } else {
-      r.cabinets.forEach(c => { c.name = uniqueName(c.name); if (p.plan && p.plan.on) c.pw = Math.min(ui.pwall | 0, p.plan.walls.length - 1); p.cabinets.push(c); });
-      ui.cab = p.cabinets.length - r.cabinets.length;
+      const u0 = ui.aiUndo; aiAddCabs(r.cabinets); ui.aiUndo = u0;
     }
     ui.sec = 0;
     ui.aiSt = { note: r.note || (r.cabinets.length + ' şkaf quruldu'), warn: [].concat(...r.warn).filter(w => !/furnitura təxminidir/.test(w)).slice(0, 6) };
@@ -4717,6 +4733,8 @@ async function act(a, t) {
     case 'addCabSheet': openTpl(); break;
     case 'aiOpen': aiOpen(); break;
     case 'aiRun': aiRun(t.dataset.v); break;
+    case 'aiMatch': aiMatch(); break;
+    case 'aiCand': { const r = ui.aiCands && ui.aiCands[+t.dataset.i]; if (!r) break; aiAddCabs([r.cab]); ui.aiSt = { note: (E.PRESETS[r.kind] ? E.PRESETS[r.kind].label : 'Şkaf') + ' bazadan əlavə edildi — ' + r.why, warn: r.warn.slice(0, 4) }; touchP(); mark3D(); renderAll(); renderAi(); toast('Şkaf bazadan əlavə edildi'); break; }
     case 'aiEx': ui.aiTxt = AI_EX[+t.dataset.v]; renderAi(); break;
     case 'aiImgDel': ui.aiImg = null; renderAi(); break;
     case 'aiTProv': { const c = aiTCfg(); c.prov = t.dataset.v; c.model = AI_DEF_MODEL[c.prov] || ''; LS.set(AITK, c); renderAi(); break; }

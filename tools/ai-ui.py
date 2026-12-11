@@ -24,6 +24,13 @@ with sync_playwright() as pw:
     n0 = pg.evaluate("__skaf.P().cabinets.length")
     pg.click('#cabChips [data-act=aiOpen]'); pg.wait_for_timeout(300)
     ok(pg.locator('#shAi:not([hidden]) #aiTxt').count() == 1, 'AI vərəqəsi açılmadı')
+    # bazadan tap (AI-siz)
+    pg.fill('#aiTxt', '2400×2600×600 kupe, asılqan, siyirmə və rəflər'); pg.click('[data-act=aiMatch]'); pg.wait_for_timeout(500)
+    ok(pg.locator('#aiBody [data-act=aiCand]').count() >= 1 and 'Kupe' in pg.inner_text('#aiBody .aicands'), 'bazadan namizəd göstərilmədi')
+    na = len(seen); pg.click('#aiBody [data-act=aiCand][data-i="0"]'); pg.wait_for_timeout(500)
+    cb = json.loads(pg.evaluate("JSON.stringify(__skaf.P().cabinets[__skaf.ui().cab])"))
+    ok(cb['kind'] == 'kupe' and cb['W'] == 2400 and cb['H'] == 2600 and len(seen) == na and pg.evaluate("__skaf.P().cabinets.length") == n0 + 1, 'bazadan şkaf əlavə olunmadı və ya AI çağırıldı')
+    pg.click('[data-act=aiUndo]'); pg.wait_for_timeout(300); ok(pg.evaluate("__skaf.P().cabinets.length") == n0, 'bazadan əlavəni geri al işləmədi')
     # açarsız — xəta
     pg.fill('#aiTxt', 'Pəncərənin altında 1800 en şkaf'); pg.click('[data-act=aiRun][data-v=new]'); pg.wait_for_timeout(400)
     ok('API açarını' in pg.inner_text('#aiBody .aistat'), 'açarsız xəta yoxdur')
@@ -33,6 +40,7 @@ with sync_playwright() as pw:
     c = json.loads(pg.evaluate("JSON.stringify(__skaf.P().cabinets[__skaf.ui().cab])"))
     ok(c['W'] == 1800 and c['H'] == 850 and len(c['sections']) == 3 and c['sections'][1]['doors'] == 0, 'şkaf səhv quruldu: %s' % [c['W'], c['H'], len(c['sections'])])
     ok('Pəncərə altı şkaf quruldu' in pg.inner_text('#aiBody'), 'qeyd göstərilmədi')
+    ok('Bazadan ən yaxın şablon' in json.dumps(seen[-1][3]['messages'], ensure_ascii=False), 'AI-yə bazadan şablon göndərilmədi')
     ok(seen and seen[-1][1] == 'sk-ant-test' and seen[-1][2] == 'true' and seen[-1][3]['model'] == 'claude-sonnet-5-5' and 'Yeni şkaf' in json.dumps(seen[-1][3]['messages'], ensure_ascii=False) and 'cabinets' in seen[-1][3]['system'], 'Anthropic sorğusu səhv')
     # dəyişiklik: id və yer saxlanır
     cid = c['id']; mode['reply'] = EDIT

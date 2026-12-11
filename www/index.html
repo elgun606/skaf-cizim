@@ -137,16 +137,25 @@ body.liveguest .vtools{top:var(--lbh,64px)}
 .pchips{display:flex;flex-wrap:wrap;gap:6px}.chipb{border:1px solid var(--rule);background:var(--bg);border-radius:999px;padding:6px 10px;font-size:13px;cursor:pointer}.chipb[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .card.pobj{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--rule);border-radius:12px}
 .ph{margin:10px 0 0;font-size:15px}
-.psk{display:flex;flex-direction:column;gap:8px;padding:10px;border:2px solid var(--acc);border-radius:12px}
+.psk{display:flex;flex-direction:column;gap:8px;padding:10px;border:2px solid var(--acc);border-radius:12px;flex:none}
+.pskh{display:flex;flex-direction:column;gap:2px}.pskact{display:flex;flex-wrap:wrap;gap:6px}.pskact .btn{min-height:40px;padding:0 12px}
 #planSvg.drawing{cursor:crosshair}
 #planWrap{display:flex;flex-direction:column;gap:8px}
 #planWrap.pfs{position:fixed;inset:0;z-index:80;background:var(--bg);overflow:auto;padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
 #planWrap.pfs .figbox{flex:none}
 .pfsbtn{position:absolute;right:8px;bottom:8px;z-index:4;min-height:36px;padding:0 10px;font-size:13px;background:var(--bg);box-shadow:var(--shadow)}
 .pinl{position:absolute;width:106px;height:40px;z-index:5;text-align:center;font-weight:700;box-shadow:var(--shadow)}
-.pdlen{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}
+#planWrap>*{flex:none}
+.pdlen{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center}
 .pdpad{display:grid;grid-template-columns:repeat(3,44px);gap:4px}.pdpad .btn{min-height:40px;padding:0;font-size:18px}
-@media (max-width:520px){.pdlen{grid-template-columns:1fr}}
+@media (max-width:600px){
+  .pskhint{display:none}
+  .psk{padding:8px;gap:6px}
+  .pskseg .seg button{padding:0 8px;min-height:36px;font-size:14px}
+  .pdpad{grid-template-columns:repeat(3,38px);gap:3px}.pdpad .btn{min-height:34px;font-size:16px}
+  .pskact .btn{min-height:36px;padding:0 10px;font-size:14px}
+  #planWrap.pfs{padding:6px 8px}
+}
 .warn-t{color:var(--warn)}
 .livegate .lgc p{margin:0}.livegate .lgi .ico{width:40px;height:40px;color:var(--warn)}.livegate .btn{width:100%}
 </style>

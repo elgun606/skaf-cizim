@@ -1877,7 +1877,7 @@ function secPresetHTML(c, b) {
   const Hin = b.mainTop - b.innerBot, n = c.sections.length;
   const btns = E.SEC_PRESETS.map(P => {
     let dis = Hin < P.min, why = dis ? 'bölmə alçaqdır (' + fmt(Math.round(Hin)) + ' mm)' : '';
-    if (!dis && /Drw|drw/.test(P.id)) { try { const c2 = JSON.parse(JSON.stringify(c)); Object.assign(c2.sections[ui.sec], E.secPreset(P.id, Hin, b.t, S.drawerH)); if (E.build(E.normCabinet(c2, S), S).warn.some(w => /dərinlik azdır/.test(w))) { dis = true; why = 'siyirmə üçün dərinlik azdır'; } } catch (e) { /* yox */ } }
+    if (!dis && /Drw|drw/.test(P.id)) { try { const c2 = JSON.parse(JSON.stringify(c)); Object.assign(c2.sections[ui.sec], E.secPreset(P.id, Hin, b.t, S.drawerH, E.drawerZone(c, S, ui.sec))); if (E.build(E.normCabinet(c2, S), S).warn.some(w => /dərinlik azdır/.test(w))) { dis = true; why = 'siyirmə üçün dərinlik azdır'; } } catch (e) { /* yox */ } }
     return `<button type="button" class="spb" data-act="secPreset" data-v="${P.id}"${dis ? ' disabled' : ''} title="${esc(P.name + (why ? ' — ' + why : ''))}"><svg viewBox="0 0 36 46" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">${SEC_ICON[P.id]}</svg><span>${P.name}</span></button>`;
   }).join('');
   return `<div class="fld"><span>Hazır düzülüş<br><span class="info">bir toxunuşla — sonra hər şeyi dəyişmək olar</span></span><div class="spgrid">${btns}</div></div>
@@ -4400,11 +4400,11 @@ async function act(a, t) {
     case 'secNext': if (ui.sec < C().sections.length - 1) { ui.sec++; drawFront(); renderSecEd(); } break;
     case 'secAuto': SC().w = 0; afterEdit('s.w', 'btn'); break;
     case 'secPreset': {
-      const c = C(), b = E.build(c, S), P = E.secPreset(t.dataset.v, b.mainTop - b.innerBot, b.t, S.drawerH); if (!P) break;
+      const c = C(), b = E.build(c, S), P = E.secPreset(t.dataset.v, b.mainTop - b.innerBot, b.t, S.drawerH, E.drawerZone(c, S, ui.sec)); if (!P) break;
       Object.assign(SC(), P); afterEdit('s.mode', 'btn'); renderSecEd(); toast((E.SEC_PRESETS.find(x => x.id === t.dataset.v) || {}).name + ' — bölmə ' + (ui.sec + 1)); break;
     }
     case 'cabCombo': { const c = C(), b = E.build(c, S), cb = E.cabCombos(c.sections.length)[+t.dataset.v]; if (!cb) break; const Hin = b.mainTop - b.innerBot;
-      cb.forEach((id, i) => Object.assign(c.sections[i], E.secPreset(id, Hin, b.t, S.drawerH))); ui.ccOpen = true; afterEdit('s.mode', 'btn'); renderSecEd(); toast('Variant tətbiq olundu'); break; }
+      const Zs = c.sections.map((x, i) => E.drawerZone(c, S, i)); cb.forEach((id, i) => Object.assign(c.sections[i], E.secPreset(id, Hin, b.t, S.drawerH, Zs[i]))); ui.ccOpen = true; afterEdit('s.mode', 'btn'); renderSecEd(); toast('Variant tətbiq olundu'); break; }
     case 'secSwap': { const c = C(), j = ui.sec + (+t.dataset.v); if (j < 0 || j >= c.sections.length) break; const a = c.sections[ui.sec]; c.sections[ui.sec] = c.sections[j]; c.sections[j] = a; ui.sec = j; afterEdit('s.mode', 'btn'); renderSecEd(); break; }
     case 'secMirror': { const c = C(); c.sections.reverse(); ui.sec = c.sections.length - 1 - ui.sec; afterEdit('s.mode', 'btn'); renderSecEd(); toast('Bölmələrin sırası tərsinə çevrildi'); break; }
     case 'secMode': {

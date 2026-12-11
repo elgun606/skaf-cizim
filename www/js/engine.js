@@ -828,6 +828,12 @@ function build(cab, S) {
       });
     }
   });
+  // daxili siyirmənin dayaq plankası petlənin yerinə düşməsin (petlə platası yan panelə vurulur)
+  doorsInfo.forEach(d => { const sc = secs[d.sec]; if (!sc || !sc.drawers.length || !d.hinges || isKupe || sc.drawerFacade) return;
+    const y0 = Math.min(...sc.drawers.map(q => q.y0)), y1 = Math.max(...sc.drawers.map(q => q.y0 + q.hd));
+    const hit = d.hinges.pos.map(v => d.y + v).find(hy => hy + HINGE_ZONE > y0 && hy - HINGE_ZONE < y1);
+    if (hit !== undefined && !sc._hingeWarn) { sc._hingeWarn = true; W1('Bölmə ' + (d.sec + 1) + ': siyirmələr petlənin yerinə düşür (petlə yerdən ' + Math.round(hit) + ' mm) — siyirmələri petlədən yuxarı qaldırın (ən azı ' + Math.ceil(hit + HINGE_ZONE - y0) + ' mm) və ya petlələri köçürün'); } });
+
 
   // Kupe qapıları
   if (isKupe) {
@@ -3008,15 +3014,25 @@ function cncPaths(c, w, h) {
    Hin — bölmənin iç hündürlüyü (alt paneldən üst panelə/antresola), t — rəf qalınlığı.
    Standartlar: papaq rəfi yuxarıdan 300 mm, asılqan borusu rəfin 60 mm altında, asılqanın altında ən azı 900–1000 mm,
    rəflər arası ~350 mm, siyirmə 180 mm. Nəticə: bölmənin yeni sahələri (mode, items …). */
+// petlə platasının yan paneldə tutduğu zona: mərkəzdən ± (plata ~52 mm + ehtiyat)
+const HINGE_ZONE = 40;
+// bölmədə daxili siyirmə üçün təhlükəsiz zona: ən alt petlənin üstündən başlayır, növbəti petləyə qədər (petləli qapı varsa)
+function drawerZone(c, S, si) {
+  const b = build(c, S), sc = b.secs[si]; if (!sc || b.isKupe) return { lift: 0, cap: Infinity };
+  const ys = b.doorsInfo.filter(d => d.sec === si && d.hinges).flatMap(d => d.hinges.pos.map(v => d.y + v)).sort((a, c2) => a - c2);
+  if (!ys.length) return { lift: 0, cap: Infinity };
+  const zb = b.innerBot, low = ys.find(y => y + HINGE_ZONE > zb), next = ys.find(y => y > low + 1);
+  return { lift: Math.max(0, Math.ceil(low + HINGE_ZONE - zb + 2)), cap: next !== undefined ? Math.floor(next - HINGE_ZONE - zb - 2) : Infinity };
+}
 const SEC_PRESETS = [
   { id: 'long', name: 'Uzun asılqan', min: 1300 },
-  { id: 'double', name: 'İki qat asılqan', min: 2100 },
+  { id: 'double', name: 'İki qat asılqan', min: 1560 },
   { id: 'hangShelf', name: 'Asılqan + rəflər', min: 1700 },
   { id: 'hangDrw', name: 'Asılqan + siyirmə', min: 1500 },
   { id: 'shelves', name: 'Yalnız rəflər', min: 0 },
   { id: 'drwShelf', name: 'Siyirmə + rəflər', min: 600 },
-  { id: 'hangShelfDrw', name: 'Asılqan + rəf + siyirmə', min: 1900 },
-  { id: 'hangMid', name: 'Rəflər + asılqan ortada', min: 2000 },
+  { id: 'hangShelfDrw', name: 'Asılqan + rəf + siyirmə', min: 1450 },
+  { id: 'hangMid', name: 'Rəflər + asılqan ortada', min: 1500 },
   { id: 'hangLow', name: 'Asılqan aşağıda', min: 1500 },
   { id: 'drawersMany', name: 'Çox siyirmə', min: 900 },
   { id: 'shelvesDense', name: 'Sıx rəflər', min: 0 },
@@ -3035,30 +3051,40 @@ function cabCombos(n) {
   // 5+ bölmə: 3 və 4-lük variantlar təkrarlanır (simmetrik qalsın deyə ortadan güzgü)
   return CAB_COMBOS[3].concat(CAB_COMBOS[4]).map(cb => Array.from({ length: n }, (_, i) => cb[Math.min(i, n - 1 - i) % cb.length])).filter((cb, i, a) => a.findIndex(x => x.join() === cb.join()) === i).slice(0, 12);
 }
-function secPreset(id, Hin, t, drawerH) {
+function secPreset(id, Hin, t, drawerH, zone) {
   const it = (type, from, at, extra) => Object.assign({ id: uid(), type, from, at: Math.max(0, Math.round(at)), count: 1, h: 200 }, extra || {});
   const dh = drawerH > 0 ? drawerH : 180, hat = Hin >= 1700 ? 300 : 0, rodTop = hat ? hat + t + 60 : 60, rodY = Hin - rodTop;
   const top = (hat ? [it('shelf', 'top', hat)] : []).concat([it('rod', 'top', rodTop)]);
   const shelvesFrom = (y0, y1, step) => { const out = []; const n = Math.max(0, Math.floor((y1 - y0) / step)); if (n < 1) return out; const st = (y1 - y0) / (n + 1); for (let k = 1; k <= n; k++) out.push(it('shelf', 'bottom', y0 + st * k)); return out; };
   const base = { mode: 'manual', rod: false, shelves: 0, drawers: 0, fill: false };
+  // petləli qapı: siyirmələr ən alt petlədən yuxarı başlayır və növbəti petləyə çatmır
+  const lift = zone && zone.lift > 0 ? zone.lift : 0, cap = zone && Number.isFinite(zone.cap) ? zone.cap : Infinity;
+  const drCount = want => { let k = want; while (k > 1 && lift + k * dh > cap) k--; return lift + k * dh > cap ? 0 : k; };
+  const drw = (k) => it('drawer', 'bottom', lift, { count: k, h: dh });
   switch (id) {
     case 'long': return Object.assign(base, { items: top });
-    case 'double': { const hb = Math.max(1000, Math.round((Hin - hat - t) / 2)); return Object.assign(base, { items: top.concat([it('shelf', 'bottom', hb), it('rod', 'bottom', hb - 60)]) }); }
+    case 'double': { // iki boru: hər birinin altında ən azı ~700 mm (alçaq şkafda papaq rəfi olmur)
+      const hat2 = Hin >= 1950 ? 300 : 0, rt = hat2 ? hat2 + t + 60 : 60, items = (hat2 ? [it('shelf', 'top', hat2)] : []).concat([it('rod', 'top', rt)]);
+      const hb = Math.min(1000, Math.round((Hin - rt - t + 60) / 2)); return Object.assign(base, { items: items.concat([it('shelf', 'bottom', hb), it('rod', 'bottom', hb - 60)]) }); }
     case 'hangShelf': { const lim = rodY - 1000 - t; let sh = []; for (let y = 350; y <= lim; y += 350) sh.push(it('shelf', 'bottom', y)); if (!sh.length) sh = [it('shelf', 'bottom', Math.max(200, Math.min(350, rodY - 700 - t)))]; return Object.assign(base, { items: top.concat(sh) }); }
-    case 'hangDrw': { let cnt = 3; while (cnt > 1 && rodY - (cnt * dh + 10 + t) < 900) cnt--; return Object.assign(base, { items: top.concat([it('drawer', 'bottom', 0, { count: cnt, h: dh }), it('shelf', 'bottom', cnt * dh + 10)]) }); }
+    case 'hangDrw': { let cnt = drCount(3); while (cnt > 1 && rodY - (lift + cnt * dh + 10 + t) < 900) cnt--; if (!cnt) return Object.assign(base, { items: top });
+      return Object.assign(base, { items: top.concat([drw(cnt), it('shelf', 'bottom', lift + cnt * dh + 10)]) }); }
     case 'shelves': return Object.assign(base, { mode: 'auto', items: [], shelves: Math.max(1, Math.round(Hin / 350) - 1) });
-    case 'drwShelf': { const cnt = Hin >= 1200 ? 3 : 2, y0 = cnt * dh + 10; return Object.assign(base, { items: [it('drawer', 'bottom', 0, { count: cnt, h: dh }), it('shelf', 'bottom', y0)].concat(shelvesFrom(y0 + t, Hin - 120, 350)) }); }
-    case 'hangShelfDrw': { // asılqan, altında rəf, ən aşağıda 2 siyirmə
-      const y0 = 2 * dh + 10, lim = rodY - 900 - t, sh = [it('shelf', 'bottom', y0)]; if (lim - (y0 + t) >= 300) sh.push(it('shelf', 'bottom', Math.min(lim, y0 + t + 330)));
-      return Object.assign(base, { items: top.concat([it('drawer', 'bottom', 0, { count: 2, h: dh })], sh) }); }
-    case 'hangMid': { // yuxarıda 2 rəf, ortada asılqan (altında ~1000), ən aşağıda rəf
-      const r1 = 300, r2 = Math.min(640, Math.round((Hin - 1400) / 2) + 300), rodAt = r2 + t + 60, low = Hin - rodAt - 1000 - t;
-      return Object.assign(base, { items: [it('shelf', 'top', r1), it('shelf', 'top', r2), it('rod', 'top', rodAt)].concat(low >= 150 ? [it('shelf', 'bottom', Math.min(low, 400))] : []) }); }
+    case 'drwShelf': { const cnt = drCount(Hin >= 1200 ? 3 : 2); if (!cnt) return Object.assign(base, { mode: 'auto', items: [], shelves: Math.max(1, Math.round(Hin / 350) - 1) });
+      const y0 = lift + cnt * dh + 10; return Object.assign(base, { items: [drw(cnt), it('shelf', 'bottom', y0)].concat(shelvesFrom(y0 + t, Hin - 120, 350)) }); }
+    case 'hangShelfDrw': { // asılqan, altında rəf, ən aşağıda siyirmələr (alçaq şkafda asılqanın altı ~800)
+      let k = drCount(2); while (k > 1 && rodY - (lift + k * dh + 10 + t) < 800) k--; const y0 = lift + k * dh + 10, lim = rodY - 800 - t;
+      const sh = k ? [it('shelf', 'bottom', y0)] : []; if (lim - (y0 + t) >= 300) sh.push(it('shelf', 'bottom', Math.min(lim, y0 + t + 330)));
+      return Object.assign(base, { items: top.concat(k ? [drw(k)] : [], sh) }); }
+    case 'hangMid': { // yuxarıda rəflər, ortada asılqan (altında ~900–1000), ən aşağıda rəf
+      const r1 = Math.min(300, Math.round(Hin * 0.16)), two = Hin >= 1900, r2 = two ? Math.min(640, Math.round((Hin - 1400) / 2) + 300) : r1, rodAt = r2 + t + 60, hang = Hin >= 1900 ? 1000 : 900, low = Hin - rodAt - hang - t;
+      return Object.assign(base, { items: [it('shelf', 'top', r1)].concat(two ? [it('shelf', 'top', r2)] : [], [it('rod', 'top', rodAt)], low >= 150 ? [it('shelf', 'bottom', Math.min(low, 400))] : []) }); }
     case 'hangLow': { // yuxarıda rəflər, asılqan aşağı hissədə (uşaq, şalvar, köynək) — borunun altında ~950
       const rodB = 1000, shelfB = rodB + 60, ups = shelvesFrom(shelfB + t, Hin - 100, 350);
       return Object.assign(base, { items: [it('shelf', 'bottom', shelfB), it('rod', 'bottom', rodB)].concat(ups) }); }
-    case 'drawersMany': { const cnt = Math.max(3, Math.min(6, Math.floor((Math.min(Hin, 1300) - 100) / dh))), y0 = cnt * dh + 10;
-      return Object.assign(base, { items: [it('drawer', 'bottom', 0, { count: cnt, h: dh })].concat(Hin - y0 > 250 ? [it('shelf', 'bottom', y0)].concat(shelvesFrom(y0 + t, Hin - 120, 350)) : []) }); }
+    case 'drawersMany': { const cnt = drCount(Math.max(3, Math.min(6, Math.floor((Math.min(Hin, 1300) - 100 - lift) / dh)))); if (!cnt) return Object.assign(base, { mode: 'auto', items: [], shelves: Math.max(1, Math.round(Hin / 350) - 1) });
+      const y0 = lift + cnt * dh + 10;
+      return Object.assign(base, { items: [drw(cnt)].concat(Hin - y0 > 250 ? [it('shelf', 'bottom', y0)].concat(shelvesFrom(y0 + t, Hin - 120, 350)) : []) }); }
     case 'shelvesDense': return Object.assign(base, { mode: 'auto', items: [], shelves: Math.max(1, Math.round(Hin / 260) - 1) });
     case 'shoes': { // aşağıda ayaqqabı üçün sıx rəflər (~180 mm), yuxarıda adi rəflər
       const zone = Math.min(Hin * 0.6, 1300), low = shelvesFrom(0, zone, 180), y1 = low.length ? low[low.length - 1].at : 0;
@@ -3098,7 +3124,7 @@ function partAxes(p) {
   return { th, uAx, vAx, uLabel, vLabel, v0, u0 };
 }
 function slideName(k) { return (k[0] === 'A' ? 'Gizli rels (altdan) ' : k[0] === 'Y' ? 'Şarikli rels (yandan) ' : 'Siyirmə relsi ') + k.replace(/^[AY]/, '') + ' mm'; }
-const api = { SEC_PRESETS, secPreset, cabCombos, PLAN_OBJ, PLAN_NAMES, normPlan, planGeom, planClose, planFromPoints, polyHit, MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
+const api = { SEC_PRESETS, secPreset, cabCombos, drawerZone, HINGE_ZONE, PLAN_OBJ, PLAN_NAMES, normPlan, planGeom, planClose, planFromPoints, polyHit, MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
   build, cutList, edgeCode, packMaterial, nestAll, costing, frontPrims, sheetPrims, sampleProject, matById, CAT };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

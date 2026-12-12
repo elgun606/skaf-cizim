@@ -3945,7 +3945,7 @@ function extendPart(p, e, W1) {
     if (k === ax.uAx) dL += a + c; else dW += a + c;
   });
   if (!dL && !dW) return false;
-  if (nb.sx < 10 || nb.sy < 10 || nb.sz < 10 || p.L + dL < 20 || p.Wd + dW < 20) { if (W1) W1(p.name + ': kənar dəyişikliyi detalı çox kiçildir — nəzərə alınmadı'); return false; }
+  if (['x', 'y', 'z'].some(k => k !== ax.th && nb[SZ[k]] < 10) || p.L + dL < 20 || p.Wd + dW < 20) { if (W1) W1(p.name + ': kənar dəyişikliyi detalı çox kiçildir — nəzərə alınmadı'); return false; }
   Object.assign(bx, nb);
   p.L = r05(p.L + dL); p.Wd = r05(p.Wd + dW); p.sizeMod = true; p.ext = Object.assign({}, e);
   return true;

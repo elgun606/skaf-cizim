@@ -44,4 +44,9 @@ ok(g(b, sk).box.y === g(b0, sk).box.y && g(b, sk).box.sy === 25, 'rəf əvvəlki
   const cn = E.normCabinet(c, S), bx = E.build(cn, S).parts.find(p => p.key === 'xp:q1'); ok(bx, 'əlavə rəf yarandı');
   cn.mods = { 'xp:q1': { matId: 't25' } }; const b2 = E.build(E.normCabinet(cn, S), S).parts.find(p => p.key === 'xp:q1');
   ok(b2.box.y === bx.box.y && b2.box.sy === 25, 'əlavə rəf yuxarıya qalınlaşır: ' + JSON.stringify([bx.box, b2.box])); }
+// arxalıq: açarı var (DVP də), ölçüsü kənardan böyüyür
+for (const bt of ['dvp', 'ldsp']) { const c = E.normCabinet(Object.assign(JSON.parse(JSON.stringify(c0)), { backType: bt, backFit: bt === 'ldsp' ? 'over' : undefined }), S), bk = E.build(c, S).parts.find(p => /^Arxa/.test(p.name));
+  ok(/^back:\d+:\d+/.test(bk.key || ''), bt + ' arxalığın açarı');
+  c.mods = { [bk.key]: { ext: { y1: 50, x0: -20 } } }; const b2 = E.build(E.normCabinet(c, S), S).parts.find(p => p.key === bk.key);
+  ok(b2.box.sy === bk.box.sy + 50 && b2.box.x === bk.box.x + 20 && b2.box.sx === bk.box.sx - 20, bt + ' arxalıq ext: ' + JSON.stringify([bk.box, b2.box])); }
 console.log('qalınlıq: problem yoxdur (' + n + ' yoxlama)');

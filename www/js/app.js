@@ -1324,7 +1324,7 @@ function drawFront() {
   frontW = W; frontK = lo.k || 1; frontOX = lo.ox || 0; frontX0 = lo.x0 || 0; frontOY = lo.oy || 0; frontFH = lo.fh || 0;
   // seçilmiş rəf / siyirməni barmaqla yuxarı-aşağı sürüşdürmək olar
   if (ui.part && dragKey(ui.part)) $$(`#front [data-part="${CSS.escape(ui.part)}"]`).forEach(r => r.classList.add('drag'));
-  if (ui.part && !ui.sketch) extHandles(b);
+  if (ui.part && !ui.sketch) { backOutline(b); extHandles(b); }
   if (!frontRO) frontRO = new ResizeObserver(() => { const e = $('#front'); if (e && Math.abs(e.clientWidth - frontW) > 1) drawFront(); });
   frontRO.disconnect(); frontRO.observe(el);
 }
@@ -1576,6 +1576,23 @@ function thickHTML(p, m, b) {
     ${Math.abs(tNow - base.t) > 0.01 ? `<p class="info" style="margin:0">${esc(p.name)} ${fmt(tNow)} mm-dir. Daxili detallar dəyişmir — detal çölə doğru ${tNow > base.t ? 'qalınlaşır' : 'nazikləşir'}; şkafın ölçüsünə təsirini aşağıdakı xəbərdarlıqda görürsünüz.</p>` : '<p class="info" style="margin:0">Başqa qalınlıq seçsəniz, detal çölə doğru qalınlaşır — içindəki rəf, siyirmə və s. dəyişmir.</p>'}`;
 }
 /* ---------- Çertyojda seçilmiş detalın kənarlarında «+»: toxun — addım qədər (5 sm), çək — istədiyin qədər ---------- */
+/* ---------- Arxalığı seçmək (öndən görünmür — düymə ilə açılır) ---------- */
+function backParts(b) { const seen = {}; return b.parts.filter(p => /^back:/.test(p.key || '') && !seen[p.key] && (seen[p.key] = 1)); }
+function backPickHTML(c) {
+  if (c.backType === 'none' || c.type === 'free') return '';
+  let bp = []; try { bp = backParts(E.build(c, S)); } catch (e) { return ''; }
+  if (!bp.length) return '';
+  return `<div class="fld"><span>Arxalığı seç</span><div class="seg" role="group" style="flex-wrap:wrap">${bp.map((p, i) => `<button type="button" data-act="backPick" data-v="${esc(p.key)}" aria-pressed="${ui.part === p.key}">${bp.length > 1 ? (i + 1) + ': ' : ''}${fmt(p.L)}×${fmt(p.Wd)}</button>`).join('')}</div></div>
+    <p class="info" style="margin:-4px 0 6px">Basın — ölçünü (+ / −), qalınlığı və materialı digər detallar kimi dəyişin.</p>`;
+}
+function backOutline(b) {
+  const p = b.parts.find(q => q.key === ui.part); if (!p || !/^back:/.test(p.key || '')) return;
+  const svg = $('#front svg'); if (!svg) return;
+  const X = x => frontOX + (x - frontX0) * frontK, Y = y => frontOY + (frontFH - y) * frontK, bx = p.box;
+  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.id = 'backSel';
+  g.innerHTML = `<rect x="${X(bx.x).toFixed(1)}" y="${Y(bx.y + bx.sy).toFixed(1)}" width="${(bx.sx * frontK).toFixed(1)}" height="${(bx.sy * frontK).toFixed(1)}" fill="var(--accent)" fill-opacity=".08" stroke="var(--accent)" stroke-width="2" stroke-dasharray="7 5" pointer-events="none"/><text x="${X(bx.x + bx.sx / 2).toFixed(1)}" y="${(Y(bx.y + bx.sy) + 18).toFixed(1)}" text-anchor="middle" fill="var(--accent)" font-size="12" font-weight="600" pointer-events="none">Arxalıq ${fmt(p.L)}×${fmt(p.Wd)}</text>`;
+  svg.appendChild(g);
+}
 function extSides(p) {
   if (!p || !p.box || p.slant || p.kupe || p.free) return [];
   const th = E.partAxes(p).th, out = [];
@@ -2356,6 +2373,7 @@ function renderCons() {
     ${fitHTML(c)}
     ${obstHTML(c)}
     <div class="fld"><span>Arxalıq</span>${seg('c.backType', c.backType, [['dvp', 'DVP'], ['ldsp', 'LDSP'], ['none', 'Arxalıqsız']])}</div>
+    ${backPickHTML(c)}
     ${c.backType === 'ldsp' ? `<div class="fld"><span>LDSP arxalıq harada</span><div class="seg" role="group" style="flex-wrap:wrap"><button type="button" data-set="c.backFit" data-v="" aria-pressed="${c.backFit !== 'over'}">Yanların arasında</button><button type="button" data-set="c.backFit" data-v="over" aria-pressed="${c.backFit === 'over'}">Üstə (yanların arxasına)</button></div></div>` : ''}
     ${c.backType === 'dvp' ? `<div class="fld"><span>DVP necə bərkidilir</span><div class="seg" role="group" style="flex-wrap:wrap"><button type="button" data-set="c.backMount" data-v="" aria-pressed="${!c.backMount}">Ümumi (${S.backMount === 'groove' ? 'kanal' : 'mismar'})</button><button type="button" data-set="c.backMount" data-v="nail" aria-pressed="${c.backMount === 'nail'}">Mismarla vurulur</button><button type="button" data-set="c.backMount" data-v="groove" aria-pressed="${c.backMount === 'groove'}">Frezlə kanala salınır</button></div></div>` : ''}
     <p class="info" style="margin:0">${backNote(c)}</p>
@@ -5398,6 +5416,7 @@ async function act(a, t) {
     case 'pmCorner': { const m = target('pm'); const i = +t.dataset.i; m.corners = [0, 1, 2, 3].map(j => !!(m.corners && m.corners[j])); m.corners[i] = !m.corners[i]; if (m.corners[i] && !(m.r > 0)) m.r = 50; afterEdit('pm.corners', 'btn'); break; }
     case 'pmHoleAdd': { const info = partInfo(); if (!info) break; const m = target('pm'); m.holes = m.holes || []; const shelfLike = /Rəf/.test(info.p.name); m.holes.push({ id: E.uid(), d: 60, u: Math.round(info.p.L / 2), v: Math.round(shelfLike ? Math.max(30, info.p.Wd - 60) : info.p.Wd / 2) }); afterEdit('pm.holes', 'btn'); break; }
     case 'pmHoleDel': { const m = target('pm'); m.holes.splice(+t.dataset.i, 1); afterEdit('pm.holes', 'btn'); break; }
+    case 'backPick': { openPart(t.dataset.v); if (!ui.part) toast('Arxalıq tapılmadı'); break; }
     case 'shelfT': {
       const info = partInfo(); if (!info) break; const v = +t.dataset.v, m = target('pm'), body = info.b.mats[info.p.mat] || info.b.mats.body;
       if (Math.abs(body.t - v) < 0.01) { delete m.matId; afterEdit('pm.matId', 'btn'); break; }

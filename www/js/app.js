@@ -1446,145 +1446,6 @@ function addItem(type, kind) {
   s.items.push(it);
   sortItems(b, s.items);
 }
-/* ---------- Divarın şəklində: şkaf müştərinin öz divarının şəklinin üstündə (AI-siz, perspektiv hesabı ilə) ---------- */
-const ph = { mode: 'pick', img: null, url: '', drag: -1, r: null, env: null };
-const PH_DB = 'skaf-photos';
-function phDb() { return new Promise((ok, no) => { try { const q = indexedDB.open(PH_DB, 1); q.onupgradeneeded = () => q.result.createObjectStore('p'); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); } catch (e) { no(e); } }); }
-async function phGet(id) { try { const db = await phDb(); return await new Promise(ok => { const r = db.transaction('p').objectStore('p').get(id); r.onsuccess = () => ok(r.result || ''); r.onerror = () => ok(''); }); } catch (e) { return ''; } }
-async function phPut(id, v) { try { const db = await phDb(); await new Promise(ok => { const tx = db.transaction('p', 'readwrite'); if (v) tx.objectStore('p').put(v, id); else tx.objectStore('p').delete(id); tx.oncomplete = ok; tx.onerror = ok; }); return true; } catch (e) { return false; } }
-async function phOpen() {
-  const c = C(); if (!c) return;
-  if (E.isFreeKind(c.kind) || E.isCornerKind(c.kind)) { toast('Divarın şəkli düz şkaf üçündür'); return; }
-  openSheet('#shPhoto');
-  ph.url = await phGet(c.id); ph.img = null;
-  ph.mode = ph.url ? (c.photo ? 'view' : 'mark') : 'pick';
-  if (ph.url) await phImg(ph.url);
-  phRender();
-}
-function phImg(url) { return new Promise(ok => { const im = new Image(); im.onload = () => { ph.img = im; ok(true); }; im.onerror = () => { ph.img = null; ok(false); }; im.src = url; }); }
-function phLoadFile(f) {
-  const rd = new FileReader();
-  rd.onload = async () => {
-    const im = new Image();
-    im.onload = async () => {
-      // telefon şəkli böyükdür — 2400 px-ə qədər kiçildilir (perspektiv üçün kifayətdir)
-      const k = Math.min(1, 2400 / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement('canvas');
-      cv.width = Math.round(im.naturalWidth * k); cv.height = Math.round(im.naturalHeight * k); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
-      const url = cv.toDataURL('image/jpeg', 0.88), c = C(); if (!c) return;
-      await phPut(c.id, url); ph.url = url; await phImg(url);
-      // ilkin künclər: ortada şkafın nisbətində dördbucaq
-      const ar = (c.W / c.H) * (cv.height / cv.width), w = Math.min(0.6, 0.6 * ar), hh = Math.min(0.6, w / ar);
-      c.photo = { pts: [[0.5 - w / 2, 0.5 + hh / 2], [0.5 + w / 2, 0.5 + hh / 2], [0.5 + w / 2, 0.5 - hh / 2], [0.5 - w / 2, 0.5 - hh / 2]], Wm: c.W, Hm: c.H, ox: 0, oy: 0 };
-      touchP(); ph.mode = 'mark'; phRender();
-      toast('Sarı nöqtələri şkafın gələcəyi yerin 4 küncünə çəkin');
-    };
-    im.src = rd.result;
-  };
-  rd.readAsDataURL(f);
-}
-function phPose(c, W, H) { const p = c.photo; return p ? E.photoPose(p.pts.map(q => [q[0] * W, q[1] * H]), p.Wm, p.Hm, W, H) : { ok: false, msg: 'Künclər qoyulmayıb' }; }
-function phRender() {
-  const el = $('#phBody'), c = C(); if (!el || !c) return;
-  if (ph.mode === 'pick' || !ph.img) {
-    el.innerHTML = `<div class="card empty" style="gap:10px"><b>📷 Müştərinin divarının şəklini çəkin</b><span class="mut small">Şəkildə şkafın gələcəyi yerin 4 küncünə toxunacaqsınız və ölçüsünü yazacaqsınız — tətbiq şkafı həmin yerə, düzgün perspektivdə qoyacaq. Şəkil yalnız bu cihazda saxlanılır.</span><button type="button" class="btn pri" data-act="phPick">Şəkil çək / seç</button><span class="info">Məsləhət: divarı bütöv görünən, bir az yan bucaqdan çəkin — dəqiqlik artır.</span></div>`;
-    return;
-  }
-  const P = c.photo || { Wm: c.W, Hm: c.H, ox: 0, oy: 0 }, mark = ph.mode === 'mark', ar = ph.img.naturalWidth / ph.img.naturalHeight;
-  const maxH = Math.max(260, window.innerHeight - 260), wpx = Math.min(el.clientWidth || 360, maxH * ar);
-  el.innerHTML = `<div class="phwrap" id="phWrap" style="width:${Math.round(wpx)}px"><img src="${ph.url}" alt="Divarın şəkli"><canvas id="phCv"></canvas>${mark ? '<svg id="phSvg"></svg>' : ''}<div class="phbusy" id="phBusy" hidden></div></div>`
-    + (mark ? `<div class="phbar"><label>İşarələnən yerin eni<input class="inp num" id="phW" type="number" inputmode="numeric" value="${P.Wm}"></label><label>Hündürlüyü<input class="inp num" id="phH" type="number" inputmode="numeric" value="${P.Hm}"></label><label>Şkaf soldan<input class="inp num" id="phX" type="number" inputmode="numeric" value="${P.ox || 0}"></label><button type="button" class="btn pri" data-act="phShow">Şkafı göstər</button><button type="button" class="btn ghost" data-act="phPick">Başqa şəkil</button></div>
-      <p class="info" id="phMsg">Sarı nöqtələri çəkin: <b>sol alt, sağ alt, sağ üst, sol üst</b> — şkafın duracağı yerin küncləri (məs. döşəmə–divar və tavan xətti). Ölçünü həmin yerə görə yazın; şkaf ondan dar olarsa, «soldan» məsafəsini yazın.</p>`
-      : `<div class="phbar"><button type="button" class="btn" data-act="phMark">📐 Künclər və ölçü</button><button type="button" class="btn pri" data-act="phSave">💾 Şəkli yadda saxla / göndər</button><button type="button" class="btn ghost" data-act="phPick">Başqa şəkil</button><button type="button" class="btn ghost" data-act="phDel">Sil</button></div>
-      <p class="info">Şkafı əsas ekranda dəyişsəniz (ölçü, rəng, qapı) — bura qayıdanda yeni halı göstərilir. ${c.W > P.Wm + 1 || c.H > P.Hm + 1 ? '<b>Şkaf işarələnən yerdən böyükdür.</b>' : ''}</p>`);
-  if (mark) phMarkDraw(); else phDraw3D();
-}
-function phMarkDraw() {
-  const svg = $('#phSvg'), c = C(); if (!svg || !c || !c.photo) return;
-  const W = svg.clientWidth, H = svg.clientHeight, P = c.photo.pts.map(q => [q[0] * W, q[1] * H]), NM = ['sol alt', 'sağ alt', 'sağ üst', 'sol üst'];
-  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  svg.innerHTML = `<polygon class="phq" points="${P.map(q => q.join(',')).join(' ')}"/>` + P.map((q, i) => `<circle class="phh" data-ph="${i}" cx="${q[0]}" cy="${q[1]}" r="14"/><text class="phl" x="${q[0] + 18}" y="${q[1] + (i < 2 ? 22 : -12)}">${NM[i]}</text>`).join('');
-  const r = phPose(c, ph.img.naturalWidth, ph.img.naturalHeight), m = $('#phMsg');
-  if (m && !r.ok) m.innerHTML = '<b style="color:var(--warn)">' + esc(r.msg) + '</b>';
-}
-function phBind() {
-  document.addEventListener('pointerdown', e => {
-    const h = e.target.closest && e.target.closest('#phSvg .phh'); if (!h) return;
-    e.preventDefault(); ph.drag = +h.dataset.ph; try { h.setPointerCapture(e.pointerId); } catch (er) { /* yox */ }
-  });
-  document.addEventListener('pointermove', e => {
-    if (ph.drag < 0) return; const svg = $('#phSvg'), c = C(); if (!svg || !c || !c.photo) return;
-    e.preventDefault(); const rc = svg.getBoundingClientRect();
-    c.photo.pts[ph.drag] = [Math.max(-0.2, Math.min(1.2, (e.clientX - rc.left) / rc.width)), Math.max(-0.2, Math.min(1.2, (e.clientY - rc.top) / rc.height))];
-    phMarkDraw();
-  }, { passive: false });
-  const up = () => { if (ph.drag >= 0) { ph.drag = -1; touchP(); } };
-  document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
-}
-function phShow() {
-  const c = C(); if (!c || !c.photo) return;
-  const v = id => +($('#' + id) || {}).value;
-  const Wm = v('phW'), Hm = v('phH'), ox = v('phX') || 0;
-  if (!(Wm >= 100 && Hm >= 100)) { toast('İşarələnən yerin ölçüsünü yazın (mm)'); return; }
-  Object.assign(c.photo, { Wm, Hm, ox });
-  P().cabinets[ui.cab] = E.normCabinet(c, S);
-  const r = phPose(C(), ph.img.naturalWidth, ph.img.naturalHeight);
-  if (!r.ok) { toast(r.msg); phMarkDraw(); return; }
-  touchP(); ph.mode = 'view'; phRender();
-}
-function phStop() { if (ph.r) { try { ph.r.dispose(); ph.r.forceContextLoss(); } catch (e) { /* yox */ } ph.r = null; ph.env = null; } }
-function phLum(img, pts) {   // işarələnən yerin orta parlaqlığı — 3D işığı şəklə uyğunlaşdırılır
-  try { const cv = document.createElement('canvas'), s = 64; cv.width = s; cv.height = s; const x = cv.getContext('2d'); const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
-    const x0 = Math.max(0, Math.min(...xs)), y0 = Math.max(0, Math.min(...ys)), w = Math.max(0.05, Math.min(1, Math.max(...xs)) - x0), h = Math.max(0.05, Math.min(1, Math.max(...ys)) - y0);
-    x.drawImage(img, x0 * img.naturalWidth, y0 * img.naturalHeight, w * img.naturalWidth, h * img.naturalHeight, 0, 0, s, s);
-    const d = x.getImageData(0, 0, s, s).data; let L = 0; for (let i = 0; i < d.length; i += 4) L += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; return L / (d.length / 4) / 255; } catch (e) { return 0.5; }
-}
-function phDraw3D() {
-  const cv = $('#phCv'), c = C(); if (!cv || !c || !c.photo || !ph.img || !window.THREE) return;
-  const T = window.THREE, box = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
-  const W = Math.max(1, Math.round(box.width * dpr)), H = Math.max(1, Math.round(box.height * dpr));
-  const pose = phPose(c, W, H); if (!pose.ok) { toast(pose.msg); return; }
-  try {
-    if (!V.ok) init3D();
-    if (!ph.r) { ph.r = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true }); ph.r.outputEncoding = T.sRGBEncoding; ph.r.toneMapping = T.ACESFilmicToneMapping; ph.r.shadowMap.enabled = true; ph.r.shadowMap.type = T.PCFSoftShadowMap; ph.r.setClearColor(0x000000, 0); }
-    ph.r.setPixelRatio(1); ph.r.setSize(W, H, false);
-    const sc = new T.Scene();
-    if (!ph.env) { try { const es = new T.Scene(), pm = new T.PMREMGenerator(ph.r); const room = new T.Mesh(new T.BoxGeometry(40, 20, 40), new T.MeshBasicMaterial({ color: new T.Color(1, 0.96, 0.9), side: T.BackSide })); room.position.y = 9; es.add(room); ph.env = pm.fromScene(es, 0.04).texture; pm.dispose(); } catch (e) { ph.env = null; } }
-    sc.environment = ph.env;
-    const L = phLum(ph.img, c.photo.pts); ph.r.toneMappingExposure = 0.78 * Math.max(0.7, Math.min(1.15, L / 0.55));
-    sc.add(new T.HemisphereLight(0xffffff, 0x8a8478, 0.3));
-    const b = E.build(c, S), g = cabGroup(b, false), cx = c.photo.ox + b.W / 2;
-    g.position.set(c.photo.ox, c.photo.oy || 0, 0);
-    g.traverse(o => { if (o.isLineSegments || o.isLine) o.visible = false; if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-    sc.add(g);
-    const sun = new T.DirectionalLight(0xfff4e6, 0.85); sun.position.set(cx - 0.35 * pose.C[2], b.H + 0.9 * pose.C[2], 1.1 * pose.C[2]); sun.target.position.set(cx, b.H / 3, 0); sc.add(sun); sc.add(sun.target);
-    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 6; sun.shadow.bias = -0.0005; const sh = sun.shadow.camera, R = Math.max(b.W, b.H) * 1.6; sh.left = -R; sh.right = R; sh.top = R; sh.bottom = -R; sh.near = 10; sh.far = pose.C[2] * 6 + b.H * 4; sh.updateProjectionMatrix();
-    const floor = new T.Mesh(new T.PlaneGeometry(30000, 30000), new T.ShadowMaterial({ opacity: 0.38 })); floor.rotation.x = -Math.PI / 2; floor.position.y = 1; floor.receiveShadow = true; sc.add(floor);
-    const wall = new T.Mesh(new T.PlaneGeometry(30000, 30000), new T.ShadowMaterial({ opacity: 0.26 })); wall.position.z = 1; wall.receiveShadow = true; sc.add(wall);
-    // kamera: perspektiv hesabından (R sətirləri — kameranın oxları dünyada; three kamerası −z istiqamətinə baxır)
-    const cam = new T.PerspectiveCamera(2 * Math.atan(H / 2 / pose.f) * 180 / Math.PI, W / H, 10, 200000), Rr = pose.R;
-    const m = new T.Matrix4().makeBasis(new T.Vector3(Rr[0][0], Rr[0][1], Rr[0][2]), new T.Vector3(-Rr[1][0], -Rr[1][1], -Rr[1][2]), new T.Vector3(-Rr[2][0], -Rr[2][1], -Rr[2][2]));
-    cam.quaternion.setFromRotationMatrix(m); cam.position.set(pose.C[0], pose.C[1], pose.C[2]); cam.updateMatrixWorld(true);
-    ph.r.render(sc, cam);
-    ph.last = { W, H, pose };
-    sc.traverse(o => { if (o.geometry && o !== g) o.geometry.dispose(); });
-  } catch (e) { logErr(e, 'photo'); toast('Şəkil üstündə göstərmək alınmadı'); }
-}
-async function phSave() {
-  const cv = $('#phCv'); if (!cv || !ph.img) return;
-  const out = document.createElement('canvas'); out.width = cv.width; out.height = cv.height; const x = out.getContext('2d');
-  x.drawImage(ph.img, 0, 0, out.width, out.height); x.drawImage(cv, 0, 0);
-  const c = C(), name = ((P().customer && P().customer.name) || 'Şkaf') + ' - ' + (c ? c.name : '') + '.jpg';
-  const blob = await new Promise(ok => out.toBlob(ok, 'image/jpeg', 0.92));
-  if (!blob) { toast('Şəkil yaradılmadı'); return; }
-  try { const f = new File([blob], name, { type: 'image/jpeg' }); if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: name }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
-  toast('Şəkil yükləndi');
-}
-async function phDel() {
-  const c = C(); if (!c) return;
-  if (!confirm('Divarın şəkli silinsin?')) return;
-  await phPut(c.id, ''); delete c.photo; touchP(); ph.url = ''; ph.img = null; ph.mode = 'pick'; phStop(); phRender();
-}
 /* ---------- Detalı istənilən tərəfdən böyütmək / kiçiltmək (bütün detallara) ---------- */
 const SZK = { x: 'sx', y: 'sy', z: 'sz' };
 const EXT_NM = { x0: 'Sol', x1: 'Sağ', y0: 'Alt', y1: 'Üst', z0: 'Arxa', z1: 'Ön' };
@@ -1604,7 +1465,7 @@ function extHTML(p, m) {
 /* ---------- Eskiz: barmaqla çəkmək (şkaf həmişə əsasdır — köhnə redaktorlar eyni şkafla işləyir) ---------- */
 function skBarHTML(c) {
   const on = !!ui.sketch, d = c.doors.type, n = (ui.skUndo || []).length, dm = ui.skMode === 'door', sel = ui.skSel || [];
-  return `<div class="skbar${on ? ' on' : ''}"><button type="button" class="btn${on ? ' pri' : ''}" data-act="skToggle" aria-pressed="${on}">✏️ Eskiz${on ? ' — açıq' : ''}</button><button type="button" class="btn" data-act="phOpen">📷 Divarın şəklində</button>`
+  return `<div class="skbar${on ? ' on' : ''}"><button type="button" class="btn${on ? ' pri' : ''}" data-act="skToggle" aria-pressed="${on}">✏️ Eskiz${on ? ' — açıq' : ''}</button>`
     + (on ? `<div class="seg" role="group" aria-label="Nəyi çəkirik"><button type="button" data-act="skMode" data-v="body" aria-pressed="${!dm}">Korpus</button><button type="button" data-act="skMode" data-v="door" aria-pressed="${dm}">🚪 Qapılar</button></div>` : '')
     + (on && dm ? `<span class="info">Qapının üstündən <b>xətt çəkin</b> — qapı bölünür. Qapılara <b>toxunub seçin</b> — birləşdirin və ya götürün. <b>Boş yerə</b> toxunun — qapı qoyun.</span>`
       + (sel.length ? `<div class="sksel"><b>${sel.length} qapı seçildi</b><button type="button" class="btn pri" data-act="skMerge"${sel.length < 2 ? ' disabled' : ''}>🔗 Birləşdir</button><button type="button" class="btn" data-act="skDRemove">Götür — açıq qalsın</button><button type="button" class="btn ghost" data-act="skSelClear">Seçimi sil</button></div>` : '') : '')
@@ -3154,7 +3015,7 @@ function openTpl() {
 
 /* ================= Vərəqələr, dialoq, bildiriş ================= */
 function openSheet(id) {
-  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust', '#shAi', '#shErp', '#shPhoto'].forEach(s => { $(s).hidden = s !== id; });
+  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust', '#shAi', '#shErp'].forEach(s => { $(s).hidden = s !== id; });
   if (ui.part) { ui.part = null; drawFront(); hl3D(); }
   $('#scrim').hidden = false;
   if (id === '#shProjects') renderProjects();
@@ -3164,7 +3025,7 @@ function openSheet(id) {
 }
 function closeSheets() {
   const wasSettings = !$('#shSettings').hidden;
-  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust', '#shAi', '#shErp', '#shPhoto'].forEach(s => { $(s).hidden = true; }); phStop();
+  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust', '#shAi', '#shErp'].forEach(s => { $(s).hidden = true; });
   $('#scrim').hidden = true;
   if (ui.part) { ui.part = null; drawFront(); hl3D(); }
   if (wasSettings) { S = E.normSettings(S); const p = P(); p.cabinets = p.cabinets.map(c => E.normCabinet(c, S)); REV++; saveLocal(); renderAll(); }
@@ -5065,12 +4926,6 @@ async function act(a, t) {
     case 'skDoor': { const c = C(); if (!c) break; skPush(); c.doors = { type: t.dataset.v, count: 0 }; c.sections.forEach(q => { delete q.dz; }); P().cabinets[ui.cab] = E.normCabinet(c, S); skDone('Qapı: ' + ({ none: 'yoxdur', hinged: 'petləli', sliding: 'kupe' })[t.dataset.v]); break; }
     case 'skUndo': { const u = (ui.skUndo || []).pop(); if (!u) break; const pp = P(); if (pp.id !== u.p || !pp.cabinets[u.i]) break; pp.cabinets[u.i] = E.normCabinet(JSON.parse(u.cab), S); ui.cab = u.i; skDone('Geri qaytarıldı'); break; }
     case 'skNew': skNew(); break;
-    case 'phOpen': phOpen(); break;
-    case 'phPick': $('#phFile').value = ''; $('#phFile').click(); break;
-    case 'phShow': phShow(); break;
-    case 'phMark': ph.mode = 'mark'; phRender(); break;
-    case 'phSave': phSave(); break;
-    case 'phDel': phDel(); break;
     case 'skMode': ui.skMode = t.dataset.v === 'door' ? 'door' : 'body'; ui.skSel = []; skPopClose(); renderCabArea(); if (ui.skMode === 'door' && C() && C().doors.type === 'none') toast('Şkafda hələ qapı yoxdur — boş yerə toxunub qapı qoyun'); break;
     case 'skMerge': skCommit(E.sketchDoorMerge(C(), S, ui.skSel || [])); break;
     case 'skDRemove': skCommit(E.sketchDoorRemove(C(), S, ui.skSel || [])); break;
@@ -5424,8 +5279,7 @@ function bind() {
     const si = b.secs.findIndex(sc => xmm >= sc.x0 && xmm <= sc.x1); if (si < 0) return;
     tapA = { t: now, x: e.clientX, y: e.clientY, xmm, si };
   }, true);
-  skBind(); phBind();
-  document.addEventListener('change', e => { if (e.target && e.target.id === 'phFile' && e.target.files && e.target.files[0]) phLoadFile(e.target.files[0]); });
+  skBind();
   document.addEventListener('pointermove', e => { if (fDrag) (fDrag.side ? sideDragMove(e) : fDrag.fpMove ? fpDragMove(e) : dragMove(e)); }, { passive: false });
   document.addEventListener('pointerup', dragEnd);
   document.addEventListener('pointercancel', dragEnd);

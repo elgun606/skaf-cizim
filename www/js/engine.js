@@ -385,10 +385,6 @@ function normCabinet(c, S) {
     return r;
   });
   { let seen = false; o.sections.forEach(s2 => { if (s2.kombi && seen) s2.kombi = null; if (s2.kombi) seen = true; }); }
-  // divarın şəkli: 4 künc (şəklin eninə/hündürlüyünə nisbətdə 0..1), işarələnən yerin real ölçüsü və şkafın soldan yeri
-  if (isObj(o.photo) && Array.isArray(o.photo.pts) && o.photo.pts.length === 4 && o.photo.pts.every(q => Array.isArray(q) && q.length === 2 && q.every(v => Number.isFinite(+v)))) {
-    const ph = o.photo; o.photo = { pts: ph.pts.map(q => q.map(v => Math.round(clamp(+v, -0.5, 1.5) * 1e5) / 1e5)), Wm: r05(clamp(num(ph.Wm, o.W), 100, 12000)), Hm: r05(clamp(num(ph.Hm, o.H), 100, 6000)), ox: r05(clamp(num(ph.ox), -6000, 12000)), oy: r05(clamp(num(ph.oy), -1000, 6000)) };
-  } else delete o.photo;
   // eskizdən əlavə panellər (ön görünüşdə xətt — panelin orta xətti, mm): yarımçıq arakəsmə, antresol içi, qısa və çəp rəf
   if (!isFreeKind(o.kind) && !isCornerKind(o.kind) && Array.isArray(o.xp) && o.xp.length) {
     o.xp = o.xp.filter(isObj).slice(0, 80).map(q => ({ id: typeof q.id === 'string' && /^[\w-]{1,24}$/.test(q.id) ? q.id : uid(),
@@ -3694,68 +3690,6 @@ function sketchCell(c0, S, si, y, act, n, x) {
   sortSecItems(build(c, S), s.items);
   return { ok: true, cab: normCabinet(c, S), msg };
 }
-/* ---------- Divarın şəkli: 4 nöqtədən kameranın yeri (perspektiv), şkafı şəklin üstünə qoymaq ----------
-   Divar müstəvisi: X — sağa, Y — yuxarı (mm), Z — divardan kameraya doğru. Şəkil koordinatı: u — sağa, v — aşağı (piksel).
-   pts: [sol alt, sağ alt, sağ üst, sol üst] piksel; Wm × Hm — işarələnən yerin real ölçüsü. */
-function solveLin(A, b) {   // Qauss (kiçik sistemlər)
-  const n = b.length, M = A.map((r, i) => r.concat([b[i]]));
-  for (let c = 0; c < n; c++) {
-    let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
-    if (Math.abs(M[p][c]) < 1e-12) return null;
-    [M[c], M[p]] = [M[p], M[c]];
-    for (let r = 0; r < n; r++) if (r !== c) { const f = M[r][c] / M[c][c]; for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k]; }
-  }
-  return M.map((r, i) => r[n] / r[i]);
-}
-function homography(src, dst) {   // src [[X,Y]] → dst [[u,v]], 4 nöqtə
-  const A = [], b = [];
-  for (let i = 0; i < 4; i++) {
-    const [X, Y] = src[i], [u, v] = dst[i];
-    A.push([X, Y, 1, 0, 0, 0, -u * X, -u * Y]); b.push(u);
-    A.push([0, 0, 0, X, Y, 1, -v * X, -v * Y]); b.push(v);
-  }
-  const h = solveLin(A, b);
-  return h ? [[h[0], h[1], h[2]], [h[3], h[4], h[5]], [h[6], h[7], 1]] : null;
-}
-const v3 = { dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len: a => Math.hypot(a[0], a[1], a[2]), sc: (a, k) => a.map(x => x * k), sub: (a, b) => a.map((x, i) => x - b[i]),
-  cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], norm: a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return a.map(x => x / l); } };
-/** Kameranın pozası: {f, R (sətirlər — dünya oxları kamerada), t, C (kameranın yeri, mm), err (piksel), ok} */
-function photoPose(pts, Wm, Hm, imgW, imgH, f0) {
-  if (!Array.isArray(pts) || pts.length !== 4 || !(Wm > 0 && Hm > 0 && imgW > 0 && imgH > 0)) return { ok: false, msg: 'Məlumat natamamdır' };
-  const src = [[0, 0], [Wm, 0], [Wm, Hm], [0, Hm]], H = homography(src, pts);
-  if (!H) return { ok: false, msg: 'Nöqtələr bir xətt üzərindədir — künclərə yenidən toxunun' };
-  // dördbucaq qabarıq və düzgün istiqamətdə olmalıdır (sol alt → sağ alt → sağ üst → sol üst — ekranda saat əqrəbinin əksinə deyil)
-  const cr = i => { const a = pts[i], b = pts[(i + 1) % 4], c = pts[(i + 2) % 4]; return (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]); };
-  const sg = [0, 1, 2, 3].map(cr);
-  if (!(sg.every(x => x < 0) || sg.every(x => x > 0))) return { ok: false, msg: 'Künclər çarpazlaşıb — sol alt, sağ alt, sağ üst, sol üst ardıcıllığı ilə qoyun' };
-  if (sg[0] > 0) return { ok: false, msg: 'Künclər tərs düzülüb — sol və sağ yerini dəyişin' };
-  const cx = imgW / 2, cy = imgH / 2, a = H[0][0] - cx * H[2][0], b = H[1][0] - cy * H[2][0], c = H[2][0], d = H[0][1] - cx * H[2][1], e = H[1][1] - cy * H[2][1], g = H[2][1];
-  const fs = [];
-  if (Math.abs(c * g) > 1e-14) { const q = -(a * d + b * e) / (c * g); if (q > 0) fs.push(Math.sqrt(q)); }
-  if (Math.abs(g * g - c * c) > 1e-14) { const q = (a * a + b * b - d * d - e * e) / (g * g - c * c); if (q > 0) fs.push(Math.sqrt(q)); }
-  const M = Math.max(imgW, imgH), fdef = f0 > 0 ? f0 : 0.85 * M;
-  let f = fs.length ? fs.reduce((x, y) => x + y, 0) / fs.length : fdef;
-  // demək olar düz qarşıdan çəkilib — fokus bilinmir, telefonun adi bucağı götürülür
-  if (!(f > 0.45 * M && f < 3.5 * M)) f = fdef;
-  const Ki = q => [(q[0] - cx * q[2]) / f, (q[1] - cy * q[2]) / f, q[2]];
-  const h1 = Ki([H[0][0], H[1][0], H[2][0]]), h2 = Ki([H[0][1], H[1][1], H[2][1]]), h3 = Ki([H[0][2], H[1][2], H[2][2]]);
-  const lam = 2 / (v3.len(h1) + v3.len(h2));   // H33 = 1 və lam > 0 — divar həmişə kameranın qarşısında alınır
-  let r1 = v3.sc(h1, lam), r2 = v3.sc(h2, lam);
-  const t = v3.sc(h3, lam);
-  // oxları düzbucaqlı et (r1 və r2 arasındakı xətanı bölüşdür)
-  r1 = v3.norm(r1); r2 = v3.norm(v3.sub(r2, v3.sc(r1, v3.dot(r1, r2)))); const r3 = v3.cross(r1, r2);
-  const R = [[r1[0], r2[0], r3[0]], [r1[1], r2[1], r3[1]], [r1[2], r2[2], r3[2]]];   // R · Xw + t = Xc
-  const C = [0, 1, 2].map(j => -(R[0][j] * t[0] + R[1][j] * t[1] + R[2][j] * t[2]));
-  const pose = { ok: true, f, cx, cy, R, t, C, W: imgW, H: imgH, fEst: fs.length > 0 && f !== fdef };
-  pose.err = Math.max(...src.map((s, i) => { const p = photoProject(pose, s[0], s[1], 0); return Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]); }));
-  if (C[2] <= 0) return { ok: false, msg: 'Kamera divarın arxasında alınır — künclərin yerini yoxlayın' };
-  return pose;
-}
-/** Dünya nöqtəsini (X, Y, Z mm) şəkilə proyeksiya edir: [u, v, dərinlik] */
-function photoProject(P, X, Y, Z) {
-  const R = P.R, xc = R[0][0] * X + R[0][1] * Y + R[0][2] * Z + P.t[0], yc = R[1][0] * X + R[1][1] * Y + R[1][2] * Z + P.t[1], zc = R[2][0] * X + R[2][1] * Y + R[2][2] * Z + P.t[2];
-  return [P.cx + P.f * xc / zc, P.cy + P.f * yc / zc, zc];
-}
 /* ---------- Qapılarla iş: xətlə kəsmək, birləşdirmək, götürmək ---------- */
 // qapının «yuvası»: qapı + ətrafındakı yarım boşluq (əl ilə dəyişilmiş ölçü nəzərə alınmır — avto ölçü götürülür)
 function doorRect(b, d) {
@@ -4144,7 +4078,7 @@ function erpHesabat(project, S) {
   Object.keys(out.board).forEach(k => { out.board[k] = out.board[k].slice(0, 2); });
   return out;
 }
-const api = { homography, photoPose, photoProject, doorRect, sketchDoorCut, sketchDoorMerge, sketchDoorRemove, skComp, skBoards, extendPart, secToManual, sortSecItems, sketchLine, sketchApply, sketchCell, sketchCellAt, sketchPart, sketchBlank, erpHesabat, MATCH_KINDS, parseSizes, parseWish, matchTemplates, KOMBI_DEF, normKombi, SHELF_KINDS, planFreeSegs, shelfFit, planShelfPlan, planShelfFill, ASM_STEPS, assemblyPlan, asmStepOf, ACC, SEC_PRESETS, secPreset, cabCombos, drawerZone, HINGE_ZONE, PLAN_OBJ, PLAN_NAMES, normPlan, planGeom, planClose, planFromPoints, polyHit, MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
+const api = { doorRect, sketchDoorCut, sketchDoorMerge, sketchDoorRemove, skComp, skBoards, extendPart, secToManual, sortSecItems, sketchLine, sketchApply, sketchCell, sketchCellAt, sketchPart, sketchBlank, erpHesabat, MATCH_KINDS, parseSizes, parseWish, matchTemplates, KOMBI_DEF, normKombi, SHELF_KINDS, planFreeSegs, shelfFit, planShelfPlan, planShelfFill, ASM_STEPS, assemblyPlan, asmStepOf, ACC, SEC_PRESETS, secPreset, cabCombos, drawerZone, HINGE_ZONE, PLAN_OBJ, PLAN_NAMES, normPlan, planGeom, planClose, planFromPoints, polyHit, MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
   build, cutList, edgeCode, packMaterial, nestAll, costing, frontPrims, sheetPrims, sampleProject, matById, CAT };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

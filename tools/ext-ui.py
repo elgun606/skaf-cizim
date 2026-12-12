@@ -84,7 +84,7 @@ with sync_playwright() as pw:
     x0 = pg.evaluate("partInfo().p.box.x")
     pg.click('#partBody [data-act=shelfT][data-v="25"]'); pg.wait_for_timeout(500)
     pi = json.loads(pg.evaluate("JSON.stringify((()=>{const i=partInfo();return {t:i.p.box.sx,x:i.p.box.x,mat:i.p.matId,warn:i.b.warn}})())"))
-    ok(pi['t'] == 25 and pi['x'] == x0 and pi['mat'] and any('artır' in w for w in pi['warn']), 'yan panel 25 mm olmadı: %s' % pi)
+    ok(pi['t'] == 25 and pi['x'] == x0 - 7 and pi['mat'] and not any('artır' in w for w in pi['warn']), 'yan panel 25 mm içəri qalınlaşmadı: %s' % pi)
     ok(pg.evaluate("__skaf.S().materials.some(m=>m.id===partInfo().p.matId&&m.t===25)"), '25 mm material yaranmadı')
     pg.click('#partBody [data-act=shelfT][data-v="18"]'); pg.wait_for_timeout(400)
     ok(pg.evaluate("partInfo().p.box.sx") == 18 and not pg.evaluate("partInfo().p.matId"), 'əsas qalınlığa qayıtmadı')

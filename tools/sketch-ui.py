@@ -46,7 +46,6 @@ with sync_playwright() as pw:
     stroke([(120, 1500), (650, 1510)])
     c = cab(); s0 = c['sections'][0]
     ok(s0['mode'] == 'manual' and [i['type'] for i in s0['items']] == ['shelf'], 'rəf qoyulmadı: %s' % s0['items'])
-    b = pg.evaluate("(()=>{const c=__skaf.C();return 0})()")
     # 5. boşluğa toxun → menyu → 3 siyirmə (2-ci bölmənin aşağısı)
     tap(1200, 500)
     ok(pg.locator('#skPop [data-act=skCell][data-v=drawers]').count() == 4, 'boşluq menyusu açılmadı')
@@ -63,7 +62,6 @@ with sync_playwright() as pw:
     c = cab(); sh = [i for i in c['sections'][0]['items'] if i['type'] == 'shelf']
     ok(sh and sh[0]['at'] == 1200 and sh[0]['from'] == 'bottom', 'rəfin hündürlüyü dəyişmədi: %s' % sh)
     # 8. arakəsməyə toxun → en
-    x1 = pg.evaluate("(()=>{const b=__skaf.C();return 0})()")
     px = pg.evaluate("(()=>{const f=[...document.querySelectorAll('#front [data-part=\"part:0\"]')];return f.length})()")
     secx = 18 + c['sections'][0]['w'] + 9
     tap(secx, 900)
@@ -120,16 +118,31 @@ with sync_playwright() as pw:
     pg.click('#skPop [data-act=skPart][data-v=del]'); pg.wait_for_timeout(400)
     ok(len(cab().get('xp') or []) == nx - 1, 'əlavə panel silinmədi')
     pg.click('[data-act=skUndo]'); pg.wait_for_timeout(300)
+    # 10f0. seçilən yerə qapı (qapısız şkafda): 2-ci bölmənin siyirmədən yuxarı hissəsi
+    nd = lambda: pg.evaluate("(()=>{let n=0;calc().cut.groups.forEach(g=>g.rows.forEach(r=>{if(/^Qapı/.test(r.name))n+=r.qty}));return n})()")
+    nd0 = nd()
+    tap(1200, 1500)
+    ok(pg.locator('#skPop [data-act=skCell][data-v=door]').count() == 2, 'boşluq menyusunda qapı yoxdur')
+    pg.click('#skPop [data-act=skCell][data-v=door][data-n="1"]'); pg.wait_for_timeout(400)
+    c = cab()
+    ok(c['doors']['type'] == 'hinged' and len(c['sections'][1].get('dz') or []) == 1 and all(s.get('dz') == [] for i, s in enumerate(c['sections']) if i != 1), 'qapı yalnız seçilən yerə qoyulmadı: %s' % [s.get('dz') for s in c['sections']])
+    ok(nd() == nd0 + 1, 'kəsimdə bir qapı artmalıdır: %s → %s' % (nd0, nd()))
+    tap(1200, 1500)
+    ok(pg.locator('#skPop [data-act=skCell][data-v=nodoor]').count() == 1, 'qapı olan yerdə «Götür» yoxdur')
+    pg.click('#skPop [data-act=skCell][data-v=nodoor]'); pg.wait_for_timeout(400)
+    ok(cab()['sections'][1].get('dz') == [] and nd() == nd0, 'qapı götürülmədi')
+    pg.click('[data-act=skDoor][data-v=hinged]'); pg.wait_for_timeout(400)
+    ok(not any('dz' in s for s in cab()['sections']) and nd() > nd0 + 2, '«Petləli» düyməsi qapı yerlərini sıfırlamadı')
+    for _ in range(3): pg.click('[data-act=skUndo]'); pg.wait_for_timeout(300)
+    ok(cab()['doors']['type'] == 'none' and not any(s.get('dz') for s in cab()['sections']), 'qapını geri al işləmədi')
     # 10f. qapını yuxarıdan +30 mm
     pg.click('[data-act=skDoor][data-v=hinged]'); pg.wait_for_timeout(400)
-    dk = pg.evaluate("(()=>{const b=E.build(__skaf.C(),null);return 0})()") if False else None
     dk = pg.evaluate("[...document.querySelectorAll('#front [data-part^=\"door:\"]')].map(e=>e.getAttribute('data-part'))[0] || ''")
     if not dk: dk = pg.evaluate("(()=>{const c=__skaf.C();return 'door:'+c.sections[1].id+':0:0'})()")
     pg.evaluate("(k)=>openPart(k)", dk); pg.wait_for_timeout(400)
     ok(pg.locator('#shPart:not([hidden])').count() == 1, 'qapı vərəqəsi açılmadı: ' + dk)
     pg.evaluate("(()=>{const b=[...document.querySelectorAll('#partBody [data-act=ptab]')].find(x=>x.dataset.v==='Kənarlar');b&&b.click()})()"); pg.wait_for_timeout(200)
     ok(pg.locator('#partBody [data-act=extOpen][data-k=y1][data-sign="1"]').count() == 1, 'qapıda «Kənarlar» bloku yoxdur')
-    h0 = pg.evaluate("(k)=>{const p=__skaf.V&&0;return 0}", dk)
     pg.click('#partBody [data-act=extOpen][data-k=y1][data-sign="1"]'); pg.wait_for_timeout(200)
     pg.fill('#extVal', '30'); pg.click('#partBody [data-act=extApply]'); pg.wait_for_timeout(400)
     m = (cab().get('mods') or {}).get(dk) or {}

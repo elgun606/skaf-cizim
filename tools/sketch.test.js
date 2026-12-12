@@ -202,6 +202,43 @@ ok(E.assemblyPlan(E.build(c, S), S).steps.length > 2, 'yığım təlimatı');
   const qx = E.normCabinet(Object.assign(JSON.parse(JSON.stringify(q)), { mods: { ['xp:' + q.xp[0].id]: { ext: { y1: -100 } } } }), S), px = E.build(qx, S).parts.find(p => p.xp === q.xp[0].id), px0 = E.build(q, S).parts.find(p => p.xp === q.xp[0].id);
   ok(Math.abs(px.L - px0.L + 100) < 0.1, 'əlavə panel yuxarıdan −100');
 }
+// 13. seçilən yerə qapı
+{ let q = E.sketchBlank(S, 1800, 2400, 600);
+  for (const l of [{ o: 'v', x: 900, y0: 100, y1: 2380 }, { o: 'h', y: 1200, x0: 30, x1: 1770 }]) q = E.sketchApply(q, S, l).cab;
+  let b = E.build(q, S); const sh = b.secs[0].shelves[0];
+  let r = E.sketchCell(q, S, 0, 600, 'door', 1, 400); q = r.cab; b = E.build(q, S);
+  ok(r.ok && q.doors.type === 'hinged' && b.doorsInfo.length === 1 && q.sections[1].dz.length === 0, 'qapısız şkafda yalnız seçilən yerə qapı: ' + r.msg);
+  let d = b.doorsInfo[0];
+  ok(Math.abs(d.y - b.doorY.bot - b.doorY.gap / 2) < 0.6 && Math.abs(d.y + d.h + b.doorY.gap / 2 - (sh + b.t / 2)) < 0.6 && Math.abs(d.x - b.doorY.gap / 2) < 0.6, 'qapı aşağıdan rəfin ortasına qədər: ' + JSON.stringify(d));
+  r = E.sketchCell(q, S, 1, 1800, 'door', 2, 1300); q = r.cab; b = E.build(q, S);
+  const up = b.doorsInfo.filter(v => v.sec === 1);
+  ok(r.ok && up.length === 2 && Math.abs(up[0].y - b.doorY.gap / 2 - (sh + b.t / 2)) < 0.6 && Math.abs(up[0].y + up[0].h + b.doorY.gap / 2 - b.doorY.top) < 0.6 && up[0].hinge === 'L' && up[1].hinge === 'R', 'yuxarıya 2 qapı: ' + r.msg);
+  ok(/qapı/.test(E.sketchCell(q, S, 0, 1800, 'nodoor', 1, 400).msg) && !E.sketchCell(q, S, 0, 1800, 'nodoor', 1, 400).ok, 'qapı olmayan yerdən götürmək');
+  r = E.sketchCell(q, S, 0, 600, 'nodoor', 1, 400); ok(r.ok && E.build(r.cab, S).doorsInfo.length === 2, 'qapı götürüldü');
+  r = E.sketchCell(q, S, 0, 600, 'door', 2, 400); ok(r.ok && E.build(r.cab, S).doorsInfo.filter(v => v.sec === 0).length === 2 && r.cab.sections[0].dz.length === 1, 'eyni yerə yenidən qapı — əvəz olunur');
+  // yarımçıq arakəsmə ilə bölünmüş hissə: qapı yalnız o hissənin enində
+  let qx = E.sketchApply(q, S, { o: 'v', x: 450, y0: 100, y1: 1150 }).cab, bx0 = E.build(qx, S);
+  r = E.sketchCell(qx, S, 0, 600, 'door', 1, 200); const bx = E.build(r.cab, S), dl = bx.doorsInfo.filter(v => v.sec === 0);
+  ok(r.ok && dl.length === 1 && Math.abs(dl[0].x + dl[0].w + bx.doorY.gap / 2 - 450) < 0.6 && dl[0].hinge === 'L', 'yarımçıq hissənin qapısı: ' + r.msg + ' ' + JSON.stringify(dl));
+  { const r6 = E.sketchCell(qx, S, 0, 600, 'door', 1, 700), b6 = E.build(r6.cab, S), dr6 = b6.doorsInfo.filter(v => v.sec === 0);
+    ok(r6.ok && dr6.length === 1 && Math.abs(dr6[0].x - b6.doorY.gap / 2 - 450) < 0.6 && dr6[0].hinge === 'L', 'yarımçıq arakəsmənin sağındakı qapı: ' + JSON.stringify(dr6.map(v => [v.x, v.w, v.hinge]))); }
+  { const k3 = E.normCabinet(Object.assign(E.newCabinet('hinged', S), { W: 1800, antresol: 0, sections: [{ doors: 1 }, { doors: 1 }, { doors: 1 }] }), S);
+    ok(JSON.stringify(E.build(k3, S).doorsInfo.map(v => v.hinge)) === '["L","L","R"]', 'adi şkafda tək qapının petlə tərəfi əvvəlki kimi: ' + E.build(k3, S).doorsInfo.map(v => v.hinge)); }
+  // köhnə petləli şkaf: bir yerdəki qapını götürəndə qalanları yerində qalır
+  const kh = E.newCabinet('hinged', S), bh = E.build(kh, S), n0 = bh.doorsInfo.length, s0n = bh.doorsInfo.filter(v => v.sec === 0).length;
+  r = E.sketchCell(kh, S, 0, 2200, 'nodoor');
+  const bh2 = E.build(r.cab, S);
+  ok(r.ok && bh2.doorsInfo.length === n0 - 2 && bh2.doorsInfo.filter(v => v.sec === 0).every(v => v.y < bh.antY) && bh2.doorsInfo.filter(v => v.sec === 1).length === bh.doorsInfo.filter(v => v.sec === 1).length, 'antresol qapısı götürüldü, qalanlar qaldı: ' + r.msg);
+  const keep = bh.doorsInfo.filter(v => v.sec === 0 && v.y < bh.antY).map(v => [Math.round(v.x), Math.round(v.y), Math.round(v.w), Math.round(v.h), v.hinge]);
+  ok(JSON.stringify(bh2.doorsInfo.filter(v => v.sec === 0).map(v => [Math.round(v.x), Math.round(v.y), Math.round(v.w), Math.round(v.h), v.hinge])) === JSON.stringify(keep), 'qalan qapıların ölçüsü dəyişmədi');
+  ok(!E.sketchCell(E.newCabinet('kupe', S), S, 0, 500, 'door', 1).ok, 'kupe şkafda qapı yeri yoxdur');
+  // qapı zonası olan şkaf: kənar dəyişikliyi qapıya tətbiq olunur; normallaşdırma
+  const dk = 'door:' + q.sections[0].id + ':0:0', qm = E.normCabinet(Object.assign(JSON.parse(JSON.stringify(q)), { mods: { [dk]: { ext: { y1: 30 } } } }), S);
+  const d0 = E.build(q, S).parts.find(v => v.key === dk), d1 = E.build(qm, S).parts.find(v => v.key === dk);
+  ok(d0 && d1 && Math.abs(d1.box.sy - d0.box.sy - 30) < 0.1, 'zonadakı qapı yuxarıdan +30');
+  const nz = E.normCabinet({ sections: [{ dz: [{ y0: 100, y1: 150 }, { y0: 'a', y1: 900, k: 9 }, { y0: 0, y1: 800, x0: 10, x1: 50 }, 5] }] }, S).sections[0].dz;
+  ok(nz.length === 1 && nz[0].y0 === 0 && nz[0].k === 4, 'qapı zonaları normallaşdırılır: ' + JSON.stringify(nz));
+}
 // 11. təsadüfi çəkmə: heç vaxt xəta, şkaf həmişə etibarlı
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 for (let it = 0; it < 400; it++) {
@@ -210,7 +247,7 @@ for (let it = 0; it < 400; it++) {
     const q = rnd(), x = rnd() * cc.W, y = rnd() * cc.H;
     const res = q < .25 ? E.sketchApply(cc, S, { o: 'v', x, y0: 0, y1: cc.H }) : q < .35 ? E.sketchApply(cc, S, { o: 'v', x, y0: y, y1: y + rnd() * 900 }) : q < .6 ? E.sketchApply(cc, S, { o: 'h', y, x0: x - 300, x1: x + 300 + rnd() * cc.W })
       : q < .7 ? E.sketchApply(cc, S, { o: 'd', x1: x, y1: y, x2: rnd() * cc.W, y2: rnd() * cc.H })
-      : E.sketchCell(cc, S, Math.floor(rnd() * cc.sections.length), y, ['drawers', 'rod', 'shelves', 'empty', 'parts'][Math.floor(rnd() * 5)], 1 + Math.floor(rnd() * 4), rnd() * cc.W);
+      : E.sketchCell(cc, S, Math.floor(rnd() * cc.sections.length), y, ['drawers', 'rod', 'shelves', 'empty', 'parts', 'door', 'nodoor'][Math.floor(rnd() * 7)], 1 + Math.floor(rnd() * 4), rnd() * cc.W);
     assert.ok(res && typeof res.msg === 'string', 'nəticə');
     if (res.ok) cc = res.cab;
   }

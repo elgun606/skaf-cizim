@@ -378,6 +378,10 @@ function normCabinet(c, S) {
       count: clamp(int(it.count, 1), 1, 12), h: it.type === 'acc' ? clamp(num(it.h, (ACC[it.acc] || ACC.tray).h), 20, 1500) : clamp(num(it.h, 200), 60, 800),
       ...(it.type === 'acc' ? { acc: ACC[it.acc] ? it.acc : 'tray' } : {}) }));
     r.kombi = normKombi(r.kombi);
+    // qapı zonaları (eskizdə seçilən yerlər): varsa bölmənin qapıları yalnız bu zonalardadır; [] — qapısız
+    if (Array.isArray(r.dz)) r.dz = r.dz.filter(isObj).slice(0, 12).map(z => { const q = { y0: r05(clamp(num(z.y0), -100, 3600)), y1: r05(clamp(num(z.y1), -100, 3600)), k: clamp(int(z.k, 1), 1, 4) };
+      if (Number.isFinite(+z.x0) && z.x0 !== null) q.x0 = r05(clamp(num(z.x0), -100, 6100)); if (Number.isFinite(+z.x1) && z.x1 !== null) q.x1 = r05(clamp(num(z.x1), -100, 6100)); return q; }).filter(z => z.y1 - z.y0 >= 100 && (z.x0 === undefined || z.x1 === undefined || z.x1 - z.x0 >= 100));
+    else delete r.dz;
     return r;
   });
   { let seen = false; o.sections.forEach(s2 => { if (s2.kombi && seen) s2.kombi = null; if (s2.kombi) seen = true; }); }
@@ -841,20 +845,27 @@ function build(cab, S) {
     if (isHinged) {
       const k = sc.s.doors >= 0 ? sc.s.doors : (sc.w <= 600 ? 1 : 2);
       const ranges = [];
-      if (k > 0) {
+      if (Array.isArray(sc.s.dz)) sc.s.dz.forEach(z => {
+        const ya = clamp(z.y0, yBot, fy1), yb = clamp(z.y1, yBot, fy1);
+        if (yb - ya < 100) return;
+        if (occ.some(([a, c]) => a < yb - 1 && c > ya + 1)) W1('Bölmə ' + (i + 1) + ': qapı siyirmə fasadının üstünə düşür');
+        ranges.push([ya, yb, antY !== null && ya >= antSplit - 1 ? 'Antresol qapısı' : 'Qapı', z]);
+      });
+      else if (k > 0) {
         let cur = yBot;
         occ.sort((a, c) => a[0] - c[0]).forEach(([a, c]) => { if (a - cur > 100) ranges.push([cur, a, 'Qapı']); cur = Math.max(cur, c); });
         if (mainTopFront - cur > 100) ranges.push([cur, mainTopFront, 'Qapı']);
       }
-      if (k > 0 && antY !== null) ranges.push([antSplit, fy1, 'Antresol qapısı']);
-      ranges.forEach(([ya, yb, nm]) => {
-        for (let j = 0; j < k; j++) {
-          const span = (xr - xl) / k;
+      if (k > 0 && antY !== null && !Array.isArray(sc.s.dz)) ranges.push([antSplit, fy1, 'Antresol qapısı']);
+      ranges.forEach(([ya, yb, nm, z], ri) => {
+        const kk = z ? z.k : k, zl = z && z.x0 !== undefined ? z.x0 : xl, zr = z && z.x1 !== undefined ? z.x1 : xr;
+        for (let j = 0; j < kk; j++) {
+          const span = (zr - zl) / kk;
           const dw0 = span - gap, dh0 = yb - ya - gap;
-          const hinge = k === 1 ? (i < n / 2 - 0.01 ? 'L' : 'R') : (j < k / 2 ? 'L' : 'R');
-          const dkey = 'door:' + sc.s.id + ':' + ranges.indexOf(ranges.find(r => r[0] === ya)) + ':' + j, md = MODS[dkey] || {};
+          const hinge = kk === 1 ? ((z && (z.x0 !== undefined || z.x1 !== undefined) ? (zl + zr) / 2 < W / 2 - 0.01 : i < n / 2 - 0.01) ? 'L' : 'R') : (j < kk / 2 ? 'L' : 'R');
+          const dkey = 'door:' + sc.s.id + ':' + (z ? ri : ranges.indexOf(ranges.find(r => r[0] === ya))) + ':' + j, md = MODS[dkey] || {};
           // əl ilə ölçü: petlə tərəfi və alt kənar yerində qalır
-          const dw = md.fw > 0 ? md.fw : dw0, dh = md.fh > 0 ? md.fh : dh0, dx = xl + j * span + gap / 2 + (hinge === 'R' ? dw0 - dw : 0);
+          const dw = md.fw > 0 ? md.fw : dw0, dh = md.fh > 0 ? md.fh : dh0, dx = zl + j * span + gap / 2 + (hinge === 'R' ? dw0 - dw : 0);
           const style = md.style || 'flat';
           const dp = add({ key: dkey, sec: i, name: nm, mat: 'facade', L: dh, Wd: dw, edges: [FA, FA, FA, FA], group: 'door', hinge, style,
             box: { x: dx, y: ya + gap / 2, z: D, sx: dw, sy: dh, sz: style === 'glass' ? 6 : style === 'alu' ? 20 : tf } });
@@ -1243,7 +1254,7 @@ function build(cab, S) {
     }
     hw.confirmat += 2 * cj(d);
   });
-  return { cab, W, H, D, Dtot, extF, extB, Wtot, Htot, trim: TR, t, tf, tb, P, Y0, pt, bottom, top, innerBot, innerTop, mainTop, antY, antBox: antOK, Hl, partD, shelfD, zPartFront,
+  return { doorY: { bot: yBot, top: fy1, ant: antSplit, gap }, cab, W, H, D, Dtot, extF, extB, Wtot, Htot, trim: TR, t, tf, tb, P, Y0, pt, bottom, top, innerBot, innerTop, mainTop, antY, antBox: antOK, Hl, partD, shelfD, zPartFront,
     backInset, zone, secs, parts, rods, kupe, kombi, doorsInfo, hw, warn: kitchenWarn(cab, warn, hw, W, D), isKupe, isHinged, legs: legsPos, obst, worktop: cab.worktop && cab.worktop.on ? Object.assign({ W, D: D + (cab.worktop.over || 0) }, cab.worktop) : null, mats: { body: bodyM, facade: facM, back: backM } };
 }
 
@@ -3581,7 +3592,7 @@ function sketchCellAt(b, si, y) {
   sc.shelves.forEach(sy => { if (sy + t <= y + 0.5) a = Math.max(a, sy + t); else if (sy >= y - 0.5) c = Math.min(c, sy); });
   return { a, b: c, h: c - a };
 }
-/** Boşluğu doldurmaq: act = drawers | rod | shelves | parts | empty, n — say, x — toxunulan yer (olmasa bölmənin ortası) */
+/** Boşluğu doldurmaq: act = drawers | rod | shelves | parts | door | nodoor | empty, n — say, x — toxunulan yer (olmasa bölmənin ortası) */
 function sketchCell(c0, S, si, y, act, n, x) {
   if (!sketchOK(c0)) return { ok: false, msg: 'Eskiz yalnız düz şkafda işləyir' };
   let c = clone(c0), s = c.sections[si];
@@ -3600,6 +3611,28 @@ function sketchCell(c0, S, si, y, act, n, x) {
     if (g < 80) return { ok: false, msg: n + ' arakəsmə üçün en azdır (' + Math.round(W) + ' mm)' };
     for (let k = 1; k <= n; k++) { const xx = comp.x0 + k * g + (k - 1) * t + t / 2; xpAdd(c, xx, comp.y0, xx, comp.y1); }
     return { ok: true, cab: normCabinet(c, S), msg: n + ' arakəsmə, ' + fmt(Math.round(Hc)) + ' mm hündürlükdə, aralıq ' + fmt(Math.round(g)) + ' mm' };
+  }
+  if (act === 'door' || act === 'nodoor') {
+    // seçilən yerə qapı: bölmənin qapıları zonalara keçir (qalan qapılar yerində qalır)
+    if (c.doors.type === 'sliding') return { ok: false, msg: 'Kupe şkafda qapılar bütün hündürlükdədir — petləli qapı üçün yuxarıdan «Petləli» seçin' };
+    const DY = b.doorY, ya = comp.y0 <= b.innerBot + 0.5 ? DY.bot : comp.y0 - t / 2, yb = comp.y1 >= b.innerTop - 0.5 ? DY.top : comp.y1 + t / 2;
+    const zx0 = Math.abs(comp.x0 - sc0.x0) < 1 ? undefined : comp.x0 - t / 2, zx1 = Math.abs(comp.x1 - sc0.x1) < 1 ? undefined : comp.x1 + t / 2;
+    if (c.doors.type !== 'hinged') { c.sections.forEach(q => { q.dz = []; }); c.doors = { type: 'hinged', count: 0 }; }
+    else if (!Array.isArray(s.dz)) {
+      s.dz = []; const by = {};
+      b.doorsInfo.filter(d => d.sec === si).forEach(d => { const kq = Math.round(d.y); (by[kq] = by[kq] || []).push(d); });
+      Object.values(by).forEach(ds => s.dz.push({ y0: ds[0].y - DY.gap / 2, y1: ds[0].y + ds[0].h + DY.gap / 2, k: ds.length }));
+    }
+    const xa = zx0 === undefined ? -Infinity : zx0, xb = zx1 === undefined ? Infinity : zx1;
+    const k0 = s.dz.length;
+    s.dz = s.dz.filter(z => !(z.y0 < yb - 1 && z.y1 > ya + 1 && (z.x0 === undefined ? -Infinity : z.x0) < xb - 1 && (z.x1 === undefined ? Infinity : z.x1) > xa + 1));
+    if (act === 'nodoor') return k0 === s.dz.length ? { ok: false, msg: 'Burada qapı yoxdur' } : { ok: true, cab: normCabinet(c, S), msg: 'Qapı götürüldü' };
+    const kk = n > 0 ? Math.min(n, 4) : (comp.x1 - comp.x0 <= 600 ? 1 : 2), z = { y0: r05(ya), y1: r05(yb), k: kk };
+    if (zx0 !== undefined) z.x0 = r05(zx0); if (zx1 !== undefined) z.x1 = r05(zx1);
+    if (yb - ya < 100) return { ok: false, msg: 'Qapı üçün yer azdır' };
+    s.dz.push(z);
+    const w = ((zx1 === undefined ? sc0.xr : zx1) - (zx0 === undefined ? sc0.xl : zx0)) / kk;
+    return { ok: true, cab: normCabinet(c, S), msg: kk + ' qapı: ' + fmt(Math.round(w - DY.gap)) + ' × ' + fmt(Math.round(yb - ya - DY.gap)) + ' mm' };
   }
   if (!full) {
     // antresol və ya yarımçıq arakəsmə ilə bölünmüş xana: rəf əlavə panel kimi

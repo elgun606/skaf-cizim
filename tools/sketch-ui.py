@@ -79,13 +79,68 @@ with sync_playwright() as pw:
     # 9b. seçilmiş detal (köhnə sürüşdürmə) eskizdə çəkməyə mane olmur
     shid = [i for i in cab()['sections'][0]['items'] if i['type'] == 'shelf'][0]['id']
     pg.evaluate("(id)=>{__skaf.ui().part='sh:'+id;__skaf.renderAll()}", shid); pg.wait_for_timeout(300)
-    n1 = len(cab()['sections']); stroke([(330, 1307), (340, 1900)])
-    ok(len(cab()['sections']) == n1 + 1 and [i for i in cab()['sections'][0]['items'] if i['id'] == shid][0]['at'] == 1200, 'seçilmiş rəf çəkməni pozdu')
+    n1 = len(cab().get('xp') or []); stroke([(330, 1307), (340, 2000)])
+    ok(len(cab().get('xp') or []) == n1 + 1 and [i for i in cab()['sections'][0]['items'] if i['id'] == shid][0]['at'] == 1200, 'seçilmiş rəf çəkməni pozdu')
     pg.click('[data-act=skUndo]'); pg.wait_for_timeout(300); pg.evaluate("__skaf.ui().part=null"); 
-    # 10. tanınmayan (çəp) xətt — heç nə dəyişmir
-    before = json.dumps(cab()['sections'])
-    stroke([(200, 300), (1100, 1100)])
-    ok(json.dumps(cab()['sections']) == before and 'tanınmadı' in pg.inner_text('#toast'), 'çəp xətt nəsə dəyişdi')
+    # 10. cızma-qara tanınmır; çəp xətt — çəp panel
+    before = json.dumps(cab())
+    stroke([(1000, 300), (1500, 500), (1000, 700), (1500, 900)])
+    ok(json.dumps(cab()) == before and 'tanınmadı' in pg.inner_text('#toast'), 'cızma-qara nəsə dəyişdi')
+    stroke([(1700, 300), (2000, 520), (2300, 760)])
+    xp = cab().get('xp') or []
+    ok(len(xp) == 1 and xp[0]['y1'] != xp[0]['y2'] and pg.locator('#front polyline.pt[data-part^="xp:"]').count() == 1, 'çəp panel çəkilmədi: %s' % xp)
+    if xp:
+        tap((xp[0]['x1'] + xp[0]['x2']) / 2 + 4, (xp[0]['y1'] + xp[0]['y2']) / 2 + 4)
+        ok(pg.locator('#skPop').count() == 1 and 'Çəp panel' in pg.inner_text('#skPop'), 'çəp panelə toxunanda menyusu açılmadı')
+        pg.evaluate("skPopClose()")
+        xa, xb = sorted([xp[0]['x1'], xp[0]['x2']]); ya, yb = sorted([xp[0]['y1'], xp[0]['y2']])
+        lo_left = (xp[0]['y1'] if xp[0]['x1'] < xp[0]['x2'] else xp[0]['y2']) < (xp[0]['y2'] if xp[0]['x1'] < xp[0]['x2'] else xp[0]['y1'])
+        tap(xa + 60, yb - 60) if lo_left else tap(xa + 60, ya + 60)
+        ok(pg.locator('#skPop').count() == 1 and 'Çəp panel' not in pg.inner_text('#skPop'), 'çəp panelin uzağına toxunanda panel seçildi')
+        pg.evaluate("skPopClose()")
+    # 10b. yarımçıq arakəsmə: 1-ci bölmədə rəfdən (1200) yuxarı, antresola qədər
+    stroke([(350, 1420), (355, 2000)])
+    c = cab(); xpv = [q for q in (c.get('xp') or []) if q['x1'] == q['x2']]
+    ok(len(c['sections']) == 3 and len(xpv) == 1, 'yarımçıq arakəsmə olmadı: %s %s' % (len(c['sections']), c.get('xp')))
+    # 10c. yarımçıq hissəyə toxun — siyirmə yox, rəf/arakəsmə var
+    tap(200, 1700)
+    ok(pg.locator('#skPop [data-act=skCell][data-v=drawers]').count() == 0 and pg.locator('#skPop [data-act=skCell][data-v=shelves]').count() == 3, 'yarımçıq hissənin menyusu səhvdir')
+    pg.click('#skPop [data-act=skCell][data-v=shelves][data-n="1"]'); pg.wait_for_timeout(400)
+    hs = [q for q in cab()['xp'] if q['y1'] == q['y2']]
+    ok(len(hs) == 1 and max(hs[0]['x1'], hs[0]['x2']) <= 353, 'yarımçıq hissəyə (solda) rəf qoyulmadı: %s' % hs)
+    # 10d. antresola toxun → arakəsmə
+    tap(1200, 2350)
+    ok(pg.locator('#skPop [data-act=skCell][data-v=parts]').count() == 3 and pg.locator('#skPop [data-act=skCell][data-v=drawers]').count() == 0, 'antresol menyusu açılmadı: ' + (pg.inner_text('#skPop') if pg.locator('#skPop').count() else '-'))
+    pg.click('#skPop [data-act=skCell][data-v=parts][data-n="1"]'); pg.wait_for_timeout(400)
+    ok(len([q for q in cab()['xp'] if q['x1'] == q['x2']]) == 2, 'antresola arakəsmə qoyulmadı')
+    # 10e. əlavə panelə toxun → sil
+    nx = len(cab()['xp']); xs = [q for q in cab()['xp'] if q['x1'] == q['x2']][0]
+    tap(xs['x1'], (xs['y1'] + xs['y2']) / 2)
+    ok(pg.locator('#skPop [data-act=skPart][data-v=del]').count() == 1, 'əlavə panel menyusu açılmadı')
+    pg.click('#skPop [data-act=skPart][data-v=del]'); pg.wait_for_timeout(400)
+    ok(len(cab().get('xp') or []) == nx - 1, 'əlavə panel silinmədi')
+    pg.click('[data-act=skUndo]'); pg.wait_for_timeout(300)
+    # 10f. qapını yuxarıdan +30 mm
+    pg.click('[data-act=skDoor][data-v=hinged]'); pg.wait_for_timeout(400)
+    dk = pg.evaluate("(()=>{const b=E.build(__skaf.C(),null);return 0})()") if False else None
+    dk = pg.evaluate("[...document.querySelectorAll('#front [data-part^=\"door:\"]')].map(e=>e.getAttribute('data-part'))[0] || ''")
+    if not dk: dk = pg.evaluate("(()=>{const c=__skaf.C();return 'door:'+c.sections[1].id+':0:0'})()")
+    pg.evaluate("(k)=>openPart(k)", dk); pg.wait_for_timeout(400)
+    ok(pg.locator('#shPart:not([hidden])').count() == 1, 'qapı vərəqəsi açılmadı: ' + dk)
+    pg.evaluate("(()=>{const b=[...document.querySelectorAll('#partBody [data-act=ptab]')].find(x=>x.dataset.v==='Kənarlar');b&&b.click()})()"); pg.wait_for_timeout(200)
+    ok(pg.locator('#partBody [data-act=extOpen][data-k=y1][data-sign="1"]').count() == 1, 'qapıda «Kənarlar» bloku yoxdur')
+    h0 = pg.evaluate("(k)=>{const p=__skaf.V&&0;return 0}", dk)
+    pg.click('#partBody [data-act=extOpen][data-k=y1][data-sign="1"]'); pg.wait_for_timeout(200)
+    pg.fill('#extVal', '30'); pg.click('#partBody [data-act=extApply]'); pg.wait_for_timeout(400)
+    m = (cab().get('mods') or {}).get(dk) or {}
+    ok(m.get('ext') == {'y1': 30}, 'qapı yuxarıdan böyümədi: %s' % m)
+    ok('+30' in pg.inner_text('#partBody') and 'Üst tərəf: +30' in pg.inner_text('#toast'), 'nəticə göstərilmədi')
+    pg.click('#partBody [data-act=extOpen][data-k=y1][data-sign="-1"]'); pg.fill('#extVal', '10'); pg.click('#partBody [data-act=extApply]'); pg.wait_for_timeout(300)
+    ok(((cab().get('mods') or {}).get(dk) or {}).get('ext') == {'y1': 20}, 'kiçiltmə toplanmadı')
+    pg.click('#partBody [data-act=extReset][data-k=y1]'); pg.wait_for_timeout(300)
+    ok('ext' not in ((cab().get('mods') or {}).get(dk) or {}), 'sıfırlama işləmədi')
+    pg.evaluate("closeSheets()"); pg.wait_for_timeout(300)
+    pg.click('[data-act=skDoor][data-v=none]'); pg.wait_for_timeout(300)
     # 11. eskiz bağlı: köhnə toxunuş (detal vərəqəsi) yenə işləyir; bölmə redaktoru eyni şkafı göstərir
     pg.click('[data-act=skToggle]'); pg.wait_for_timeout(400)
     ok(pg.locator('#front.sk').count() == 0, 'eskiz bağlanmadı')

@@ -203,7 +203,7 @@ function svgPen() {
     hit(x, y, w, h, key) { const mw = Math.max(w, 20), mh = Math.max(h, 20); this.hits.push(`<rect class="pt" data-part="${esc(key)}" x="${f1(x - (mw - w) / 2)}" y="${f1(y - (mh - h) / 2)}" width="${f1(mw)}" height="${f1(mh)}" fill="transparent"/>`); },
     rect(x, y, w, h, o) { if (o.hatch) hatch = true; out.push(`<rect x="${f1(x)}" y="${f1(y)}" width="${f1(Math.max(0, w))}" height="${f1(Math.max(0, h))}" fill="${o.hatch ? 'url(#' + id + ')' : cssCol(o.fill || 'none')}"${st(o)}${o.sec !== undefined ? ` data-sec="${o.sec}" class="hit"` : ''}/>`); },
     line(x1, y1, x2, y2, o) { out.push(`<line x1="${f1(x1)}" y1="${f1(y1)}" x2="${f1(x2)}" y2="${f1(y2)}"${st(o)}/>`); },
-    poly(pts, o) { out.push(`<polyline points="${pts.map(p => f1(p[0]) + ',' + f1(p[1])).join(' ')}" fill="${cssCol(o.fill || 'none')}"${st(o)}/>`); },
+    poly(pts, o) { out.push(`<polyline points="${pts.map(p => f1(p[0]) + ',' + f1(p[1])).join(' ')}" fill="${cssCol(o.fill || 'none')}"${st(o)}/>`); if (o.part && this.hits) this.hits.push(`<polyline class="pt" data-part="${esc(o.part)}" points="${pts.map(p => f1(p[0]) + ',' + f1(p[1])).join(' ')}" fill="transparent" stroke="transparent" stroke-width="16"/>`); },
     circle(x, y, r, o) { out.push(`<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(r)}" fill="${cssCol(o.fill || 'none')}"${st(o)}/>`); },
     text(x, y, s, o) { out.push(`<text x="${f1(x)}" y="${f1(y)}" font-size="${f1(o.size)}" font-weight="${o.weight || 500}"${o.halo ? ' stroke="var(--bg)" stroke-width="3" stroke-linejoin="round" paint-order="stroke"' : ''} fill="${cssCol(o.fill || 'ink')}" text-anchor="${o.anchor === 'middle' ? 'middle' : o.anchor === 'end' ? 'end' : 'start'}"${o.baseline === 'middle' ? ' dominant-baseline="central"' : ''}${o.rot ? ` transform="rotate(${o.rot} ${f1(x)} ${f1(y)})"` : ''} style="font-stretch:88%">${esc(s)}</text>`); },
   };
@@ -1445,13 +1445,29 @@ function addItem(type, kind) {
   s.items.push(it);
   sortItems(b, s.items);
 }
+/* ---------- Detalı istənilən tərəfdən böyütmək / kiçiltmək (bütün detallara) ---------- */
+const SZK = { x: 'sx', y: 'sy', z: 'sz' };
+const EXT_NM = { x0: 'Sol', x1: 'Sağ', y0: 'Alt', y1: 'Üst', z0: 'Arxa', z1: 'Ön' };
+function extHTML(p, m) {
+  if (!p || !p.box || p.slant || p.kupe || p.free) return '';
+  const ax = E.partAxes(p), face = ['x', 'y', 'z'].filter(k => k !== ax.th), e = (m && m.ext) || {};
+  const hA = face.includes('x') ? 'x' : 'z', vA = face.find(k => k !== hA);
+  // sxemdə: üst/alt — şaquli ox (y: üst/alt; z: yuxarıdan baxanda arxa yuxarıda), sol/sağ — üfüqi ox
+  const at = { t: vA === 'y' ? 'y1' : 'z0', b: vA === 'y' ? 'y0' : 'z1', l: hA + '0', r: hA + '1' };
+  const ctl = pos => { const k = at[pos], v = e[k] || 0, op = ui.extOpen && ui.extOpen.k === k;
+    return `<div class="extc ext-${pos}${v ? ' on' : ''}" data-ext="${k}"><span class="extl">${EXT_NM[k]}${v ? ' <b>' + (v > 0 ? '+' : '') + fmt(v) + '</b>' : ''}</span><span class="extb"><button type="button" class="iconbtn" data-act="extOpen" data-k="${k}" data-sign="-1" aria-label="${EXT_NM[k]} tərəfdən kiçilt">−</button><button type="button" class="iconbtn" data-act="extOpen" data-k="${k}" data-sign="1" aria-label="${EXT_NM[k]} tərəfdən böyüt">+</button>${v ? `<button type="button" class="iconbtn" data-act="extReset" data-k="${k}" aria-label="Sıfırla">↺</button>` : ''}</span>`
+      + (op ? `<span class="extin"><b>${ui.extOpen.sign > 0 ? '+' : '−'}</b><input class="inp num" id="extVal" type="number" inputmode="decimal" min="0" max="2000" step="0.5" placeholder="mm" aria-label="Neçə mm"><span class="mut">mm</span><button type="button" class="btn pri" data-act="extApply">OK</button><button type="button" class="btn ghost" data-act="extCancel">×</button></span>` : '') + `</div>`; };
+  return `<h4 class="ph4" data-tl="Kənarlar">Kənarlardan böyüt / kiçilt</h4>
+    <div class="extbox">${ctl('t')}<div class="extmid">${ctl('l')}<div class="extpan"><b class="num">${fmt(Math.round(p.box[SZK[hA]] * 2) / 2)} × ${fmt(Math.round(p.box[SZK[vA]] * 2) / 2)}</b><span class="mut">${vA === 'y' ? 'en × hündürlük' : 'en × dərinlik'}, mm</span></div>${ctl('r')}</div>${ctl('b')}</div>
+    <p class="info" style="margin:0">Tərəfin <b>+</b> və ya <b>−</b> düyməsini basın, neçə mm olduğunu yazın (3 sm = 30 mm). Detal yalnız həmin tərəfə doğru böyüyür/kiçilir; kəsim siyahısı, çertyoj və 3D özü yenilənir.</p>`;
+}
 /* ---------- Eskiz: barmaqla çəkmək (şkaf həmişə əsasdır — köhnə redaktorlar eyni şkafla işləyir) ---------- */
 function skBarHTML(c) {
   const on = !!ui.sketch, d = c.doors.type, n = (ui.skUndo || []).length;
   return `<div class="skbar${on ? ' on' : ''}"><button type="button" class="btn${on ? ' pri' : ''}" data-act="skToggle" aria-pressed="${on}">✏️ Eskiz${on ? ' — açıq' : ''}</button>`
     + (on ? `<div class="seg" role="group" aria-label="Qapılar">${[['none', 'Qapısız'], ['hinged', 'Petləli'], ['sliding', 'Kupe']].map(([v, l]) => `<button type="button" data-act="skDoor" data-v="${v}" aria-pressed="${d === v}">${l}</button>`).join('')}</div>`
       + `<button type="button" class="btn" data-act="skUndo"${n ? '' : ' disabled'}>↶ Geri</button><button type="button" class="btn" data-tab="3d">🧊 3D</button>`
-      + `<span class="info">Barmaqla çəkin: <b>şaquli</b> — arakəsmə, <b>üfüqi</b> — rəf, yuxarıda bütün eni boyu — antresol. <b>Boşluğa</b> toxunun — siyirmə, asılqan, rəf; <b>xəttə</b> toxunun — ölçü, sil, asılqana çevir.</span>`
+      + `<span class="info">Barmaqla çəkin: <b>şaquli</b> — arakəsmə (harada başlayıb bitirsəniz, ora qədər), <b>üfüqi</b> — rəf, <b>çəp</b> — çəp panel; yuxarıda bütün eni boyu — antresol. <b>Boşluğa</b> toxunun — siyirmə, asılqan, rəf, arakəsmə; <b>xəttə</b> toxunun — ölçü, sil.</span>`
       : `<span class="info">Müştərinin yanında çəkin — xətlər özü düzəlir</span>`) + `</div>`;
 }
 function skPush() { const c = C(); if (!c) return; ui.skUndo = (ui.skUndo || []).slice(-29); ui.skUndo.push({ p: P().id, i: ui.cab, cab: JSON.stringify(c) }); }
@@ -1486,8 +1502,13 @@ function skHit(c, xmm, ymm) {
   const b = E.build(c, S), tol = 16 / frontK;
   let best = null;
   b.parts.forEach(p => {
-    if (!/^(a?part:\d+|d?sh:.+|antb?:.+)$/.test(p.key || '') || !p.box) return;
-    const bx = p.box, dx = Math.max(0, bx.x - xmm, xmm - (bx.x + bx.sx)), dy = Math.max(0, bx.y - ymm, ymm - (bx.y + bx.sy)), d = Math.hypot(dx, dy);
+    if (!/^(a?part:\d+|d?sh:.+|antb?:.+|xp:.+)$/.test(p.key || '') || !p.box) return;
+    let d;
+    if (p.slant) {   // çəp panel: orta xəttə qədər məsafə
+      const q = p.slant.pts, ax0 = (q[0][0] + q[3][0]) / 2, ay0 = (q[0][1] + q[3][1]) / 2, bx1 = (q[1][0] + q[2][0]) / 2, by1 = (q[1][1] + q[2][1]) / 2;
+      const vx = bx1 - ax0, vy = by1 - ay0, u = Math.max(0, Math.min(1, ((xmm - ax0) * vx + (ymm - ay0) * vy) / (vx * vx + vy * vy || 1)));
+      d = Math.max(0, Math.hypot(xmm - (ax0 + u * vx), ymm - (ay0 + u * vy)) - b.t / 2);
+    } else { const bx = p.box, dx = Math.max(0, bx.x - xmm, xmm - (bx.x + bx.sx)), dy = Math.max(0, bx.y - ymm, ymm - (bx.y + bx.sy)); d = Math.hypot(dx, dy); }
     if (d <= tol && (!best || d < best.d)) best = { d, p };
   });
   if (best) return { key: best.p.key, p: best.p, b };
@@ -1502,6 +1523,11 @@ function skTap(cx, cy, px, py) {
   if (h.key) {
     ui.skAt = { key: h.key };
     const k = h.key, b = h.b;
+    if (/^xp:/.test(k)) {
+      const pt = h.p;
+      skPop(`<div class="skh"><b>${esc(pt.name)} · ${fmt(pt.L)} mm</b>${X}</div>${pt.slant ? `<div class="info">Bucaq ${pt.slant.ang}° — uclar bucaqla kəsilir</div>` : ''}<div class="skr"><button type="button" class="btn" data-act="skPart" data-v="del">🗑 Sil</button>${pt.slant ? '' : '<button type="button" class="btn ghost" data-act="skMore">Kənarlar / ölçü</button>'}</div>`, cx, cy);
+      return;
+    }
     if (/^a?part:/.test(k)) {
       const i = +k.split(':')[1];
       skPop(`<div class="skh"><b>Arakəsmə ${i + 1}</b>${X}</div><div class="skr"><span>Sol bölmənin eni</span><input class="inp num" id="skVal" type="number" inputmode="numeric" value="${Math.round(b.secs[i].w)}"><button type="button" class="btn pri" data-act="skPart" data-v="w">OK</button></div><div class="skr"><button type="button" class="btn" data-act="skPart" data-v="del">🗑 Sil — bölmələri birləşdir</button><button type="button" class="btn ghost" data-act="skMore">Ətraflı</button></div>`, cx, cy);
@@ -1513,26 +1539,33 @@ function skTap(cx, cy, px, py) {
     }
     return;
   }
-  const cell = E.sketchCellAt(h.b, h.si, h.y);
-  if (!cell) return;
-  ui.sec = h.si; ui.skAt = { si: h.si, y: h.y };
-  if (cell.ant) { skPop(`<div class="skh"><b>Antresol — bölmə ${h.si + 1}</b>${X}</div><div class="info">Antresolun içi boş qalır. Hündürlüyünü dəyişmək üçün antresolun xəttinə toxunun.</div>`, cx, cy); return; }
+  const cell = E.sketchCellAt(h.b, h.si, h.y), comp = E.skComp(h.b, x, h.y);
+  if (!cell || !comp) return;
+  ui.sec = h.si; ui.skAt = { si: h.si, y: h.y, x };
+  const sc = h.b.secs[h.si], full = !cell.ant && Math.abs(comp.x0 - sc.x0) < 1 && Math.abs(comp.x1 - sc.x1) < 1;
   const n = (v, a) => [1, 2, 3, 4].slice(0, a).map(k => `<button type="button" class="btn" data-act="skCell" data-v="${v}" data-n="${k}">${k}</button>`).join('');
-  skPop(`<div class="skh"><b>Bölmə ${h.si + 1} · boşluq ${fmt(Math.round(cell.h))} mm</b>${X}</div>`
-    + `<div class="skr"><span>Siyirmə</span>${n('drawers', 4)}</div><div class="skr"><span>Rəf əlavə</span>${n('shelves', 3)}</div>`
+  const sz = fmt(Math.round(comp.x1 - comp.x0)) + ' × ' + fmt(Math.round(comp.y1 - comp.y0)) + ' mm';
+  if (!full) {
+    skPop(`<div class="skh"><b>${cell.ant ? 'Antresol' : 'Bölmənin hissəsi'} · ${sz}</b>${X}</div>`
+      + `<div class="skr"><span>Rəf əlavə</span>${n('shelves', 3)}</div><div class="skr"><span>Arakəsmə</span>${n('parts', 3)}</div>`
+      + `<div class="skr"><button type="button" class="btn" data-act="skCell" data-v="empty">Boşalt</button></div>`, cx, cy);
+    return;
+  }
+  skPop(`<div class="skh"><b>Bölmə ${h.si + 1} · ${sz}</b>${X}</div>`
+    + `<div class="skr"><span>Siyirmə</span>${n('drawers', 4)}</div><div class="skr"><span>Rəf əlavə</span>${n('shelves', 3)}</div><div class="skr"><span>Arakəsmə</span>${n('parts', 3)}</div>`
     + `<div class="skr"><button type="button" class="btn" data-act="skCell" data-v="rod">👔 Asılqan</button><button type="button" class="btn" data-act="skCell" data-v="empty">Boşalt</button><button type="button" class="btn ghost" data-act="skMore">Ətraflı: aksesuar…</button></div>`, cx, cy);
 }
 // köhnə redaktorlar: bölmə paneli və ya detal vərəqəsi
 function skMore() {
   const at = ui.skAt; skPopClose();
   if (!at) return;
-  if (at.key) { if (/^d?sh:/.test(at.key) || /^a?part:/.test(at.key)) openPart(at.key); return; }
+  if (at.key) { if (/^(d?sh|a?part|xp):/.test(at.key)) openPart(at.key); return; }
   ui.sec = at.si; ui.pane = 'sec'; showPane(); drawFront(); renderSecEd(); saveLocal();
   const el = $('#secEd'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 function skStroke(pts) {
   const ln = E.sketchLine(pts.map(q => skMM(q[0], q[1])));
-  if (!ln) { drawFront(); toast('Xətt tanınmadı — təxminən düz çəkin: üfüqi (rəf) və ya şaquli (arakəsmə)'); return; }
+  if (!ln) { drawFront(); toast('Xətt tanınmadı — düz xətt çəkin (üfüqi, şaquli və ya çəp)'); return; }
   if (!skCommit(E.sketchApply(C(), S, ln))) drawFront();
 }
 function skBind() {
@@ -1721,6 +1754,7 @@ function renderPartInner() {
       ${!b.isKupe ? `<div class="fld"><span>Ön tərəf</span>${seg('c.drawerType', c.drawerType, [['internal', 'Daxili ön panel'], ['facade', 'Fasad']])}</div>` : ''}
       ${p.name === 'Siyirmə fasadı' ? sizeHTML(p, (c.mods || {})[ui.part] || {}, 'Fasad').replace('data-tl="Ölçü"', 'data-tl="Fasad ölçüsü"') : ''}
       ${handleHTML(p, 'drawer', (c.mods || {})[ui.part] || {}, c)}
+      ${extHTML(p, (c.mods || {})[ui.part] || {})}
       <h4 class="ph4" data-tl="Qutu">Qutunun detalları</h4>
       <table><tbody>${Object.keys(agg).map(kk => { const [n, sz] = kk.split('|'); return `<tr><td>${esc(n)}</td><td class="n">${sz}</td><td class="n">${agg[kk]} əd.</td></tr>`; }).join('')}</tbody></table>
       <p class="info">${Lr ? esc(E.slideName((c.slide === 'under' ? 'A' : 'Y') + Lr)) + ' · 1 cüt' : ''}</p>
@@ -1746,6 +1780,7 @@ function renderPartInner() {
       ${p.shortL ? `<div class="line sub"><span>Qısa rəfin yeri</span><div class="seg" role="group"><button type="button" data-set="pm.align" data-v="left" aria-pressed="${(m.align || 'left') === 'left'}">Sol</button><button type="button" data-set="pm.align" data-v="center" aria-pressed="${m.align === 'center'}">Orta</button><button type="button" data-set="pm.align" data-v="right" aria-pressed="${m.align === 'right'}">Sağ</button></div></div>` : ''}
       <p class="info">Tam ölçü: ${sc ? fmt(sc.w) : fmt(p.L)} × ${fmt(fullD)} mm. Kiçik yazsanız rəf qısalır — məsələn boru və ya rozetka üçün.</p>` : ''}
     ${fitPartHTML({ p, c, b })}${edgeEdHTML(p, m, ax)}
+    ${extHTML(p, m)}
     <h4 class="ph4" data-tl="Emal">Oval künclər</h4>
     <div class="line"><span>Radius</span>${mmIn('pm.r', m.r || 0, 0, 1000, 'in-pm-r', 'mm', 'Radius')}</div>
     <p class="info" style="margin:0">Hansı künc oval olacaqsa, sxemdə ona toxunun.</p>
@@ -1757,7 +1792,7 @@ function renderPartInner() {
       <button type="button" class="iconbtn" data-act="pmHoleDel" data-i="${i}" aria-label="Deşiyi sil">${ICO.trash}</button></div>`).join('')}
     <button type="button" class="btn" data-act="pmHoleAdd">${ICO.plus} Deşik əlavə et</button>
     <label class="fld"><span>Usta üçün qeyd</span><input class="inp" id="in-pm-note" data-k="pm.note" value="${esc(m.note || '')}" placeholder="məs. kənarı frezlə"></label>
-    <div class="row"><button type="button" class="btn" data-act="pmReset">Dəyişiklikləri sıfırla</button>${p.name === 'Rəf' ? `<button type="button" class="btn danger" data-act="partDel">${ICO.trash} Rəfi sil</button>` : ''}</div>`;
+    <div class="row"><button type="button" class="btn" data-act="pmReset">Dəyişiklikləri sıfırla</button>${p.name === 'Rəf' ? `<button type="button" class="btn danger" data-act="partDel">${ICO.trash} Rəfi sil</button>` : ''}${p.xp ? `<button type="button" class="btn danger" data-act="xpDel">${ICO.trash} Paneli sil</button>` : ''}</div>`;
   drawSketch();
 }
 function matOpts(sel, def) { return `<option value=""${!sel ? ' selected' : ''}>Şkafın fasadı (${esc(def.name)})</option>` + S.materials.map(mm => `<option value="${esc(mm.id)}"${mm.id === sel ? ' selected' : ''}>${esc(mm.name)} · ${fmt(mm.t)} mm</option>`).join(''); }
@@ -1788,6 +1823,7 @@ function renderDoor(info) {
     <div class="pinfo"><b class="num">${fmt(p.box.sx)} × ${fmt(p.box.sy)}</b> mm · ${glassy ? (style === 'glass' ? 'şüşə qapı' : 'alüminium profil + şüşə') : esc(mt.name)} · petlə ${h.side === 'L' ? 'solda' : 'sağda'}</div>
     <div class="psk" id="pSketch"></div>
     ${sizeHTML(p, m, 'Qapı')}
+    ${extHTML(p, m)}
     <h4 class="ph4" data-tl="Görünüş">Görünüş</h4>
     <div class="fld"><span>Qapının növü</span>${seg('pm.style', style, [['flat', 'Düz'], ['cnc', 'Xonça (CNC frez)'], ['glass', 'Şüşə'], ['alu', 'Profil + şüşə']])}</div>
     ${!glassy ? `<label class="fld"><span>Material və tekstura</span><select class="inp" id="in-pm-mat" data-k="pm.matId">${matOpts(m.matId, b.mats.facade)}</select></label>
@@ -3379,6 +3415,7 @@ function cabGroup(b, withDims) {
         if (F.plane === 'zy') grp.rotation.y = -Math.PI / 2; const outer = new T.Group(); outer.add(grp); outer.position.set(F.c.x, F.c.y, F.c.z); outer.rotation.y = F.rot; g.add(outer); }
       else g.add(freeMesh(p, mm));
       return; }
+    if (p.slant) { g.add(freeMesh({ key: p.key, free: p.slant }, p.matId ? surfMat(E.matById(S, p.matId)) : mB)); return; }
     if (p.free) { const fm = p.matId ? surfMat(E.matById(S, p.matId)) : p.mat === 'facade' ? mF : p.mat === 'back' ? mK : mB; g.add(freeMesh(p, fm)); if (p.handle) addHandle3D(p, g, 0, 0, 0);
       // «xonça» CNC naxışı: ön üzdə yivlər (qapı kimi pivot koordinatlarında)
       if (p.ops && p.ops.cnc && p.free.plane === 'xy') { const bx = p.box, pv = new T.Group(); pv.position.set(p.hinge === 'L' ? bx.x : bx.x + bx.sx, bx.y + bx.sy / 2, bx.z); addGrooves(p, pv, fm); g.add(pv); }
@@ -4868,7 +4905,7 @@ async function act(a, t) {
     case 'skDoor': { const c = C(); if (!c) break; skPush(); c.doors = { type: t.dataset.v, count: 0 }; P().cabinets[ui.cab] = E.normCabinet(c, S); skDone('Qapı: ' + ({ none: 'yoxdur', hinged: 'petləli', sliding: 'kupe' })[t.dataset.v]); break; }
     case 'skUndo': { const u = (ui.skUndo || []).pop(); if (!u) break; const pp = P(); if (pp.id !== u.p || !pp.cabinets[u.i]) break; pp.cabinets[u.i] = E.normCabinet(JSON.parse(u.cab), S); ui.cab = u.i; skDone('Geri qaytarıldı'); break; }
     case 'skNew': skNew(); break;
-    case 'skCell': if (ui.skAt && ui.skAt.si !== undefined) skCommit(E.sketchCell(C(), S, ui.skAt.si, ui.skAt.y, t.dataset.v, +t.dataset.n || 1)); break;
+    case 'skCell': if (ui.skAt && ui.skAt.si !== undefined) skCommit(E.sketchCell(C(), S, ui.skAt.si, ui.skAt.y, t.dataset.v, +t.dataset.n || 1, ui.skAt.x)); break;
     case 'skPart': if (ui.skAt && ui.skAt.key) { const inp = $('#skVal'); skCommit(E.sketchPart(C(), S, ui.skAt.key, t.dataset.v, inp ? +inp.value : 0)); } break;
     case 'skMore': skMore(); break;
     case 'skClose': skPopClose(); break;
@@ -4950,6 +4987,19 @@ async function act(a, t) {
         || S.materials.find(x => Math.abs(x.t - v) < 0.01 && x.color.toLowerCase() === cur.color.toLowerCase());
       if (!mt) { mt = Object.assign({}, cur, { id: 'm' + E.uid(), name: base + ' ' + v + ' mm', t: v }); S.materials.push(mt); touchS(); toast('«' + mt.name + '» materialı əlavə olundu — qiymətini Ayarlarda yoxlayın'); }
       m.matId = mt.id; afterEdit('pm.matId', 'btn'); break;
+    }
+    case 'extOpen': ui.extOpen = { k: t.dataset.k, sign: +t.dataset.sign }; renderPart(); setTimeout(() => { const i = $('#extVal'); if (i) { i.focus(); i.select(); } }, 30); break;
+    case 'xpDel': { const r = E.sketchPart(C(), S, ui.part, 'del'); if (r.ok) { P().cabinets[ui.cab] = r.cab; closeSheets(); skDone(r.msg); } else toast(r.msg); break; }
+    case 'extCancel': ui.extOpen = null; renderPart(); break;
+    case 'extApply': case 'extReset': {
+      const c = C(), k = a === 'extApply' ? (ui.extOpen || {}).k : t.dataset.k; if (!c || !ui.part || !/^[xyz][01]$/.test(k || '')) break;
+      const v = a === 'extApply' ? Math.round(Math.abs(+($('#extVal') || {}).value || 0) * 2) / 2 * ui.extOpen.sign : 0;
+      if (a === 'extApply' && !v) { toast('Rəqəm yazın (mm)'); break; }
+      c.mods = c.mods || {}; const m = c.mods[ui.part] = c.mods[ui.part] || {}, e = m.ext = Object.assign({}, m.ext || {});
+      e[k] = a === 'extApply' ? (e[k] || 0) + v : 0; if (!e[k]) delete e[k]; if (!Object.keys(e).length) delete m.ext;
+      ui.extOpen = null; afterEdit('pm.ext', 'btn');
+      const pi = partInfo(); toast(pi && pi.p.ext && pi.p.ext[k] ? EXT_NM[k] + ' tərəf: ' + (pi.p.ext[k] > 0 ? '+' : '') + fmt(pi.p.ext[k]) + ' mm · ölçü ' + fmt(pi.p.L) + ' × ' + fmt(pi.p.Wd) : a === 'extReset' ? EXT_NM[k] + ' tərəf əvvəlki ölçüyə qaytarıldı' : 'Dəyişiklik alınmadı — detal çox kiçilir');
+      break;
     }
     case 'pmReset': { const c = C(); if (c.mods) delete c.mods[ui.part]; afterEdit('pm.reset', 'btn'); break; }
     case 'partManual': { const info = partInfo(); if (info) { convertToManual(info.p.sec); afterEdit('ps.mode', 'btn'); } break; }

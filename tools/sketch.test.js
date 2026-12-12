@@ -6,9 +6,10 @@ const L = E.sketchLine;
 ok(L([[0, 0], [5, 3]]) === null && L([[0, 0], [50, 2]]) === null && L([[0, 0], [70, 2]]).o === 'h', 'qısa xətt toxunuş sayılmalıdır');
 let l = L([[100, 1000], [500, 1030], [900, 990]]); ok(l && l.o === 'h' && l.y === 1000 && l.x0 === 100 && l.x1 === 900, 'əyri üfüqi: ' + JSON.stringify(l));
 l = L([[700, 100], [730, 900], [690, 1800]]); ok(l && l.o === 'v' && l.x === 700, 'əyri şaquli: ' + JSON.stringify(l));
-ok(L([[0, 0], [600, 600]]) === null, 'çəp xətt tanınmamalıdır');
+l = L([[0, 0], [300, 290], [600, 600]]); ok(l && l.o === 'd' && l.x1 === 0 && l.y2 === 600, 'çəp xətt: ' + JSON.stringify(l));
+ok(L([[0, 0], [300, 0], [300, 300], [0, 300], [0, 600]]) === null && L([[0, 0], [200, 400], [400, 0], [600, 400]]) === null, 'əyri / cızma-qara tanınmamalıdır');
 ok(L([[0, 0], [600, 270]]) && L([[0, 0], [600, 270]]).o === 'h', '24° hələ üfüqidir');
-ok(L([[0, 0], [600, 300]]) === null, '27° artıq çəpdir');
+ok(L([[0, 0], [600, 300]]).o === 'd', '27° artıq çəpdir');
 ok(L([[0, 0], [NaN, 5], [400, 0]]).o === 'h' && L(null) === null && L([[1, 2]]) === null, 'səhv nöqtələr');
 // 2. boş çərçivə
 let c = E.sketchBlank(S, 2400, 2600, 600);
@@ -31,9 +32,10 @@ r = ap({ o: 'h', y: 1500, x0: 100, x1: 700 });
 b = E.build(c, S);
 ok(c.sections[0].items.length === 1 && c.sections[1].items.length === 0, 'rəf yalnız 1-ci bölmədə');
 ok(Math.abs(b.secs[0].shelves[0] + b.t / 2 - 1500) <= 1, 'rəf çəkilən hündürlükdə: ' + b.secs[0].shelves[0]);
-r = ap({ o: 'h', y: 1000, x0: 100, x1: 1500 }); ok(c.sections[0].items.length === 2 && c.sections[1].items.length === 1 && /2 bölmədə/.test(r.msg), 'iki bölməni keçən rəf: ' + r.msg);
+r = ap({ o: 'h', y: 1000, x0: 100, x1: 1500 }); ok(c.sections[0].items.length === 2 && c.sections[1].items.length === 1 && /bölmə 1, bölmə 2/.test(r.msg), 'iki bölməni keçən rəf: ' + r.msg);
 ok(/artıq var/.test(ap({ o: 'h', y: 1010, x0: 100, x1: 700 }, false).msg), 'eyni yerdə ikinci rəf');
-ok(/antresol/.test(ap({ o: 'h', y: 2300, x0: 900, x1: 1500 }, false).msg), 'antresolun içinə rəf');
+{ const r3 = E.sketchApply(c, S, { o: 'h', y: 2300, x0: 900, x1: 1500 }), bq = r3.ok && E.build(r3.cab, S), sc1 = E.build(c, S).secs[1];
+  ok(r3.ok && r3.cab.xp.length === 1 && r3.cab.xp[0].x1 === sc1.x0 && r3.cab.xp[0].x2 === sc1.x1 && r3.cab.xp[0].y1 === 2300 && bq.parts.some(p => p.name === 'Rəf (əlavə)'), 'antresolun içinə rəf (əlavə panel): ' + r3.msg); }
 ok(/yaxındır/.test(ap({ o: 'h', y: 110, x0: 100, x1: 700 }, false).msg), 'alt panelə çox yaxın rəf');
 // 5b. kənar hallar: qısa yuxarı xətt antresol deyil; qonşu bölməyə az girən xətt ona rəf qoymur; boşluğun sərhədi rəfin üst üzüdür
 { let q = E.sketchBlank(S, 2400, 2600, 600);
@@ -117,14 +119,98 @@ ok(JSON.stringify(E.build(cn, S).parts.map(p => [p.key, p.L, p.Wd])) === JSON.st
 const pr = E.normProject({ cabinets: [c] }, S), cut = E.cutList(pr, S, false);
 ok(cut.groups.reduce((a, g) => a + g.count, 0) > 8, 'kəsim siyahısı');
 ok(E.assemblyPlan(E.build(c, S), S).steps.length > 2, 'yığım təlimatı');
+// 12. yarımçıq arakəsmə, antresol içi, çəp panel, kənarlardan böyütmə
+{ let q = E.sketchBlank(S, 1800, 2400, 600);
+  const A = (ln, w) => { const r = E.sketchApply(q, S, ln); assert.strictEqual(r.ok, w !== false, r.msg); if (r.ok) q = r.cab; return r; };
+  A({ o: 'h', y: 1200, x0: 30, x1: 1770 });   // bütün eni boyu rəf (1 bölmə)
+  let b = E.build(q, S); const sh = b.secs[0].shelves[0];
+  // rəfdən yuxarıya — yarımçıq arakəsmə
+  let r = A({ o: 'v', x: 900, y0: 1250, y1: 2250 });
+  b = E.build(q, S); let xp = b.parts.filter(p => p.name === 'Arakəsmə (əlavə)');
+  ok(q.sections.length === 1 && xp.length === 1 && Math.abs(xp[0].box.y - (sh + b.t)) < 0.6 && Math.abs(xp[0].box.y + xp[0].box.sy - b.innerTop) < 0.6 && Math.abs(xp[0].box.x + b.t / 2 - 900) < 0.6, 'yarımçıq arakəsmə rəfdən üstə qədər: ' + r.msg);
+  ok(xp[0].L === Math.round((b.innerTop - sh - b.t) * 2) / 2 && xp[0].Wd === b.partD, 'yarımçıq arakəsmənin ölçüsü');
+  ok(/artıq var/.test(A({ o: 'v', x: 915, y0: 1300, y1: 2200 }, false).msg), 'eyni yerdə ikinci yarımçıq arakəsmə');
+  // yarımçıq arakəsmənin yanında qısa rəf: yalnız sol hissədə
+  r = A({ o: 'h', y: 1800, x0: 60, x1: 860 });
+  b = E.build(q, S); let rs = b.parts.filter(p => p.name === 'Rəf (əlavə)');
+  ok(rs.length === 1 && Math.abs(rs[0].box.y + b.t / 2 - 1800) < 0.6 && Math.abs(rs[0].box.x - b.secs[0].x0) < 0.6 && Math.abs(rs[0].box.x + rs[0].box.sx - (900 - b.t / 2)) < 0.6, 'qısa rəf arakəsməyə qədər: ' + r.msg);
+  // bütün eni keçən xətt arakəsmədə iki hissəyə bölünür
+  r = A({ o: 'h', y: 2000, x0: 40, x1: 1760 });
+  b = E.build(q, S); ok(b.parts.filter(p => p.name === 'Rəf (əlavə)').length === 3, 'arakəsmədən keçən rəf iki hissədir: ' + r.msg);
+  // aşağıdan yuxarı — rəfdən keçən yarımçıq arakəsmə: iki hissə
+  let q2 = E.sketchBlank(S, 1800, 2400, 600); q2 = E.sketchApply(q2, S, { o: 'h', y: 1200, x0: 30, x1: 1770 }).cab;
+  q2 = E.sketchApply(q2, S, { o: 'h', y: 1900, x0: 30, x1: 1770 }).cab;
+  r = E.sketchApply(q2, S, { o: 'v', x: 600, y0: 120, y1: 1820 }); const b2 = E.build(r.cab, S), sh2 = b2.secs[0].shelves[0];
+  ok(Math.abs(Math.max(...b2.parts.filter(p => p.name === 'Arakəsmə (əlavə)').map(p => p.box.y + p.box.sy)) - b2.secs[0].shelves[1]) < 0.6, 'uc 120 mm-dəki rəfə yapışdı');
+  { const r5 = E.sketchApply(q2, S, { o: 'v', x: 900, y0: 900, y1: 1800 }), b5 = E.build(r5.cab, S), p5 = b5.parts.filter(p => p.name === 'Arakəsmə (əlavə)').sort((m, n) => m.box.y - n.box.y);
+    ok(r5.ok && p5.length === 2 && Math.abs(p5[0].box.y - b5.innerBot) < 0.6, 'havada başlayan uc aşağıdakı ilk lövhəyə qədər uzanır: ' + r5.msg); }
+  { const r4 = E.sketchApply(q2, S, { o: 'v', x: 600, y0: 1300, y1: 1600 }), b4 = E.build(r4.cab, S), p4 = b4.parts.find(p => p.name === 'Arakəsmə (əlavə)');
+    ok(r4.ok && Math.abs(p4.box.y - sh2 - b4.t) < 0.6 && Math.abs(p4.box.y + p4.box.sy - b4.secs[0].shelves[1]) < 0.6, 'havada bitən uc sonrakı lövhəyə qədər uzanır: ' + r4.msg); }
+  const pp = b2.parts.filter(p => p.name === 'Arakəsmə (əlavə)').sort((m, n) => m.box.y - n.box.y);
+  ok(r.ok && pp.length === 2 && Math.abs(pp[0].box.y - b2.innerBot) < 0.6 && Math.abs(pp[0].box.y + pp[0].box.sy - sh2) < 0.6 && Math.abs(pp[1].box.y - sh2 - b2.t) < 0.6, 'rəfdən keçən arakəsmə hissələrə bölündü: ' + r.msg);
+  // tam hündürlük → bölmə bölünür, əlavə üfüqi panel də ikiyə bölünür
+  let q3 = E.sketchBlank(S, 1800, 2400, 600); q3.xp = [{ id: 'h1', x1: 18, y1: 1500, x2: 1782, y2: 1500 }]; q3 = E.normCabinet(q3, S);
+  r = E.sketchApply(q3, S, { o: 'v', x: 900, y0: 100, y1: 2380 });
+  ok(r.ok && r.cab.sections.length === 2 && r.cab.xp.length === 2 && r.cab.xp.every(v => Math.max(v.x1, v.x2) <= 900 - 8.5 || Math.min(v.x1, v.x2) >= 900 + 8.5), 'tam arakəsmə əlavə rəfi böldü: ' + JSON.stringify(r.cab.xp));
+  // xana menyusu: yarımçıq hissədə siyirmə olmur, rəf və arakəsmə əlavə panel olur
+  b = E.build(q, S);
+  ok(/yarımçıq/.test(E.sketchCell(q, S, 0, 1500, 'drawers', 2, 1300).msg), 'yarımçıq hissədə siyirmə olmamalıdır');
+  r = E.sketchCell(q, S, 0, 1500, 'shelves', 1, 1300); ok(r.ok && E.build(r.cab, S).parts.filter(p => p.name === 'Rəf (əlavə)').length === 4, 'yarımçıq hissəyə rəf: ' + r.msg);
+  r = E.sketchCell(q, S, 0, 600, 'parts', 2, 900); const bp = r.ok && E.build(r.cab, S);
+  ok(r.ok && bp.parts.filter(p => p.name === 'Arakəsmə (əlavə)').length === 3, 'aşağı xanaya 2 arakəsmə: ' + r.msg);
+  { const vv = bp.parts.filter(p => p.name === 'Arakəsmə (əlavə)' && p.box.y < 1000).map(p => p.box.x).sort((m, n) => m - n), xs2 = [bp.secs[0].x0 - bp.t].concat(vv, [bp.secs[0].x1]);
+    const gp = xs2.slice(1).map((v, i) => v - xs2[i] - bp.t); ok(vv.length === 2 && Math.max(...gp) - Math.min(...gp) <= 1.5, 'arakəsmə aralıqları bərabərdir: ' + gp); }
+  r = E.sketchCell(q, S, 0, 1500, 'empty', 1, 1300); ok(r.ok && r.cab.xp.length === q.xp.length, 'boş hissədə boşalt heç nəyi silmir');
+  r = E.sketchCell(q, S, 0, 1900, 'empty', 1, 400); ok(r.ok && r.cab.xp.length === q.xp.length, 'qonşu panellər silinmir (yalnız içindəkilər)');
+  // antresol içi
+  let qa = E.sketchBlank(S, 2400, 2600, 600); qa = E.sketchApply(qa, S, { o: 'v', x: 1200, y0: 100, y1: 2580 }).cab; qa = E.sketchApply(qa, S, { o: 'h', y: 2150, x0: 40, x1: 2360 }).cab;
+  const ba = E.build(qa, S);
+  r = E.sketchCell(qa, S, 0, 2350, 'parts', 1, 600); const bb = r.ok && E.build(r.cab, S), ap2 = bb && bb.parts.find(p => p.name === 'Arakəsmə (əlavə)');
+  ok(r.ok && ap2 && Math.abs(ap2.box.y - (ba.antY + ba.t)) < 0.6 && Math.abs(ap2.box.y + ap2.box.sy - ba.innerTop) < 0.6, 'antresola arakəsmə: ' + r.msg);
+  ok(/Antresolda/.test(E.sketchCell(qa, S, 0, 2350, 'drawers', 1, 600).msg), 'antresolda siyirmə olmur');
+  r = E.sketchCell(qa, S, 1, 2350, 'shelves', 1, 1800); ok(r.ok && E.build(r.cab, S).parts.some(p => p.name === 'Rəf (əlavə)' && p.box.y > ba.antY), 'antresola rəf: ' + r.msg);
+  r = E.sketchApply(qa, S, { o: 'v', x: 600, y0: 2200, y1: 2560 }); ok(r.ok && r.cab.xp.length === 1 && r.cab.sections.length === 2, 'antresolda çəkilən arakəsmə yalnız antresolda: ' + r.msg);
+  // çəp panel: uclar lövhələrə yapışır
+  let qd = E.sketchBlank(S, 1200, 2000, 600); const bd = E.build(qd, S);
+  r = E.sketchApply(qd, S, { o: 'd', x1: 40, y1: 600, x2: 1150, y2: 1150 });
+  const dp = r.ok && E.build(r.cab, S).parts.find(p => p.name === 'Çəp panel');
+  ok(r.ok && dp && r.cab.xp[0].x1 === bd.secs[0].x0 && r.cab.xp[0].x2 === bd.secs[0].x1 && dp.slant.ang > 20 && dp.slant.ang < 30 && /bucaq/.test(E.opsText(dp.ops)), 'çəp panel yapışdı: ' + r.msg + ' ' + JSON.stringify(r.cab && r.cab.xp));
+  ok(Math.abs(dp.L - Math.hypot(r.cab.xp[0].x2 - r.cab.xp[0].x1, r.cab.xp[0].y2 - r.cab.xp[0].y1)) < 0.6 && dp.Wd === bd.partD, 'çəp panelin ölçüsü');
+  const prd = E.normProject({ cabinets: [r.cab] }, S);
+  ok(E.cutList(prd, S, false).groups.some(g => g.rows.some(w => w.name === 'Çəp panel')), 'çəp panel kəsim siyahısında');
+  ok(E.frontPrims(E.build(r.cab, S), {}).prims.some(p => p.t === 'poly' && p.part === 'xp:' + r.cab.xp[0].id), 'çəp panel çertyojda');
+  ok(/qısadır/.test(E.sketchApply(qd, S, { o: 'd', x1: 500, y1: 500, x2: 560, y2: 560 }).msg), 'çox qısa çəp panel');
+  ok(/düzdür/.test(E.sketchApply(qd, S, { o: 'd', x1: 100, y1: 500, x2: 1000, y2: 540 }).msg), 'demək olar üfüqi çəp xətt');
+  // əlavə paneli silmək
+  r = E.sketchPart(q, S, 'xp:' + q.xp[0].id, 'del'); ok(r.ok && r.cab.xp.length === q.xp.length - 1, 'əlavə panel silindi');
+  ok(!E.sketchPart(q, S, 'xp:yox', 'del').ok, 'olmayan panel');
+  // kənarlardan böyütmə: qapı yuxarıdan +30, yan panel aşağıdan −20, rəf soldan −50
+  const kh = E.newCabinet('hinged', S), b0 = E.build(kh, S), d0 = b0.parts.find(p => p.group === 'door'), s0 = b0.parts.find(p => p.key === 'side:L'), r0 = b0.parts.find(p => p.name === 'Rəf');
+  kh.mods = { [d0.key]: { ext: { y1: 30 } }, [s0.key]: { ext: { y0: -20 } }, [r0.key]: { ext: { x0: -50, z1: 10, y1: 99 } } };
+  const kn = E.normCabinet(kh, S), b1 = E.build(kn, S), d1 = b1.parts.find(p => p.key === d0.key), s1 = b1.parts.find(p => p.key === s0.key), r1 = b1.parts.find(p => p.key === r0.key);
+  ok(Math.abs(d1.box.sy - d0.box.sy - 30) < 0.1 && d1.box.y === d0.box.y && Math.abs(Math.max(d1.L, d1.Wd) - Math.max(d0.L, d0.Wd) - 30) < 0.1 && d1.sizeMod, 'qapı yuxarıdan +30: ' + [d0.L, d0.Wd, d1.L, d1.Wd]);
+  ok(Math.abs(s1.box.y - s0.box.y - 20) < 0.1 && Math.abs(s1.L - s0.L + 20) < 0.1 && s1.Wd === s0.Wd, 'yan panel aşağıdan −20');
+  ok(Math.abs(r1.box.x - r0.box.x - 50) < 0.1 && Math.abs(r1.L - r0.L + 50) < 0.1 && Math.abs(r1.Wd - r0.Wd - 10) < 0.1 && r1.box.sy === r0.box.sy, 'rəf soldan −50, öndən +10, qalınlıq dəyişmir');
+  const bad = E.normCabinet(Object.assign(JSON.parse(JSON.stringify(kh)), { mods: { [r0.key]: { ext: { x1: -900 } } } }), S), bb2 = E.build(bad, S);
+  { const k15 = E.normCabinet(Object.assign(JSON.parse(JSON.stringify(kh)), { mods: { [r0.key]: { ext: { x1: -(r0.L - 15) } } } }), S), b15 = E.build(k15, S);
+    ok(b15.parts.find(p => p.key === r0.key).L === r0.L, '20 mm-dən kiçik detal olmur'); }
+  ok(bb2.parts.find(p => p.key === r0.key).L === r0.L && bb2.warn.some(w => /çox kiçildir/.test(w)), 'detalı yox edən dəyişiklik nəzərə alınmır');
+  ok(E.normCabinet({ mods: { a: { ext: { x0: 'abc', y1: 1e9, q: 5 } } } }, S).mods.a.ext.y1 === 2000 && !('x0' in E.normCabinet({ mods: { a: { ext: { x0: 'abc' } } } }, S).mods.a), 'ext normallaşdırılır');
+  const prk = E.normProject({ cabinets: [kn] }, S), rows = E.cutList(prk, S, false).groups.flatMap(g => g.rows);
+  ok(rows.some(w => w.name === d1.name && (Math.abs(w.L - d1.L) < 0.6 || Math.abs(w.L - d1.Wd) < 0.6)), 'böyüdülən qapı kəsim siyahısında yeni ölçü ilə');
+  // əlavə panellərin özü də kənardan dəyişir
+  const qx = E.normCabinet(Object.assign(JSON.parse(JSON.stringify(q)), { mods: { ['xp:' + q.xp[0].id]: { ext: { y1: -100 } } } }), S), px = E.build(qx, S).parts.find(p => p.xp === q.xp[0].id), px0 = E.build(q, S).parts.find(p => p.xp === q.xp[0].id);
+  ok(Math.abs(px.L - px0.L + 100) < 0.1, 'əlavə panel yuxarıdan −100');
+}
 // 11. təsadüfi çəkmə: heç vaxt xəta, şkaf həmişə etibarlı
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 for (let it = 0; it < 400; it++) {
   let cc = E.sketchBlank(S, 600 + Math.round(rnd() * 3000), 700 + Math.round(rnd() * 2000), 300 + Math.round(rnd() * 400));
   for (let st = 0; st < 12; st++) {
     const q = rnd(), x = rnd() * cc.W, y = rnd() * cc.H;
-    const res = q < .35 ? E.sketchApply(cc, S, { o: 'v', x, y0: 0, y1: cc.H }) : q < .7 ? E.sketchApply(cc, S, { o: 'h', y, x0: x - 300, x1: x + 300 + rnd() * cc.W })
-      : E.sketchCell(cc, S, Math.floor(rnd() * cc.sections.length), y, ['drawers', 'rod', 'shelves', 'empty'][Math.floor(rnd() * 4)], 1 + Math.floor(rnd() * 4));
+    const res = q < .25 ? E.sketchApply(cc, S, { o: 'v', x, y0: 0, y1: cc.H }) : q < .35 ? E.sketchApply(cc, S, { o: 'v', x, y0: y, y1: y + rnd() * 900 }) : q < .6 ? E.sketchApply(cc, S, { o: 'h', y, x0: x - 300, x1: x + 300 + rnd() * cc.W })
+      : q < .7 ? E.sketchApply(cc, S, { o: 'd', x1: x, y1: y, x2: rnd() * cc.W, y2: rnd() * cc.H })
+      : E.sketchCell(cc, S, Math.floor(rnd() * cc.sections.length), y, ['drawers', 'rod', 'shelves', 'empty', 'parts'][Math.floor(rnd() * 5)], 1 + Math.floor(rnd() * 4), rnd() * cc.W);
     assert.ok(res && typeof res.msg === 'string', 'nəticə');
     if (res.ok) cc = res.cab;
   }

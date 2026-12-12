@@ -457,6 +457,21 @@ function build(cab, S) {
       const M2 = matById(S, m.matId); p.matId = m.matId;
       if (Math.abs(M2.t - p.box.sy) > 0.01) { p.box.sy = M2.t; p.thick = M2.t; }
     }
+    // istənilən detalın materialı / qalınlığı: daxili detallar dəyişmir — detal çölə doğru qalınlaşır (kəsim siyahısı düzgün qalır)
+    else if (m.matId && p.box && !p.slant && !p.free && S.materials.some(mm => mm.id === m.matId)) {
+      const M2 = matById(S, m.matId); p.matId = m.matId;
+      const k = partAxes(p).th, SZ = { x: 'sx', y: 'sy', z: 'sz' }[k], cur = p.box[SZ], d = r05(M2.t - cur);
+      if (Math.abs(d) > 0.01 && M2.t >= 3) {
+        const lo = p.box[k], hi = lo + cur, [eL, eH] = { x: [0, W], y: [P, H], z: [0, D] }[k], NM = { x: 'eni', y: 'hündürlüyü', z: 'dərinliyi' }[k];
+        let out = true;
+        if (lo <= eL + 0.5) p.box[k] = r05(lo - d);           // sol / alt / arxa çöl üz
+        else if (hi >= eH - 0.5) { /* sağ / üst / ön: yeri qalır, çölə böyüyür */ }
+        else if (k === 'y') out = false;                          // daxili üfüqi: yuxarıya
+        else { p.box[k] = r05(lo - d / 2); out = false; W1(p.name + ': qalınlıq ' + fmt(M2.t) + ' mm — qonşu bölmələrin detalları hər tərəfdən ' + fmt(Math.abs(d / 2)) + ' mm ' + (d > 0 ? 'qısa' : 'uzun') + ' kəsilməlidir'); }
+        p.box[SZ] = M2.t; p.thick = M2.t;
+        if (out && d > 0) W1(p.name + ': ' + fmt(M2.t) + ' mm — şkafın ' + NM + ' bu tərəfdən ' + fmt(d) + ' mm artır');
+      }
+    }
     const ops = {};
     if (m.r > 0 && Array.isArray(m.corners) && m.corners.some(Boolean)) {
       ops.r = Math.min(m.r, Math.min(p.L, p.Wd) / 2 - 0.5); ops.corners = [0, 1, 2, 3].map(i => !!m.corners[i]);
@@ -1007,7 +1022,7 @@ function build(cab, S) {
     const yRanges = backOver ? (antOK ? [[yOb, Hl], [Hl, H]] : [[yOb, H]]) : groove
       ? (antOK ? [[innerBot - gi, Hl - t + gi], [Hl + t - gi, innerTop + gi]] : [[innerBot - gi, innerTop + gi]])
       : antOK ? [[ldsp ? innerBot : Y0 + g, ldsp ? Hl - t : Hl - g], [ldsp ? Hl + t : Hl + g, ldsp ? innerTop : H - g]] : [[ldsp ? innerBot : Y0 + g, ldsp ? innerTop : H - g]];
-    yRanges.forEach(([y0, y1]) => {
+    yRanges.forEach(([y0, y1], yi) => {
     const hh = y1 - y0;
     // kanala salınan arxalıq arakəsmələrin arxasından keçir — bölünmür
     const joints = groove ? [] : secs.slice(0, -1).map(sc => sc.ex1 + t / 2);
@@ -1026,21 +1041,21 @@ function build(cab, S) {
     }
     const name = backOver ? 'Arxa divar (LDSP, üstə)' : ldsp ? 'Arxa divar (LDSP)' : 'Arxa divar';
     const mat = ldsp ? 'body' : 'back';
-    pieces.forEach(([xa, xb]) => {
-      const pw = xb - xa;
+    pieces.forEach(([xa, xb], pi) => {
+      const pw = xb - xa, bkey = 'back:' + yi + ':' + pi;
       const zz = ldsp ? 0 : groove ? GR.off : -tb, th = ldsp ? t : tb;
       const fix = (w, h) => { if (ldsp) hw.confirmat += Math.max(4, Math.ceil(2 * (w + h) / 350)); else if (!groove) hw.backScrews += Math.ceil(2 * (w + h) / 150); };
       const nm = groove ? 'Arxa divar (kanala)' : name;
       // üstə vurulan LDSP: çöldən görünən kənarlara kromka (sol/sağ — uzun tərəflər, üst/alt — qısa)
       const oe = backOver ? (ya, yb) => [xa < 0.5 ? TH : 0, xb > W - 0.5 ? TH : 0, yb > H - 0.5 || (antOK && Math.abs(yb - Hl) < 0.5) ? TH : 0, ya <= yOb + 0.5 || (antOK && Math.abs(ya - Hl) < 0.5) ? TH : 0] : null;
       if (fits(pw, hh)) {
-        add({ name: nm, mat, L: hh, Wd: pw, edges: oe ? oe(y0, y1) : undefined, box: { x: xa, y: y0, z: zz, sx: pw, sy: hh, sz: th } });
+        add({ key: bkey, name: nm, mat, L: hh, Wd: pw, edges: oe ? oe(y0, y1) : undefined, box: { x: xa, y: y0, z: zz, sx: pw, sy: hh, sz: th } });
         fix(pw, hh);
       } else {
         W1(groove ? 'Kanala salınan arxa divar list ölçüsünə sığmır — üfüqi iki hissəyə bölündü (birləşmə yerinə H-profil və ya planka qoyun)' : 'Arxa divar list ölçüsünə sığmır — üfüqi iki hissəyə bölündü (birləşmə yerinə planka qoyun)');
         const h2 = (hh - 2) / 2;
-        [y0, y0 + h2 + 2].forEach(yy => {
-          add({ name: nm, mat, L: h2, Wd: pw, edges: oe ? oe(yy, yy + h2) : undefined, box: { x: xa, y: yy, z: zz, sx: pw, sy: h2, sz: th } });
+        [y0, y0 + h2 + 2].forEach((yy, hi) => {
+          add({ key: bkey + ':' + hi, name: nm, mat, L: h2, Wd: pw, edges: oe ? oe(yy, yy + h2) : undefined, box: { x: xa, y: yy, z: zz, sx: pw, sy: h2, sz: th } });
           fix(pw, h2);
         });
         if (groove) hw.hProfile = (hw.hProfile || 0) + pw;

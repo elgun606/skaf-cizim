@@ -76,6 +76,18 @@ with sync_playwright() as pw:
     pg.set_viewport_size({'width': 820, 'height': 1180}); pg.wait_for_timeout(500); pg.evaluate("openPart('side:R')"); pg.wait_for_timeout(500)
     vis = pg.evaluate("[...document.querySelectorAll('#pSketch .eplus')].every(e=>{const r=e.getBoundingClientRect();const t=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return t===e||e.contains(t)})")
     ok(vis, 'planşetdə sxemdəki «+» işarələri görünmür/örtülüb')
+    # qalınlıq: yan paneli 25 mm et — material avtomatik yaranır, panel çölə qalınlaşır, xəbərdarlıq
+    pg.set_viewport_size({'width': 1400, 'height': 1000}); pg.wait_for_timeout(300)
+    pg.evaluate("openPart('side:R')"); pg.wait_for_timeout(400)
+    pg.evaluate("(()=>{const b=[...document.querySelectorAll('#partBody [data-act=ptab]')].find(x=>x.dataset.v==='Qalınlıq');b&&b.click()})()"); pg.wait_for_timeout(200)
+    ok(pg.locator('#partBody [data-act=shelfT][data-v="25"]').count() == 1, 'yan paneldə qalınlıq seçimi yoxdur')
+    x0 = pg.evaluate("partInfo().p.box.x")
+    pg.click('#partBody [data-act=shelfT][data-v="25"]'); pg.wait_for_timeout(500)
+    pi = json.loads(pg.evaluate("JSON.stringify((()=>{const i=partInfo();return {t:i.p.box.sx,x:i.p.box.x,mat:i.p.matId,warn:i.b.warn}})())"))
+    ok(pi['t'] == 25 and pi['x'] == x0 and pi['mat'] and any('artır' in w for w in pi['warn']), 'yan panel 25 mm olmadı: %s' % pi)
+    ok(pg.evaluate("__skaf.S().materials.some(m=>m.id===partInfo().p.matId&&m.t===25)"), '25 mm material yaranmadı')
+    pg.click('#partBody [data-act=shelfT][data-v="18"]'); pg.wait_for_timeout(400)
+    ok(pg.evaluate("partInfo().p.box.sx") == 18 and not pg.evaluate("partInfo().p.matId"), 'əsas qalınlığa qayıtmadı')
     # vərəqə bağlananda işarələr itir
     pg.evaluate("(()=>{__skaf.ui().part=null;drawFront()})()"); pg.wait_for_timeout(300)
     ok(pg.locator('#front .exth').count() == 0, 'seçim bitəndə «+» qaldı')

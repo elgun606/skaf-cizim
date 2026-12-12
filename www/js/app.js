@@ -1565,6 +1565,16 @@ function dealWa() {
   const url = 'https://wa.me/' + (I.wa_phone || '') + '?text=' + encodeURIComponent(txt);
   try { window.open(url, '_blank'); } catch (e) { location.href = url; }
 }
+/* ---------- İstənilən detalın qalınlığı və materialı ---------- */
+function thickHTML(p, m, b) {
+  if (!p || !p.box || p.slant || p.free || p.kupe || /Rəf/.test(p.name) || p.group === 'door' || p.name === 'Siyirmə fasadı') return '';
+  const base = b.mats[p.mat] || b.mats.body, M = p.matId ? E.matById(S, p.matId) : base, tNow = M.t;
+  const opts = [...new Set([3, 4, 6, 8, 10, 12, 16, 18, 22, 25, 28, 32, 38].filter(v => p.mat === 'back' ? v <= 18 : v >= 10).concat([base.t]))].sort((a2, b2) => a2 - b2);
+  return `<h4 class="ph4" data-tl="Qalınlıq">Qalınlıq və material</h4>
+    <div class="fld"><span>Qalınlıq</span><div class="seg" role="group" aria-label="Qalınlıq" style="flex-wrap:wrap">${opts.map(v => `<button type="button" data-act="shelfT" data-v="${v}" aria-pressed="${Math.abs(tNow - v) < 0.01}">${fmt(v)}${Math.abs(base.t - v) < 0.01 ? ' (əsas)' : ''}</button>`).join('')}</div></div>
+    <label class="fld"><span>Material</span><select class="inp" id="in-pm-mat" data-k="pm.matId"><option value="">${p.mat === 'back' ? 'Arxalıq' : p.mat === 'facade' ? 'Fasad' : 'Korpus'} materialı (${esc(base.name)}, ${fmt(base.t)} mm)</option>${S.materials.filter(x => p.mat === 'back' ? x.t <= 18 : x.t >= 10).map(x => `<option value="${esc(x.id)}"${m.matId === x.id ? ' selected' : ''}>${esc(x.name)} · ${fmt(x.t)} mm</option>`).join('')}</select></label>
+    ${Math.abs(tNow - base.t) > 0.01 ? `<p class="info" style="margin:0">${esc(p.name)} ${fmt(tNow)} mm-dir. Daxili detallar dəyişmir — detal çölə doğru ${tNow > base.t ? 'qalınlaşır' : 'nazikləşir'}; şkafın ölçüsünə təsirini aşağıdakı xəbərdarlıqda görürsünüz.</p>` : '<p class="info" style="margin:0">Başqa qalınlıq seçsəniz, detal çölə doğru qalınlaşır — içindəki rəf, siyirmə və s. dəyişmir.</p>'}`;
+}
 /* ---------- Çertyojda seçilmiş detalın kənarlarında «+»: toxun — addım qədər (5 sm), çək — istədiyin qədər ---------- */
 function extSides(p) {
   if (!p || !p.box || p.slant || p.kupe || p.free) return [];
@@ -2013,7 +2023,7 @@ function renderPartInner() {
       ${p.thick ? `<p class="info" style="margin:0">Rəf ${fmt(p.thick)} mm-dir — qalınlıq yuxarıya doğru artır, rəfin altı yerində qalır.</p>` : ''}
       ${p.shortL ? `<div class="line sub"><span>Qısa rəfin yeri</span><div class="seg" role="group"><button type="button" data-set="pm.align" data-v="left" aria-pressed="${(m.align || 'left') === 'left'}">Sol</button><button type="button" data-set="pm.align" data-v="center" aria-pressed="${m.align === 'center'}">Orta</button><button type="button" data-set="pm.align" data-v="right" aria-pressed="${m.align === 'right'}">Sağ</button></div></div>` : ''}
       <p class="info">Tam ölçü: ${sc ? fmt(sc.w) : fmt(p.L)} × ${fmt(fullD)} mm. Kiçik yazsanız rəf qısalır — məsələn boru və ya rozetka üçün.</p>` : ''}
-    ${fitPartHTML({ p, c, b })}${edgeEdHTML(p, m, ax)}
+    ${fitPartHTML({ p, c, b })}${thickHTML(p, m, b)}${edgeEdHTML(p, m, ax)}
     ${extHTML(p, m)}
     <h4 class="ph4" data-tl="Emal">Oval künclər</h4>
     <div class="line"><span>Radius</span>${mmIn('pm.r', m.r || 0, 0, 1000, 'in-pm-r', 'mm', 'Radius')}</div>
@@ -5389,7 +5399,7 @@ async function act(a, t) {
     case 'pmHoleAdd': { const info = partInfo(); if (!info) break; const m = target('pm'); m.holes = m.holes || []; const shelfLike = /Rəf/.test(info.p.name); m.holes.push({ id: E.uid(), d: 60, u: Math.round(info.p.L / 2), v: Math.round(shelfLike ? Math.max(30, info.p.Wd - 60) : info.p.Wd / 2) }); afterEdit('pm.holes', 'btn'); break; }
     case 'pmHoleDel': { const m = target('pm'); m.holes.splice(+t.dataset.i, 1); afterEdit('pm.holes', 'btn'); break; }
     case 'shelfT': {
-      const info = partInfo(); if (!info) break; const v = +t.dataset.v, m = target('pm'), body = info.b.mats.body;
+      const info = partInfo(); if (!info) break; const v = +t.dataset.v, m = target('pm'), body = info.b.mats[info.p.mat] || info.b.mats.body;
       if (Math.abs(body.t - v) < 0.01) { delete m.matId; afterEdit('pm.matId', 'btn'); break; }
       const cur = info.p.matId ? E.matById(S, info.p.matId) : body;
       const base = cur.name.replace(/\s*\d+([.,]\d+)?\s*mm\s*$/i, '').trim();

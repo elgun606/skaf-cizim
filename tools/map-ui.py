@@ -28,6 +28,12 @@ with sync_playwright() as pw:
         ok(pg.locator('.xleg span').count() >= 1, tag + 'ölçü legendası yoxdur')
         ok(pg.locator('.xql').count() == pg.locator('.xfig svg').count(), tag + 'qalıq sətri hər lövhədə yoxdur')
         ok('qalıq' in (pg.locator('.xfig svg').last.text_content() or ''), tag + 'son lövhədə qalıq yazısı yoxdur')
+        # asan kəsim: standartdır; 1-ci kəsik xətləri heç bir parçanın içindən keçmir
+        ok(pg.locator('#xMode').count() == 1 and pg.input_value('#xMode') == 'easy', tag + 'kəsim üsulu seçimi yoxdur və ya standart «asan» deyil')
+        ok(pg.locator('.xfig line.xcut').count() >= 1, tag + 'zolaq (1-ci kəsik) xətləri çəkilməyib')
+        ok('zolaq' in pg.locator('.mhead').first.inner_text() and 'mişar ayarı' in pg.locator('.mhead').first.inner_text(), tag + 'başlıqda zolaq/mişar ayarı sayı yoxdur')
+        XC = """(()=>{const out=[];__skaf.map().forEach(L=>L.boards.forEach((b,bi)=>(b.strips||[]).forEach(z=>{const v=z.y!==undefined,e=v?z.y+z.h:z.x+z.w;b.pieces.forEach(p=>{const a=v?p.y:p.x,l=v?p.h:p.w;if(a<e-1e-6&&a+l>e-mapOpts().kerf+1e-6)out.push(L.mat.name+' L'+(bi+1)+' №'+p.n)})})));return out})()"""
+        ok(pg.evaluate(XC) == [], tag + '1-ci kəsik parçanı kəsir: %s' % pg.evaluate(XC)[:3])
         # sürüşdürmə: real siçan/toxunuş hadisələri ilə; yeni yer — parça sürüşdürüldü, yapışdı, toqquşmadı
         def piece_box(gi, bi, pi):
             return pg.evaluate("([g,b,i])=>{const e=document.querySelector('.xfig svg g[data-g=\"'+g+'\"][data-b=\"'+b+'\"][data-pi=\"'+i+'\"] rect');if(!e)return null;e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return [r.left,r.top,r.width,r.height]}", [gi, bi, pi])
@@ -50,6 +56,7 @@ with sync_playwright() as pw:
             if fits: ok((P1['x'], P1['y']) != (p0['x'], p0['y']), tag + 'parça sürüşmədi: %s → %s' % (p0, P1))
             ok(pg.evaluate(CHECK) == [], tag + 'sürüşdürmədən sonra: %s' % pg.evaluate(CHECK)[:3])
             if fits: ok(pg.locator('.xman').count() == 1, tag + '«Əl ilə düzəliş edilib» nişanı yoxdur')
+            if fits: ok(pg.locator('.xfig[data-g="0"] line.xcut').count() == 0, tag + 'əl ilə düzəlişdən sonra zolaq xətləri qalıb')
         # toqquşma: iki parçalı lövhədə birini o birinin üstünə at — yerinə qayıtmalıdır
         tb = pg.evaluate("(()=>{for(let g=0;g<__skaf.map().length;g++)for(let b=0;b<__skaf.map()[g].boards.length;b++)if(__skaf.map()[g].boards[b].pieces.length>=2)return [g,b];return null})()")
         if tb:
@@ -117,6 +124,11 @@ with sync_playwright() as pw:
         ok(pg.evaluate("xCfg({L:2800,W:2070,grain:true}).rot") is False and pg.evaluate("xCfg({L:2800,W:2070,grain:false}).rot") is True, tag + 'teksturalı materialda çevirmə qadağan deyil')
         pg.evaluate("saveNow()"); pg.wait_for_timeout(300); pg.reload(); pg.wait_for_timeout(1500); pg.evaluate("setTab('xerite')"); pg.wait_for_timeout(600)
         ok(pg.input_value('#xKerf') == '6' and pg.input_value('#xTrim') == '25' and pg.input_value('#xYon') == 'en', tag + 'yeniləmədən sonra xəritə ayarları qalmadı: %s %s %s' % (pg.input_value('#xKerf'), pg.input_value('#xTrim'), pg.input_value('#xYon')))
+        pg.once('dialog', lambda d: d.accept())
+        pg.select_option('#xMode', 'max'); pg.wait_for_timeout(1200)
+        ok(pg.evaluate("mapOpts().mode") == 'max' and pg.locator('.xfig line.xcut').count() == 0 and 'zolaq' not in pg.locator('.mhead').first.inner_text(), tag + '«Maksimum qənaət»də zolaq xətləri qalıb')
+        ok(pg.evaluate(CHECK) == [] and pg.evaluate(COUNT) == pg.evaluate(WANT), tag + 'maksimum qənaət: %s' % pg.evaluate(CHECK)[:3])
+        pg.select_option('#xMode', 'easy'); pg.wait_for_timeout(1200)
         # tekstura: naxış çəkilir
         pg.check('#xTex'); pg.wait_for_timeout(300)
         ok(pg.locator('.xfig pattern').count() >= 1, tag + 'tekstura naxışı yoxdur')

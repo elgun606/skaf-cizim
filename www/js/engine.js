@@ -1428,7 +1428,7 @@ function packMaterial(group, S, opts) {
       if (fitN || fitR) pieces.push(it); else over.push(it);
     }
   });
-  if (!pieces.length) return { sheets: [], over, mat: M, util: 0 };
+  if (!pieces.length) return { sheets: [], over, mat: M, util: 0, kerf, trim, easy: null };
   const sorts = [
     (a, b) => b.iw * b.ih - a.iw * a.ih,
     (a, b) => Math.max(b.iw, b.ih) - Math.max(a.iw, a.ih) || b.iw * b.ih - a.iw * a.ih,
@@ -1461,13 +1461,85 @@ function packMaterial(group, S, opts) {
       if (r.n < best.n || (r.n === best.n && r.last < best.last - 1)) best = r;
     }
   }
+  // asan kəsim (standart): zolaqlı yerləşdirmə lövhə sayını artırmırsa, o götürülür — eyni ölçülər bir zolaqda, bir istiqamətdə
+  let strip = null;
+  if (ov.mode !== 'max') {
+    const dirs = ov.dir === 'uz' ? ['uz'] : ov.dir === 'en' ? ['en'] : ['uz', 'en'];
+    for (const d of dirs) for (const orient of canRot ? ['short', 'long', 'asis'] : ['asis']) for (const mix of [true, false]) {
+      // 'en' — zolaqlar lövhənin eni boyunca: koordinatları çevirib eyni alqoritm
+      const tr = d === 'en', its = tr ? pieces.map(p => ({ no: p.no, w: p.h, h: p.w, iw: p.ih, ih: p.iw, cat: p.cat })) : pieces;
+      const r = stripPack(its, tr ? UH : UW, tr ? UW : UH, canRot, orient, mix);
+      if (tr) r.sheets.forEach(s => { s.placed = s.placed.map(p => ({ x: p.y, y: p.x, w: p.h, h: p.w, rot: p.rot, no: p.no, cat: p.cat })); s.strips = s.strips.map(q => ({ x: q.y, w: q.h })); });
+      r.dir = d;
+      if (!strip || r.n < strip.n || (r.n === strip.n && (r.setups < strip.setups || (r.setups === strip.setups && r.last < strip.last - 1)))) strip = r;
+    }
+    if (strip.n > best.n) strip = null;
+  }
+  const use = strip || best;
   const sheetArea = M.L * M.W;
-  const sheets = best.sheets.map(s => {
+  const sheets = use.sheets.map(s => {
     const used = s.placed.reduce((a, p) => a + p.w * p.h, 0);
-    return { placed: s.placed.map(p => ({ x: p.x + trim, y: p.y + trim, w: p.w, h: p.h, rot: p.rot, no: p.no, cat: p.cat })), used, util: used / sheetArea };
+    const o = { placed: s.placed.map(p => ({ x: p.x + trim, y: p.y + trim, w: p.w, h: p.h, rot: p.rot, no: p.no, cat: p.cat })), used, util: used / sheetArea };
+    // 1-ci kəsiklər (zolaq sərhədləri), lövhə koordinatında
+    if (s.strips) o.strips = s.strips.map(q => q.y !== undefined ? { y: q.y + trim, h: q.h } : { x: q.x + trim, w: q.w });
+    return o;
   });
   const totalUsed = sheets.reduce((a, s) => a + s.used, 0);
-  return { sheets, over, mat: M, util: totalUsed / (sheetArea * sheets.length), kerf, trim };
+  return { sheets, over, mat: M, util: totalUsed / (sheetArea * sheets.length), kerf, trim, easy: strip ? { strips: strip.strips, setups: strip.setups, dir: strip.dir } : null };
+}
+
+/* ---------- Asan kəsim: zolaqlı yerləşdirmə ----------
+   Lövhə əvvəl tam boyunca zolaqlara bölünür (1-ci kəsik), zolaq parçalara (2-ci kəsik). Eyni ölçülü parçalar
+   eyni istiqamətdə, eyni zolaqda düzülür — mişarı bir dəfə qurub ard-arda kəsmək olur. Hündür zolaqdakı boş yerə
+   kiçik parçalar sütun kimi (eyni ölçülülər üst-üstə) yığılır — itki azalır. */
+function stripPack(items, UW, UH, canRot, orient, mix) {
+  const types = new Map();
+  for (const it of items) {
+    const k = it.w + 'x' + it.h;
+    if (!types.has(k)) {
+      const fitN = it.iw <= UW && it.ih <= UH, fitR = canRot && it.ih <= UW && it.iw <= UH;
+      // zolaq hündürlüyü: 'short' — qısa tərəf, 'long' — uzun tərəf, 'asis' — çevirmədən
+      let r = false;
+      if (canRot && fitN && fitR) r = orient === 'short' ? it.ih > it.iw : orient === 'long' ? it.ih < it.iw : false;
+      else if (!fitN) r = true;
+      types.set(k, { r, pw: r ? it.ih : it.iw, ph: r ? it.iw : it.ih, list: [] });
+    }
+    types.get(k).list.push(it);
+  }
+  const T = [...types.values()].sort((a, b) => b.ph - a.ph || b.pw - a.pw);
+  const strips = [];
+  const put = (s, x, y, t, it) => s.items.push({ x, y, w: t.r ? it.h : it.w, h: t.r ? it.w : it.h, rot: t.r, no: it.no, cat: it.cat });
+  for (const t of T) {
+    for (const it of t.list) {
+      let done = false;
+      // 1) eyni hündürlüklü zolaq (əvvəl eyni növ olan)
+      const same = strips.filter(s => s.h === t.ph && s.len + t.pw <= UW + 1e-6).sort((a, b) => (b.last === t ? 1 : 0) - (a.last === t ? 1 : 0));
+      if (same.length) { const s = same[0]; put(s, s.len, 0, t, it); s.len += t.pw; s.last = t; s.kinds.add(t); done = true; }
+      // 2) hündür zolaqda bu növün açıq sütunu
+      if (!done && mix) for (const s of strips) { const c = s.cols.find(c => c.t === t && c.y + t.ph <= s.h + 1e-6); if (c) { put(s, c.x, c.y, t, it); c.y += t.ph; done = true; break; } }
+      // 3) hündür zolağın boş uzunluğunda yeni sütun
+      if (!done && mix) {
+        const cand = strips.filter(s => s.h > t.ph && s.len + t.pw <= UW + 1e-6).sort((a, b) => a.h - b.h);
+        if (cand.length) { const s = cand[0], c = { t, x: s.len, y: t.ph }; put(s, s.len, 0, t, it); s.len += t.pw; s.cols.push(c); s.kinds.add(t); done = true; }
+      }
+      if (!done) { const s = { h: t.ph, len: t.pw, items: [], cols: [], kinds: new Set([t]), last: t }; put(s, 0, 0, t, it); strips.push(s); }
+    }
+  }
+  // zolaqları lövhələrə: ən uyğun yer (best-fit decreasing)
+  const order = strips.slice().sort((a, b) => b.h - a.h);
+  const sheets = [];
+  for (const s of order) {
+    let best = null;
+    for (const sh of sheets) { const left = UH - sh.used - s.h; if (left >= -1e-6 && (!best || left < best.left)) best = { sh, left }; }
+    const sh = best ? best.sh : (sheets[sheets.length] = { used: 0, strips: [] });
+    s.y = sh.used; sh.used += s.h; sh.strips.push(s);
+  }
+  const out = sheets.map(sh => ({ placed: sh.strips.flatMap(s => s.items.map(p => ({ x: p.x, y: s.y + p.y, w: p.w, h: p.h, rot: p.rot, no: p.no, cat: p.cat }))), strips: sh.strips.map(s => ({ y: s.y, h: s.h })) }));
+  const used = out.map(s => s.placed.reduce((a, p) => a + p.w * p.h, 0));
+  // mişar ayarı: fərqli zolaq eni + fərqli parça uzunluğu (hər biri bir dəfə qurulur)
+  const rips = new Set(strips.map(s => Math.round(s.h * 10))), cross = new Set(), mixed = strips.filter(s => s.kinds.size > 1).length;
+  strips.forEach(s => s.items.forEach(p => cross.add(Math.round((p.rot ? p.h : p.w) * 10) + ':' + Math.round(s.h * 10))));
+  return { sheets: out, n: out.length, last: used[used.length - 1], setups: rips.size + new Set(strips.flatMap(s => s.items.map(p => Math.round(p.w * 10)))).size, strips: strips.length, mixed };
 }
 
 function runPack(items, UW, UH, rot, ch, sp, global) {

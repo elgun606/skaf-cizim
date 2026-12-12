@@ -3054,6 +3054,7 @@ function mapOpts() {
   if (!(o.kerf >= 0)) o.kerf = +S.kerf || 0;
   if (!(o.trim >= 0)) o.trim = +S.trim || 0;
   if (!['', 'uz', 'en'].includes(o.yon)) o.yon = '';
+  if (o.mode !== 'max') o.mode = 'easy';
   if (o.rot === undefined) o.rot = true;
   if (o.texdir !== 'v') o.texdir = 'h';
   o.tex = !!o.tex;
@@ -3078,7 +3079,7 @@ function xFindSpot(b, w, h, c) {
 function xAuto(g, n) {
   const sizes = {}; g.rows.forEach(r => { sizes[r.no] = { w: r.cL, h: r.cW, name: r.name }; });
   const cnt = {};
-  return n.sheets.map(s => ({ pieces: s.placed.map(p => { const k = cnt[p.no] = (cnt[p.no] || 0) + 1; return { n: p.no, k: k - 1, x: p.x, y: p.y, w: p.w, h: p.h, r: p.rot ? 1 : 0 }; }) }));
+  return n.sheets.map(s => ({ strips: s.strips || null, pieces: s.placed.map(p => { const k = cnt[p.no] = (cnt[p.no] || 0) + 1; return { n: p.no, k: k - 1, x: p.x, y: p.y, w: p.w, h: p.h, r: p.rot ? 1 : 0 }; }) }));
 }
 // əl ilə düzəldilmiş yerləşdirməni layihə dəyişəndə saxla: uyğun parçalar yerində qalır, yeniləri boş yerə düşür
 function xSync(L, saved, g) {
@@ -3106,9 +3107,9 @@ function xSync(L, saved, g) {
 }
 function reNest(force) {
   const A = calc(), o = mapOpts(), saved = force ? {} : xLoad();
-  mapNests = E.nestAll(A.cut, S, { kerf: o.kerf, trim: o.trim, noRotate: !o.rot, dir: o.yon });
+  mapNests = E.nestAll(A.cut, S, { kerf: o.kerf, trim: o.trim, noRotate: !o.rot, dir: o.yon, mode: o.mode });
   mapLay = A.cut.groups.map((g, gi) => {
-    const n = mapNests[gi], L = { mat: n.mat, over: n.over, names: {}, manual: false };
+    const n = mapNests[gi], L = { mat: n.mat, over: n.over, names: {}, manual: false, easy: n.easy };
     g.rows.forEach(r => { L.names[r.no] = r.name; });
     const sv = saved[n.mat.id];
     if (sv && sv.length) { L.boards = xSync(L, sv, g); L.manual = true; } else L.boards = xAuto(g, n);
@@ -3151,6 +3152,12 @@ function xBoardSvg(L, b, gi, bi, W, sz) {
     s += `<rect class="xq" x="${f.x}" y="${f.y}" width="${f.w}" height="${f.h}" fill="#fff" fill-opacity=".55" stroke="#64748b" stroke-width="${xn(1.5 / sc)}" stroke-dasharray="${xn(4 / sc)} ${xn(4 / sc)}" style="pointer-events:none"/>`;
     if (f.w * sc > 58 && f.h * sc > 16) s += `<text x="${f.x + f.w / 2}" y="${f.y + f.h / 2}" font-size="${xn(Math.min(12 / sc, f.h * 0.4))}" text-anchor="middle" dominant-baseline="middle" fill="#475569" font-style="italic" style="pointer-events:none">qalıq ${fmt(f.w)}×${fmt(f.h)}</text>`;
   });
+  // 1-ci kəsiklər: lövhəni zolaqlara bölən tam xətlər (asan kəsim; əl ilə düzəlişdən sonra göstərilmir)
+  if (!L.manual && b.strips) b.strips.forEach((z, zi) => {
+    const v = z.y !== undefined, e = (v ? z.y + z.h : z.x + z.w) - c.kerf / 2, lim = v ? c.bh - t : c.bw - t;
+    if (e < lim - 1) s += v ? `<line class="xcut" x1="${t}" y1="${xn(e)}" x2="${c.bw - t}" y2="${xn(e)}" stroke="#dc2626" stroke-width="${xn(1.6 / sc)}" stroke-dasharray="${xn(10 / sc)} ${xn(5 / sc)}" style="pointer-events:none"/>`
+      : `<line class="xcut" x1="${xn(e)}" y1="${t}" x2="${xn(e)}" y2="${c.bh - t}" stroke="#dc2626" stroke-width="${xn(1.6 / sc)}" stroke-dasharray="${xn(10 / sc)} ${xn(5 / sc)}" style="pointer-events:none"/>`;
+  });
   b.pieces.forEach((p, pi) => {
     const fs = Math.min(13 / sc, p.w * 0.45, p.h * 0.45);
     s += `<g data-pi="${pi}" data-g="${gi}" data-b="${bi}" transform="translate(${p.x},${p.y})" style="cursor:grab"><title>№${p.n} ${esc(L.names[p.n] || '')} — ${fmt(p.w)}×${fmt(p.h)}</title><rect width="${p.w}" height="${p.h}" fill="${XCOL[sz[xSzKey(p)] % XCOL.length]}" stroke="#1e3a8a" stroke-width="${xn(2 / sc)}"/>`;
@@ -3159,6 +3166,7 @@ function xBoardSvg(L, b, gi, bi, W, sz) {
     if (p.w * sc > 70 && p.h * sc > 34) s += `<text x="${p.w / 2}" y="${xn(p.h / 2 + fs * 1.2)}" font-size="${xn(fs * 0.7)}" text-anchor="middle" dominant-baseline="middle" fill="#334155" style="pointer-events:none">${fmt(p.w)}×${fmt(p.h)}</text>`;
     s += '</g>';
   });
+  { const cuts = s.match(/<line class="xcut"[^>]*\/>/g) || []; if (cuts.length) s = s.replace(/<line class="xcut"[^>]*\/>/g, '') + cuts.join(''); }
   return { svg: s + '</svg>', fr };
 }
 function renderXerite() {
@@ -3172,6 +3180,7 @@ function renderXerite() {
       <div class="xrow">
         <label class="fld"><span>Mişar qalınlığı (mm)</span><input class="inp num" id="xKerf" type="number" inputmode="decimal" min="0" max="50" step="0.5" value="${o.kerf}"></label>
         <label class="fld"><span>Kənardan təmizləmə (mm)</span><input class="inp num" id="xTrim" type="number" inputmode="numeric" min="0" max="200" step="1" value="${o.trim}"></label>
+        <label class="fld"><span>Kəsim üsulu</span><select class="inp" id="xMode"><option value="easy"${o.mode === 'easy' ? ' selected' : ''}>Asan kəsim — eyni ölçülər bir zolaqda</option><option value="max"${o.mode === 'max' ? ' selected' : ''}>Maksimum qənaət</option></select></label>
         <label class="fld"><span>Kəsmə istiqaməti</span><select class="inp" id="xYon"><option value=""${o.yon === '' ? ' selected' : ''}>Ən qənaətli (avtomatik)</option><option value="uz"${o.yon === 'uz' ? ' selected' : ''}>Uzunluq istiqaməti</option><option value="en"${o.yon === 'en' ? ' selected' : ''}>Eninə istiqamət</option></select></label>
       </div>
       <div class="xrow" style="gap:14px;align-items:center">
@@ -3186,16 +3195,17 @@ function renderXerite() {
     ${mapLay.map((L, gi) => {
       const M = L.mat, sh = L.boards.length, used = L.boards.reduce((a, b) => a + b.pieces.reduce((q, x) => q + x.w * x.h, 0), 0);
       const sz = xColors(L), cnt = {}; L.boards.forEach(b => b.pieces.forEach(x => { const k = xSzKey(x); cnt[k] = (cnt[k] || 0) + 1; }));
-      return `<div class="mhead"><h2><i class="sw8" style="background:${esc(M.color)}"></i>${esc(M.name)}<span>${fmt(M.L)} × ${fmt(M.W)}</span></h2><span>${sh} lövhə · istifadə ${sh ? Math.round(used / (M.L * M.W * sh) * 100) : 0}%${L.manual ? ' · <b>əl ilə</b>' : ''}</span></div>
+      return `<div class="mhead"><h2><i class="sw8" style="background:${esc(M.color)}"></i>${esc(M.name)}<span>${fmt(M.L)} × ${fmt(M.W)}</span></h2><span>${sh} lövhə · istifadə ${sh ? Math.round(used / (M.L * M.W * sh) * 100) : 0}%${L.manual ? ' · <b>əl ilə</b>' : L.easy ? ` · ${L.easy.strips} zolaq, ${L.easy.setups} mişar ayarı` : ''}</span></div>
       <div class="xleg">${Object.keys(sz).sort((a, b) => sz[a] - sz[b]).map(k => `<span><i style="background:${XCOL[sz[k] % XCOL.length]}"></i>${k} <b>(${cnt[k]})</b></span>`).join('')}</div>
       ${L.over.length ? `<div class="warn">Diqqət: ${[...new Set(L.over.map(x => x.no))].join(', ')} №-li parça lövhənin işçi sahəsindən böyükdür, xəritəyə düşmür. Ölçünü, kənar təmizləməni və ya lövhə ölçüsünü yoxlayın (birləşdirmə lazımdır).</div>` : ''}
       <div class="xboards">${L.boards.map((b, bi) => `<figure class="xfig" data-g="${gi}" data-b="${bi}"></figure>`).join('')}</div>`;
     }).join('')}
-    <p class="info">Parçanı sürüşdürün: kənara və digər parçalara avtomatik yapışır, mişar qalınlığı qədər boşluq saxlanılır. Üst-üstə düşən yerə qoymaq olmur. Çevirmə icazəsi varsa, parçaya iki dəfə toxunub 90° çevirin. Rəqəm — kəsim siyahısındakı detal nömrəsidir.</p>`;
+    <p class="info">Parçanı sürüşdürün: kənara və digər parçalara avtomatik yapışır, mişar qalınlığı qədər boşluq saxlanılır. Üst-üstə düşən yerə qoymaq olmur. Çevirmə icazəsi varsa, parçaya iki dəfə toxunub 90° çevirin. Rəqəm — kəsim siyahısındakı detal nömrəsidir. <b>Asan kəsim</b>də eyni ölçülü parçalar bir zolaqda, eyni istiqamətdə düzülür: qırmızı qırıq xətt — 1-ci kəsik (lövhəni zolaqlara bölür), sonra zolaq parçalara kəsilir. Lövhə sayı «Maksimum qənaət»dən çox olmur.</p>`;
   const relay = (msg) => { if (anyMan && !confirm(msg)) { renderXerite(); return; } reNest(true); renderXerite(); };
   const num = (id, lo, hi) => Math.max(lo, Math.min(hi, parseFloat(String($(id).value).replace(',', '.')) || 0));
   $('#xKerf').onchange = () => { o.kerf = num('#xKerf', 0, 50); saveLocal(); relay('Əl ilə düzəlişlər silinib avtomatik yenidən yerləşdirilsin?'); };
   $('#xTrim').onchange = () => { o.trim = num('#xTrim', 0, 200); saveLocal(); relay('Əl ilə düzəlişlər silinib avtomatik yenidən yerləşdirilsin?'); };
+  $('#xMode').onchange = () => { o.mode = $('#xMode').value; saveLocal(); relay('Əl ilə düzəlişlər silinib avtomatik yenidən yerləşdirilsin?'); };
   $('#xYon').onchange = () => { o.yon = $('#xYon').value; saveLocal(); relay('Əl ilə düzəlişlər silinib avtomatik yenidən yerləşdirilsin?'); };
   $('#xRot').onchange = () => { o.rot = $('#xRot').checked; saveLocal(); relay('Əl ilə düzəlişlər silinib avtomatik yenidən yerləşdirilsin?'); };
   $('#xTex').onchange = () => { o.tex = $('#xTex').checked; saveLocal(); drawMaps(); };

@@ -2601,7 +2601,7 @@ function renderKesim() {
     </div>
     <div class="acts">
       <button type="button" class="btn pri" data-act="copyCut">${ICO.copy} Mətni kopyala</button>
-      <button type="button" class="btn" data-act="pdfShop">${ICO.file} PDF — sex üçün</button><button type="button" class="btn" data-act="pdfAsm">${ICO.file} PDF — yığım ustası üçün</button>${P().erp ? `<button type="button" class="btn pri" data-act="erpSend">📤 ERP-yə göndər (${esc(P().erp.code || P().erp.id)})</button>` : ''}
+      <button type="button" class="btn" data-act="pdfShop">${ICO.file} PDF — sex üçün</button><button type="button" class="btn" data-act="pdfAsm">${ICO.file} PDF — yığım ustası üçün</button>${P().erp ? `<button type="button" class="btn pri" data-act="erpSend">📤 ERP-yə göndər (${esc(P().erp.code || P().erp.id)})</button><button type="button" class="btn" data-act="erpHes">✂️ Kəsimə göndər (hesabat)</button>` : ''}
       <button type="button" class="btn" data-act="csv">${ICO.down} CSV (Excel)</button>
       <button type="button" class="btn" data-act="dxf" data-v="parts" title="Hər detalın konturu, deşiklər, petlə kasaları, kanal və CNC frez — laylara bölünüb">${ICO.down} DXF — detallar (CNC)</button>
       <button type="button" class="btn" data-act="dxf" data-v="sheets" title="List xəritəsi: detallar listin üstündə yerləşdirilib">${ICO.down} DXF — list xəritəsi (CNC)</button>
@@ -4523,7 +4523,7 @@ const erpDT = v => { if (!v) return ''; const d = new Date(String(v).replace(' '
 function erpLinkHTML(p) {
   if (!p.erp) return `<div class="erplink"><b>ERP sifarişi</b><span class="info" style="color:#3d3f44">Bu layihə ERP sifarişinə bağlı deyil.</span><button type="button" class="btn" data-act="erpOpen">📋 ERP sifarişləri</button></div>`;
   return `<div class="erplink"><b>ERP sifarişi: ${esc(p.erp.code || p.erp.id)}</b><span style="font-size:13px">${p.erp.sent ? 'Son göndərmə: ' + esc(p.erp.sent) : 'Hələ göndərilməyib'}</span>
-    <div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn pri" data-act="erpSend">📤 ERP-yə göndər</button><button type="button" class="btn ghost" data-act="erpUnlink">Bağlantını sil</button></div></div>`;
+    <div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn pri" data-act="erpSend">📤 ERP-yə göndər</button><button type="button" class="btn" data-act="erpHes">✂️ Kəsimə göndər</button><button type="button" class="btn ghost" data-act="erpUnlink">Bağlantını sil</button></div></div>`;
 }
 function renderErp() {
   const c = erpCfg(), E2 = ui.erp || (ui.erp = { f: 'olcu', q: '', list: null, busy: false, err: '' });
@@ -4576,6 +4576,22 @@ async function erpOrder(id) {
   if (o.olcu_status === 'gozleyir') erpFetch('?a=save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: o.id, olcu_status: 'olculur', by: 'ölçü başladı' }) }).catch(() => {});
   toast('ERP sifarişi ' + o.code + ' açıldı' + (p.cabinets.length ? '' : ' — şkaf əlavə edin'));
   if (!p.cabinets.length) openTpl();
+}
+// kəsim hesabatı: ERP-dəki hesabat formasının özü (laminant / MDF) — kəsim ustasının ekranına düşür
+async function erpHes(btn) {
+  const p = P(); if (!p.erp) return;
+  const H = E.erpHesabat(p, S), nL = H.parts.laminant, nM = H.parts.mdf;
+  if (!nL && !nM) { alert('Kəsiləcək detal yoxdur.'); return; }
+  if (!confirm('Kəsim hesabatı ERP-yə verilsin?\n' + [nL ? 'Laminant: ' + H.items.laminant.length + ' sıra, ' + nL + ' parça' : '', nM ? 'MDF: ' + H.items.mdf.length + ' sıra, ' + nM + ' parça' : ''].filter(Boolean).join('\n') + '\n\nHesabat tapşırığı açıqdırsa bitəcək və kəsim ustasının ekranına düşəcək.')) return;
+  if (btn) btn.disabled = true;
+  try {
+    const proj = JSON.parse(JSON.stringify(p)); delete proj.summary;
+    const sv = await erpFetch('?a=save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: p.erp.id, project: proj, by: 'kəsim hesabatı' }) });
+    const r = await erpFetch('?a=hesabat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: p.erp.id, items: { laminant: H.items.laminant, mdf: H.items.mdf }, board: H.board, by: 'tətbiq' }) });
+    p.erp.rev = sv.rev || p.erp.rev; touchP(p);
+    alert(Object.values(r.result || {}).map(x => (x.ok ? '✓ ' : '✗ ') + x.msg).join('\n') || 'Göndərildi');
+  } catch (e) { alert('Kəsim hesabatı göndərilmədi: ' + e.message); }
+  finally { if (btn) btn.disabled = false; }
 }
 // layihəni, xülasəni, qiyməti və PDF-ləri ERP-yə göndərir
 async function erpSend(btn) {
@@ -4763,6 +4779,7 @@ async function act(a, t) {
     case 'erpF': ui.erp.f = t.dataset.v; erpLoad(); break;
     case 'erpOrder': erpOrder(+t.dataset.id); break;
     case 'erpSend': erpSend(t); break;
+    case 'erpHes': erpHes(t); break;
     case 'erpUnlink': if (confirm('Layihənin ERP sifarişi ilə bağlantısı silinsin? (ERP-dəki məlumata toxunulmur)')) { P().erp = null; touchP(); renderAll(); renderCust(); } break;
     case 'erpPing': erpFetch('?a=ping').then(() => { toast('ERP bağlantısı işləyir'); erpLoad(); }).catch(e => { ui.erp.err = e.message; renderErp(); }); break;
     case 'aiMatch': aiMatch(); break;

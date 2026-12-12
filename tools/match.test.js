@@ -49,3 +49,27 @@ process.exitCode = bad ? 1 : 0;
   if (!(P.erp && P.erp.id === 42 && P.erp.code.length === 30 && P.erp.rev === 0 && P.erp.hack === undefined)) { console.log('■ ERP bağlantısı normallaşmadı', JSON.stringify(P.erp)); process.exitCode = 1; }
   const Q = E.normProject(JSON.parse(JSON.stringify(P)), S); if (!(Q.erp && Q.erp.id === 42)) { console.log('■ ERP bağlantısı təkrar normallaşmada itdi'); process.exitCode = 1; }
   ['x', { id: 0 }, { id: -5 }, null].forEach(v => { if (E.normProject({ erp: v }, S).erp !== null) { console.log('■ səhv ERP bağlantısı qəbul olundu', JSON.stringify(v)); process.exitCode = 1; } }); }
+
+// ERP kəsim hesabatı: kəsim siyahısı ilə üst-üstə düşməli (parça sayı, ölçü, band)
+{
+  const assert = require('assert'); const E = require('../www/js/engine.js'); const S = E.normSettings({});
+  const p = E.sampleProject(S), H = E.erpHesabat(p, S), cut = E.cutList(p, S, false);
+  let n = { laminant: 0, mdf: 0 };
+  cut.groups.forEach(g => g.rows.forEach(r => { n[g.mat.id.startsWith('mdf') ? 'mdf' : 'laminant'] += r.qty; }));
+  assert.deepStrictEqual(H.parts, n, 'hesabat parça sayı kəsim siyahısı ilə eyni deyil');
+  const all = H.items.laminant.concat(H.items.mdf);
+  assert.strictEqual(all.reduce((a, x) => a + x.mq, 0), n.laminant + n.mdf);
+  const r0 = cut.groups[0].rows[0], i0 = H.items[cut.groups[0].mat.id.startsWith('mdf') ? 'mdf' : 'laminant'][0];
+  assert.strictEqual(i0.uz, Math.round(r0.cL)); assert.strictEqual(i0.en, Math.round(r0.cW)); assert.strictEqual(i0.mad, cut.groups[0].mat.name);
+  const rowsAll = []; cut.groups.forEach(g => g.rows.forEach(r => rowsAll.push([g.mat.id.startsWith('mdf') ? 'mdf' : 'laminant', r])));
+  const pos = { laminant: 0, mdf: 0 };
+  rowsAll.forEach(([t, r]) => { const it = H.items[t][pos[t]++]; assert.deepStrictEqual(it.b, { u1: r.edges[0] > 0, u2: r.edges[1] > 0, q1: r.edges[2] > 0, q2: r.edges[3] > 0 }, 'band səhv: ' + r.name); assert.strictEqual(it.mq, r.qty); });
+  assert.ok(rowsAll.some(([, r]) => (r.edges[2] > 0) !== (r.edges[3] > 0)), 'test layihəsində asimmetrik qısa kənar yoxdur');
+  assert.ok(all.every(x => x.en >= 1 && x.uz >= 1 && x.en <= 6000 && x.uz <= 6000 && x.q.length <= 200 && x.mq >= 1), 'ERP hədləri pozulur');
+  assert.ok(H.board.laminant && H.board.laminant[0] >= H.board.laminant[1]);
+  // MDF fasadlı layihə: MDF ayrıca gedir
+  const p2 = JSON.parse(JSON.stringify(p)); p2.cabinets.forEach(c => { c.facade = 'mdf-paint'; });
+  const H2 = E.erpHesabat(E.normProject(p2, S), S);
+  assert.ok(H2.parts.mdf > 0 && H2.items.mdf.every(x => /MDF/i.test(x.mad)), 'MDF fasadlar MDF hesabatına düşmədi');
+  console.log('erp hesabat: OK');
+}

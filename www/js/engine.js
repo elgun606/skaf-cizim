@@ -3574,7 +3574,26 @@ function matchTemplates(text, S, max) {
   return (keep.length ? keep : res.slice().sort((a, b) => a.warn.length - b.warn.length).slice(0, 1)).slice(0, max || 3);
 }
 
-const api = { MATCH_KINDS, parseSizes, parseWish, matchTemplates, KOMBI_DEF, normKombi, SHELF_KINDS, planFreeSegs, shelfFit, planShelfPlan, planShelfFill, ASM_STEPS, assemblyPlan, asmStepOf, ACC, SEC_PRESETS, secPreset, cabCombos, drawerZone, HINGE_ZONE, PLAN_OBJ, PLAN_NAMES, normPlan, planGeom, planClose, planFromPoints, polyHit, MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
+
+// ERP kəsim hesabatı (hesabat.php formatı): laminant (LDSP, DVP) və MDF ayrı; en/uzunluq — kəsim ölçüsü, band — hansı kənar kromkalıdır
+function erpHesabat(project, S) {
+  const cut = cutList(project, S, false), out = { items: { laminant: [], mdf: [] }, board: {}, parts: { laminant: 0, mdf: 0 } }, cnt = { laminant: {}, mdf: {} };
+  const et = e => { const m = {}; e.forEach((v, i) => { if (v > 0) { const k = String(v).replace('.', ','); m[k] = (m[k] || '') + (i < 2 ? 'U' : 'Q'); } }); return Object.keys(m).map(k => k + 'mm ' + m[k].replace(/UU/, '2U').replace(/QQ/, '2Q')).join(', '); };
+  cut.groups.forEach(g => {
+    const type = isMdf(g.mat) ? 'mdf' : 'laminant';
+    g.rows.forEach(r => {
+      const e = r.edges || [0, 0, 0, 0], ops = r.ops ? opsText(r.ops) : '', ek = et(e);
+      const q = [r.name, ek ? 'kromka ' + ek : '', ops].filter(Boolean).join(' · ').slice(0, 200);
+      out.items[type].push({ mad: g.mat.name, en: Math.round(r.cW), uz: Math.round(r.cL), mq: r.qty, q, b: { u1: e[0] > 0, u2: e[1] > 0, q1: e[2] > 0, q2: e[3] > 0 } });
+      out.parts[type] += r.qty;
+      cnt[type][g.mat.id] = (cnt[type][g.mat.id] || 0) + r.qty;
+    });
+    if (!out.board[type] || (cnt[type][g.mat.id] || 0) >= out.board[type][2]) out.board[type] = [Math.round(Math.max(g.mat.L, g.mat.W)), Math.round(Math.min(g.mat.L, g.mat.W)), cnt[type][g.mat.id] || 0];
+  });
+  Object.keys(out.board).forEach(k => { out.board[k] = out.board[k].slice(0, 2); });
+  return out;
+}
+const api = { erpHesabat, MATCH_KINDS, parseSizes, parseWish, matchTemplates, KOMBI_DEF, normKombi, SHELF_KINDS, planFreeSegs, shelfFit, planShelfPlan, planShelfFill, ASM_STEPS, assemblyPlan, asmStepOf, ACC, SEC_PRESETS, secPreset, cabCombos, drawerZone, HINGE_ZONE, PLAN_OBJ, PLAN_NAMES, normPlan, planGeom, planClose, planFromPoints, polyHit, MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
   build, cutList, edgeCode, packMaterial, nestAll, costing, frontPrims, sheetPrims, sampleProject, matById, CAT };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

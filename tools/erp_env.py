@@ -20,6 +20,15 @@ class Env:
         CREATE TABLE sifarisler (id INT AUTO_INCREMENT PRIMARY KEY, sifaris_id VARCHAR(20), musteri_adi VARCHAR(100), telefon VARCHAR(30), unvan VARCHAR(200), tarix DATE,
          custom_product_name VARCHAR(200), aciqlama TEXT, status_slug VARCHAR(40), order_type VARCHAR(20), en DECIMAL(10,2), derinlik DECIMAL(10,2), hundurluk DECIMAL(10,2),
          qiymet DECIMAL(12,2), miqdar INT DEFAULT 1, arxiv TINYINT DEFAULT 0, deleted_at DATETIME NULL, created_at DATETIME DEFAULT CURRENT_TIMESTAMP);
+        CREATE TABLE hesabat_bolmeleri (id INT AUTO_INCREMENT PRIMARY KEY, ad VARCHAR(80), slug VARCHAR(40), aktiv TINYINT DEFAULT 1);
+        INSERT INTO hesabat_bolmeleri (ad, slug) VALUES ('Laminant','laminant'),('MDF','mdf');
+        CREATE TABLE hesabatlar (id INT AUTO_INCREMENT PRIMARY KEY, sifaris_id INT, bolme_id INT, user_id INT, data_json MEDIUMTEXT, qeyd TEXT, yaradildi_at DATETIME DEFAULT CURRENT_TIMESTAMP);
+        CREATE TABLE laminant_kesim_baslik (id INT AUTO_INCREMENT PRIMARY KEY, sifaris_id INT, usta_id INT, qeyd TEXT, hesabat_id INT);
+        CREATE TABLE laminant_kesim_detallar (id INT AUTO_INCREMENT PRIMARY KEY, baslik_id INT, laminant_novu VARCHAR(120), en_mm INT, uzun_mm INT, miqdar INT, kenar_band INT, qeyd TEXT, status VARCHAR(20));
+        CREATE TABLE mdf_kesim_baslik (id INT AUTO_INCREMENT PRIMARY KEY, sifaris_id INT, usta_id INT, qeyd TEXT, hesabat_id INT);
+        CREATE TABLE mdf_kesim_detallar (id INT AUTO_INCREMENT PRIMARY KEY, baslik_id INT, mdf_novu VARCHAR(120), en_mm INT, uzun_mm INT, miqdar INT, kenar_band INT, qeyd TEXT, status VARCHAR(20));
+        CREATE TABLE materiallar (id INT AUTO_INCREMENT PRIMARY KEY, ad VARCHAR(120));
+        INSERT INTO materiallar (ad) VALUES ('LDSP Ağ'),('MDF fasad (boyalı)');
         CREATE TABLE order_statuses (id INT AUTO_INCREMENT PRIMARY KEY, slug VARCHAR(40), title VARCHAR(80), bg VARCHAR(10));
         INSERT INTO order_statuses (slug,title,bg) VALUES ('yeni','Yeni iş','#ffcc00');
         INSERT INTO sifarisler (sifaris_id,musteri_adi,telefon,unvan,tarix,custom_product_name,aciqlama,status_slug,order_type,en,derinlik,hundurluk,qiymet)
@@ -39,6 +48,12 @@ class Env:
         self.B = B = 'http://127.0.0.1:%d/skaf_api.php' % port
         self.sql, self.cfg, self.had, self.web, self.db, self.tmp, self.sock = sql, cfg, had, web, db, tmp, sock
         self.base = 'http://127.0.0.1:%d' % port
+        self.ini = ini
+    def php(self, code):
+        # ERP kodunu CLI-da işlətmək (db.php + kitabxanalar)
+        f = os.path.join(self.tmp, 'cli.php'); open(f, 'w').write("<?php chdir(%r); require %r; require_once %r; require_once %r; require_once %r; require_once %r;\n" % (ERP, ERP + '/db.php', ERP + '/inc/dash_lib.php', ERP + '/inc/orders_lib.php', ERP + '/inc/tasks_lib.php', ERP + '/inc/skaf_lib.php') + code)
+        r = subprocess.run(['php', '-c', self.ini, f], capture_output=True, text=True, cwd=ERP)
+        return r.stdout + r.stderr
     def close(self):
         self.web.terminate(); self.db.terminate()
         if self.had: shutil.move(self.cfg + '.bak_test', self.cfg)

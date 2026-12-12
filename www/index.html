@@ -168,6 +168,7 @@ body.liveguest .vtools{top:var(--lbh,64px)}
 }
 .warn-t{color:var(--warn)}
 .livegate .lgc p{margin:0}.livegate .lgi .ico{width:40px;height:40px;color:var(--warn)}.livegate .btn{width:100%}
+#hesBody .hesrow{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:12px;text-align:left;padding:10px 0;border-bottom:1px solid var(--rule)}#hesBody .hesrow .step{flex:0 0 150px;width:150px}#hesBody .card{padding:12px 14px}
 </style>
 </head>
 <body>
@@ -598,6 +599,10 @@ details.flat>summary{display:none}
 <aside class="sheet full" id="shDeal" hidden aria-label="Razılaşma və müqavilə">
   <div class="sh-h"><h2>Razılaşma və müqavilə</h2><button class="iconbtn" data-act="closeSheets" aria-label="Bağla"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="sh-b"><div class="form" id="dealBody"></div></div>
+</aside>
+<aside class="sheet full" id="shHes" hidden aria-label="Kəsim hesabatı">
+  <div class="sh-h"><h2>Kəsim hesabatı — neçə ədəd?</h2><button class="iconbtn" data-act="closeSheets" aria-label="Bağla"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="sh-b"><div class="form" id="hesBody"></div></div>
 </aside>
 <aside class="sheet full" id="shCust" hidden aria-label="Müştəri">
   <div class="sh-h"><h2>Müştəri və sifariş</h2><button class="iconbtn" data-act="closeSheets" aria-label="Bağla"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>

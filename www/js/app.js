@@ -395,7 +395,7 @@ function renderTop() {
   const p = P();
   $('#pTitle').textContent = p.customer.name || 'Adsız layihə';
   const st = E.STATUSES.find(s => s.id === p.status);
-  $('#pSub').textContent = [st ? st.label : '', p.cabinets.length + ' şkaf', p.summary ? money(p.summary.final) : ''].filter(Boolean).join(' · ');
+  $('#pSub').textContent = [st ? st.label : '', cabCount(p) + ' şkaf', p.summary ? money(p.summary.final) : ''].filter(Boolean).join(' · ');
   try { renderCustSummary(); } catch (e) { /* yox */ }
 }
 const TABS = ['olcu', '3d', 'kesim', 'xerite', 'hesab'];
@@ -2353,6 +2353,7 @@ function renderCons() {
   const isK = c.doors.type === 'sliding';
   el.innerHTML = `
     <label class="fld"><span>Şkafın adı</span><input class="inp" id="in-c-name" data-k="c.name" value="${esc(c.name)}" autocomplete="off"></label>
+    <div class="fld"><span>Neçə ədəd <span class="info">(eyni şkafdan)</span></span>${stepHTML('c.qty', c.qty || 1, 1, 1, 999, 'in-c-qty', 'Say')}${(c.qty || 1) > 1 ? `<span class="info">Kəsim, furnitura, qiymət və hesabat ${c.qty} ədəd üçün hesablanır.</span>` : ''}</div>
     <div class="fld"><span>Qapılar</span>${seg('c.doors.type', c.doors.type, [['none', 'Yoxdur'], ['hinged', 'Petləli'], ['sliding', 'Kupe']])}</div>
     ${isK ? `<div class="fld"><span>Kupe qapı sayı</span>${seg('c.doors.count', c.doors.count, [[0, 'Avto'], [2, '2'], [3, '3'], [4, '4'], [5, '5']], null, 'int')}</div>` : `<div class="fld"><span>Siyirmələr</span>${seg('c.drawerType', c.drawerType, [['internal', 'Daxili'], ['facade', 'Fasadlı']])}</div>`}
     ${c.sections.some(x => x.drawers > 0 || (x.mode === 'manual' && x.items.some(i => i.type === 'drawer'))) ? `<div class="fld"><span>Siyirmə relsi</span>${seg('c.slide', c.slide, [['side', 'Yandan bağlanan'], ['under', 'Altdan bağlanan (gizli)']])}<span class="info">${c.slide === 'under' ? 'Qutu eni = bölmə − ' + fmt(2 * S.underGap) + ' mm, uzunluq = rels − 10 mm, dib yanların kanalına girir' : 'Şarikli rels: qutu eni = bölmə − ' + fmt(2 * S.slideGap) + ' mm, dib altdan mıxlanır'}</span></div>` : ''}
@@ -3118,7 +3119,7 @@ function renderPList() {
       <button type="button" class="pmain" data-act="openProject" data-id="${esc(p.id)}">
         <span class="prow"><b>${p.erp ? '<span class="erpst" style="background:#1b1c1e">ERP ' + esc(p.erp.code || p.erp.id) + '</span> ' : ''}${esc(p.customer.name || 'Adsız layihə')}</b><em>${p.summary ? money(p.summary.final) : ''}</em></span>
         <span>${esc([p.customer.phone, p.customer.address].filter(Boolean).join(' · ') || '—')}</span>
-        <span class="prow"><span class="status st-${p.status}">${st ? st.label : ''}</span><span>${p.cabinets.length} şkaf · ${dateAz(p.measureDate) || dateAz(tsDate(p.created))}</span></span>
+        <span class="prow"><span class="status st-${p.status}">${st ? st.label : ''}</span><span>${cabCount(p)} şkaf · ${dateAz(p.measureDate) || dateAz(tsDate(p.created))}</span></span>
       </button>
       <button type="button" class="iconbtn" style="height:auto" data-act="projMenu" data-id="${esc(p.id)}" aria-label="Əməliyyatlar">${ICO.dots}</button></div>`;
   }).join('') : '<p class="info">Heç nə tapılmadı.</p>';
@@ -3264,7 +3265,7 @@ function openTpl() {
 
 /* ================= Vərəqələr, dialoq, bildiriş ================= */
 function openSheet(id) {
-  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust', '#shAi', '#shErp', '#shDeal'].forEach(s => { $(s).hidden = s !== id; });
+  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust', '#shAi', '#shErp', '#shDeal', '#shHes'].forEach(s => { $(s).hidden = s !== id; });
   if (ui.part) { ui.part = null; drawFront(); hl3D(); }
   $('#scrim').hidden = false;
   if (id === '#shProjects') renderProjects();
@@ -3274,7 +3275,7 @@ function openSheet(id) {
 }
 function closeSheets() {
   const wasSettings = !$('#shSettings').hidden;
-  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust', '#shAi', '#shErp', '#shDeal'].forEach(s => { $(s).hidden = true; });
+  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust', '#shAi', '#shErp', '#shDeal', '#shHes'].forEach(s => { $(s).hidden = true; });
   $('#scrim').hidden = true;
   if (ui.part) { ui.part = null; drawFront(); hl3D(); }
   if (wasSettings) { S = E.normSettings(S); const p = P(); p.cabinets = p.cabinets.map(c => E.normCabinet(c, S)); REV++; saveLocal(); renderAll(); }
@@ -4506,7 +4507,7 @@ function cutText() {
   const p = P(), A = calc();
   const L = [];
   L.push('*Kəsim siyahısı* — ' + (p.customer.name || 'Adsız layihə'));
-  L.push((dateAz(p.measureDate) || dateAz(today())) + ' · ' + p.cabinets.length + ' şkaf');
+  L.push((dateAz(p.measureDate) || dateAz(today())) + ' · ' + cabCount(p) + ' şkaf');
   p.cabinets.forEach((c, i) => L.push('Ş' + (i + 1) + ': ' + c.name + ' — ' + fmt(c.W) + '×' + fmt(c.H) + '×' + fmt(c.D)));
   A.cut.groups.forEach((g, gi) => {
     L.push('');
@@ -5120,18 +5121,37 @@ async function erpOrder(id) {
   toast('ERP sifarişi ' + o.code + ' açıldı' + (p.cabinets.length ? '' : ' — şkaf əlavə edin'));
   if (!p.cabinets.length) openTpl();
 }
+const cabCount = p => (p.cabinets || []).reduce((a, c) => a + (c.qty > 1 ? +c.qty : 1), 0);
+// hesabatdan əvvəl: hər şkafdan neçə ədəd (eyni komoddan 5 ədəd və s.)
+function hesOpen() { if (!P().erp) return; openSheet('#shHes'); renderHes(); }
+function hesSetQ(i, v) {
+  const p = P(), cb = p.cabinets[i]; if (!cb) return;
+  v = Math.max(1, Math.min(999, Math.round(+v) || 1)); if (v > 1) cb.qty = v; else delete cb.qty;
+  touchP(p); renderHes(); try { renderAll(); } catch (e) { /* yox */ }
+}
+function renderHes() {
+  const el = $('#hesBody'), p = P(); if (!el || !p) return;
+  const H = E.erpHesabat(p, S), nL = H.parts.laminant, nM = H.parts.mdf;
+  el.innerHTML = `<p class="info" style="margin:0">Eyni şkafdan bir neçə ədəd lazımdırsa, sayını yazın — hesabatda bütün detallar o qədər ədəd çıxacaq. Qiymət də buna görə hesablanır.</p>
+    ${p.cabinets.map((cb, i) => `<div class="fld hesrow"><span><b>${esc(cb.name || 'Şkaf ' + (i + 1))}</b><br><span class="info">${fmt(cb.W)} × ${fmt(cb.H)} × ${fmt(cb.D)} mm</span></span>
+      <div class="step"><button type="button" data-act="hesQ" data-i="${i}" data-d="-1" aria-label="Azalt">−</button><input id="hesQ${i}" inputmode="numeric" data-hesq="${i}" value="${cb.qty || 1}" aria-label="Say"><button type="button" data-act="hesQ" data-i="${i}" data-d="1" aria-label="Artır">+</button></div></div>`).join('')}
+    <div class="card" style="gap:4px">${nL ? `<span>Laminant: <b>${H.items.laminant.length}</b> sıra, <b id="hesNL">${nL}</b> parça</span>` : ''}${nM ? `<span>MDF: <b>${H.items.mdf.length}</b> sıra, <b>${nM}</b> parça</span>` : ''}${!nL && !nM ? '<span>Kəsiləcək detal yoxdur.</span>' : ''}</div>
+    <p class="info" style="margin:0">Hesabat tapşırığı açıqdırsa bitəcək və kəsim ustasının ekranına düşəcək.</p>
+    <button type="button" class="btn pri" data-act="erpHesGo" ${!nL && !nM ? 'disabled' : ''}>✂️ Kəsimə göndər (${esc(p.erp.code || p.erp.id)})</button>`;
+}
 // kəsim hesabatı: ERP-dəki hesabat formasının özü (laminant / MDF) — kəsim ustasının ekranına düşür
 async function erpHes(btn) {
   const p = P(); if (!p.erp) return;
   const H = E.erpHesabat(p, S), nL = H.parts.laminant, nM = H.parts.mdf;
   if (!nL && !nM) { alert('Kəsiləcək detal yoxdur.'); return; }
-  if (!confirm('Kəsim hesabatı ERP-yə verilsin?\n' + [nL ? 'Laminant: ' + H.items.laminant.length + ' sıra, ' + nL + ' parça' : '', nM ? 'MDF: ' + H.items.mdf.length + ' sıra, ' + nM + ' parça' : ''].filter(Boolean).join('\n') + '\n\nHesabat tapşırığı açıqdırsa bitəcək və kəsim ustasının ekranına düşəcək.')) return;
+  if (!(btn && btn.dataset.act === 'erpHesGo') && !confirm('Kəsim hesabatı ERP-yə verilsin?\n' + [nL ? 'Laminant: ' + H.items.laminant.length + ' sıra, ' + nL + ' parça' : '', nM ? 'MDF: ' + H.items.mdf.length + ' sıra, ' + nM + ' parça' : ''].filter(Boolean).join('\n') + '\n\nHesabat tapşırığı açıqdırsa bitəcək və kəsim ustasının ekranına düşəcək.')) return;
   if (btn) btn.disabled = true;
   try {
     const proj = JSON.parse(JSON.stringify(p)); delete proj.summary;
     const sv = await erpFetch('?a=save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: p.erp.id, project: proj, by: 'kəsim hesabatı' }) });
     const r = await erpFetch('?a=hesabat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: p.erp.id, items: { laminant: H.items.laminant, mdf: H.items.mdf }, board: H.board, by: 'tətbiq' }) });
     p.erp.rev = sv.rev || p.erp.rev; touchP(p);
+    if (btn && btn.dataset.act === 'erpHesGo') closeSheets();
     alert(Object.values(r.result || {}).map(x => (x.ok ? '✓ ' : '✗ ') + x.msg).join('\n') || 'Göndərildi');
   } catch (e) { alert('Kəsim hesabatı göndərilmədi: ' + e.message); }
   finally { if (btn) btn.disabled = false; }
@@ -5323,7 +5343,9 @@ async function act(a, t) {
     case 'erpF': ui.erp.f = t.dataset.v; erpLoad(); break;
     case 'erpOrder': erpOrder(+t.dataset.id); break;
     case 'erpSend': erpSend(t); break;
-    case 'erpHes': erpHes(t); break;
+    case 'erpHes': hesOpen(); break;
+    case 'erpHesGo': erpHes(t); break;
+    case 'hesQ': { const cb = P().cabinets[+t.dataset.i]; if (!cb) break; const inp = $('#hesQ' + t.dataset.i); const v = Math.max(1, Math.min(999, (+(inp && inp.value) || cb.qty || 1) + +t.dataset.d)); hesSetQ(+t.dataset.i, v); break; }
     case 'dealOpen': dealOpen(); break;
     case 'ptStart': ptStart(); break;
     case 'ptSave': ptFinish(true); break;
@@ -5612,7 +5634,7 @@ async function act(a, t) {
     case 'inc': case 'dec': {
       const st = t.closest('.step'), k = st.dataset.k, step = +st.dataset.step, min = +st.dataset.min, max = +st.dataset.max;
       if (k === 'secs') { setSecCount(C().sections.length + (a === 'inc' ? 1 : -1)); break; }
-      let cur = +getPath(k) || 0;
+      let cur = +getPath(k) || (k === 'c.qty' ? 1 : 0);
       if (k === 'pm.hingeN') { const inf = partInfo(); if (inf && inf.p.hinges) cur = inf.p.hinges.n; const mm = target('pm'); delete mm.hingePos; }
       const v = Math.min(max, Math.max(min, cur + (a === 'inc' ? step : -step)));
       if (v === cur) break;
@@ -5695,6 +5717,7 @@ function bind() {
     tapA = { t: now, x: e.clientX, y: e.clientY, xmm, si };
   }, true);
   skBind(); extBind();
+  document.addEventListener('change', e => { const q = e.target && e.target.dataset && e.target.dataset.hesq; if (q !== undefined) hesSetQ(+q, e.target.value); });
   document.addEventListener('input', e => { const k = e.target && e.target.dataset && e.target.dataset.deal; if (!k) return; dealInput(k, e.target.value); });
   document.addEventListener('pointermove', e => { if (fDrag) (fDrag.side ? sideDragMove(e) : fDrag.fpMove ? fpDragMove(e) : dragMove(e)); }, { passive: false });
   document.addEventListener('pointerup', dragEnd);

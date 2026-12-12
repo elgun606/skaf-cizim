@@ -77,8 +77,16 @@ try:
         # kəsim hesabatı: tətbiqdən ERP-nin hesabat formatında
         pg.click('[data-tab=kesim]'); pg.wait_for_timeout(800)
         ok(pg.locator('[data-act=erpHes]').count() >= 1, 'kəsimdə «Kəsimə göndər (hesabat)» düyməsi yoxdur')
-        exp = pg.evaluate("(()=>{let n=0;calc().cut.groups.forEach(g=>{if(!/^mdf/.test(g.mat.id))g.rows.forEach(r=>n+=r.qty)});return {laminant:n}})()")
-        pg.locator('[data-act=erpHes]').first.click(); pg.wait_for_timeout(6000)
+        exp1 = pg.evaluate("(()=>{let n=0;calc().cut.groups.forEach(g=>{if(!/^mdf/.test(g.mat.id))g.rows.forEach(r=>n+=r.qty)});return n})()")
+        # hesabatdan əvvəl say: eyni şkafdan 3 ədəd → parçalar 3 dəfə
+        pg.locator('[data-act=erpHes]').first.click(); pg.wait_for_timeout(500)
+        ok(pg.is_visible('#shHes') and pg.locator('#hesBody [data-act=hesQ]').count() >= 2, 'say pəncərəsi açılmadı')
+        pg.screenshot(path='/tmp/hes.png'); pg.locator('#hesBody [data-act=hesQ][data-d="1"]').first.click(); pg.wait_for_timeout(300)
+        pg.fill('#hesQ0', '3'); pg.dispatch_event('#hesQ0', 'change'); pg.wait_for_timeout(400)
+        ok(pg.evaluate("__skaf.P().cabinets[0].qty") == 3 and pg.inner_text('#hesNL') == str(3 * exp1), 'say tətbiq olunmadı: %s %s' % (pg.evaluate("__skaf.P().cabinets[0].qty"), pg.inner_text('#hesNL')))
+        ok('3 şkaf' in pg.inner_text('#pSub'), 'başlıqda 3 şkaf görünmür: ' + pg.inner_text('#pSub'))
+        exp = {'laminant': 3 * exp1}
+        pg.click('#hesBody [data-act=erpHesGo]'); pg.wait_for_timeout(6000)
         rows = [l.split('\t') for l in env.sql("USE axt; SELECT h.data_json, b.slug FROM hesabatlar h JOIN hesabat_bolmeleri b ON b.id=h.bolme_id WHERE h.sifaris_id=%d" % oid).strip().split('\n')[1:] if l]
         ok(len(rows) >= 1 and rows[0][1] == 'laminant', 'kəsim hesabatı ERP-yə yazılmadı: %s' % msgs[-2:])
         if rows:
@@ -86,7 +94,7 @@ try:
             ok(all(set(x) >= {'laminant_ad', 'en', 'uzunluq', 'miqdar', 'band', 'lovhe_en'} for x in it), 'hesabat formatı səhv')
             if exp: ok(sum(x['miqdar'] for x in it) == exp['laminant'], 'parça sayı tətbiqdəki kimi deyil: %s vs %s' % (sum(x['miqdar'] for x in it), exp))
         ok(any('Laminant hesabatı göndərildi' in m for m in msgs), 'nəticə mesajı göstərilmədi: %s' % msgs[-1:])
-        pg.locator('[data-act=erpHes]').first.click(); pg.wait_for_timeout(5000)
+        pg.locator('[data-act=erpHes]').first.click(); pg.wait_for_timeout(400); pg.click('#hesBody [data-act=erpHesGo]'); pg.wait_for_timeout(5000)
         ok(any('yeniləndi' in m for m in msgs) and len(env.sql("USE axt; SELECT id FROM hesabatlar WHERE sifaris_id=%d" % oid).strip().split('\n')) - 1 == len(rows), 'təkrar göndərmə hesabatı ikiləşdirdi')
         # bağlantını sil
         pg.evaluate("openSheet('#shCust'); renderCust()"); pg.wait_for_timeout(300)

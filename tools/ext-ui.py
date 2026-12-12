@@ -105,6 +105,13 @@ with sync_playwright() as pw:
     t10.click(); pg.wait_for_timeout(400)
     ok(pg.evaluate("partInfo().p.box.sz") == 10, 'arxalıq 10 mm olmadı')
     pg.evaluate("(()=>{const c=__skaf.C();c.backType='dvp';delete c.backFit;c.mods={};__skaf.ui().part=null;__skaf.renderAll()})()"); pg.wait_for_timeout(300)
+    # şkafın sayı: «Neçə ədəd» + → 2, kəsim ×2, başlıqda 2 şkaf
+    pg.evaluate("__skaf.ui().part=null; closeSheets(); renderCons()"); pg.wait_for_timeout(300)
+    ok(pg.locator('#in-c-qty').count() == 1, 'şkafda «Neçə ədəd» yoxdur')
+    n1 = pg.evaluate("calc().cut.total"); one = pg.evaluate("Engine.cutList(Engine.normProject({cabinets:[__skaf.C()]}, __skaf.S()), __skaf.S(), false).total")
+    pg.evaluate("document.querySelector('#in-c-qty').closest('.step').querySelector('[data-act=inc]').click()"); pg.wait_for_timeout(500)
+    ok(pg.evaluate("__skaf.C().qty") == 2 and pg.evaluate("calc().cut.total") == n1 + one and one > 0 and ('%d şkaf' % (pg.evaluate("__skaf.P().cabinets.length") + 1)) in pg.inner_text('#pSub'), 'say 2 olmadı: %s %s' % (n1, pg.evaluate("[__skaf.C().qty, calc().cut.total, __skaf.P().cabinets.length]")))
+    pg.evaluate("delete __skaf.C().qty; __skaf.renderAll()"); pg.wait_for_timeout(300)
     # vərəqə bağlananda işarələr itir
     pg.evaluate("(()=>{__skaf.ui().part=null;drawFront()})()"); pg.wait_for_timeout(300)
     ok(pg.locator('#front .exth').count() == 0, 'seçim bitəndə «+» qaldı')

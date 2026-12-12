@@ -312,6 +312,7 @@ function normCabinet(c, S) {
   if (!['nail', 'groove'].includes(o.backMount)) delete o.backMount;
   // LDSP arxalıq: 'inset' — yanların arasında (əvvəlki kimi), 'over' — yanların, üstün və altın arxasına vurulur
   if (o.backType !== 'ldsp' || o.backFit !== 'over') delete o.backFit;
+  { const q = clamp(int(o.qty, 1), 1, 999); if (q > 1) o.qty = q; else delete o.qty; }
   o.slide = o.slide === 'under' ? 'under' : 'side';
   const mods = {};
   if (isObj(o.mods)) Object.keys(o.mods).slice(0, 300).forEach(k => {
@@ -1328,10 +1329,13 @@ function cutSize(p, S) {
   return { L: r05(p.L - sub(e[2]) - sub(e[3])), W: r05(p.Wd - sub(e[0]) - sub(e[1])) };
 }
 
+const cabQty = c => clamp(int(c && c.qty, 1), 1, 999);
 function cutList(project, S, byCab) {
   const builds = project.cabinets.map(c => build(c, S));
+  // eyni şkafdan neçə ədəd (c.qty): hər şey (detal, furnitura, sifariş) o qədər dəfə sayılır
+  const reps = []; builds.forEach((b, ci) => { for (let k = 0; k < cabQty(project.cabinets[ci]); k++) reps.push([b, ci]); });
   const groups = new Map(), orders = [], metal = {}, mx = { feet: 0, joints: 0, paint: 0, paintBy: {}, screws: 0 };
-  builds.forEach((b, ci) => {
+  reps.forEach(([b, ci]) => {
     // loft rəfləri metala şurupla: birbaşa dirəyə — hər küncdə 2 (8 əd.), çərçivəyə/örtüyə — 4 əd.
     { const g = b.cab && b.cab.gen; if (g && g.t === 'loft') mx.screws += b.parts.filter(p => /^(Rəf|Üst səth)$/.test(p.name)).length * (g.fix === 'direct' ? 8 : 4); }
     mx.screws += (b.hw && b.hw.metalScrews) || 0;
@@ -1377,7 +1381,7 @@ function cutList(project, S, byCab) {
   }));
   // Furnitura
   const hw = { handleList: {}, pushOpen: 0, cncArea: 0, plinthClips: 0, hingesGlass: 0, hingesAlu: 0, hinges: 0, slides: {}, handles: 0, legs: 0, rodLen: 0, rods: 0, supports: 0, confirmat: 0, minifix: 0, dowels: 0, corners: 0, cornerScrews: 0, joins: {}, backScrews: 0, kupe: [] };
-  builds.forEach((b, ci) => {
+  reps.forEach(([b, ci]) => {
     const h = b.hw;
     if (h.acc) { hw.acc = hw.acc || {}; Object.keys(h.acc).forEach(k => { hw.acc[k] = (hw.acc[k] || 0) + h.acc[k]; }); }
     hw.vents = (hw.vents || 0) + (h.vents || 0);

@@ -137,7 +137,8 @@ body.liveguest .vtools{top:var(--lbh,64px)}
 .pchips{display:flex;flex-wrap:wrap;gap:6px}.chipb{border:1px solid var(--rule);background:var(--bg);border-radius:999px;padding:6px 10px;font-size:13px;cursor:pointer}.chipb[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .card.pobj{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--rule);border-radius:12px}
 .ph{margin:10px 0 0;font-size:15px}
-.aibox textarea{width:100%;min-height:130px;box-sizing:border-box;font:inherit;font-size:16px;padding:12px;border:1px solid var(--rule);border-radius:12px;background:var(--bg);color:var(--ink);resize:vertical}.aiimg{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.aiimg img{max-height:90px;border-radius:8px;border:1px solid var(--rule)}.aistat{background:var(--surf);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px}.aistat.err{background:#fde8e6;color:#8a1c12}.aicands{display:flex;flex-direction:column;gap:8px}.aicands .tpls{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.aiex{display:flex;flex-wrap:wrap;gap:6px}.aiex button{font-size:13px}
+.aibox textarea{width:100%;min-height:130px;box-sizing:border-box;font:inherit;font-size:16px;padding:12px;border:1px solid var(--rule);border-radius:12px;background:var(--bg);color:var(--ink);resize:vertical}.aiimg{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.aiimg img{max-height:90px;border-radius:8px;border:1px solid var(--rule)}.aistat{background:var(--surf);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px}.aistat.err{background:#fde8e6;color:#8a1c12}.erpo{display:flex;flex-direction:column;gap:4px;padding:12px;border:1px solid var(--rule);border-radius:14px;background:var(--bg)}.erpo .row1{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.erpo .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.erpst{display:inline-block;font-size:12px;font-weight:700;color:#fff;border-radius:999px;padding:2px 9px}.erplink{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:12px;background:#fff4cc;color:#1b1c1e}
+.aicands{display:flex;flex-direction:column;gap:8px}.aicands .tpls{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.aiex{display:flex;flex-wrap:wrap;gap:6px}.aiex button{font-size:13px}
 .kombibox{display:flex;flex-direction:column;gap:8px;margin:6px 0;padding:12px;border:1px solid #e8b4ad;border-radius:12px}
 .shelfbox{margin:10px 0;display:flex;flex-direction:column;gap:8px}.shelfbox summary{cursor:pointer;padding:4px 0}.shelfbox[open]>*+*{margin-top:8px}.shelfpv{display:flex;flex-direction:column;gap:2px;background:var(--surf);border-radius:10px;padding:10px 12px}.shelfpv b{font-size:16px}
 .accbox{margin-top:6px;border:1px dashed var(--rule);border-radius:12px;padding:6px 10px}.accbox summary{cursor:pointer;font-weight:600;display:flex;gap:6px;align-items:center}.accgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px;margin-top:8px}.accb{font-size:13px;min-height:40px;white-space:normal;line-height:1.2}.accb.dim{opacity:.5}
@@ -560,6 +561,10 @@ details.flat>summary{display:none}
 <aside class="sheet bottom" id="shTpl" hidden aria-label="Şablon seçin">
   <div class="sh-h"><h2>Yeni şkaf</h2><button class="iconbtn" data-act="closeSheets" aria-label="Bağla"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="sh-b"><div id="tplGrid"></div></div>
+</aside>
+<aside class="sheet full" id="shErp" hidden aria-label="ERP sifarişləri">
+  <div class="sh-h"><h2>ERP sifarişləri</h2><button class="iconbtn" data-act="closeSheets" aria-label="Bağla"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="sh-b"><div class="form" id="erpBody"></div></div>
 </aside>
 <aside class="sheet full" id="shAi" hidden aria-label="Təsvirdən şkaf">
   <div class="sh-h"><h2>Təsvirdən şkaf</h2><button class="iconbtn" data-act="closeSheets" aria-label="Bağla"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>

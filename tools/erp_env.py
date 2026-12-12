@@ -1,0 +1,47 @@
+# Müvəqqəti ERP mühiti (MariaDB + php -S) testlər üçün: köhnə "sifarisler" cədvəlinin minimal surəti.
+import os, time, shutil, subprocess, tempfile, uuid, socket
+ERP = os.environ.get('ERP', '/home/claude/axcaerp')
+def free_port():
+    s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
+class Env:
+    def __init__(self):
+        tmp = tempfile.mkdtemp(prefix='erpt_'); sock = os.path.join(tmp, 'my.sock'); data = os.path.join(tmp, 'data')
+        subprocess.run(['mariadb-install-db', '--no-defaults', '--datadir=' + data, '--auth-root-authentication-method=normal', '--user=root'], check=True, capture_output=True)
+        db = subprocess.Popen(['mariadbd', '--no-defaults', '--datadir=' + data, '--socket=' + sock, '--skip-networking', '--user=root'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for _ in range(60):
+            if os.path.exists(sock): break
+            time.sleep(0.5)
+        def sql(q, sock=sock):
+            r = subprocess.run(['mariadb', '--no-defaults', '-S', sock, '-uroot', '-e', q], capture_output=True, text=True)
+            if r.returncode: print(r.stderr)
+            return r.stdout
+        sql("""CREATE DATABASE axt CHARACTER SET utf8mb4; CREATE USER 'axt'@'localhost' IDENTIFIED BY 'pw'; GRANT ALL ON axt.* TO 'axt'@'localhost';
+        USE axt;
+        CREATE TABLE sifarisler (id INT AUTO_INCREMENT PRIMARY KEY, sifaris_id VARCHAR(20), musteri_adi VARCHAR(100), telefon VARCHAR(30), unvan VARCHAR(200), tarix DATE,
+         custom_product_name VARCHAR(200), aciqlama TEXT, status_slug VARCHAR(40), order_type VARCHAR(20), en DECIMAL(10,2), derinlik DECIMAL(10,2), hundurluk DECIMAL(10,2),
+         qiymet DECIMAL(12,2), miqdar INT DEFAULT 1, arxiv TINYINT DEFAULT 0, deleted_at DATETIME NULL, created_at DATETIME DEFAULT CURRENT_TIMESTAMP);
+        CREATE TABLE order_statuses (id INT AUTO_INCREMENT PRIMARY KEY, slug VARCHAR(40), title VARCHAR(80), bg VARCHAR(10));
+        INSERT INTO order_statuses (slug,title,bg) VALUES ('yeni','Yeni iş','#ffcc00');
+        INSERT INTO sifarisler (sifaris_id,musteri_adi,telefon,unvan,tarix,custom_product_name,aciqlama,status_slug,order_type,en,derinlik,hundurluk,qiymet)
+         VALUES ('1234','Leyla Həsənova','+994501234567','Bakı, Yasamal','2026-12-10','Kupe şkaf','yataq otağı','yeni','custom',2400,600,2600,0),
+                ('5678','Rauf','+994551112233','Sumqayıt','2026-12-11','Mətbəx','','yeni','custom',3000,600,900,0),
+                ('9999','Hazır məhsul alan','','','2026-12-11','Stul','','yeni','ready',0,0,0,50),
+                ('7777','Silinmiş','','','2026-12-11','x','','yeni','custom',0,0,0,0);
+        UPDATE sifarisler SET deleted_at=NOW() WHERE sifaris_id='7777';""")
+        self.KEY = KEY = 'test-' + uuid.uuid4().hex
+        cfg = os.path.join(ERP, 'config.local.php'); had = os.path.exists(cfg)
+        if had: shutil.copy(cfg, cfg + '.bak_test')
+        open(cfg, 'w').write("<?php return ['DB_HOST'=>'localhost','DB_USER'=>'axt','DB_PASS'=>'pw','DB_NAME'=>'axt','DB_PORT'=>3306,'SKAF_API_KEY'=>'%s'];" % (KEY,))
+        port = free_port()
+        ini = os.path.join(tmp, 'php.ini'); open(ini, 'w').write("mysqli.default_socket=%s\nupload_max_filesize=20M\npost_max_size=25M\n" % sock)
+        web = subprocess.Popen(['php', '-c', ini, '-S', '127.0.0.1:%d' % port, '-t', ERP], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        time.sleep(1.2)
+        self.B = B = 'http://127.0.0.1:%d/skaf_api.php' % port
+        self.sql, self.cfg, self.had, self.web, self.db, self.tmp, self.sock = sql, cfg, had, web, db, tmp, sock
+        self.base = 'http://127.0.0.1:%d' % port
+    def close(self):
+        self.web.terminate(); self.db.terminate()
+        if self.had: shutil.move(self.cfg + '.bak_test', self.cfg)
+        elif os.path.exists(self.cfg): os.remove(self.cfg)
+        shutil.rmtree(os.path.join(ERP, 'uploads', 'skaf'), ignore_errors=True)
+        time.sleep(1); shutil.rmtree(self.tmp, ignore_errors=True)

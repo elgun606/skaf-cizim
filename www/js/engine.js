@@ -393,6 +393,8 @@ function normProject(p, S) {
   o.customer = Object.assign({ name: '', phone: '', address: '', note: '' }, isObj(o.customer) ? o.customer : {});
   o.price = Object.assign({ laborPct: null, delivery: null, discount: 0, agreed: 0, paid: 0 }, isObj(o.price) ? o.price : {});
   if (!STATUSES.find(s => s.id === o.status)) o.status = 'measure';
+  // ERP (Axça) sifarişi ilə əlaqə: sifarişin id-si, kodu, ERP-dəki versiya, son göndərmə vaxtı
+  o.erp = isObj(o.erp) && int(o.erp.id, 0) > 0 ? { id: int(o.erp.id, 0), code: String(o.erp.code || '').slice(0, 30), rev: Math.max(0, int(o.erp.rev, 0)), sent: String(o.erp.sent || '').slice(0, 30) } : null;
   o.cabinets = (Array.isArray(o.cabinets) ? o.cabinets : []).map(c => normCabinet(c, S));
   const L = isObj(o.layout) ? o.layout : {};
   const RM = isObj(o.room) ? o.room : {}, RO = isObj(RM.objs) ? RM.objs : {};

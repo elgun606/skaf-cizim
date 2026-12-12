@@ -44,3 +44,8 @@ ok(M('900 hündür şkaf')[0].cab.antresol === 0, 'alçaq şkafda antresol qald�
 for (let i = 0; i < 200; i++) { const t = ['kupe', 'komod', 'rəf', 'mətbəx alt', 'kombi', 'asma', 'penal', 'masa', 'tv', 'loft', 'künc'][i % 11] + ' ' + (300 + (i * 137) % 3000) + ' en ' + (400 + (i * 91) % 2500) + ' hündür ' + ['asılqan', 'siyirmə', 'rəf', ''][i % 4]; try { const r = M(t); ok(r.length >= 1 && r.every(x => x.cab && x.cab.W > 0), 'boş nəticə: ' + t); } catch (e) { ok(false, 'xəta: ' + t + ' ' + e.message); } }
 console.log(bad ? 'təsvirdən şkaf: ' + bad + ' problem (' + n + ' yoxlama)' : 'təsvirdən şkaf: problem yoxdur (' + n + ' yoxlama)');
 process.exitCode = bad ? 1 : 0;
+// ERP bağlantısı layihədə saxlanır və təmizlənir (səhifə yenilənəndə itməməlidir)
+{ const P = E.normProject({ erp: { id: '42', code: '1234-01'.repeat(10), rev: -3, sent: 'x', hack: 1 } }, S);
+  if (!(P.erp && P.erp.id === 42 && P.erp.code.length === 30 && P.erp.rev === 0 && P.erp.hack === undefined)) { console.log('■ ERP bağlantısı normallaşmadı', JSON.stringify(P.erp)); process.exitCode = 1; }
+  const Q = E.normProject(JSON.parse(JSON.stringify(P)), S); if (!(Q.erp && Q.erp.id === 42)) { console.log('■ ERP bağlantısı təkrar normallaşmada itdi'); process.exitCode = 1; }
+  ['x', { id: 0 }, { id: -5 }, null].forEach(v => { if (E.normProject({ erp: v }, S).erp !== null) { console.log('■ səhv ERP bağlantısı qəbul olundu', JSON.stringify(v)); process.exitCode = 1; } }); }

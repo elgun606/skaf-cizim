@@ -3366,6 +3366,222 @@ function resolveItems(items, zb, zt, t) {
   // dairəvi istinad qalıbsa — aşağıdan say
   return out.map((o, i) => o || [zb + items[i].at, zb + items[i].at + H(items[i])]);
 }
+/* ---------- Eskiz: barmaqla çəkilmiş cizgini adi şkafa çevirmək ----------
+   Şkaf həmişə əsasdır: hər cizgi bölmə, rəf və ya antresol kimi şkafın özünə yazılır,
+   sonra köhnə redaktorların hamısı (bölmə, siyirmə, ölçü, 3D, kəsim) onunla işləyir. */
+function secFromBuild(b, sc) {
+  const zb = b.innerBot, zt = b.mainTop, items = [];
+  sc.shelves.forEach(y => items.push({ type: 'shelf', from: 'bottom', at: Math.round(y - zb) }));
+  if (sc.drawerShelf !== null && sc.drawerShelf !== undefined) items.push({ type: 'shelf', from: 'bottom', at: Math.round(sc.drawerShelf - zb) });
+  if (sc.drawers.length) items.push({ type: 'drawer', from: 'bottom', at: Math.round(sc.drawers[0].y0 - zb), count: sc.drawers.length, h: Math.floor(sc.drawers[0].hd * 2) / 2 });
+  b.rods.filter(r => r.sec === sc.i).forEach(r => items.push({ type: 'rod', from: 'top', at: Math.round(zt - r.y) }));
+  return items;
+}
+// elementlər yuxarıdan aşağı düzülür; nisbi ölçülənlər yerində qalır
+function sortSecItems(b, items) {
+  if (!items || items.length < 2) return false;
+  const zb = b.innerBot, zt = b.mainTop, sp = resolveItems(items, zb, zt, b.t);
+  const mid = i => (sp[i][0] + sp[i][1]) / 2;
+  const idx = items.map((_, i) => i).sort((a, c) => (mid(c) - mid(a)) || (a - c));
+  if (idx.every((j, k) => j === k)) return false;
+  const copy = items.slice(), nsp = idx.map(j => sp[j]);
+  idx.forEach((j, k) => { items[k] = copy[j]; });
+  const r = v => Math.max(0, Math.round(v * 2) / 2);
+  items.forEach((it, k) => {
+    const [y0, y1] = nsp[k];
+    if (it.from === 'below') it.at = r(k < items.length - 1 ? y0 - nsp[k + 1][1] : y0 - zb);
+    else if (it.from === 'above') it.at = r(k > 0 ? nsp[k - 1][0] - y1 : zt - y1);
+  });
+  return true;
+}
+// hazır düzülüşlü bölməni əl ilə düzülüşə çevirir (görünüş dəyişmir); köhnə detal açarları → yeni açarlar
+function secToManual(c, S, si) {
+  const s = c.sections[si];
+  if (!s || s.mode === 'manual' || s.kombi) return {};
+  const b = build(c, S), sc = b.secs[si];
+  const shelfKeys = sc.shelves.map((y, k) => 'sh:' + s.id + ':' + k);
+  const items = secFromBuild(b, sc);
+  items.forEach(it => { it.id = uid(); });
+  const shelfItems = items.filter(it => it.type === 'shelf'), map = {};
+  shelfKeys.forEach((k, i) => { if (shelfItems[i]) map[k] = 'sh:' + shelfItems[i].id; });
+  if (sc.drawerShelf !== null && shelfItems[sc.shelves.length]) map['dsh:' + s.id] = 'sh:' + shelfItems[sc.shelves.length].id;
+  c.mods = c.mods || {};
+  Object.keys(map).forEach(k => { if (c.mods[k]) { c.mods[map[k]] = c.mods[k]; delete c.mods[k]; } });
+  sortSecItems(b, items);
+  s.items = items; s.mode = 'manual';
+  return map;
+}
+// barmaq izini (mm nöqtələri) düz xəttə çevirir: üfüqi → rəf/antresol, şaquli → arakəsmə; əyri/qısa → null
+function sketchLine(pts) {
+  if (!Array.isArray(pts)) return null;
+  pts = pts.filter(q => Array.isArray(q) && Number.isFinite(q[0]) && Number.isFinite(q[1]));
+  if (pts.length < 2) return null;
+  const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), dx = x1 - x0, dy = y1 - y0;
+  if (Math.max(dx, dy) < 60) return null;
+  const med = a => { const q = a.slice().sort((m, n) => m - n), h = q.length >> 1; return q.length % 2 ? q[h] : (q[h - 1] + q[h]) / 2; };
+  if (dy <= dx * 0.47) return { o: 'h', y: Math.round(med(ys)), x0: Math.round(x0), x1: Math.round(x1) };
+  if (dx <= dy * 0.47) return { o: 'v', x: Math.round(med(xs)), y0: Math.round(y0), y1: Math.round(y1) };
+  return null;
+}
+function sketchOK(c) { return isObj(c) && !isFreeKind(c.kind) && !isCornerKind(c.kind); }
+function sketchShelfIn(c, S, si, y, why) {
+  const s = c.sections[si], L = 'Bölmə ' + (si + 1);
+  if (s.kombi) { why.push(L + ': kombi bölməsi — rəf kombi ayarlarından'); return false; }
+  secToManual(c, S, si);
+  const b = build(c, S), t = b.t, zb = b.innerBot, zt = b.mainTop;
+  if (b.antY !== null && y > zt) { why.push(L + ': antresolun içinə rəf qoyulmur'); return false; }
+  const at = Math.round(y - t / 2 - zb);
+  if (at < 40 || at + t > zt - zb - 40) { why.push(L + ': rəf alt/üst panelə çox yaxındır'); return false; }
+  const sp = resolveItems(s.items, zb, zt, t);
+  if (s.items.some((it, i) => it.type === 'shelf' && Math.abs(sp[i][0] - (zb + at)) < 40)) { why.push(L + ': burada rəf artıq var'); return false; }
+  s.items.push({ id: uid(), type: 'shelf', from: 'bottom', at });
+  sortSecItems(build(c, S), s.items);
+  return true;
+}
+/** Çəkilmiş xətti şkafa tətbiq edir: {ok, cab, msg} — cab yeni (normallaşdırılmış) şkafdır */
+function sketchApply(c0, S, ln) {
+  if (!sketchOK(c0)) return { ok: false, msg: 'Eskiz yalnız düz şkafda işləyir (künc və sərbəst konstruksiyada yox)' };
+  if (!ln || (ln.o !== 'h' && ln.o !== 'v')) return { ok: false, msg: 'Xətt tanınmadı — düz üfüqi və ya şaquli çəkin' };
+  const c = clone(c0), b = build(c, S), t = b.t, xL = b.secs[0].x0, xR = b.secs[b.secs.length - 1].x1;
+  let msg = '';
+  if (ln.o === 'v') {
+    if (b.secs.some((sc, i) => i < b.secs.length - 1 && Math.abs(ln.x - (sc.x1 + t / 2)) < 50)) return { ok: false, msg: 'Burada arakəsmə artıq var' };
+    if (c.sections.length >= 12) return { ok: false, msg: 'Ən çox 12 bölmə olur' };
+    const si = b.secs.findIndex(sc => ln.x > sc.x0 && ln.x < sc.x1);
+    if (si < 0) return { ok: false, msg: 'Xətt şkafın içində deyil' };
+    const sc = b.secs[si], left = Math.round(ln.x - sc.x0 - t / 2), right = Math.round((sc.w - left - t) * 2) / 2;
+    if (left < 100 || right < 100) return { ok: false, msg: 'Bölmə çox dar qalır (100 mm-dən az)' };
+    const s0 = c.sections[si], s1 = clone(s0);
+    s1.id = uid(); s1.kombi = null;
+    (s1.items || []).forEach(it => { it.id = uid(); });
+    s0.w = left; s1.w = right;
+    c.sections.splice(si + 1, 0, s1);
+    msg = 'Arakəsmə: ' + fmt(left) + ' + ' + fmt(right) + ' mm';
+  } else {
+    const span = (Math.min(ln.x1, xR) - Math.max(ln.x0, xL)) / Math.max(1, xR - xL);
+    if (span >= 0.7 && b.antY !== null && Math.abs(ln.y - b.antY) < 80) return { ok: false, msg: 'Antresol artıq var — hündürlüyünü ona toxunub dəyişin' };
+    if (span >= 0.7 && b.antY === null && c.H >= 1900 && ln.y > c.H - 900 && ln.y < c.H - 200 && c.doors.type !== 'sliding' && c.sections.length > 1) {
+      c.antresol = Math.round((c.H - ln.y) / 10) * 10;
+      msg = 'Antresol: ' + fmt(c.antresol) + ' mm';
+    } else {
+      let tg = b.secs.filter(sc => Math.min(ln.x1, sc.x1) - Math.max(ln.x0, sc.x0) >= 0.5 * sc.w).map(sc => sc.i);
+      if (!tg.length) { const m = (ln.x0 + ln.x1) / 2, sc = b.secs.find(q => m >= q.x0 - t && m <= q.x1 + t); if (sc) tg = [sc.i]; }
+      if (!tg.length) return { ok: false, msg: 'Xətt şkafın içində deyil' };
+      const why = [], done = tg.filter(si => sketchShelfIn(c, S, si, ln.y, why));
+      if (!done.length) return { ok: false, msg: why[0] || 'Rəf qoyulmadı' };
+      msg = 'Rəf: ' + (done.length > 1 ? done.length + ' bölmədə' : 'bölmə ' + (done[0] + 1)) + ', yerdən ' + fmt(Math.round(ln.y)) + ' mm' + (why.length ? ' · ' + why[0] : '');
+    }
+  }
+  return { ok: true, cab: normCabinet(c, S), msg };
+}
+/** Bölmənin içində toxunulan yer (y, mm): iki rəf arasındakı boşluq */
+function sketchCellAt(b, si, y) {
+  const sc = b.secs[si]; if (!sc) return null;
+  const zb = b.innerBot, zt = b.mainTop, t = b.t;
+  if (b.antY !== null && y > zt) return { ant: true, a: zt, b: b.H };
+  let a = zb, c = zt;
+  sc.shelves.forEach(sy => { if (sy + t <= y + 0.5) a = Math.max(a, sy + t); else if (sy >= y - 0.5) c = Math.min(c, sy); });
+  return { a, b: c, h: c - a };
+}
+/** Boşluğu doldurmaq: act = drawers | rod | shelves | empty, n — say */
+function sketchCell(c0, S, si, y, act, n) {
+  if (!sketchOK(c0)) return { ok: false, msg: 'Eskiz yalnız düz şkafda işləyir' };
+  const c = clone(c0), s = c.sections[si];
+  if (!s) return { ok: false, msg: 'Bölmə tapılmadı' };
+  if (s.kombi) return { ok: false, msg: 'Kombi bölməsi — kombi ayarlarından dəyişin' };
+  secToManual(c, S, si);
+  const b = build(c, S), t = b.t, zb = b.innerBot, zt = b.mainTop, cell = sketchCellAt(b, si, y);
+  if (!cell || cell.ant) return { ok: false, msg: 'Antresolun içi boş qalır — rəf, siyirmə qoyulmur' };
+  const A = cell.a, B = cell.b, H = B - A;
+  const sp = resolveItems(s.items, zb, zt, t);
+  const inCell = (it, i) => it.type !== 'shelf' && (sp[i][0] + sp[i][1]) / 2 > A - 0.5 && (sp[i][0] + sp[i][1]) / 2 < B + 0.5;
+  const drop = pred => { s.items = s.items.filter((it, i) => !(inCell(it, i) && pred(it))); };
+  n = clamp(int(n, 1), 1, 12);
+  let msg;
+  if (act === 'empty') { drop(() => true); msg = 'Boşaldıldı'; }
+  else if (act === 'drawers') {
+    // boşluq kiçikdirsə siyirmələr onu doldurur; böyükdürsə standart hündürlükdə aşağıda, üstünə rəf
+    let h = Math.floor(H / n * 2) / 2, shelf = false;
+    if (h < 60) return { ok: false, msg: n + ' siyirmə üçün yer azdır (' + Math.round(H) + ' mm)' };
+    const std = clamp(num(S.drawerH, 200), 80, 400);
+    if (h > Math.max(350, std * 1.6)) { h = std; shelf = H - n * h - t > 150; }
+    drop(it => it.type !== 'rod');
+    s.items.push({ id: uid(), type: 'drawer', from: 'bottom', at: Math.round(A - zb), count: n, h });
+    if (shelf) s.items.push({ id: uid(), type: 'shelf', from: 'bottom', at: Math.round(A + n * h - zb) });
+    msg = n + ' siyirmə, hər biri ' + fmt(h) + ' mm' + (shelf ? ', üstündə rəf' : '');
+  } else if (act === 'rod') {
+    if (H < 400) return { ok: false, msg: 'Asılqan üçün yer azdır (' + Math.round(H) + ' mm)' };
+    drop(it => it.type === 'rod');
+    s.items.push({ id: uid(), type: 'rod', from: 'top', at: Math.round(zt - (B - 50)) });
+    msg = 'Asılqan' + (H < 750 ? ' — altında ' + Math.round(H - 50) + ' mm qalır (qısa paltar üçün)' : '');
+  } else if (act === 'shelves') {
+    const g = (H - n * t) / (n + 1);
+    if (g < 80) return { ok: false, msg: n + ' rəf üçün yer azdır' };
+    for (let k = 1; k <= n; k++) s.items.push({ id: uid(), type: 'shelf', from: 'bottom', at: Math.round(A + k * g + (k - 1) * t - zb) });
+    msg = n + ' rəf, aralıq ' + fmt(Math.round(g)) + ' mm';
+  } else return { ok: false, msg: 'Əməliyyat tanınmadı' };
+  sortSecItems(build(c, S), s.items);
+  return { ok: true, cab: normCabinet(c, S), msg };
+}
+/** Xəttə toxunanda: rəf (sh:…), arakəsmə (part:i) və ya antresol (ant…) — act: del | rod | at | w | h */
+function sketchPart(c0, S, key, act, v) {
+  if (!sketchOK(c0)) return { ok: false, msg: 'Eskiz yalnız düz şkafda işləyir' };
+  const c = clone(c0);
+  key = String(key || '');
+  let m = /^a?part:(\d+)$/.exec(key);
+  if (m) {
+    const i = +m[1], b = build(c, S), s0 = c.sections[i], s1 = c.sections[i + 1];
+    if (!s0 || !s1) return { ok: false, msg: 'Arakəsmə tapılmadı' };
+    const w0 = b.secs[i].w, w1 = b.secs[i + 1].w;
+    if (act === 'del') {
+      if (s0.w > 0 || s1.w > 0) s0.w = Math.round((w0 + w1 + b.t) * 2) / 2;
+      if (!s0.kombi && s1.kombi) s0.kombi = s1.kombi;
+      c.sections.splice(i + 1, 1);
+      return { ok: true, cab: normCabinet(c, S), msg: 'Arakəsmə silindi — bölmələr birləşdi (soldakının içi saxlanıldı)' };
+    }
+    if (act === 'w') {
+      const a = Math.round(num(v)), tot = w0 + w1;
+      if (!(a >= 100 && tot - a >= 100)) return { ok: false, msg: 'En ' + 100 + '–' + Math.round(tot - 100) + ' mm arası olmalıdır' };
+      s0.w = a; s1.w = Math.round((tot - a) * 2) / 2;
+      return { ok: true, cab: normCabinet(c, S), msg: 'Bölmə ' + (i + 1) + ': ' + fmt(a) + ' mm · bölmə ' + (i + 2) + ': ' + fmt(s1.w) + ' mm' };
+    }
+    return { ok: false, msg: 'Əməliyyat tanınmadı' };
+  }
+  if (/^(ant|antb):/.test(key) || key === 'antresol') {
+    if (act === 'del') { c.antresol = 0; return { ok: true, cab: normCabinet(c, S), msg: 'Antresol silindi' }; }
+    if (act === 'h') { const h = Math.round(num(v)); if (!(h >= 200 && h <= c.H - 700)) return { ok: false, msg: 'Antresol 200–' + (c.H - 700) + ' mm arası olmalıdır' }; c.antresol = h; return { ok: true, cab: normCabinet(c, S), msg: 'Antresol: ' + fmt(h) + ' mm' }; }
+    return { ok: false, msg: 'Əməliyyat tanınmadı' };
+  }
+  m = /^(d?sh):([^:]+)(?::(\d+))?$/.exec(key);
+  if (!m) return { ok: false, msg: 'Bu detal eskizdə dəyişmir — ona adi qaydada toxunun' };
+  let si = c.sections.findIndex(s => s.id === m[2]);
+  if (si >= 0) { const map = secToManual(c, S, si); key = map[key] || key; }
+  const id = key.slice(3);
+  si = c.sections.findIndex(s => s.mode === 'manual' && s.items.some(it => it.id === id && it.type === 'shelf'));
+  if (si < 0) return { ok: false, msg: 'Rəf tapılmadı' };
+  const s = c.sections[si], it = s.items.find(q => q.id === id), b = build(c, S), zb = b.innerBot, zt = b.mainTop, t = b.t;
+  const y0 = resolveItems(s.items, zb, zt, t)[s.items.indexOf(it)][0];
+  if (act === 'del') { s.items.splice(s.items.indexOf(it), 1); return { ok: true, cab: normCabinet(c, S), msg: 'Rəf silindi' }; }
+  if (act === 'rod') {
+    if (y0 < zb + 400) return { ok: false, msg: 'Asılqan üçün aşağıda yer azdır' };
+    Object.assign(it, { type: 'rod', from: 'top', at: Math.max(25, Math.round(zt - (y0 + t / 2))) });
+    sortSecItems(build(c, S), s.items);
+    return { ok: true, cab: normCabinet(c, S), msg: 'Rəf asılqan borusuna çevrildi' };
+  }
+  if (act === 'at') {
+    const a = Math.round(num(v));
+    if (!(a >= 0 && a + t <= zt - zb)) return { ok: false, msg: 'Hündürlük 0–' + Math.round(zt - zb - t) + ' mm arası olmalıdır' };
+    Object.assign(it, { from: 'bottom', at: a });
+    sortSecItems(build(c, S), s.items);
+    return { ok: true, cab: normCabinet(c, S), msg: 'Rəf: alt paneldən ' + fmt(a) + ' mm' };
+  }
+  return { ok: false, msg: 'Əməliyyat tanınmadı' };
+}
+/** Boş eskiz şkafı: yalnız çərçivə, içi boş */
+function sketchBlank(S, W, H, D) {
+  return normCabinet({ name: 'Eskiz şkaf', W, H, D, depthMode: 'total', doors: { type: 'none', count: 0 }, antresol: 0, sections: [sec({ mode: 'manual', items: [], shelves: 0 })] }, S);
+}
 function partAxes(p) {
   const bx = p.box, dims = { x: bx.sx, y: bx.sy, z: bx.sz };
   const th = ['x', 'y', 'z'].reduce((a, k) => dims[k] < dims[a] ? k : a, 'z');
@@ -3593,7 +3809,7 @@ function erpHesabat(project, S) {
   Object.keys(out.board).forEach(k => { out.board[k] = out.board[k].slice(0, 2); });
   return out;
 }
-const api = { erpHesabat, MATCH_KINDS, parseSizes, parseWish, matchTemplates, KOMBI_DEF, normKombi, SHELF_KINDS, planFreeSegs, shelfFit, planShelfPlan, planShelfFill, ASM_STEPS, assemblyPlan, asmStepOf, ACC, SEC_PRESETS, secPreset, cabCombos, drawerZone, HINGE_ZONE, PLAN_OBJ, PLAN_NAMES, normPlan, planGeom, planClose, planFromPoints, polyHit, MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
+const api = { secToManual, sortSecItems, sketchLine, sketchApply, sketchCell, sketchCellAt, sketchPart, sketchBlank, erpHesabat, MATCH_KINDS, parseSizes, parseWish, matchTemplates, KOMBI_DEF, normKombi, SHELF_KINDS, planFreeSegs, shelfFit, planShelfPlan, planShelfFill, ASM_STEPS, assemblyPlan, asmStepOf, ACC, SEC_PRESETS, secPreset, cabCombos, drawerZone, HINGE_ZONE, PLAN_OBJ, PLAN_NAMES, normPlan, planGeom, planClose, planFromPoints, polyHit, MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
   build, cutList, edgeCode, packMaterial, nestAll, costing, frontPrims, sheetPrims, sampleProject, matById, CAT };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

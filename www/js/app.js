@@ -250,7 +250,7 @@ function layoutFront(fp, Wpx, Hpx, pen, opt) {
   const m = opt.compact ? { l: 6, r: 6, t: 6, b: 6 } : { l: 42 * s, r: (hasR ? 42 : 12) * s, t: 34 * s, b: 38 * s };
   const k = Math.min((Wpx - m.l - m.r) / fp.w, (Hpx - m.t - m.b) / fp.h);
   opt.k = k;
-  opt.ox = m.l + (Wpx - m.l - m.r - fp.w * k) / 2; opt.x0 = fp.x0 || 0;
+  opt.ox = m.l + (Wpx - m.l - m.r - fp.w * k) / 2; opt.x0 = fp.x0 || 0; opt.oy = m.t + (Hpx - m.t - m.b - fp.h * k) / 2; opt.fh = fp.h;
   const ox = m.l + (Wpx - m.l - m.r - fp.w * k) / 2, oy = m.t + (Hpx - m.t - m.b - fp.h * k) / 2;
   const x0 = fp.x0 || 0;
   const X = x => ox + (x - x0) * k, Y = y => oy + (fp.h - y) * k;
@@ -513,7 +513,8 @@ function renderCabArea() {
     <div class="info" data-out="depthinfo" style="margin-top:6px">${depthInfo(c)}</div>
     ${c.doors.type !== 'none' ? `<div class="line" style="margin-top:10px"><span class="info">Toxunanda seç</span><div class="seg" role="group" aria-label="Toxunanda seç"><button type="button" data-act="pick" data-v="part" aria-pressed="${ui.pick !== 'door'}">Detal</button><button type="button" data-act="pick" data-v="door" aria-pressed="${ui.pick === 'door'}">Qapı</button></div></div>` : ''}
     <div class="line" style="margin-top:6px;min-height:40px"><span class="info">Detalların ölçüləri</span><button type="button" class="sw" role="switch" aria-checked="${ui.pdims !== false}" data-act="pdims" aria-label="Detalların ölçüləri"></button></div>
-    <div class="figbox" style="margin-top:6px"><div id="front" role="img" aria-label="Şkafın ön görünüşü"></div></div>
+    ${skBarHTML(c)}
+    <div class="figbox" style="margin-top:6px"><div id="front"${ui.sketch ? ' class="sk"' : ''} role="img" aria-label="Şkafın ön görünüşü"></div></div>
     ${panesNav(false)}
     <div class="pane" data-pane="sec">
     <div class="secbar"><span class="lbl">Bölmələr<br><span class="info" style="font-weight:400">seçmək üçün cizgidə toxunun</span></span>${stepHTML('secs', c.sections.length, 1, 1, 12, 'in-secs', 'Bölmə sayı')}</div>
@@ -1091,7 +1092,7 @@ function cornerEdHTML(c, b) {
 }
 
 
-let frontRO = null, frontW = 0, frontK = 1, frontOX = 0, frontX0 = 0, fDrag = null;
+let frontRO = null, frontW = 0, frontK = 1, frontOX = 0, frontX0 = 0, frontOY = 0, frontFH = 0, fDrag = null;
 const dragKey = k => /^(sh|dsh|dr|part|apart):/.test(k || '');
 // elementi mütləq hündürlüyə (y0 — altı) qoy, «haradan ölçülür» seçimi saxlanılır
 function setItemY(b, items, i, y0) {
@@ -1319,7 +1320,7 @@ function drawFront() {
   const pen = svgPen(), lo = {};
   layoutFront(fp, W, want, pen, lo);
   el.innerHTML = `<svg viewBox="0 0 ${W} ${want}" width="${W}" height="${want}">${pen.defs()}${pen.out.join('') + pen.hits.join('')}</svg>`;
-  frontW = W; frontK = lo.k || 1; frontOX = lo.ox || 0; frontX0 = lo.x0 || 0;
+  frontW = W; frontK = lo.k || 1; frontOX = lo.ox || 0; frontX0 = lo.x0 || 0; frontOY = lo.oy || 0; frontFH = lo.fh || 0;
   // seçilmiş rəf / siyirməni barmaqla yuxarı-aşağı sürüşdürmək olar
   if (ui.part && dragKey(ui.part)) $$(`#front [data-part="${CSS.escape(ui.part)}"]`).forEach(r => r.classList.add('drag'));
   if (!frontRO) frontRO = new ResizeObserver(() => { const e = $('#front'); if (e && Math.abs(e.clientWidth - frontW) > 1) drawFront(); });
@@ -1421,32 +1422,7 @@ function accAddHTML(b, sc) {
   return `<details class="accbox"><summary>${ICO.plus} Aksesuar: şalvarlıq, lift, qab…</summary><div class="accgrid">${ACC_ORDER.map(q => { const A = E.ACC[q], bad = sc.w < A.minW || sc.w > A.maxW;
     return `<button type="button" class="btn accb${bad ? ' dim' : ''}" data-act="addItem" data-v="acc" data-k="${q}" title="${bad ? 'bu bölmənin eninə uyğun deyil' : ''}">${esc(A.name)}</button>`; }).join('')}</div></details>`;
 }
-function toManual(b, sc) {
-  const zb = b.innerBot, zt = b.mainTop, items = [];
-  sc.shelves.forEach(y => items.push({ type: 'shelf', from: 'bottom', at: Math.round(y - zb) }));
-  if (sc.drawerShelf !== null) items.push({ type: 'shelf', from: 'bottom', at: Math.round(sc.drawerShelf - zb) });
-  if (sc.drawers.length) items.push({ type: 'drawer', from: 'bottom', at: Math.round(sc.drawers[0].y0 - zb), count: sc.drawers.length, h: Math.floor(sc.drawers[0].hd * 2) / 2 });
-  b.rods.filter(r => r.sec === sc.i).forEach(r => items.push({ type: 'rod', from: 'top', at: Math.round(zt - r.y) }));
-  return items;
-}
-function sortItems(b, items) {
-  // siyahı həmişə yuxarıdan aşağı: ən üstdəki element birinci yazılır
-  if (!items || items.length < 2) return false;
-  const sp = itemSpans(b, items), zb = b.innerBot, zt = b.mainTop;
-  const mid = i => (sp[i][0] + sp[i][1]) / 2;
-  const idx = items.map((_, i) => i).sort((a, c) => (mid(c) - mid(a)) || (a - c));
-  if (idx.every((j, k) => j === k)) return false;
-  const copy = items.slice(), nsp = idx.map(j => sp[j]);
-  idx.forEach((j, k) => { items[k] = copy[j]; });
-  // nisbi (aşağıdakından/yuxarıdakından) elementlər yerində qalsın — məsafə yeni qonşuya görə yenidən hesablanır
-  const r = v => Math.max(0, Math.round(v * 2) / 2);
-  items.forEach((it, k) => {
-    const [y0, y1] = nsp[k];
-    if (it.from === 'below') it.at = r(k < items.length - 1 ? y0 - nsp[k + 1][1] : y0 - zb);
-    else if (it.from === 'above') it.at = r(k > 0 ? nsp[k - 1][0] - y1 : zt - y1);
-  });
-  return true;
-}
+function sortItems(b, items) { return E.sortSecItems(b, items); }   // siyahı həmişə yuxarıdan aşağı
 function addItem(type, kind) {
   if (SC().mode !== 'manual') convertToManual(ui.sec);
   const c = C(), s = SC(), b = E.build(c, S), sc = b.secs[ui.sec], zb = b.innerBot, zt = b.mainTop, t = b.t;
@@ -1468,6 +1444,125 @@ function addItem(type, kind) {
   it.id = E.uid();
   s.items.push(it);
   sortItems(b, s.items);
+}
+/* ---------- Eskiz: barmaqla çəkmək (şkaf həmişə əsasdır — köhnə redaktorlar eyni şkafla işləyir) ---------- */
+function skBarHTML(c) {
+  const on = !!ui.sketch, d = c.doors.type, n = (ui.skUndo || []).length;
+  return `<div class="skbar${on ? ' on' : ''}"><button type="button" class="btn${on ? ' pri' : ''}" data-act="skToggle" aria-pressed="${on}">✏️ Eskiz${on ? ' — açıq' : ''}</button>`
+    + (on ? `<div class="seg" role="group" aria-label="Qapılar">${[['none', 'Qapısız'], ['hinged', 'Petləli'], ['sliding', 'Kupe']].map(([v, l]) => `<button type="button" data-act="skDoor" data-v="${v}" aria-pressed="${d === v}">${l}</button>`).join('')}</div>`
+      + `<button type="button" class="btn" data-act="skUndo"${n ? '' : ' disabled'}>↶ Geri</button><button type="button" class="btn" data-tab="3d">🧊 3D</button>`
+      + `<span class="info">Barmaqla çəkin: <b>şaquli</b> — arakəsmə, <b>üfüqi</b> — rəf, yuxarıda bütün eni boyu — antresol. <b>Boşluğa</b> toxunun — siyirmə, asılqan, rəf; <b>xəttə</b> toxunun — ölçü, sil, asılqana çevir.</span>`
+      : `<span class="info">Müştərinin yanında çəkin — xətlər özü düzəlir</span>`) + `</div>`;
+}
+function skPush() { const c = C(); if (!c) return; ui.skUndo = (ui.skUndo || []).slice(-29); ui.skUndo.push({ p: P().id, i: ui.cab, cab: JSON.stringify(c) }); }
+function skDone(msg) { touchP(); mark3D(); renderChips(); renderCabArea(); renderTop(); if (msg) toast(msg); }
+function skCommit(r) {
+  skPopClose();
+  if (!r || !r.ok) { toast((r && r.msg) || 'Alınmadı'); return false; }
+  skPush(); P().cabinets[ui.cab] = r.cab; ui.sec = Math.min(ui.sec, r.cab.sections.length - 1); skDone(r.msg);
+  return true;
+}
+function skNew() {
+  const v = id => Math.round(+($('#' + id) || {}).value || 0), W = v('skW'), H = v('skH'), D = v('skD');
+  if (!(W >= 300 && W <= 6000 && H >= 300 && H <= 3500 && D >= 150 && D <= 1200)) { toast('Ölçüləri yoxlayın: en 300–6000, hündürlük 300–3500, dərinlik 150–1200 mm'); return; }
+  const p = P(), c = E.sketchBlank(S, W, H, D); c.name = uniqueName('Eskiz şkaf');
+  if (p.plan && p.plan.on) c.pw = Math.min(ui.pwall | 0, p.plan.walls.length - 1);
+  p.cabinets.push(c); ui.cab = p.cabinets.length - 1; ui.sec = 0; ui.sketch = true; ui.skUndo = [];
+  touchP(); mark3D(); closeSheets(); setTab('olcu');
+  toast('Çərçivə hazırdır — içini barmaqla çəkin');
+}
+function skMM(px, py) { return [(px - frontOX) / frontK + frontX0, frontFH - (py - frontOY) / frontK]; }
+function skPopClose() { const el = $('#skPop'); if (el) el.remove(); ui.skAt = null; }
+function skPop(html, cx, cy) {
+  const box = $('#front') && $('#front').closest('.figbox'); if (!box) return;
+  const old = $('#skPop'); if (old) old.remove();   // ui.skAt saxlanılır — menyu onun üçündür
+  const el = document.createElement('div'); el.id = 'skPop'; el.className = 'skpop'; el.innerHTML = html; box.appendChild(el);
+  const br = box.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;
+  el.style.left = Math.max(6, Math.min(br.width - w - 6, cx - br.left - w / 2)) + 'px';
+  el.style.top = Math.max(6, Math.min(br.height - h - 6, cy - br.top + 18)) + 'px';
+}
+// toxunuş: ən yaxın xətt (arakəsmə, rəf, antresol) və ya bölmənin boşluğu
+function skHit(c, xmm, ymm) {
+  const b = E.build(c, S), tol = 16 / frontK;
+  let best = null;
+  b.parts.forEach(p => {
+    if (!/^(a?part:\d+|d?sh:.+|antb?:.+)$/.test(p.key || '') || !p.box) return;
+    const bx = p.box, dx = Math.max(0, bx.x - xmm, xmm - (bx.x + bx.sx)), dy = Math.max(0, bx.y - ymm, ymm - (bx.y + bx.sy)), d = Math.hypot(dx, dy);
+    if (d <= tol && (!best || d < best.d)) best = { d, p };
+  });
+  if (best) return { key: best.p.key, p: best.p, b };
+  const si = b.secs.findIndex(sc => xmm >= sc.x0 - 0.5 && xmm <= sc.x1 + 0.5);
+  return si < 0 || ymm < b.innerBot || ymm > b.innerTop ? null : { si, y: ymm, b };
+}
+function skTap(cx, cy, px, py) {
+  const c = C(); if (!c) return;
+  const [x, y] = skMM(px, py), h = skHit(c, x, y);
+  if (!h) return;
+  const X = '<button type="button" class="iconbtn" data-act="skClose" aria-label="Bağla">×</button>';
+  if (h.key) {
+    ui.skAt = { key: h.key };
+    const k = h.key, b = h.b;
+    if (/^a?part:/.test(k)) {
+      const i = +k.split(':')[1];
+      skPop(`<div class="skh"><b>Arakəsmə ${i + 1}</b>${X}</div><div class="skr"><span>Sol bölmənin eni</span><input class="inp num" id="skVal" type="number" inputmode="numeric" value="${Math.round(b.secs[i].w)}"><button type="button" class="btn pri" data-act="skPart" data-v="w">OK</button></div><div class="skr"><button type="button" class="btn" data-act="skPart" data-v="del">🗑 Sil — bölmələri birləşdir</button><button type="button" class="btn ghost" data-act="skMore">Ətraflı</button></div>`, cx, cy);
+    } else if (/^antb?:/.test(k)) {
+      skPop(`<div class="skh"><b>Antresol</b>${X}</div><div class="skr"><span>Hündürlük</span><input class="inp num" id="skVal" type="number" inputmode="numeric" value="${Math.round(c.antresol)}"><button type="button" class="btn pri" data-act="skPart" data-v="h">OK</button></div><div class="skr"><button type="button" class="btn" data-act="skPart" data-v="del">🗑 Antresolu sil</button></div>`, cx, cy);
+    } else {
+      const at = Math.round(h.p.box.y - b.innerBot);
+      skPop(`<div class="skh"><b>Rəf</b>${X}</div><div class="skr"><span>Alt paneldən</span><input class="inp num" id="skVal" type="number" inputmode="numeric" value="${at}"><button type="button" class="btn pri" data-act="skPart" data-v="at">OK</button></div><div class="skr"><button type="button" class="btn" data-act="skPart" data-v="rod">Asılqana çevir</button><button type="button" class="btn" data-act="skPart" data-v="del">🗑 Sil</button><button type="button" class="btn ghost" data-act="skMore">Ətraflı</button></div>`, cx, cy);
+    }
+    return;
+  }
+  const cell = E.sketchCellAt(h.b, h.si, h.y);
+  if (!cell) return;
+  ui.sec = h.si; ui.skAt = { si: h.si, y: h.y };
+  if (cell.ant) { skPop(`<div class="skh"><b>Antresol — bölmə ${h.si + 1}</b>${X}</div><div class="info">Antresolun içi boş qalır. Hündürlüyünü dəyişmək üçün antresolun xəttinə toxunun.</div>`, cx, cy); return; }
+  const n = (v, a) => [1, 2, 3, 4].slice(0, a).map(k => `<button type="button" class="btn" data-act="skCell" data-v="${v}" data-n="${k}">${k}</button>`).join('');
+  skPop(`<div class="skh"><b>Bölmə ${h.si + 1} · boşluq ${fmt(Math.round(cell.h))} mm</b>${X}</div>`
+    + `<div class="skr"><span>Siyirmə</span>${n('drawers', 4)}</div><div class="skr"><span>Rəf əlavə</span>${n('shelves', 3)}</div>`
+    + `<div class="skr"><button type="button" class="btn" data-act="skCell" data-v="rod">👔 Asılqan</button><button type="button" class="btn" data-act="skCell" data-v="empty">Boşalt</button><button type="button" class="btn ghost" data-act="skMore">Ətraflı: aksesuar…</button></div>`, cx, cy);
+}
+// köhnə redaktorlar: bölmə paneli və ya detal vərəqəsi
+function skMore() {
+  const at = ui.skAt; skPopClose();
+  if (!at) return;
+  if (at.key) { if (/^d?sh:/.test(at.key) || /^a?part:/.test(at.key)) openPart(at.key); return; }
+  ui.sec = at.si; ui.pane = 'sec'; showPane(); drawFront(); renderSecEd(); saveLocal();
+  const el = $('#secEd'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function skStroke(pts) {
+  const ln = E.sketchLine(pts.map(q => skMM(q[0], q[1])));
+  if (!ln) { drawFront(); toast('Xətt tanınmadı — təxminən düz çəkin: üfüqi (rəf) və ya şaquli (arakəsmə)'); return; }
+  if (!skCommit(E.sketchApply(C(), S, ln))) drawFront();
+}
+function skBind() {
+  let st = null;
+  const ink = () => { const svg = $('#front svg'); if (!svg) return null; let p = svg.querySelector('#skInk'); if (!p) { p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.id = 'skInk'; svg.appendChild(p); } return p; };
+  document.addEventListener('pointerdown', e => {
+    const fr = e.target.closest && e.target.closest('#front.sk');
+    if (!fr) { if ($('#skPop') && !(e.target.closest && e.target.closest('#skPop'))) skPopClose(); return; }
+    if ((e.pointerType === 'mouse' && e.button !== 0) || st) { st = null; drawFront(); return; }   // ikinci barmaq — ləğv
+    const svg = $('#front svg'); if (!svg) return;
+    e.preventDefault(); skPopClose();
+    const rc = svg.getBoundingClientRect();
+    st = { id: e.pointerId, rc, x: e.clientX, y: e.clientY, pts: [[e.clientX - rc.left, e.clientY - rc.top]], moved: false };
+    try { fr.setPointerCapture(e.pointerId); } catch (er) { /* yox */ }
+  });
+  document.addEventListener('pointermove', e => {
+    if (!st || e.pointerId !== st.id) return;
+    e.preventDefault();
+    st.pts.push([e.clientX - st.rc.left, e.clientY - st.rc.top]);
+    if (!st.moved && Math.hypot(e.clientX - st.x, e.clientY - st.y) > 10) st.moved = true;
+    if (st.moved) { const p = ink(); if (p) p.setAttribute('d', 'M' + st.pts.map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L')); }
+  }, { passive: false });
+  const end = e => {
+    if (!st || e.pointerId !== st.id) return;
+    const s0 = st; st = null;
+    if (e.type === 'pointercancel') { drawFront(); return; }
+    if (s0.moved) skStroke(s0.pts); else skTap(e.clientX, e.clientY, s0.pts[0][0], s0.pts[0][1]);
+  };
+  document.addEventListener('pointerup', end);
+  document.addEventListener('pointercancel', end);
 }
 /* ---------- Detal paneli ---------- */
 function partInfo() {
@@ -1501,19 +1596,8 @@ function openPart(key) {
   });
 }
 function convertToManual(si) {
-  const c = C(), s = c.sections[si], b = E.build(c, S), sc = b.secs[si];
-  if (s.mode === 'manual') return;
-  const shelfKeys = sc.shelves.map((y, k) => 'sh:' + s.id + ':' + k);
-  const items = toManual(b, sc);
-  items.forEach(it => { it.id = E.uid(); });
-  const shelfItems = items.filter(it => it.type === 'shelf'), map = {};
-  shelfKeys.forEach((k, i) => { if (shelfItems[i]) map[k] = 'sh:' + shelfItems[i].id; });
-  if (sc.drawerShelf !== null && shelfItems[sc.shelves.length]) map['dsh:' + s.id] = 'sh:' + shelfItems[sc.shelves.length].id;
-  c.mods = c.mods || {};
-  Object.keys(map).forEach(k => { if (c.mods[k]) { c.mods[map[k]] = c.mods[k]; delete c.mods[k]; } });
+  const map = E.secToManual(C(), S, si);
   if (ui.part && map[ui.part]) ui.part = map[ui.part];
-  sortItems(b, items);
-  s.items = items; s.mode = 'manual';
 }
 function setShelfHeight(v) {
   const info = partInfo();
@@ -1569,7 +1653,7 @@ function recover(e, where) {
   } catch (x) { logErr(x, 'recover'); }
 }
 function installGuards() {
-  window.__skaf = { viewError, renderAll, logErr, V: () => V, P: () => P(), ui: () => ui };
+  window.__skaf = { viewError, renderAll, logErr, V: () => V, P: () => P(), ui: () => ui, C: () => C(), front: () => ({ k: frontK, ox: frontOX, x0: frontX0, oy: frontOY, fh: frontFH }) };
   window.addEventListener('error', ev => recover(ev.error || ev.message, 'error'));
   window.addEventListener('unhandledrejection', ev => recover(ev.reason, 'promise'));
   // bağlananda / arxa plana keçəndə dərhal yadda saxla
@@ -2868,7 +2952,7 @@ function openTpl() {
     rest = Object.keys(E.PRESETS).filter(k => !seen.has(k));
   if (rest.length) G.push({ id: 'other', label: 'Digər', desc: '', kinds: rest });
   const cur = G.some(g => g.id === ui.tplGrp) ? ui.tplGrp : 'all';
-  $('#tplGrid').innerHTML = `<button type="button" class="btn pri" data-act="aiOpen" style="width:100%;margin-bottom:10px">🔎 Təsvirdən tap — müştərinin istəyini yazın, bazadan uyğun şablon seçilsin</button><div class="tplnav" role="group" aria-label="Bölmə">${[{ id: 'all', label: 'Hamısı' }].concat(G).map(g => `<button type="button" data-act="tplGrp" data-v="${g.id}" aria-pressed="${cur === g.id}">${esc(g.label)}</button>`).join('')}</div>`
+  $('#tplGrid').innerHTML = `<div class="sknew"><b>✏️ Boş eskiz — müştərinin yanında özüm çəkim</b><div class="row">${[['skW', 'En', 2000], ['skH', 'Hündürlük', 2400], ['skD', 'Dərinlik', 600]].map(([id, l, v]) => `<label>${l}<input class="inp num" id="${id}" type="number" inputmode="numeric" min="150" max="6000" step="10" value="${v}"></label>`).join('')}<button type="button" class="btn pri" data-act="skNew">Çəkməyə başla</button></div></div><button type="button" class="btn pri" data-act="aiOpen" style="width:100%;margin-bottom:10px">🔎 Təsvirdən tap — müştərinin istəyini yazın, bazadan uyğun şablon seçilsin</button><div class="tplnav" role="group" aria-label="Bölmə">${[{ id: 'all', label: 'Hamısı' }].concat(G).map(g => `<button type="button" data-act="tplGrp" data-v="${g.id}" aria-pressed="${cur === g.id}">${esc(g.label)}</button>`).join('')}</div>`
     + G.filter(g => cur === 'all' || g.id === cur).map(g => `<section class="tplgrp"><h3>${esc(g.label)}<span>${esc(g.desc)} · ${g.kinds.length}</span></h3><div class="tpls">${g.kinds.map(card).join('')}</div></section>`).join('');
   if ($('#shTpl').hidden) openSheet('#shTpl');
 }
@@ -4780,6 +4864,14 @@ async function act(a, t) {
     case 'erpOrder': erpOrder(+t.dataset.id); break;
     case 'erpSend': erpSend(t); break;
     case 'erpHes': erpHes(t); break;
+    case 'skToggle': ui.sketch = !ui.sketch; skPopClose(); renderCabArea(); if (ui.sketch) toast('Eskiz: barmaqla çəkin — şaquli xətt arakəsmə, üfüqi xətt rəf'); break;
+    case 'skDoor': { const c = C(); if (!c) break; skPush(); c.doors = { type: t.dataset.v, count: 0 }; P().cabinets[ui.cab] = E.normCabinet(c, S); skDone('Qapı: ' + ({ none: 'yoxdur', hinged: 'petləli', sliding: 'kupe' })[t.dataset.v]); break; }
+    case 'skUndo': { const u = (ui.skUndo || []).pop(); if (!u) break; const pp = P(); if (pp.id !== u.p || !pp.cabinets[u.i]) break; pp.cabinets[u.i] = E.normCabinet(JSON.parse(u.cab), S); ui.cab = u.i; skDone('Geri qaytarıldı'); break; }
+    case 'skNew': skNew(); break;
+    case 'skCell': if (ui.skAt && ui.skAt.si !== undefined) skCommit(E.sketchCell(C(), S, ui.skAt.si, ui.skAt.y, t.dataset.v, +t.dataset.n || 1)); break;
+    case 'skPart': if (ui.skAt && ui.skAt.key) { const inp = $('#skVal'); skCommit(E.sketchPart(C(), S, ui.skAt.key, t.dataset.v, inp ? +inp.value : 0)); } break;
+    case 'skMore': skMore(); break;
+    case 'skClose': skPopClose(); break;
     case 'erpUnlink': if (confirm('Layihənin ERP sifarişi ilə bağlantısı silinsin? (ERP-dəki məlumata toxunulmur)')) { P().erp = null; touchP(); renderAll(); renderCust(); } break;
     case 'erpPing': erpFetch('?a=ping').then(() => { toast('ERP bağlantısı işləyir'); erpLoad(); }).catch(e => { ui.erp.err = e.message; renderErp(); }); break;
     case 'aiMatch': aiMatch(); break;
@@ -5092,7 +5184,7 @@ function bind() {
   document.addEventListener('focusin', hlFrom);
   document.addEventListener('pointerdown', hlFrom);
   document.addEventListener('pointerdown', e => {
-    const r = e.target.closest && e.target.closest('#front .pt.drag');
+    const r = e.target.closest && e.target.closest('#front:not(.sk) .pt.drag');
     if (r && (e.button === 0 || e.pointerType !== 'mouse')) dragStart(e, r.getAttribute('data-part'));
   });
   // çertyojda iki dəfə toxunmaq — bölməni həmin yerdən böl (birinci toxunuşun yeri götürülür)
@@ -5105,18 +5197,20 @@ function bind() {
       return;
     }
     tapA = null;
-    if (!(e.target.closest && e.target.closest('#front')) || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (!(e.target.closest && e.target.closest('#front:not(.sk)')) || (e.pointerType === 'mouse' && e.button !== 0)) return;
     const c = C(); if (!c || E.isFreeKind(c.kind) || E.isCornerKind(c.kind)) return;
     const svg = $('#front svg'); if (!svg) return; const rc = svg.getBoundingClientRect();
     const xmm = (e.clientX - rc.left - frontOX) / frontK + frontX0, b = E.build(c, S);
     const si = b.secs.findIndex(sc => xmm >= sc.x0 && xmm <= sc.x1); if (si < 0) return;
     tapA = { t: now, x: e.clientX, y: e.clientY, xmm, si };
   }, true);
+  skBind();
   document.addEventListener('pointermove', e => { if (fDrag) (fDrag.side ? sideDragMove(e) : fDrag.fpMove ? fpDragMove(e) : dragMove(e)); }, { passive: false });
   document.addEventListener('pointerup', dragEnd);
   document.addEventListener('pointercancel', dragEnd);
   document.addEventListener('click', e => {
     if (Date.now() - frontDragged < 350 && e.target.closest && e.target.closest('#front')) return;
+    if (e.target.closest && e.target.closest('#front.sk')) return;   // eskiz: toxunuş öz menyusunu açır
     if (Date.now() - planDragged < 400 && e.target.closest && e.target.closest('#planSvg')) return;
     const ptEl = e.target.closest && e.target.closest('#front [data-part]');
     if (ptEl) { openPart(ptEl.getAttribute('data-part')); return; }

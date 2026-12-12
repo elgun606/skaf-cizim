@@ -1413,15 +1413,18 @@ function edgeCode(e) {
 }
 
 /* ---------- List üzərində yerləşdirmə (guillotine) ---------- */
-function packMaterial(group, S) {
+function packMaterial(group, S, opts) {
   const M = group.mat;
-  const kerf = S.kerf, trim = S.trim;
+  const ov = opts || {};
+  const kerf = ov.kerf !== undefined ? ov.kerf : S.kerf;
+  const trim = ov.trim !== undefined ? ov.trim : S.trim;
+  const canRot = ov.noRotate ? false : !M.grain;
   const UW = M.L - 2 * trim + kerf, UH = M.W - 2 * trim + kerf;
   const pieces = [], over = [];
   group.rows.forEach(r => {
     for (let q = 0; q < r.qty; q++) {
       const it = { no: r.no, w: r.cL, h: r.cW, iw: r.cL + kerf, ih: r.cW + kerf, cat: r.cat, name: r.name };
-      const fitN = it.iw <= UW && it.ih <= UH, fitR = !M.grain && it.ih <= UW && it.iw <= UH;
+      const fitN = it.iw <= UW && it.ih <= UH, fitR = canRot && it.ih <= UW && it.iw <= UH;
       if (fitN || fitR) pieces.push(it); else over.push(it);
     }
   });
@@ -1439,7 +1442,7 @@ function packMaterial(group, S) {
   for (const sf of sorts) {
     const items = pieces.slice().sort(sf);
     for (const ch of choices) for (const sp of splits) for (const global of [false, true]) {
-      const r = runPack(items, UW, UH, !M.grain, ch, sp, global);
+      const r = runPack(items, UW, UH, canRot, ch, sp, global);
       if (!best || r.n < best.n || (r.n === best.n && r.last < best.last - 1)) best = r;
     }
   }
@@ -1453,7 +1456,7 @@ function packMaterial(group, S) {
         const i = Math.floor(rnd() * items.length), j = Math.min(items.length - 1, i + 1 + Math.floor(rnd() * 5));
         const tmp = items[i]; items[i] = items[j]; items[j] = tmp;
       }
-      const r = runPack(items, UW, UH, !M.grain, choices[Math.floor(rnd() * 3)], splits[Math.floor(rnd() * 6)], rnd() < 0.5);
+      const r = runPack(items, UW, UH, canRot, choices[Math.floor(rnd() * 3)], splits[Math.floor(rnd() * 6)], rnd() < 0.5);
       if (r.n < best.n || (r.n === best.n && r.last < best.last - 1)) best = r;
     }
   }
@@ -1519,7 +1522,7 @@ function findFit(free, it, rot, ch) {
   return best;
 }
 
-function nestAll(cut, S) { return cut.groups.map(g => packMaterial(g, S)); }
+function nestAll(cut, S, opts) { return cut.groups.map(g => packMaterial(g, S, opts)); }
 
 /* ---------- Qiymət ---------- */
 function costing(project, S, cut, nests) {

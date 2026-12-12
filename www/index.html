@@ -211,6 +211,11 @@ details[open]>summary .chev{transform:rotate(180deg)}
 .extc .extin{display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:center}.extc .extin .inp{width:78px}.extc .extin .btn{min-height:40px;padding:0 10px}
 .extmid .extc{max-width:130px}
 .sksel{display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex-basis:100%;padding:8px 10px;border-radius:12px;background:var(--sel)}.sksel .btn{min-height:40px}
+.phwrap{position:relative;margin:0 auto;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:12px;overflow:hidden;background:#111}.phwrap img{display:block;width:100%;height:auto}
+.phwrap canvas,.phwrap svg{position:absolute;inset:0;width:100%;height:100%}.phwrap svg{overflow:visible}
+.phh{fill:var(--acc);stroke:#fff;stroke-width:3;cursor:grab}.phq{fill:rgba(255,196,0,.14);stroke:var(--acc);stroke-width:2.5;stroke-dasharray:8 6}.phl{font:700 13px system-ui;fill:#fff;paint-order:stroke;stroke:#000;stroke-width:3px}
+.phbar{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin:10px 0}.phbar label{display:grid;gap:4px;font-size:13px;color:var(--mut)}.phbar .inp{width:100px}.phbar .btn{min-height:42px}
+.phbusy{position:absolute;inset:auto 0 0 0;padding:8px;text-align:center;background:rgba(0,0,0,.55);color:#fff;font-size:13px}
 .sknew{border:1px dashed var(--acc);border-radius:14px;padding:12px;margin-bottom:12px;display:grid;gap:8px}.sknew .row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}.sknew label{display:grid;gap:4px;font-size:13px;color:var(--mut)}.sknew .inp{width:96px}
 .figbox{position:relative;background:var(--inner);border:1px solid var(--rule);border-radius:14px;overflow:hidden}
 #front{width:100%;height:420px;touch-action:manipulation}
@@ -584,6 +589,10 @@ details.flat>summary{display:none}
 <aside class="sheet full" id="shAi" hidden aria-label="Təsvirdən şkaf">
   <div class="sh-h"><h2>Təsvirdən şkaf</h2><button class="iconbtn" data-act="closeSheets" aria-label="Bağla"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="sh-b"><div class="form" id="aiBody"></div></div>
+</aside>
+<aside class="sheet full" id="shPhoto" hidden aria-label="Divarın şəkli">
+  <div class="sh-h"><h2>Divarın şəklində</h2><button class="iconbtn" data-act="closeSheets" aria-label="Bağla"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="sh-b"><div id="phBody"></div><input type="file" id="phFile" accept="image/*" capture="environment" hidden></div>
 </aside>
 <aside class="sheet full" id="shCust" hidden aria-label="Müştəri">
   <div class="sh-h"><h2>Müştəri və sifariş</h2><button class="iconbtn" data-act="closeSheets" aria-label="Bağla"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>

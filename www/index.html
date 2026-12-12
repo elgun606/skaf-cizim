@@ -334,6 +334,15 @@ details.flat>summary{display:none}
 .box>summary .tag{flex:1;font-weight:400;font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
 .cons{display:flex;flex-direction:column;gap:12px;padding:0 12px 14px}
 .cons .fld .seg{align-self:flex-start}
+.cons .cg{border:1px solid var(--rule);border-radius:10px;background:var(--card)}
+.cons .cg>summary{display:flex;align-items:center;gap:10px;padding:12px 12px;min-height:48px;box-sizing:border-box;cursor:pointer;list-style:none;-webkit-user-select:none;user-select:none}
+.cons .cg>summary::-webkit-details-marker{display:none}
+.cons .cg>summary b{font-size:15px;font-weight:650;flex:0 0 auto}
+.cons .cg>summary .cgv{margin-left:auto;font-size:12px;color:var(--mut);text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.cons .cg>summary .chev{flex:0 0 auto;width:18px;height:18px;transition:transform .15s}
+.cons .cg[open]>summary .chev{transform:rotate(180deg)}
+.cons .cg[open]>summary{border-bottom:1px solid var(--rule);margin-bottom:12px}
+.cons .cgb{display:flex;flex-direction:column;gap:12px;padding:0 12px 14px}
 .warns{display:flex;flex-direction:column;gap:6px}
 .warn{font-size:14px;color:var(--warn);display:flex;gap:8px;align-items:flex-start}
 .warn::before{content:"!";flex:none;width:18px;height:18px;border-radius:50%;border:1.5px solid currentColor;display:grid;place-items:center;font-size:12px;font-weight:800;margin-top:1px}
@@ -440,6 +449,16 @@ details.flat>summary{display:none}
 .xrow .fld input{width:100%;box-sizing:border-box}
 .xchk{display:flex;align-items:center;gap:6px;font-size:14px;cursor:pointer;user-select:none}
 .xchk input{width:18px;height:18px;accent-color:var(--acc)}
+.xset select.inp{width:100%;box-sizing:border-box}
+.xman{display:inline-block;padding:3px 10px;border-radius:99px;background:#fff1d6;color:#8a5a00;font-size:12px;font-weight:600}
+.xleg{margin:2px 0 8px;display:flex;flex-wrap:wrap}
+.xleg span{display:inline-flex;align-items:center;gap:5px;margin:0 12px 4px 0;font-size:12px}
+.xleg i{width:14px;height:14px;border:1px solid #1e3a8a;display:inline-block}
+.xboards{display:grid;gap:16px;margin-bottom:18px}
+.xfig{margin:0}
+.xfig figcaption{font-size:13px;margin:0 0 4px}
+.xfig svg{user-select:none;-webkit-user-select:none}
+.xql{font-size:12px;color:#475569;margin-top:4px}
 .lg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mut);margin:6px 0 10px}
 .lg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;border:1px solid var(--rule)}
 </style>

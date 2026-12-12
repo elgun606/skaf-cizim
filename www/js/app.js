@@ -63,12 +63,12 @@ function saveNow() {
   if (LIVE_Q) return;
   LS.set(K.p, [...projects.values()]); LS.set(K.s, S);
   const m = document.getElementById('main');
-  LS.set(K.u, { tab: ui.tab, cur: ui.cur, cab: ui.cab, sec: ui.sec, byCab: ui.byCab, door: ui.door, scope: ui.scope, dims: ui.dims, filter: ui.filter, openCust: ui.openCust, openCons: ui.openCons, openNiche: ui.openNiche, openRoom: ui.openRoom, pdims: ui.pdims, pane: ui.pane, ptab: ui.ptab, pick: ui.pick,
+  LS.set(K.u, { tab: ui.tab, cur: ui.cur, cab: ui.cab, sec: ui.sec, byCab: ui.byCab, door: ui.door, scope: ui.scope, dims: ui.dims, filter: ui.filter, openCust: ui.openCust, openCons: ui.openCons, openNiche: ui.openNiche, openRoom: ui.openRoom, pdims: ui.pdims, pane: ui.pane, ptab: ui.ptab, pick: ui.pick, consOpen: ui.consOpen, mapOpts: ui.mapOpts,
     part: $('#shPart') && !$('#shPart').hidden ? ui.part : null, scroll: m ? m.scrollTop : 0 });
 }
 function saveLocal() { clearTimeout(tSave); tSave = setTimeout(saveNow, 250); }
-function touchP(p) { p = p || P(); p.updated = Date.now(); if (p.sample) p.sample = false; Cloud.dirty.add(p.id); REV++; mapNests = null; saveLocal(); scheduleFlush(); }
-function touchS() { S.updated = Date.now(); Cloud.sDirty = true; REV++; mapNests = null; saveLocal(); scheduleFlush(); }
+function touchP(p) { p = p || P(); p.updated = Date.now(); if (p.sample) p.sample = false; Cloud.dirty.add(p.id); REV++; mapNests = null; mapLay = null; saveLocal(); scheduleFlush(); }
+function touchS() { S.updated = Date.now(); Cloud.sDirty = true; REV++; mapNests = null; mapLay = null; saveLocal(); scheduleFlush(); }
 
 /* ================= Bulud (db) ================= */
 const Cloud = { col: null, ready: false, ro: false, dirty: new Set(), sDirty: false, busy: false, t: 0, state: 'local' };
@@ -1947,7 +1947,7 @@ function recover(e, where) {
   } catch (x) { logErr(x, 'recover'); }
 }
 function installGuards() {
-  window.__skaf = { viewError, renderAll, logErr, V: () => V, P: () => P(), ui: () => ui, C: () => C(), S: () => S, pts: () => PTS, front: () => ({ k: frontK, ox: frontOX, x0: frontX0, oy: frontOY, fh: frontFH }) };
+  window.__skaf = { viewError, renderAll, logErr, V: () => V, P: () => P(), ui: () => ui, C: () => C(), S: () => S, pts: () => PTS, map: () => mapLay, front: () => ({ k: frontK, ox: frontOX, x0: frontX0, oy: frontOY, fh: frontFH }) };
   window.addEventListener('error', ev => recover(ev.error || ev.message, 'error'));
   window.addEventListener('unhandledrejection', ev => recover(ev.reason, 'promise'));
   // bağlananda / arxa plana keçəndə dərhal yadda saxla
@@ -2336,6 +2336,21 @@ function consTag(c) {
   const pl = { panel: 'sokol ' + fmt(c.plinth.h), legs: 'ayaq ' + fmt(c.plinth.h), none: 'sokolsuz' }[c.plinth.type];
   return [d, pl, E.matById(S, c.body).name].join(' · ');
 }
+// Konstruksiya qrupları: hansı açıqdır (yadda qalır) və başlıqda qısa cari seçim
+function consOpen(k) { if (ui.consOpen && typeof ui.consOpen !== 'object') delete ui.consOpen; const o = ui.consOpen || {}; return o[k] === undefined ? k === 'doors' : !!o[k]; }
+function consVals(c) {
+  const m = id => E.matById(S, id).name;
+  const T3 = { between: 'yanlar arasında', over: 'yanların üstündə', rails: '2 planka' };
+  const doors = { none: 'Qapısız', hinged: 'Petləli', sliding: 'Kupe' }[c.doors.type] + (c.doors.type === 'sliding' ? (c.doors.count ? ' · ' + c.doors.count + ' qapı' : '') : ' · ' + (c.drawerType === 'facade' ? 'fasadlı siyirmə' : 'daxili siyirmə'));
+  const base = { panel: 'LDSP sokol ' + fmt(c.plinth.h) + ' mm', legs: 'Ayaq ' + fmt(c.plinth.h) + ' mm', none: 'Yoxdur' }[c.plinth.type];
+  const back = { dvp: 'DVP', ldsp: 'LDSP', none: 'Arxalıqsız' }[c.backType] || '';
+  const wl = c.wall || {}, tr = c.trim || {}, w = [];
+  if (wl.bh || wl.lh || wl.rh) w.push('plintus');
+  if ((c.obst || []).length) w.push((c.obst || []).length + ' maneə');
+  if (c.elev) w.push('montaj ' + fmt(c.elev));
+  if (tr.l || tr.r || tr.top) w.push('planka');
+  return { doors, mat: m(c.body) + (c.facade !== c.body ? ' / ' + m(c.facade) : ''), body: 'üst: ' + (T3[c.top] || '—') + (c.antresol > 0 ? ' · antresol ' + fmt(c.antresol) : ''), base, back, wall: w.join(', ') || 'yoxdur', wt: c.worktop && c.worktop.on ? fmt(c.worktop.t) + ' mm' : 'yoxdur', join: c.join && E.JOINS[c.join] ? E.JOINS[c.join].name : 'Ümumi (' + E.JOINS[S.join].short + ')' };
+}
 function renderCons() {
   const c = C(), el = $('#consForm');
   if (!c || !el) return;
@@ -2351,12 +2366,26 @@ function renderCons() {
     return;
   }
   const isK = c.doors.type === 'sliding';
+  const cv = consVals(c);
+  const grp = (k, title, body) => `<details class="cg" data-cg="${k}"${consOpen(k) ? ' open' : ''}><summary><b>${title}</b><span class="cgv">${esc(cv[k] || '')}</span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="cgb">${body}</div></details>`;
   el.innerHTML = `
     <label class="fld"><span>Şkafın adı</span><input class="inp" id="in-c-name" data-k="c.name" value="${esc(c.name)}" autocomplete="off"></label>
     <div class="fld"><span>Neçə ədəd <span class="info">(eyni şkafdan)</span></span>${stepHTML('c.qty', c.qty || 1, 1, 1, 999, 'in-c-qty', 'Say')}${(c.qty || 1) > 1 ? `<span class="info">Kəsim, furnitura, qiymət və hesabat ${c.qty} ədəd üçün hesablanır.</span>` : ''}</div>
+    ${grp('doors', 'Qapı və siyirmə', `
     <div class="fld"><span>Qapılar</span>${seg('c.doors.type', c.doors.type, [['none', 'Yoxdur'], ['hinged', 'Petləli'], ['sliding', 'Kupe']])}</div>
     ${isK ? `<div class="fld"><span>Kupe qapı sayı</span>${seg('c.doors.count', c.doors.count, [[0, 'Avto'], [2, '2'], [3, '3'], [4, '4'], [5, '5']], null, 'int')}</div>` : `<div class="fld"><span>Siyirmələr</span>${seg('c.drawerType', c.drawerType, [['internal', 'Daxili'], ['facade', 'Fasadlı']])}</div>`}
     ${c.sections.some(x => x.drawers > 0 || (x.mode === 'manual' && x.items.some(i => i.type === 'drawer'))) ? `<div class="fld"><span>Siyirmə relsi</span>${seg('c.slide', c.slide, [['side', 'Yandan bağlanan'], ['under', 'Altdan bağlanan (gizli)']])}<span class="info">${c.slide === 'under' ? 'Qutu eni = bölmə − ' + fmt(2 * S.underGap) + ' mm, uzunluq = rels − 10 mm, dib yanların kanalına girir' : 'Şarikli rels: qutu eni = bölmə − ' + fmt(2 * S.slideGap) + ' mm, dib altdan mıxlanır'}</span></div>` : ''}
+    ${fitHTML(c)}
+    `)}
+    ${grp('mat', 'Material', `
+    <label class="fld"><span>Korpus materialı</span><select class="inp" id="in-c-body" data-k="c.body">${opt(c.body)}</select></label>
+    <label class="fld"><span>Fasad və qapı materialı</span><select class="inp" id="in-c-fac" data-k="c.facade">${opt(c.facade)}</select></label>
+    <label class="fld"><span>Arxa divar və siyirmə dibi</span><select class="inp" id="in-c-back" data-k="c.back">${opt(c.back)}</select></label>
+    `)}
+    ${grp('body', 'Üst, alt panel və antresol', `
+    ${topBottomHTML(c, seg)}
+    `)}
+    ${grp('base', 'Sokol və ayaqlar', `
     <div class="fld"><span>Sokol</span>${seg('c.plinth.type', c.plinth.type, [['panel', 'LDSP sokol'], ['legs', 'Ayaqlar'], ['none', 'Yoxdur']])}</div>
     ${c.plinth.type !== 'none' ? `<div class="line sub"><span>${c.plinth.type === 'legs' ? 'Ayaq hündürlüyü' : 'Sokol hündürlüyü'}</span>${mmIn('c.plinth.h', c.plinth.h, 0, 400, 'in-c-ph', 'mm', 'Sokol hündürlüyü')}</div>` : ''}
     ${c.plinth.type === 'legs' ? legPickHTML(c) : ''}
@@ -2364,34 +2393,39 @@ function renderCons() {
       <div class="line sub"><span>Yan baza</span>${seg('c.plinth.sides', c.plinth.sides, [['none', 'Yox'], ['left', 'Sol'], ['right', 'Sağ'], ['both', 'İkisi']])}</div>` : ''}
     ${(c.plinth.type === 'panel' || (c.plinth.type === 'legs' && c.plinth.front)) ? `<div class="line sub"><span>Bazanın girintisi<br><span class="info">qapı/korpus önündən içəri</span></span>${mmIn('c.plinth.setback', c.plinth.setback, 0, 200, 'in-c-psb', 'mm', 'Girinti')}</div>` : ''}
     ${(c.plinth.type === 'panel' || (c.plinth.type === 'legs' && (c.plinth.front || c.plinth.sides !== 'none'))) ? `<div class="line sub"><span>Baza materialı</span>${seg('c.plinth.mat', c.plinth.mat || (c.plinth.type === 'legs' ? 'facade' : 'body'), [['facade', 'Fasad kimi'], ['body', 'Korpus kimi']])}</div>` : ''}
-    <div class="fld"><span>Divar plintusu (döşəmədə)<br><span class="info">hündürlük × qalınlıq; 0 — yoxdur</span></span>
-      ${[['b', 'Arxada'], ['l', 'Solda'], ['r', 'Sağda']].map(([w, lab]) => `<div class="line sub"><span>${lab}</span><div class="row" style="flex-wrap:nowrap;gap:6px">${mmIn('c.wall.' + w + 'h', c.wall[w + 'h'], 0, 300, 'in-c-w' + w + 'h', 'mm', lab + ' plintus hündürlüyü')}<span class="mut">×</span>${mmIn('c.wall.' + w + 't', c.wall[w + 't'], 0, 60, 'in-c-w' + w + 't', 'mm', lab + ' plintus qalınlığı')}</div></div>`).join('')}
-      <span class="info" data-out="wallinfo">${wallInfo(c)}</span></div>
-    ${topBottomHTML(c, seg)}
-    ${c.worktop ? `<div class="fld"><span>Mətbəx səthi (stoleşnitsa)</span><div class="line"><span>Səth var</span><button type="button" class="sw" role="switch" aria-checked="${c.worktop.on}" data-toggle="c.worktop.on" aria-label="Səth var"></button></div>
-      ${c.worktop.on ? `<div class="grid2"><label class="fld"><span>Qalınlıq</span>${mmIn('c.worktop.t', c.worktop.t, 10, 60, 'in-wt-t', 'mm', 'Səth qalınlığı')}</label><label class="fld"><span>Öndən çıxıntı</span>${mmIn('c.worktop.over', c.worktop.over, 0, 60, 'in-wt-o', 'mm', 'Öndən çıxıntı')}</label></div>
-      <div class="seg" role="group" style="flex-wrap:wrap">${[['#d9d4cb', 'Açıq daş'], ['#f2f0ec', 'Ağ'], ['#3a3b3d', 'Qara daş'], ['#b48a5f', 'Palıd'], ['#7d6a58', 'Qoz']].map(([v, l]) => `<button type="button" data-set="c.worktop.col" data-v="${v}" aria-pressed="${c.worktop.col === v}">${l}</button>`).join('')}</div>` : ''}</div>` : ''}
-    ${fitHTML(c)}
-    ${obstHTML(c)}
+    `)}
+    ${grp('back', 'Arxalıq', `
     <div class="fld"><span>Arxalıq</span>${seg('c.backType', c.backType, [['dvp', 'DVP'], ['ldsp', 'LDSP'], ['none', 'Arxalıqsız']])}</div>
     ${backPickHTML(c)}
     ${c.backType === 'ldsp' ? `<div class="fld"><span>LDSP arxalıq harada</span><div class="seg" role="group" style="flex-wrap:wrap"><button type="button" data-set="c.backFit" data-v="" aria-pressed="${c.backFit !== 'over'}">Yanların arasında</button><button type="button" data-set="c.backFit" data-v="over" aria-pressed="${c.backFit === 'over'}">Üstə (yanların arxasına)</button></div></div>` : ''}
     ${c.backType === 'dvp' ? `<div class="fld"><span>DVP necə bərkidilir</span><div class="seg" role="group" style="flex-wrap:wrap"><button type="button" data-set="c.backMount" data-v="" aria-pressed="${!c.backMount}">Ümumi (${S.backMount === 'groove' ? 'kanal' : 'mismar'})</button><button type="button" data-set="c.backMount" data-v="nail" aria-pressed="${c.backMount === 'nail'}">Mismarla vurulur</button><button type="button" data-set="c.backMount" data-v="groove" aria-pressed="${c.backMount === 'groove'}">Frezlə kanala salınır</button></div></div>` : ''}
     <p class="info" style="margin:0">${backNote(c)}</p>
+    `)}
+    ${grp('wall', 'Divar, montaj və plankalar', `
+    <div class="fld"><span>Divar plintusu (döşəmədə)<br><span class="info">hündürlük × qalınlıq; 0 — yoxdur</span></span>
+      ${[['b', 'Arxada'], ['l', 'Solda'], ['r', 'Sağda']].map(([w, lab]) => `<div class="line sub"><span>${lab}</span><div class="row" style="flex-wrap:nowrap;gap:6px">${mmIn('c.wall.' + w + 'h', c.wall[w + 'h'], 0, 300, 'in-c-w' + w + 'h', 'mm', lab + ' plintus hündürlüyü')}<span class="mut">×</span>${mmIn('c.wall.' + w + 't', c.wall[w + 't'], 0, 60, 'in-c-w' + w + 't', 'mm', lab + ' plintus qalınlığı')}</div></div>`).join('')}
+      <span class="info" data-out="wallinfo">${wallInfo(c)}</span></div>
+    ${obstHTML(c)}
     <div class="line"><span>Montaj hündürlüyü<br><span class="info">üst modullar üçün, yerdən</span></span>${mmIn('c.elev', c.elev, 0, 3000, 'in-c-elev', 'mm', 'Montaj hündürlüyü')}</div>
     <div class="fld"><span>Dekor planka (nalıçnik, tac)<br><span class="info">şkafın yanına və üstünə; əyri divarda yerində kəsilir</span></span>
       <div class="grid3"><label class="fld"><span>Sol</span>${mmIn('c.trim.l', c.trim.l, 0, 400, 'in-c-tl', 'mm', 'Sol planka')}</label><label class="fld"><span>Sağ</span>${mmIn('c.trim.r', c.trim.r, 0, 400, 'in-c-tr', 'mm', 'Sağ planka')}</label><label class="fld"><span>Üst (tac)</span>${mmIn('c.trim.top', c.trim.top, 0, 400, 'in-c-tt', 'mm', 'Üst tac planka')}</label></div></div>
     ${(c.trim.l || c.trim.r || c.trim.top) ? `<div class="line sub"><span>Planka materialı</span>${seg('c.trim.mat', c.trim.mat, [['facade', 'Fasad kimi'], ['body', 'Korpus kimi']])}</div>
     <div class="line sub"><span>Arxasına bərkitmə planka</span><button type="button" class="sw" role="switch" aria-checked="${c.trim.back}" data-toggle="c.trim.back" aria-label="Bərkitmə planka"></button></div>
     <div class="info sub" data-out="trimtot">${trimTot(c)}</div>` : ''}
-    <label class="fld"><span>Korpus materialı</span><select class="inp" id="in-c-body" data-k="c.body">${opt(c.body)}</select></label>
-    <label class="fld"><span>Fasad və qapı materialı</span><select class="inp" id="in-c-fac" data-k="c.facade">${opt(c.facade)}</select></label>
-    <label class="fld"><span>Arxa divar və siyirmə dibi</span><select class="inp" id="in-c-back" data-k="c.back">${opt(c.back)}</select></label>
+    `)}
+    ${c.worktop ? grp('wt', 'Mətbəx səthi (stoleşnitsa)', `
+    ${c.worktop ? `<div class="fld"><div class="line"><span>Səth var</span><button type="button" class="sw" role="switch" aria-checked="${c.worktop.on}" data-toggle="c.worktop.on" aria-label="Səth var"></button></div>
+      ${c.worktop.on ? `<div class="grid2"><label class="fld"><span>Qalınlıq</span>${mmIn('c.worktop.t', c.worktop.t, 10, 60, 'in-wt-t', 'mm', 'Səth qalınlığı')}</label><label class="fld"><span>Öndən çıxıntı</span>${mmIn('c.worktop.over', c.worktop.over, 0, 60, 'in-wt-o', 'mm', 'Öndən çıxıntı')}</label></div>
+      <div class="seg" role="group" style="flex-wrap:wrap">${[['#d9d4cb', 'Açıq daş'], ['#f2f0ec', 'Ağ'], ['#3a3b3d', 'Qara daş'], ['#b48a5f', 'Palıd'], ['#7d6a58', 'Qoz']].map(([v, l]) => `<button type="button" data-set="c.worktop.col" data-v="${v}" aria-pressed="${c.worktop.col === v}">${l}</button>`).join('')}</div>` : ''}</div>` : ''}
+    `) : ''}
+    ${grp('join', 'Yığım üsulu', `
     <div class="fld"><span>Yığım üsulu</span><div class="seg" role="group" style="flex-wrap:wrap"><button type="button" data-set="c.join" data-v="" aria-pressed="${!c.join}">Ümumi (${E.JOINS[S.join].short})</button>${Object.keys(E.JOINS).map(j => `<button type="button" data-set="c.join" data-v="${j}" aria-pressed="${c.join === j}">${E.JOINS[j].name}</button>`).join('')}</div></div>
     <p class="info" style="margin:0">${esc(E.JOINS[E.joinOf(c, S)].note)}</p>
+    `)}
     <div class="stdbox"><b>Bu ayarlar hər dəfə lazımdır?</b><span class="info">Üst/alt panel, sokol, arxa divar, siyirmə növü, antresol, materiallar və tutacaq yadda qalır — yeni şkaflar belə yaradılacaq. Ölçülər yadda saxlanmır.</span>
       <div class="row"><button type="button" class="btn" data-act="stdFromCab" data-v="kind">«${esc((E.PRESETS[c.kind] || {}).label || 'Bu növ')}» üçün standart et</button><button type="button" class="btn ghost" data-act="stdFromCab" data-v="*">Bütün şkaflar üçün</button></div></div>
     <div class="row"><button type="button" class="btn" data-act="dupCab">${ICO.copy} Kopyala</button><button type="button" class="btn danger" data-act="delCab">${ICO.trash} Sil</button></div>`;
+  $$('details.cg', el).forEach(d => d.addEventListener('toggle', () => { (ui.consOpen || (ui.consOpen = {}))[d.dataset.cg] = d.open; saveLocal(); }));
   $('#consTag').textContent = consTag(c);
 }
 function nicheCalc(c) {
@@ -3007,124 +3041,234 @@ function renderKesim() {
     <p class="legend">Kromka: U — uzun tərəf, Q — qısa tərəf. Qalın xətt — 1 mm və qalın, nazik xətt — 0,4/0,8 mm kromka. Uzunluq tekstura boyunca götürülür. Kromka metrajına hər kənar üçün ${fmt(S.edge.extra)} mm ehtiyat${S.edge.waste ? ' və ' + fmt(S.edge.waste) + '% itki' : ''} əlavə olunub. ${esc(joinNote(A.cut))}</p>`;
 }
 
-/* ================= Xəritə ================= */
-let mapRO = null, mapW = 0, mapNests = null;
-function mapOpts() { return ui.mapOpts || (ui.mapOpts = { kerf: S.kerf, trim: S.trim, noRotate: false }); }
-function reNest() { const A = calc(); mapNests = E.nestAll(A.cut, S, mapOpts()); }
+/* ================= Xəritə (ERP-dəki «Lövhə üzərində bölmə» ilə eyni) ================= */
+// Hər material üçün: lövhələr → parçalar {n (kəsim №), k (neçənci ədəd), x, y, w, h (mm, lövhə küncündən), r (çevrilib)}
+// Avtomatik — mühərrikin yerləşdirməsi; əl ilə: sürüşdür (kənara/qonşuya yapışır, mişar boşluğu saxlanır), iki toxunuş — 90°
+let mapRO = null, mapW = 0, mapNests = null, mapLay = null, mapDrag = null, mapTap = null, mapBound = false;
+const XCOL = ['#bfdbfe', '#bbf7d0', '#fde68a', '#fecaca', '#e9d5ff', '#fbcfe8', '#a5f3fc', '#fed7aa', '#d9f99d', '#fda4af', '#c7d2fe', '#99f6e4'];
+function mapOpts() {
+  if (!ui.mapOpts || typeof ui.mapOpts !== 'object' || Array.isArray(ui.mapOpts)) ui.mapOpts = {};
+  const o = ui.mapOpts;
+  o.kerf = +o.kerf; o.trim = +o.trim; if (o.kerf > 50) o.kerf = 50; if (o.trim > 200) o.trim = 200;
+  if (o.noRotate !== undefined) { o.rot = !o.noRotate; delete o.noRotate; }
+  if (!(o.kerf >= 0)) o.kerf = +S.kerf || 0;
+  if (!(o.trim >= 0)) o.trim = +S.trim || 0;
+  if (!['', 'uz', 'en'].includes(o.yon)) o.yon = '';
+  if (o.rot === undefined) o.rot = true;
+  if (o.texdir !== 'v') o.texdir = 'h';
+  o.tex = !!o.tex;
+  return o;
+}
+function xCfg(M) { const o = mapOpts(); return { bw: M.L, bh: M.W, kerf: o.kerf, trim: o.trim, rot: o.rot && !M.grain, tex: o.tex || !!M.grain ? (M.grain ? 'h' : o.texdir) : '', yon: o.yon }; }
+function xKey() { return 'skaf.map.' + P().id; }
+function xLoad() { try { return JSON.parse(localStorage.getItem(xKey()) || 'null') || {}; } catch (e) { return {}; } }
+function xSave() { try { const g = {}; (mapLay || []).forEach(L => { if (L.manual) g[L.mat.id] = L.boards; }); if (Object.keys(g).length) localStorage.setItem(xKey(), JSON.stringify(g)); else localStorage.removeItem(xKey()); } catch (e) { } }
+function xCollides(b, self, x, y, w, h, kf) {
+  for (const o of b.pieces) { if (o === self) continue; if (x < o.x + o.w + kf - 1e-6 && x + w + kf > o.x + 1e-6 && y < o.y + o.h + kf - 1e-6 && y + h + kf > o.y + 1e-6) return true; }
+  return false;
+}
+function xFindSpot(b, w, h, c) {
+  const xs = [c.trim], ys = [c.trim];
+  b.pieces.forEach(o => { xs.push(o.x + o.w + c.kerf); ys.push(o.y + o.h + c.kerf); });
+  xs.sort((a, q) => a - q); ys.sort((a, q) => a - q);
+  for (const y of ys) for (const x of xs) if (x + w <= c.bw - c.trim + 1e-6 && y + h <= c.bh - c.trim + 1e-6 && !xCollides(b, null, x, y, w, h, c.kerf)) return { x, y };
+  return null;
+}
+// bir materialın avtomatik yerləşdirməsi (mühərrik) → lövhələr
+function xAuto(g, n) {
+  const sizes = {}; g.rows.forEach(r => { sizes[r.no] = { w: r.cL, h: r.cW, name: r.name }; });
+  const cnt = {};
+  return n.sheets.map(s => ({ pieces: s.placed.map(p => { const k = cnt[p.no] = (cnt[p.no] || 0) + 1; return { n: p.no, k: k - 1, x: p.x, y: p.y, w: p.w, h: p.h, r: p.rot ? 1 : 0 }; }) }));
+}
+// əl ilə düzəldilmiş yerləşdirməni layihə dəyişəndə saxla: uyğun parçalar yerində qalır, yeniləri boş yerə düşür
+function xSync(L, saved, g) {
+  // uyğunlaşdırma ölçüyə görədir (nömrəyə yox): şkaf əlavə olunanda kəsim nömrələri sürüşür, amma eyni ölçülü parça yerində qalır
+  const c = xCfg(L.mat), over = new Set(L.over.map(o => o.no)), pool = {}, want = [];
+  g.rows.forEach(r => { if (over.has(r.no)) return; for (let k = 0; k < r.qty; k++) { const e = { n: r.no, k, w: r.cL, h: r.cW, used: false }; want.push(e); (pool[r.cL + 'x' + r.cW] || (pool[r.cL + 'x' + r.cW] = [])).push(e); } });
+  const take = (w, h) => { const a = pool[w + 'x' + h]; const e = a && a.find(x => !x.used); if (e) e.used = true; return e; };
+  let boards = saved.map(b => ({ pieces: (b.pieces || []).map(q => {
+    if (!(q.w > 0 && q.h > 0) || q.x < c.trim - 1e-6 || q.y < c.trim - 1e-6 || q.x + q.w > c.bw - c.trim + 1e-6 || q.y + q.h > c.bh - c.trim + 1e-6) return null;
+    let e = take(q.w, q.h), r = 0;
+    if (!e && c.rot) { e = take(q.h, q.w); r = 1; }
+    return e ? { e, n: e.n, k: e.k, x: q.x, y: q.y, w: q.w, h: q.h, r } : null;
+  }).filter(Boolean) }));
+  // üst-üstə düşənləri (parametr dəyişibsə) çıxar
+  boards.forEach(b => { const keep = []; b.pieces.forEach(q => { if (xCollides({ pieces: keep }, null, q.x, q.y, q.w, q.h, c.kerf)) q.e.used = false; else keep.push(q); }); b.pieces = keep.map(q => { delete q.e; return q; }); });
+  boards = boards.filter(b => b.pieces.length);
+  want.forEach(p => {
+    if (p.used) return;
+    const ors = [[p.w, p.h]]; if (c.rot && p.w !== p.h) ors.push([p.h, p.w]);
+    for (const b of boards) for (let oi = 0; oi < ors.length; oi++) { const sp = xFindSpot(b, ors[oi][0], ors[oi][1], c); if (sp) { b.pieces.push({ n: p.n, k: p.k, x: sp.x, y: sp.y, w: ors[oi][0], h: ors[oi][1], r: oi }); return; } }
+    const o0 = ors.find(o => o[0] <= c.bw - 2 * c.trim && o[1] <= c.bh - 2 * c.trim) || ors[0];
+    boards.push({ pieces: [{ n: p.n, k: p.k, x: c.trim, y: c.trim, w: o0[0], h: o0[1], r: o0 === ors[0] ? 0 : 1 }] });
+  });
+  return boards;
+}
+function reNest(force) {
+  const A = calc(), o = mapOpts(), saved = force ? {} : xLoad();
+  mapNests = E.nestAll(A.cut, S, { kerf: o.kerf, trim: o.trim, noRotate: !o.rot, dir: o.yon });
+  mapLay = A.cut.groups.map((g, gi) => {
+    const n = mapNests[gi], L = { mat: n.mat, over: n.over, names: {}, manual: false };
+    g.rows.forEach(r => { L.names[r.no] = r.name; });
+    const sv = saved[n.mat.id];
+    if (sv && sv.length) { L.boards = xSync(L, sv, g); L.manual = true; } else L.boards = xAuto(g, n);
+    return L;
+  });
+  if (force) xSave();
+}
+function xSzKey(p) { return Math.min(p.w, p.h) + '×' + Math.max(p.w, p.h); }
+function xColors(L) { const sz = {}; let i = 0; L.boards.forEach(b => b.pieces.forEach(p => { const k = xSzKey(p); if (sz[k] === undefined) sz[k] = i++; })); return sz; }
+// qalıq (boş) düzbucaqlılar — ERP-dəki kimi: ən böyük boş düzbucaqlını tap, çıxar, təkrarla
+function xFree(b, c) {
+  const t = c.trim, kf = c.kerf, xe = new Set([t, c.bw - t]), ye = new Set([t, c.bh - t]);
+  const occ = b.pieces.map(p => ({ x0: p.x, y0: p.y, x1: Math.min(c.bw - t, p.x + p.w + kf), y1: Math.min(c.bh - t, p.y + p.h + kf) }));
+  occ.forEach(o => { [o.x0, o.x1].forEach(v => { if (v > t && v < c.bw - t) xe.add(v); }); [o.y0, o.y1].forEach(v => { if (v > t && v < c.bh - t) ye.add(v); }); });
+  const xs = [...xe].sort((a, q) => a - q), ys = [...ye].sort((a, q) => a - q), nx = xs.length - 1, ny = ys.length - 1;
+  if (nx < 1 || ny < 1) return [];
+  const g = [];
+  for (let j = 0; j < ny; j++) { g[j] = []; for (let i = 0; i < nx; i++) { const cx = (xs[i] + xs[i + 1]) / 2, cy = (ys[j] + ys[j + 1]) / 2; g[j][i] = !occ.some(o => cx > o.x0 && cx < o.x1 && cy > o.y0 && cy < o.y1); } }
+  const out = [];
+  for (let it = 0; it < 8; it++) {
+    let best = null; const hh = new Array(nx).fill(0);
+    for (let j = 0; j < ny; j++) {
+      for (let i = 0; i < nx; i++) hh[i] = g[j][i] ? hh[i] + 1 : 0;
+      for (let a1 = 0; a1 < nx; a1++) { let mh = 1e9; for (let a2 = a1; a2 < nx; a2++) { if (!hh[a2]) break; mh = Math.min(mh, hh[a2]); const top = j - mh + 1, w = xs[a2 + 1] - xs[a1], h = ys[j + 1] - ys[top]; if (Math.min(w, h) >= 80 && (!best || w * h > best.w * best.h)) best = { i0: a1, i1: a2, j0: top, j1: j, x: xs[a1], y: ys[top], w, h }; } }
+    }
+    if (!best || best.w * best.h < 40000) break;
+    out.push(best);
+    for (let jj = best.j0; jj <= best.j1; jj++) for (let ii = best.i0; ii <= best.i1; ii++) g[jj][ii] = false;
+  }
+  return out;
+}
+const xn = v => Math.round(v * 10) / 10;
+function xBoardSvg(L, b, gi, bi, W, sz) {
+  const c = xCfg(L.mat), sc = W / c.bw, H = Math.round(c.bh * sc), t = c.trim, gsp = 22 / sc;
+  let s = `<svg data-g="${gi}" data-b="${bi}" width="${W}" height="${H}" viewBox="0 0 ${c.bw} ${c.bh}" style="background:#f8fafc;border:2px solid #94a3b8;border-radius:6px;touch-action:none;display:block;max-width:100%">`;
+  if (c.tex) s += `<defs><pattern id="xtx${gi}_${bi}" width="${xn(gsp)}" height="${xn(gsp)}" patternUnits="userSpaceOnUse"><g stroke="#7c5a2e" stroke-width="${xn(1.4 / sc)}" opacity=".38">${c.tex === 'h' ? `<line x1="0" y1="${xn(gsp / 2)}" x2="${xn(gsp)}" y2="${xn(gsp / 2)}"/>` : `<line x1="${xn(gsp / 2)}" y1="0" x2="${xn(gsp / 2)}" y2="${xn(gsp)}"/>`}</g></pattern></defs>`;
+  s += `<rect x="${t}" y="${t}" width="${c.bw - 2 * t}" height="${c.bh - 2 * t}" fill="${c.tex ? `url(#xtx${gi}_${bi})` : 'none'}" fill-opacity=".5" stroke="#94a3b8" stroke-dasharray="${xn(8 / sc)} ${xn(6 / sc)}" stroke-width="${xn(1.5 / sc)}"/>`;
+  const fr = xFree(b, c);
+  fr.forEach(f => {
+    s += `<rect class="xq" x="${f.x}" y="${f.y}" width="${f.w}" height="${f.h}" fill="#fff" fill-opacity=".55" stroke="#64748b" stroke-width="${xn(1.5 / sc)}" stroke-dasharray="${xn(4 / sc)} ${xn(4 / sc)}" style="pointer-events:none"/>`;
+    if (f.w * sc > 58 && f.h * sc > 16) s += `<text x="${f.x + f.w / 2}" y="${f.y + f.h / 2}" font-size="${xn(Math.min(12 / sc, f.h * 0.4))}" text-anchor="middle" dominant-baseline="middle" fill="#475569" font-style="italic" style="pointer-events:none">qalıq ${fmt(f.w)}×${fmt(f.h)}</text>`;
+  });
+  b.pieces.forEach((p, pi) => {
+    const fs = Math.min(13 / sc, p.w * 0.45, p.h * 0.45);
+    s += `<g data-pi="${pi}" data-g="${gi}" data-b="${bi}" transform="translate(${p.x},${p.y})" style="cursor:grab"><title>№${p.n} ${esc(L.names[p.n] || '')} — ${fmt(p.w)}×${fmt(p.h)}</title><rect width="${p.w}" height="${p.h}" fill="${XCOL[sz[xSzKey(p)] % XCOL.length]}" stroke="#1e3a8a" stroke-width="${xn(2 / sc)}"/>`;
+    if (c.tex) s += `<rect width="${p.w}" height="${p.h}" fill="url(#xtx${gi}_${bi})" style="pointer-events:none"/>`;
+    if (p.w * sc > 16 && p.h * sc > 12) s += `<text x="${p.w / 2}" y="${p.h / 2}" font-size="${xn(fs)}" text-anchor="middle" dominant-baseline="middle" fill="#0f172a" style="pointer-events:none">${p.n}${p.r ? '↻' : ''}</text>`;
+    if (p.w * sc > 70 && p.h * sc > 34) s += `<text x="${p.w / 2}" y="${xn(p.h / 2 + fs * 1.2)}" font-size="${xn(fs * 0.7)}" text-anchor="middle" dominant-baseline="middle" fill="#334155" style="pointer-events:none">${fmt(p.w)}×${fmt(p.h)}</text>`;
+    s += '</g>';
+  });
+  return { svg: s + '</svg>', fr };
+}
 function renderXerite() {
   const p = P(), el = $('#xeriteWrap');
   if (!p.cabinets.length) { el.innerHTML = '<h1 class="h">Kəsim xəritəsi</h1>' + emptyHTML(); return; }
-  reNest();
-  const mo = mapOpts();
-  const cats = [['carcass', 'Korpus'], ['shelf', 'Rəf'], ['front', 'Qapı, fasad'], ['drawer', 'Siyirmə'], ['back', 'Arxa divar'], ['plinth', 'Sokol, planka']];
+  if (!mapLay) reNest();
+  const o = mapOpts(), anyMan = mapLay.some(L => L.manual), anyGrain = mapLay.some(L => L.mat.grain);
   el.innerHTML = `<h1 class="h">Kəsim xəritəsi</h1>
     <div class="xset">
-      <h2>Lövhə üzərində bölmə</h2>
-      <p class="info" style="margin:0">Parçanı sürüşdürüb yerini dəyişə bilərsiniz</p>
+      <h2>Lövhə üzərində bölmə <span class="info" style="font-weight:400">(parçanı sürüşdürüb yerini dəyişə bilərsiniz)</span></h2>
       <div class="xrow">
-        <label class="fld"><span>Mişar qalınlığı (mm)</span><input class="inp num" id="xKerf" type="number" inputmode="decimal" min="0" max="10" step="0.5" value="${fin(mo.kerf)}"></label>
-        <label class="fld"><span>Kənardan təmizləmə (mm)</span><input class="inp num" id="xTrim" type="number" inputmode="decimal" min="0" max="50" step="1" value="${fin(mo.trim)}"></label>
+        <label class="fld"><span>Mişar qalınlığı (mm)</span><input class="inp num" id="xKerf" type="number" inputmode="decimal" min="0" max="50" step="0.5" value="${o.kerf}"></label>
+        <label class="fld"><span>Kənardan təmizləmə (mm)</span><input class="inp num" id="xTrim" type="number" inputmode="numeric" min="0" max="200" step="1" value="${o.trim}"></label>
+        <label class="fld"><span>Kəsmə istiqaməti</span><select class="inp" id="xYon"><option value=""${o.yon === '' ? ' selected' : ''}>Ən qənaətli (avtomatik)</option><option value="uz"${o.yon === 'uz' ? ' selected' : ''}>Uzunluq istiqaməti</option><option value="en"${o.yon === 'en' ? ' selected' : ''}>Eninə istiqamət</option></select></label>
       </div>
-      <div class="xrow" style="gap:16px;flex-wrap:wrap;align-items:center">
-        <label class="xchk"><input type="checkbox" id="xRot" ${mo.noRotate ? '' : 'checked'}> Parçaları çevirməyə icazə ver</label>
+      <div class="xrow" style="gap:14px;align-items:center">
+        <label class="xchk"><input type="checkbox" id="xRot" ${o.rot ? 'checked' : ''}> Parçaları çevirməyə icazə ver</label>
+        <label class="xchk"><input type="checkbox" id="xTex" ${o.tex ? 'checked' : ''}> Teksturalı material</label>
+        <select class="inp" id="xTexDir" style="width:auto" title="Tekstura (damar) istiqaməti"><option value="h"${o.texdir === 'h' ? ' selected' : ''}>Damar: lövhənin uzunluğu boyunca ↔</option><option value="v"${o.texdir === 'v' ? ' selected' : ''}>Damar: lövhənin eni boyunca ↕</option></select>
         <button type="button" class="btn pri" data-act="xRepack">✨ Avtomatik yerləşdir</button>
+        ${anyMan ? '<span class="xman">Əl ilə düzəliş edilib</span>' : ''}
       </div>
+      ${anyGrain ? '<p class="info" style="margin:8px 0 0">Teksturalı (damarlı) materialların parçaları çevrilmir — damar həmişə lövhənin uzunluğu boyunca qalır.</p>' : ''}
     </div>
-    <div class="lg">${cats.map(([k, l]) => `<span><i style="background:var(--cat-${k})"></i>${l}</span>`).join('')}</div>
-    ${mapNests.map((n, gi) => `
-      <div class="mhead"><h2><i class="sw8" style="background:${esc(n.mat.color)}"></i>${esc(n.mat.name)}<span>${fmt(n.mat.L)} × ${fmt(n.mat.W)}</span></h2><span>${sheetsOf(n)} list · istifadə ${Math.round(n.util * 100)}%${n.mat.grain ? ' · tekstura boyunca' : ''}</span></div>
-      ${n.sheets.length > 1 && n.sheets[n.sheets.length - 1].util < 0.15 ? `<p class="info">Son listdə cəmi ${n.sheets[n.sheets.length - 1].placed.length} kiçik detal var — onları başqa işin qalığından kəsmək olar.</p>` : ''}
-      ${n.over.length ? `<div class="warn">${n.over.length} detal list ölçüsündən böyükdür: № ${[...new Set(n.over.map(o => o.no))].join(', ')} — birləşdirmə lazımdır</div>` : ''}
-      <div class="maps">${n.sheets.map((s, si) => `<div class="sheetwrap"><div class="cap"><b>List ${si + 1}</b><span class="mut">${s.placed.length} detal · istifadə ${Math.round(s.util * 100)}%</span></div><div class="sheetsvg" data-g="${gi}" data-s="${si}"></div></div>`).join('')}</div>`).join('')}`;
+    ${mapLay.map((L, gi) => {
+      const M = L.mat, sh = L.boards.length, used = L.boards.reduce((a, b) => a + b.pieces.reduce((q, x) => q + x.w * x.h, 0), 0);
+      const sz = xColors(L), cnt = {}; L.boards.forEach(b => b.pieces.forEach(x => { const k = xSzKey(x); cnt[k] = (cnt[k] || 0) + 1; }));
+      return `<div class="mhead"><h2><i class="sw8" style="background:${esc(M.color)}"></i>${esc(M.name)}<span>${fmt(M.L)} × ${fmt(M.W)}</span></h2><span>${sh} lövhə · istifadə ${sh ? Math.round(used / (M.L * M.W * sh) * 100) : 0}%${L.manual ? ' · <b>əl ilə</b>' : ''}</span></div>
+      <div class="xleg">${Object.keys(sz).sort((a, b) => sz[a] - sz[b]).map(k => `<span><i style="background:${XCOL[sz[k] % XCOL.length]}"></i>${k} <b>(${cnt[k]})</b></span>`).join('')}</div>
+      ${L.over.length ? `<div class="warn">Diqqət: ${[...new Set(L.over.map(x => x.no))].join(', ')} №-li parça lövhənin işçi sahəsindən böyükdür, xəritəyə düşmür. Ölçünü, kənar təmizləməni və ya lövhə ölçüsünü yoxlayın (birləşdirmə lazımdır).</div>` : ''}
+      <div class="xboards">${L.boards.map((b, bi) => `<figure class="xfig" data-g="${gi}" data-b="${bi}"></figure>`).join('')}</div>`;
+    }).join('')}
+    <p class="info">Parçanı sürüşdürün: kənara və digər parçalara avtomatik yapışır, mişar qalınlığı qədər boşluq saxlanılır. Üst-üstə düşən yerə qoymaq olmur. Çevirmə icazəsi varsa, parçaya iki dəfə toxunub 90° çevirin. Rəqəm — kəsim siyahısındakı detal nömrəsidir.</p>`;
+  const relay = (msg) => { if (anyMan && !confirm(msg)) { renderXerite(); return; } reNest(true); renderXerite(); };
+  const num = (id, lo, hi) => Math.max(lo, Math.min(hi, parseFloat(String($(id).value).replace(',', '.')) || 0));
+  $('#xKerf').onchange = () => { o.kerf = num('#xKerf', 0, 50); saveLocal(); relay('Əl ilə düzəlişlər silinib avtomatik yenidən yerləşdirilsin?'); };
+  $('#xTrim').onchange = () => { o.trim = num('#xTrim', 0, 200); saveLocal(); relay('Əl ilə düzəlişlər silinib avtomatik yenidən yerləşdirilsin?'); };
+  $('#xYon').onchange = () => { o.yon = $('#xYon').value; saveLocal(); relay('Əl ilə düzəlişlər silinib avtomatik yenidən yerləşdirilsin?'); };
+  $('#xRot').onchange = () => { o.rot = $('#xRot').checked; saveLocal(); relay('Əl ilə düzəlişlər silinib avtomatik yenidən yerləşdirilsin?'); };
+  $('#xTex').onchange = () => { o.tex = $('#xTex').checked; saveLocal(); drawMaps(); };
+  $('#xTexDir').onchange = () => { o.texdir = $('#xTexDir').value; saveLocal(); drawMaps(); };
   drawMaps();
-  if (!mapRO) mapRO = new ResizeObserver(() => { const w = $('#xeriteWrap').clientWidth; if (Math.abs(w - mapW) > 1 && ui.tab === 'xerite') drawMaps(); });
+  bindMapDrag();
+  if (!mapRO) mapRO = new ResizeObserver(() => { const w = $('#xeriteWrap').clientWidth; if (Math.abs(w - mapW) > 1 && ui.tab === 'xerite' && !mapDrag) drawMaps(); });
   mapRO.disconnect(); mapRO.observe($('#xeriteWrap'));
 }
 function drawMaps() {
-  if (!mapNests) reNest();
-  mapW = $('#xeriteWrap').clientWidth;
-  $$('.sheetsvg').forEach(box => {
-    const n = mapNests[+box.dataset.g], sh = n && n.sheets[+box.dataset.s];
-    if (!sh) return;
-    const W = box.clientWidth || 320;
-    const sp = E.sheetPrims(sh, n), pen = svgPen();
-    const r = layoutSheet(sp, W, pen, {});
-    const k = W / sp.w;
-    // qalıq sahəsinin ölçüsü
-    const M = n.mat, usedA = sh.placed.reduce((a, p) => a + p.w * p.h, 0);
-    const freeW = M.L - 2 * n.trim, freeH = M.W - 2 * n.trim;
-    const remW = freeW, remH = freeH;
-    // son yerləşdirilmiş detaldan sonrakı boşluq (sağ-alt künc)
-    let maxX = 0, maxY = 0;
-    sh.placed.forEach(p => { maxX = Math.max(maxX, p.x + p.w); maxY = Math.max(maxY, p.y + p.h); });
-    const qW = Math.max(0, M.L - maxX), qH = Math.max(0, M.W - maxY);
-    const qTxt = qW > 50 && qH > 50 ? 'qalıq ' + fmt(qW) + '×' + fmt(qH) : '';
-    box.innerHTML = `<svg viewBox="0 0 ${W} ${f1(r.h)}" width="${W}" height="${f1(r.h)}" role="img" aria-label="List ${+box.dataset.s + 1}" style="cursor:grab">${pen.defs()}${pen.out.join('')}${qTxt ? `<text x="${f1(1 + (maxX + (M.L - maxX) / 2) * k)}" y="${f1(1 + (maxY + (M.W - maxY) / 2) * k)}" fill="${palCol('muted')}" font-size="13" font-style="italic" text-anchor="middle" dominant-baseline="middle">${esc(qTxt)}</text>` : ''}</svg>`;
-    initMapDrag(box, +box.dataset.g, +box.dataset.s);
+  if (!mapLay) reNest();
+  const wrap = $('#xeriteWrap'); mapW = wrap.clientWidth;
+  $$('.xfig', wrap).forEach(fig => {
+    const gi = +fig.dataset.g, bi = +fig.dataset.b, L = mapLay[gi], b = L && L.boards[bi];
+    if (!b) return;
+    const W = Math.max(260, Math.min(760, (fig.parentNode.clientWidth || 620) - 4)), sz = xColors(L);
+    const { svg, fr } = xBoardSvg(L, b, gi, bi, W, sz), M = L.mat;
+    const used = b.pieces.reduce((a, x) => a + x.w * x.h, 0), fa = fr.reduce((a, f) => a + f.w * f.h, 0);
+    fig.innerHTML = `<figcaption><b>Lövhə ${bi + 1}</b> · ${b.pieces.length} parça · istifadə ${Math.round(used / (M.L * M.W) * 100)}%</figcaption>${svg}`
+      + (fr.length ? `<div class="xql"><b>Qalıqlar:</b> ${fr.map(f => fmt(f.w) + '×' + fmt(f.h)).join(' · ')} <span class="mut">(cəmi ${dec(fa / 1e6, 2)} m²)</span></div>` : '<div class="xql"><b>Qalıq yoxdur</b></div>');
   });
 }
-function initMapDrag(box, gi, si) {
-  const svg = box.querySelector('svg');
-  if (!svg || !mapNests) return;
-  const n = mapNests[gi], sh = n && n.sheets[si];
-  if (!sh) return;
-  const M = n.mat;
-  let drag = null;
-  function pxToMm(e) {
-    const rect = svg.getBoundingClientRect();
-    const kx = M.L / (rect.width - 2), ky = M.W / (rect.height - 2);
-    return { x: (e.clientX - rect.left - 1) * kx, y: (e.clientY - rect.top - 1) * ky };
-  }
-  function hitPiece(mx, my) {
-    for (let i = sh.placed.length - 1; i >= 0; i--) {
-      const p = sh.placed[i];
-      if (mx >= p.x && mx <= p.x + p.w && my >= p.y && my <= p.y + p.h) return i;
+function xToSvg(svg, e) { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
+function xSnap(v, cands, thr) { let best = v, bd = thr + 1; cands.forEach(cv => { const d = Math.abs(cv - v); if (d < bd) { bd = d; best = cv; } }); return bd <= thr ? best : v; }
+function xRotate(gi, bi, pi) {
+  const L = mapLay[gi], b = L.boards[bi], p = b.pieces[pi], c = xCfg(L.mat);
+  if (!c.rot) { toast(L.mat.grain ? 'Teksturalı materialın parçası çevrilmir.' : 'Çevirmək üçün «Parçaları çevirməyə icazə ver» xanasını işarələyin.'); return; }
+  if (p.x + p.h > c.bw - c.trim + 1e-6 || p.y + p.w > c.bh - c.trim + 1e-6 || xCollides(b, p, p.x, p.y, p.h, p.w, c.kerf)) { toast('Çevirmək üçün yer yoxdur.'); return; }
+  const w = p.w; p.w = p.h; p.h = w; p.r = p.r ? 0 : 1; L.manual = true; xSave(); renderXerite();
+}
+function bindMapDrag() {
+  if (mapBound) return; mapBound = true;
+  const wrap = $('#xeriteWrap');
+  wrap.addEventListener('pointerdown', e => {
+    const g = e.target.closest && e.target.closest('g[data-pi]'); if (!g || e.button > 0 || !mapLay) return;
+    const gi = +g.dataset.g, bi = +g.dataset.b, L = mapLay[gi], b = L && L.boards[bi], p = b && b.pieces[+g.dataset.pi]; if (!p) return;
+    const svg = g.ownerSVGElement, pt = xToSvg(svg, e);
+    mapDrag = { L, b, p, gi, bi, pi: +g.dataset.pi, svg, g, ox: pt.x - p.x, oy: pt.y - p.y, sx: p.x, sy: p.y, nx: p.x, ny: p.y, moved: false, bad: false, fill: g.querySelector('rect').getAttribute('fill') };
+    g.parentNode.appendChild(g); g.style.cursor = 'grabbing';
+    try { svg.setPointerCapture(e.pointerId); } catch (er) { }
+    e.preventDefault();
+  });
+  wrap.addEventListener('pointermove', e => {
+    const d = mapDrag; if (!d) return;
+    const c = xCfg(d.L.mat), pt = xToSvg(d.svg, e), p = d.p, t = c.trim, kf = c.kerf, k = d.svg.clientWidth / c.bw, thr = 14 / k;
+    let nx = pt.x - d.ox, ny = pt.y - d.oy;
+    if (Math.abs(nx - d.sx) + Math.abs(ny - d.sy) > 3 / k) d.moved = true;
+    if (!d.moved) return;
+    const xc = [t, c.bw - t - p.w], yc = [t, c.bh - t - p.h];
+    d.b.pieces.forEach(q => { if (q === p) return; xc.push(q.x + q.w + kf, q.x - kf - p.w, q.x, q.x + q.w - p.w); yc.push(q.y + q.h + kf, q.y - kf - p.h, q.y, q.y + q.h - p.h); });
+    nx = Math.round(xSnap(nx, xc, thr) * 10) / 10; ny = Math.round(xSnap(ny, yc, thr) * 10) / 10;
+    nx = Math.max(t, Math.min(c.bw - t - p.w, nx)); ny = Math.max(t, Math.min(c.bh - t - p.h, ny));
+    d.nx = nx; d.ny = ny; d.bad = xCollides(d.b, p, nx, ny, p.w, p.h, kf);
+    d.g.setAttribute('transform', `translate(${nx},${ny})`);
+    const r = d.g.querySelector('rect'); r.setAttribute('stroke', d.bad ? '#dc2626' : '#1e3a8a'); r.setAttribute('fill', d.bad ? '#fecaca' : d.fill);
+    e.preventDefault();
+  });
+  const up = () => {
+    const d = mapDrag; if (!d) return; mapDrag = null;
+    if (d.moved) {
+      mapTap = null;
+      if (d.bad) toast('Parçalar üst-üstə düşür, əvvəlki yerinə qaytarıldı.');
+      else if (d.nx !== d.sx || d.ny !== d.sy) { d.p.x = d.nx; d.p.y = d.ny; d.L.manual = true; xSave(); }
+      renderXerite(); return;
     }
-    return -1;
-  }
-  function clampPos(p) {
-    p.x = Math.max(0, Math.min(M.L - p.w, p.x));
-    p.y = Math.max(0, Math.min(M.W - p.h, p.y));
-  }
-  function onDown(e) {
-    if (e.button && e.button !== 0) return;
-    const pt = e.touches ? e.touches[0] : e;
-    const mm = pxToMm(pt);
-    const idx = hitPiece(mm.x, mm.y);
-    if (idx < 0) return;
-    e.preventDefault();
-    const p = sh.placed[idx];
-    drag = { idx, ox: mm.x - p.x, oy: mm.y - p.y };
-    svg.style.cursor = 'grabbing';
-  }
-  function onMove(e) {
-    if (!drag) return;
-    e.preventDefault();
-    const pt = e.touches ? e.touches[0] : e;
-    const mm = pxToMm(pt);
-    const p = sh.placed[drag.idx];
-    p.x = mm.x - drag.ox;
-    p.y = mm.y - drag.oy;
-    clampPos(p);
-    // yenidən çək — yalnız bu sheet
-    const W = box.clientWidth || 320;
-    const sp = E.sheetPrims(sh, n), pen = svgPen();
-    const r = layoutSheet(sp, W, pen, {});
-    const k = W / sp.w;
-    let maxX = 0, maxY = 0;
-    sh.placed.forEach(pp => { maxX = Math.max(maxX, pp.x + pp.w); maxY = Math.max(maxY, pp.y + pp.h); });
-    const qW = Math.max(0, M.L - maxX), qH = Math.max(0, M.W - maxY);
-    const qTxt = qW > 50 && qH > 50 ? 'qalıq ' + fmt(qW) + '×' + fmt(qH) : '';
-    svg.innerHTML = `${pen.defs()}${pen.out.join('')}${qTxt ? `<text x="${f1(1 + (maxX + (M.L - maxX) / 2) * k)}" y="${f1(1 + (maxY + (M.W - maxY) / 2) * k)}" fill="${palCol('muted')}" font-size="13" font-style="italic" text-anchor="middle" dominant-baseline="middle">${esc(qTxt)}</text>` : ''}`;
-  }
-  function onUp() { if (drag) { drag = null; svg.style.cursor = 'grab'; } }
-  svg.addEventListener('mousedown', onDown);
-  svg.addEventListener('mousemove', onMove);
-  svg.addEventListener('mouseup', onUp);
-  svg.addEventListener('mouseleave', onUp);
-  svg.addEventListener('touchstart', onDown, { passive: false });
-  svg.addEventListener('touchmove', onMove, { passive: false });
-  svg.addEventListener('touchend', onUp);
+    d.g.style.cursor = 'grab';
+    // iki toxunuş (və ya iki klik) — 90° çevir
+    const now = Date.now(), id = d.gi + ':' + d.bi + ':' + d.pi;
+    if (mapTap && mapTap.id === id && now - mapTap.t < 400) { mapTap = null; xRotate(d.gi, d.bi, d.pi); }
+    else mapTap = { id, t: now };
+  };
+  wrap.addEventListener('pointerup', up);
+  wrap.addEventListener('pointercancel', () => { if (mapDrag) { mapDrag = null; renderXerite(); } });
 }
 
 /* ================= Hesab ================= */
@@ -5697,13 +5841,8 @@ async function act(a, t) {
     }
     case 'byCab': ui.byCab = t.dataset.v === '1'; saveLocal(); renderKesim(); break;
     case 'xRepack': {
-      const mo = mapOpts();
-      const kv = $('#xKerf'), tv = $('#xTrim'), rv = $('#xRot');
-      if (kv) mo.kerf = Math.max(0, Math.min(10, parseFloat(kv.value) || 0));
-      if (tv) mo.trim = Math.max(0, Math.min(50, parseInt(tv.value) || 0));
-      if (rv) mo.noRotate = !rv.checked;
-      mapNests = null; renderXerite();
-      toast('Yenidən yerləşdirildi');
+      if (mapLay && mapLay.some(L => L.manual) && !confirm('Əl ilə edilən düzəlişlər silinsin və avtomatik yerləşdirilsin?')) break;
+      reNest(true); renderXerite(); toast('Avtomatik yerləşdirildi');
       break;
     }
     case 'copyCut': copyText(cutText()); break;

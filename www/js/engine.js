@@ -1437,7 +1437,8 @@ function packMaterial(group, S, opts) {
     (a, b) => (b.iw + b.ih) - (a.iw + a.ih),
     (a, b) => Math.min(b.iw, b.ih) - Math.min(a.iw, a.ih) || b.iw * b.ih - a.iw * a.ih,
   ];
-  const choices = ['baf', 'bssf', 'blsf'], splits = ['slas', 'llas', 'minas', 'maxas', 'sas', 'las'];
+  // kəsmə istiqaməti: 'uz' — zolaqlar lövhənin uzunluğu boyunca (ilk kəsiklər uzununa), 'en' — eninə; boş — ən qənaətli
+  const choices = ['baf', 'bssf', 'blsf'], splits = ov.dir === 'uz' ? ['H'] : ov.dir === 'en' ? ['V'] : ['slas', 'llas', 'minas', 'maxas', 'sas', 'las'];
   let best = null;
   for (const sf of sorts) {
     const items = pieces.slice().sort(sf);
@@ -1456,7 +1457,7 @@ function packMaterial(group, S, opts) {
         const i = Math.floor(rnd() * items.length), j = Math.min(items.length - 1, i + 1 + Math.floor(rnd() * 5));
         const tmp = items[i]; items[i] = items[j]; items[j] = tmp;
       }
-      const r = runPack(items, UW, UH, canRot, choices[Math.floor(rnd() * 3)], splits[Math.floor(rnd() * 6)], rnd() < 0.5);
+      const r = runPack(items, UW, UH, canRot, choices[Math.floor(rnd() * 3)], splits[Math.floor(rnd() * splits.length)], rnd() < 0.5);
       if (r.n < best.n || (r.n === best.n && r.last < best.last - 1)) best = r;
     }
   }
@@ -1492,6 +1493,8 @@ function runPack(items, UW, UH, rot, ch, sp, global) {
       case 'minas': horiz = pw * lh > lw * ph; break;
       case 'maxas': horiz = pw * lh <= lw * ph; break;
       case 'sas': horiz = fr.w <= fr.h; break;
+      case 'H': horiz = true; break;
+      case 'V': horiz = false; break;
       default: horiz = fr.w > fr.h;
     }
     const bottom = { x: fr.x, y: fr.y + ph, w: horiz ? fr.w : pw, h: lh };

@@ -3690,6 +3690,78 @@ function sketchCell(c0, S, si, y, act, n, x) {
   sortSecItems(build(c, S), s.items);
   return { ok: true, cab: normCabinet(c, S), msg };
 }
+/** Basıb saxlayıb sürüşdürmək: arakəsmə sağa-sola, rəf / antresol / əlavə panel yuxarı-aşağı (çəp panel hər tərəfə).
+    Həmişə başlanğıc şkafdan (c0) hesablanır; ona bağlı əlavə panellərin ucları və qapı yerləri də onunla gedir. */
+function sketchMove(c0, S, key, dx, dy) {
+  if (!sketchOK(c0)) return { ok: false, msg: 'Eskiz yalnız düz şkafda işləyir' };
+  const c = clone(c0); key = String(key || '');
+  let b = build(c, S), p = b.parts.find(q => q.key === key), m;
+  if (!p && /^d?sh:/.test(key)) return { ok: false, msg: 'Rəf tapılmadı' };
+  if (!p || !p.box) return { ok: false, msg: 'Detal tapılmadı' };
+  if (/^d?sh:/.test(key) && c.sections[p.sec] && c.sections[p.sec].mode !== 'manual') { const map = secToManual(c, S, p.sec); key = map[key] || key; b = build(c, S); p = b.parts.find(q => q.key === key); if (!p) return { ok: false, msg: 'Rəf tapılmadı' }; }
+  const t = b.t, bx = Object.assign({}, p.box);
+  // ona bağlı lövhələr (ucu bu detalın üzünə dəyən) sərhəd sayılmır — onlar da onunla gedir
+  const vert = bx.sx < bx.sy, att = v => vert ? (v.y1 - v.y0 < 2 * t && (Math.abs(v.x0 - (bx.x + bx.sx)) < 1 || Math.abs(v.x1 - bx.x) < 1)) : (v.x1 - v.x0 < 2 * t && (Math.abs(v.y0 - (bx.y + bx.sy)) < 1 || Math.abs(v.y1 - bx.y) < 1));
+  const BD = skBoards(b).filter(q => q.key !== key && !(q.xp && att(q)));
+  dx = num(dx); dy = num(dy);
+  let ddx = 0, ddy = 0, msg = '';
+  if ((m = /^a?part:(\d+)$/.exec(key))) {
+    const i = +m[1], s0 = c.sections[i], s1 = c.sections[i + 1]; if (!s1) return { ok: false, msg: 'Arakəsmə tapılmadı' };
+    const A = b.secs[i], B = b.secs[i + 1];
+    let lo = -(A.w - 100), hi = B.w - 100;
+    (c.xp || []).forEach(q => { if (q.x1 !== q.x2) return; if (q.x1 > A.x0 && q.x1 < A.x1) lo = Math.max(lo, q.x1 + t / 2 + 50 - A.x1); if (q.x1 > B.x0 && q.x1 < B.x1) hi = Math.min(hi, q.x1 - t / 2 - 50 - B.x0); });
+    if (lo > hi) return { ok: false, msg: 'Arakəsmə yerindən tərpənmir' };
+    ddx = Math.round(clamp(dx, lo, hi) * 2) / 2;
+    s0.w = r05(A.w + ddx); s1.w = r05(B.w - ddx);
+    msg = 'Bölmə ' + (i + 1) + ': ' + fmt(s0.w) + ' mm · bölmə ' + (i + 2) + ': ' + fmt(s1.w) + ' mm';
+  } else if (/^sh:/.test(key)) {
+    const s = c.sections[p.sec], id = key.slice(3), it = s.items.find(q => q.id === id); if (!it) return { ok: false, msg: 'Rəf tapılmadı' };
+    const zb = b.innerBot, zt = b.mainTop, sp = resolveItems(s.items, zb, zt, t), i = s.items.indexOf(it), y0 = sp[i][0];
+    // qonşu rəf / siyirmə / aksesuarı keçmir (20 mm boşluq qalır)
+    let lo = zb, hi = zt - t;
+    s.items.forEach((q, j) => { if (j === i || q.type === 'rod') return; const [a2, b2] = sp[j]; if (b2 <= y0 + 0.5) lo = Math.max(lo, b2 + 20); else if (a2 >= y0 + t - 0.5) hi = Math.min(hi, a2 - t - 20); });
+    const ny = clamp(y0 + dy, lo, Math.max(lo, hi));
+    ddy = Math.round((ny - y0) * 2) / 2;
+    Object.assign(it, { from: 'bottom', at: r05(y0 + ddy - zb) });
+    sortSecItems(build(c, S), s.items);
+    msg = 'Rəf: alt paneldən ' + fmt(it.at) + ' mm';
+  } else if ((m = /^xp:(.+)$/.exec(key))) {
+    const q = (c.xp || []).find(v => v.id === m[1]); if (!q) return { ok: false, msg: 'Panel tapılmadı' };
+    const mx = (q.x1 + q.x2) / 2, my = (q.y1 + q.y2) / 2;
+    if (q.x1 === q.x2) {   // yarımçıq arakəsmə: sağa-sola, qonşu lövhələrə 50 mm-dən yaxın getmir
+      let L = -Infinity, R = Infinity; BD.forEach(v => { if (v.y0 <= my && v.y1 >= my) { if (v.x1 <= q.x1 - t / 2 + 0.5) L = Math.max(L, v.x1); if (v.x0 >= q.x1 + t / 2 - 0.5) R = Math.min(R, v.x0); } });
+      ddx = Math.round(clamp(dx, L + 50 + t / 2 - q.x1, R - 50 - t / 2 - q.x1) * 2) / 2; q.x1 = q.x2 = r05(q.x1 + ddx);
+      msg = 'Arakəsmə: soldakı lövhədən ' + fmt(Math.round(q.x1 - t / 2 - L)) + ' mm';
+    } else if (q.y1 === q.y2) {   // əlavə rəf: yuxarı-aşağı
+      let Bt = -Infinity, Tp = Infinity; BD.forEach(v => { if (v.x0 <= mx && v.x1 >= mx) { if (v.y1 <= q.y1 - t / 2 + 0.5) Bt = Math.max(Bt, v.y1); if (v.y0 >= q.y1 + t / 2 - 0.5) Tp = Math.min(Tp, v.y0); } });
+      ddy = Math.round(clamp(dy, Bt + 20 + t / 2 - q.y1, Tp - 20 - t / 2 - q.y1) * 2) / 2; q.y1 = q.y2 = r05(q.y1 + ddy);
+      msg = 'Rəf: aşağıdakı lövhədən ' + fmt(Math.round(q.y1 - t / 2 - Bt)) + ' mm';
+    } else {   // çəp panel: bütövlükdə, şkafın içində qalır
+      const xL = b.secs[0].x0, xR = b.secs[b.secs.length - 1].x1;
+      ddx = Math.round(clamp(dx, xL - Math.min(q.x1, q.x2), xR - Math.max(q.x1, q.x2)) * 2) / 2;
+      ddy = Math.round(clamp(dy, b.innerBot - Math.min(q.y1, q.y2), b.innerTop - Math.max(q.y1, q.y2)) * 2) / 2;
+      q.x1 = r05(q.x1 + ddx); q.x2 = r05(q.x2 + ddx); q.y1 = r05(q.y1 + ddy); q.y2 = r05(q.y2 + ddy);
+      msg = 'Çəp panel sürüşdü';
+    }
+  } else if (/^antb?:/.test(key)) {
+    const h0 = c.antresol, h = Math.round(clamp(h0 - dy, 200, c.H - 700));
+    ddy = h0 - h; c.antresol = h; msg = 'Antresol: ' + fmt(h) + ' mm';
+  } else return { ok: false, msg: 'Bu detal sürüşmür' };
+  // bağlı olanlar onunla gedir: əlavə panellərin ucları və qapı yerlərinin sərhədləri
+  if (ddx && !/^xp:/.test(key) || (ddx && /^xp:/.test(key) && p.name !== 'Çəp panel')) {
+    const f0 = bx.x, f1 = bx.x + bx.sx, cm = bx.x + bx.sx / 2;
+    (c.xp || []).forEach(q => { if ('xp:' + q.id === key || q.y1 !== q.y2 || q.y1 < bx.y - 0.5 || q.y1 > bx.y + bx.sy + 0.5) return; ['x1', 'x2'].forEach(k => { if (Math.abs(q[k] - f0) < 1 || Math.abs(q[k] - f1) < 1) q[k] = r05(q[k] + ddx); }); });
+    c.sections.forEach(s => (s.dz || []).forEach(z => ['x0', 'x1'].forEach(k => { if (z[k] !== undefined && Math.abs(z[k] - cm) < 1) z[k] = r05(z[k] + ddx); })));
+  }
+  if (ddy && p.name !== 'Çəp panel') {
+    const f0 = /^antb?:/.test(key) ? null : bx.y, f1 = bx.y + bx.sy, cm = bx.y + bx.sy / 2;
+    // antresol: yalnız onun alt üzü yerini dəyişir (yuxarıdan ölçülür)
+    const faces = /^antb?:/.test(key) ? [bx.y, bx.y + bx.sy] : [f0, f1];
+    (c.xp || []).forEach(q => { if ('xp:' + q.id === key || q.x1 !== q.x2) return; if (!/^antb?:/.test(key) && (q.x1 < bx.x - 0.5 || q.x1 > bx.x + bx.sx + 0.5)) return; ['y1', 'y2'].forEach(k => { if (faces.some(f => Math.abs(q[k] - f) < 1)) q[k] = r05(q[k] + ddy); }); });
+    c.sections.forEach(s => (s.dz || []).forEach(z => ['y0', 'y1'].forEach(k => { if (Math.abs(z[k] - cm) < 1) z[k] = r05(z[k] + ddy); })));
+  }
+  return { ok: true, cab: normCabinet(c, S), msg, dx: ddx, dy: ddy, key };
+}
 /* ---------- Qapılarla iş: xətlə kəsmək, birləşdirmək, götürmək ---------- */
 // qapının «yuvası»: qapı + ətrafındakı yarım boşluq (əl ilə dəyişilmiş ölçü nəzərə alınmır — avto ölçü götürülür)
 function doorRect(b, d) {
@@ -4078,7 +4150,7 @@ function erpHesabat(project, S) {
   Object.keys(out.board).forEach(k => { out.board[k] = out.board[k].slice(0, 2); });
   return out;
 }
-const api = { doorRect, sketchDoorCut, sketchDoorMerge, sketchDoorRemove, skComp, skBoards, extendPart, secToManual, sortSecItems, sketchLine, sketchApply, sketchCell, sketchCellAt, sketchPart, sketchBlank, erpHesabat, MATCH_KINDS, parseSizes, parseWish, matchTemplates, KOMBI_DEF, normKombi, SHELF_KINDS, planFreeSegs, shelfFit, planShelfPlan, planShelfFill, ASM_STEPS, assemblyPlan, asmStepOf, ACC, SEC_PRESETS, secPreset, cabCombos, drawerZone, HINGE_ZONE, PLAN_OBJ, PLAN_NAMES, normPlan, planGeom, planClose, planFromPoints, polyHit, MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
+const api = { sketchMove, doorRect, sketchDoorCut, sketchDoorMerge, sketchDoorRemove, skComp, skBoards, extendPart, secToManual, sortSecItems, sketchLine, sketchApply, sketchCell, sketchCellAt, sketchPart, sketchBlank, erpHesabat, MATCH_KINDS, parseSizes, parseWish, matchTemplates, KOMBI_DEF, normKombi, SHELF_KINDS, planFreeSegs, shelfFit, planShelfPlan, planShelfFill, ASM_STEPS, assemblyPlan, asmStepOf, ACC, SEC_PRESETS, secPreset, cabCombos, drawerZone, HINGE_ZONE, PLAN_OBJ, PLAN_NAMES, normPlan, planGeom, planClose, planFromPoints, polyHit, MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
   build, cutList, edgeCode, packMaterial, nestAll, costing, frontPrims, sheetPrims, sampleProject, matById, CAT };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

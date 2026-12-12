@@ -80,6 +80,24 @@ with sync_playwright() as pw:
     n1 = len(cab().get('xp') or []); stroke([(330, 1307), (340, 2000)])
     ok(len(cab().get('xp') or []) == n1 + 1 and [i for i in cab()['sections'][0]['items'] if i['id'] == shid][0]['at'] == 1200, 'seçilmiş rəf çəkməni pozdu')
     pg.click('[data-act=skUndo]'); pg.wait_for_timeout(300); pg.evaluate("__skaf.ui().part=null"); 
+    # 9c. basıb saxla → sürüşdür: 1-ci arakəsmə sağa 120 mm; tərpətmədən buraxanda adi menyu
+    w0 = cab()['sections'][0]['w']; px0 = 18 + w0 + 9
+    x, y = scr(px0, 900); ev('pointerdown', x, y); pg.wait_for_timeout(650)
+    ok(pg.evaluate("__skaf.ui().skMv") == 'part:0', 'basıb saxlayanda arakəsmə tutulmadı')
+    x2, _ = scr(px0 + 120, 900)
+    for j in range(1, 6): ev('pointermove', x + (x2 - x) * j / 5, y); pg.wait_for_timeout(30)
+    pg.wait_for_timeout(100); ev('pointerup', x2, y); pg.wait_for_timeout(400)
+    ok(abs(cab()['sections'][0]['w'] - (w0 + 120)) <= 3 and pg.evaluate("__skaf.ui().skMv") is None, 'arakəsmə sürüşmədi: %s → %s' % (w0, cab()['sections'][0]['w']))
+    ok(pg.locator('#skInk').count() == 0 and pg.locator('#skPop').count() == 0, 'sürüşdürəndə xətt çəkildi və ya menyu açıldı')
+    pg.click('[data-act=skUndo]'); pg.wait_for_timeout(300)
+    ok(cab()['sections'][0]['w'] == w0, 'sürüşdürməni bir «Geri» qaytarmadı')
+    x, y = scr(px0, 900); ev('pointerdown', x, y); pg.wait_for_timeout(650); ev('pointerup', x, y); pg.wait_for_timeout(300)
+    ok(pg.locator('#skPop [data-act=skPart][data-v=w]').count() == 1 and cab()['sections'][0]['w'] == w0, 'tərpətmədən buraxanda menyu açılmadı')
+    pg.evaluate("skPopClose()")
+    # boş yerdə basıb saxlamaq heç nə tutmur (adi çəkmə)
+    x, y = scr(1200, 1500); ev('pointerdown', x, y); pg.wait_for_timeout(650)
+    ok(pg.evaluate("__skaf.ui().skMv") is None, 'boş yerdə nəsə tutuldu')
+    ev('pointerup', x, y); pg.wait_for_timeout(300); pg.evaluate("skPopClose()")
     # 10. cızma-qara tanınmır; çəp xətt — çəp panel
     before = json.dumps(cab())
     stroke([(1000, 300), (1500, 500), (1000, 700), (1500, 900)])

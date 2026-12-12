@@ -322,6 +322,64 @@ ok(E.assemblyPlan(E.build(c, S), S).steps.length > 2, 'yığım təlimatı');
   // normallaşdırmadan sonra eyni
   const cn2 = E.normCabinet(JSON.parse(JSON.stringify(c2)), S); ok(JSON.stringify(sig(E.build(cn2, S))) === JSON.stringify(sig(b2)), 'zonalar yenidən normallaşanda dəyişmir');
 }
+// 16. basıb saxlayıb sürüşdürmək
+{ let q = E.sketchBlank(S, 1800, 2400, 600);
+  for (const l of [{ o: 'v', x: 900, y0: 100, y1: 2380 }, { o: 'h', y: 1200, x0: 30, x1: 1770 }, { o: 'v', x: 450, y0: 1300, y1: 2300 }, { o: 'h', y: 1800, x0: 40, x1: 440 }]) q = E.sketchApply(q, S, l).cab;
+  q = E.sketchCell(q, S, 1, 600, 'door', 1, 1300).cab;   // 2-ci bölmənin aşağısına qapı (zona)
+  const b = E.build(q, S), t = b.t, w0 = b.secs[0].w, w1 = b.secs[1].w, xv = q.xp.find(v => v.x1 === v.x2), xh = q.xp.find(v => v.y1 === v.y2);
+  // arakəsmə sağa 150: enlər dəyişir, cəmi qalır
+  let r = E.sketchMove(q, S, 'part:0', 150, 37); let bb = E.build(r.cab, S);
+  ok(r.ok && r.dx === 150 && r.dy === 0 && Math.abs(bb.secs[0].w - w0 - 150) < 0.6 && Math.abs(bb.secs[0].w + bb.secs[1].w - w0 - w1) < 0.6, 'arakəsmə sağa: ' + r.msg);
+  ok(Math.abs(bb.doorsInfo.find(v => v.sec === 1).x - b.doorsInfo.find(v => v.sec === 1).x - 150) < 0.6, 'qapı yeri arakəsmə ilə getdi');
+  // sola: yarımçıq arakəsməni keçmir (50 mm qalır)
+  r = E.sketchMove(q, S, 'part:0', -2000, 0); bb = E.build(r.cab, S);
+  ok(r.ok && Math.abs(bb.secs[0].x1 - (xv.x1 + t / 2 + 50)) < 0.6, 'arakəsmə yarımçıq arakəsməyə 50 mm-ə qədər: ' + r.msg);
+  r = E.sketchMove(q, S, 'part:0', 5000, 0); bb = E.build(r.cab, S); ok(Math.abs(bb.secs[1].w - 100) < 0.6, 'qonşu bölmə 100 mm-dən dar olmur');
+  // rəf (adi bölmə rəfi) aşağı 200: ona söykənən yarımçıq arakəsmənin aşağı ucu da gedir
+  const shk = b.parts.find(v => v.name === 'Rəf' && v.sec === 0).key, sy = b.secs[0].shelves[0];
+  r = E.sketchMove(q, S, shk, 0, -200); bb = E.build(r.cab, S);
+  const nv = r.cab.xp.find(v => v.id === xv.id);
+  ok(r.ok && Math.abs(bb.secs[0].shelves[0] - (sy - 200)) < 0.6 && Math.abs(Math.min(nv.y1, nv.y2) - (sy - 200 + t)) < 0.6, 'rəf aşağı, yarımçıq arakəsmə onunla: ' + r.msg);
+  r = E.sketchMove(q, S, shk, 0, -5000); bb = E.build(r.cab, S); ok(Math.abs(bb.secs[0].shelves[0] - bb.innerBot) < 0.6, 'rəf alt paneldən aşağı getmir');
+  // 2-ci bölmənin rəfi: qapının üst sərhədi (rəfin ortası) onunla gedir
+  const sh2 = b.parts.find(v => v.name === 'Rəf' && v.sec === 1).key, d0 = b.doorsInfo.find(v => v.sec === 1);
+  r = E.sketchMove(q, S, sh2, 0, 100); bb = E.build(r.cab, S); const d1 = bb.doorsInfo.find(v => v.sec === 1);
+  ok(r.ok && Math.abs(d1.h - d0.h - 100) < 0.6, 'qapının üst kənarı rəflə getdi');
+  // yarımçıq arakəsmə sağa-sola: ona bağlı qısa rəf uzanır/qısalır, sərhədlər
+  r = E.sketchMove(q, S, 'xp:' + xv.id, -120, 0);
+  ok(r.ok && r.cab.xp.find(v => v.id === xv.id).x1 === xv.x1 - 120 && r.cab.xp.find(v => v.id === xh.id).x2 === xh.x2 - 120, 'yarımçıq arakəsmə sola, qısa rəf onunla: ' + JSON.stringify(r.cab.xp));
+  r = E.sketchMove(q, S, 'xp:' + xv.id, 9999, 0); ok(r.cab.xp.find(v => v.id === xv.id).x1 === b.secs[0].x1 - 50 - t / 2, 'yarımçıq arakəsmə arakəsməyə 50 mm-ə qədər');
+  r = E.sketchMove(q, S, 'xp:' + xh.id, 0, 150); ok(r.ok && r.cab.xp.find(v => v.id === xh.id).y1 === xh.y1 + 150, 'əlavə rəf yuxarı');
+  r = E.sketchMove(q, S, 'xp:' + xh.id, 0, -9999); ok(r.cab.xp.find(v => v.id === xh.id).y1 === sy + t + 20 + t / 2, 'əlavə rəf aşağıdakı rəfə 20 mm-ə qədər');
+  // çəp panel
+  let qd = E.sketchApply(E.sketchBlank(S, 1200, 2000, 600), S, { o: 'd', x1: 300, y1: 600, x2: 900, y2: 1000 }).cab, dp = qd.xp[0];
+  r = E.sketchMove(qd, S, 'xp:' + dp.id, 50, -80); ok(r.ok && r.cab.xp[0].x1 === dp.x1 + 50 && r.cab.xp[0].y2 === dp.y2 - 80, 'çəp panel sürüşdü');
+  r = E.sketchMove(qd, S, 'xp:' + dp.id, 0, -9999); ok(Math.min(r.cab.xp[0].y1, r.cab.xp[0].y2) === E.build(qd, S).innerBot, 'çəp panel şkafdan çıxmır');
+  // antresol: hündürlüyü dəyişir, antresoldakı arakəsmənin aşağı ucu onunla
+  let qa = E.sketchBlank(S, 2400, 2600, 600); qa = E.sketchApply(qa, S, { o: 'v', x: 1200, y0: 100, y1: 2580 }).cab; qa = E.sketchApply(qa, S, { o: 'h', y: 2150, x0: 40, x1: 2360 }).cab;
+  qa = E.sketchApply(qa, S, { o: 'v', x: 600, y0: 2200, y1: 2560 }).cab; const ba = E.build(qa, S), ak = ba.parts.find(v => /^ant:/.test(v.key)).key;
+  r = E.sketchMove(qa, S, ak, 0, -100); ok(r.ok && r.cab.antresol === qa.antresol + 100 && Math.min(r.cab.xp[0].y1, r.cab.xp[0].y2) === Math.min(qa.xp[0].y1, qa.xp[0].y2) - 100, 'antresol aşağı, içindəki arakəsmə onunla: ' + r.msg);
+  // hərəkətsiz — eyni şkaf; sürüşməyən detal
+  r = E.sketchMove(q, S, 'part:0', 0, 0); ok(r.ok && JSON.stringify(E.build(r.cab, S).parts.map(v => [v.key, v.L, v.Wd])) === JSON.stringify(b.parts.map(v => [v.key, v.L, v.Wd])), 'sıfır hərəkət heç nə dəyişmir');
+  ok(!E.sketchMove(q, S, b.doorsInfo[0].key, 10, 10).ok && !E.sketchMove(q, S, 'side:L', 10, 0).ok && !E.sketchMove(q, S, 'yox', 1, 1).ok, 'qapı / yan panel sürüşmür');
+  // 3 bölmə: ortadakı arakəsmə tərpənəndə üçüncü bölmənin eni dəyişmir
+  { let q3 = E.sketchBlank(S, 2400, 2400, 600); q3 = E.sketchApply(q3, S, { o: 'v', x: 800, y0: 100, y1: 2380 }).cab; q3 = E.sketchApply(q3, S, { o: 'v', x: 1600, y0: 100, y1: 2380 }).cab;
+    const b3 = E.build(q3, S), r3 = E.sketchMove(q3, S, 'part:0', 100, 0), b4 = E.build(r3.cab, S);
+    ok(Math.abs(b4.secs[2].w - b3.secs[2].w) < 0.6 && Math.abs(b4.secs[1].w - b3.secs[1].w + 100) < 0.6, 'yalnız qonşu iki bölmənin eni dəyişir'); }
+  // rəf yuxarıdakı rəfi keçmir
+  { let q4 = E.sketchBlank(S, 900, 2400, 600); q4 = E.sketchApply(q4, S, { o: 'h', y: 800, x0: 30, x1: 870 }).cab; q4 = E.sketchApply(q4, S, { o: 'h', y: 1600, x0: 30, x1: 870 }).cab;
+    const b5 = E.build(q4, S), lowK = b5.parts.filter(v => v.name === 'Rəf').sort((m, n) => m.box.y - n.box.y)[0].key, r5 = E.sketchMove(q4, S, lowK, 0, 3000), b6 = E.build(r5.cab, S);
+    ok(Math.abs(b6.secs[0].shelves[0] - (b5.secs[0].shelves[1] - b5.t - 20)) < 0.6 && b6.secs[0].shelves.length === 2, 'rəf yuxarıdakı rəfə 20 mm-ə qədər: ' + b6.secs[0].shelves); }
+  // ayrı-ayrı qapılar (kəsilmiş): arakəsmə tərpənəndə qapının kənarı onunla gedir
+  { let kq = E.newCabinet('hinged', S); kq = E.sketchDoorCut(kq, S, { o: 'h', y: 1000, x0: 830, x1: 1570 }).cab;
+    const b7 = E.build(kq, S), L7 = b7.doorsInfo.filter(v => v.sec === 1).map(v => v.x).sort((m, n) => m - n)[0];
+    const r7 = E.sketchMove(kq, S, 'part:0', 100, 0), b8 = E.build(r7.cab, S), L8 = b8.doorsInfo.filter(v => v.sec === 1).map(v => v.x).sort((m, n) => m - n)[0];
+    ok(Math.abs(L8 - L7 - 100) < 0.6 && b8.doorsInfo.length === b7.doorsInfo.length, 'kəsilmiş qapıların kənarı arakəsmə ilə: ' + [L7, L8]); }
+  // hazır (avto) bölmədə rəf
+  const kh = E.newCabinet('hinged', S), bk = E.build(kh, S), k0 = bk.parts.find(v => v.name === 'Rəf' && v.sec === 0 && /^sh:/.test(v.key));
+  r = E.sketchMove(kh, S, k0.key, 0, 40); const bk2 = E.build(r.cab, S);
+  ok(r.ok && r.cab.sections[0].mode === 'manual' && bk2.parts.some(v => v.name === 'Rəf' && v.sec === 0 && Math.abs(v.box.y - k0.box.y - 40) < 0.6) && /^sh:/.test(r.key), 'hazır bölmədə rəf sürüşdü: ' + r.msg);
+}
 // 11. təsadüfi çəkmə: heç vaxt xəta, şkaf həmişə etibarlı
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 for (let it = 0; it < 400; it++) {

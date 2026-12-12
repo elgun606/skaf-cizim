@@ -1316,7 +1316,7 @@ function drawFront() {
   const want = Math.round(Math.max(260, Math.min(window.innerHeight * 0.56, (W - 56) * (b.isFree ? (b.H + b.D + Math.max(160, b.H * 0.12)) / b.W : b.isCorner ? (Math.max(b.corner.W2, b.Dtot) + 60) / (b.W + 60) : b.H / b.W) + 74, 640)));
   el.style.height = want + 'px';
   const skD = ui.sketch && ui.skMode === 'door';
-  const fp = E.frontPrims(b, { sel: skD ? -1 : ui.sec, part: ui.part, hl: ui.hl ? ui.hl.keys : null, doorPick: ui.pick === 'door' || skD, dsel: skD ? (ui.skSel || []) : null, partDims: ui.pdims !== false });
+  const fp = E.frontPrims(b, { sel: skD ? -1 : ui.sec, part: ui.part, hl: ui.skMv ? [ui.skMv] : ui.hl ? ui.hl.keys : null, doorPick: ui.pick === 'door' || skD, dsel: skD ? (ui.skSel || []) : null, partDims: ui.pdims !== false });
   fp.prims.forEach(pr => { if (pr.t === 'badge') { const sc = b.secs[+pr.s - 1]; pr.w = sc ? sc.w : 0; } });
   const pen = svgPen(), lo = {};
   layoutFront(fp, W, want, pen, lo);
@@ -1471,7 +1471,7 @@ function skBarHTML(c) {
       + (sel.length ? `<div class="sksel"><b>${sel.length} qapı seçildi</b><button type="button" class="btn pri" data-act="skMerge"${sel.length < 2 ? ' disabled' : ''}>🔗 Birləşdir</button><button type="button" class="btn" data-act="skDRemove">Götür — açıq qalsın</button><button type="button" class="btn ghost" data-act="skSelClear">Seçimi sil</button></div>` : '') : '')
     + (on ? `<div class="seg" role="group" aria-label="Qapılar">${[['none', 'Qapısız'], ['hinged', 'Petləli'], ['sliding', 'Kupe']].map(([v, l]) => `<button type="button" data-act="skDoor" data-v="${v}" aria-pressed="${d === v}">${l}</button>`).join('')}</div>`
       + `<button type="button" class="btn" data-act="skUndo"${n ? '' : ' disabled'}>↶ Geri</button><button type="button" class="btn" data-tab="3d">🧊 3D</button>`
-      + (dm ? '' : `<span class="info">Barmaqla çəkin: <b>şaquli</b> — arakəsmə (harada başlayıb bitirsəniz, ora qədər), <b>üfüqi</b> — rəf, <b>çəp</b> — çəp panel; yuxarıda bütün eni boyu — antresol. <b>Boşluğa</b> toxunun — siyirmə, asılqan, rəf, arakəsmə, qapı; <b>xəttə</b> toxunun — ölçü, sil.</span>`)
+      + (dm ? '' : `<span class="info">Barmaqla çəkin: <b>şaquli</b> — arakəsmə (harada başlayıb bitirsəniz, ora qədər), <b>üfüqi</b> — rəf, <b>çəp</b> — çəp panel; yuxarıda bütün eni boyu — antresol. <b>Boşluğa</b> toxunun — siyirmə, asılqan, rəf, arakəsmə, qapı; <b>xəttə</b> toxunun — ölçü, sil; <b>basıb saxlayın</b> — sürüşdürün.</span>`)
       : `<span class="info">Müştərinin yanında çəkin — xətlər özü düzəlir</span>`) + `</div>`;
 }
 function skPush() { const c = C(); if (!c) return; ui.skUndo = (ui.skUndo || []).slice(-29); ui.skUndo.push({ p: P().id, i: ui.cab, cab: JSON.stringify(c) }); }
@@ -1588,6 +1588,31 @@ function skStroke(pts) {
   if (!ln) { drawFront(); toast('Xətt tanınmadı — düz xətt çəkin (üfüqi, şaquli və ya çəp)'); return; }
   if (!skCommit(E.sketchApply(C(), S, ln))) drawFront();
 }
+function skHoldStart(s0) {
+  if (s0.moved || s0.done || ui.skMode === 'door') return;
+  const c = C(); if (!c) return;
+  const [x, y] = skMM(s0.pts[0][0], s0.pts[0][1]), h = skHit(c, x, y);
+  if (!h || !h.key || !/^(a?part:\d|d?sh:|xp:|antb?:)/.test(h.key)) return;
+  s0.move = { key: h.key, x, y, c0: JSON.parse(JSON.stringify(c)), pushed: false, msg: '' };
+  ui.skMv = h.key; skPopClose();
+  try { if (navigator.vibrate) navigator.vibrate(18); } catch (e) { /* yox */ }
+  drawFront();
+  toast(/^a?part:/.test(h.key) || (h.p && h.p.box.sx < h.p.box.sy) ? 'Sağa-sola sürüşdürün — buraxanda qalır' : 'Yuxarı-aşağı sürüşdürün — buraxanda qalır');
+}
+function skHoldMove(s0) {
+  const M = s0.move; if (!M || M.px === undefined) return;
+  const [x, y] = skMM(M.px, M.py), r = E.sketchMove(M.c0, S, M.key, x - M.x, y - M.y);
+  if (!r.ok) { toast(r.msg); return; }
+  if (!M.pushed) { skPush(); M.pushed = true; }
+  P().cabinets[ui.cab] = r.cab; ui.skMv = r.key; M.msg = r.msg;
+  drawFront(); toast(r.msg);
+}
+function skHoldEnd(s0, e) {
+  ui.skMv = null;
+  if (s0.move.pushed) { skDone(s0.move.msg); return; }
+  drawFront();
+  if (e.type !== 'pointercancel') skTap(e.clientX, e.clientY, s0.pts[0][0], s0.pts[0][1]);   // tərpətmədən buraxdı — adi menyu
+}
 function skBind() {
   let st = null;
   const ink = () => { const svg = $('#front svg'); if (!svg) return null; let p = svg.querySelector('#skInk'); if (!p) { p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.id = 'skInk'; svg.appendChild(p); } return p; };
@@ -1600,17 +1625,21 @@ function skBind() {
     const rc = svg.getBoundingClientRect();
     st = { id: e.pointerId, rc, x: e.clientX, y: e.clientY, pts: [[e.clientX - rc.left, e.clientY - rc.top]], moved: false };
     try { fr.setPointerCapture(e.pointerId); } catch (er) { /* yox */ }
+    // basıb saxlamaq (0,45 san): xəttin üstündədirsə — onu sürüşdürmək açılır
+    const s0 = st; s0.timer = setTimeout(() => skHoldStart(s0), 450);
   });
   document.addEventListener('pointermove', e => {
     if (!st || e.pointerId !== st.id) return;
     e.preventDefault();
+    if (st.move) { st.move.px = e.clientX - st.rc.left; st.move.py = e.clientY - st.rc.top; if (!st.move.raf) { const s0 = st; s0.move.raf = requestAnimationFrame(() => { s0.move.raf = 0; skHoldMove(s0); }); } return; }
     st.pts.push([e.clientX - st.rc.left, e.clientY - st.rc.top]);
-    if (!st.moved && Math.hypot(e.clientX - st.x, e.clientY - st.y) > 10) st.moved = true;
+    if (!st.moved && Math.hypot(e.clientX - st.x, e.clientY - st.y) > 10) { st.moved = true; clearTimeout(st.timer); }
     if (st.moved) { const p = ink(); if (p) p.setAttribute('d', 'M' + st.pts.map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L')); }
   }, { passive: false });
   const end = e => {
     if (!st || e.pointerId !== st.id) return;
-    const s0 = st; st = null;
+    const s0 = st; st = null; clearTimeout(s0.timer);
+    if (s0.move) { if (s0.move.raf) { cancelAnimationFrame(s0.move.raf); skHoldMove(s0); } skHoldEnd(s0, e); return; }
     if (e.type === 'pointercancel') { drawFront(); return; }
     if (s0.moved) skStroke(s0.pts); else skTap(e.clientX, e.clientY, s0.pts[0][0], s0.pts[0][1]);
   };

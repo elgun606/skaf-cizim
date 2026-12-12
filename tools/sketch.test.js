@@ -233,11 +233,94 @@ ok(E.assemblyPlan(E.build(c, S), S).steps.length > 2, 'yığım təlimatı');
   ok(JSON.stringify(bh2.doorsInfo.filter(v => v.sec === 0).map(v => [Math.round(v.x), Math.round(v.y), Math.round(v.w), Math.round(v.h), v.hinge])) === JSON.stringify(keep), 'qalan qapıların ölçüsü dəyişmədi');
   ok(!E.sketchCell(E.newCabinet('kupe', S), S, 0, 500, 'door', 1).ok, 'kupe şkafda qapı yeri yoxdur');
   // qapı zonası olan şkaf: kənar dəyişikliyi qapıya tətbiq olunur; normallaşdırma
-  const dk = 'door:' + q.sections[0].id + ':0:0', qm = E.normCabinet(Object.assign(JSON.parse(JSON.stringify(q)), { mods: { [dk]: { ext: { y1: 30 } } } }), S);
+  const dk = E.build(q, S).doorsInfo.find(v => v.sec === 0).key, qm = E.normCabinet(Object.assign(JSON.parse(JSON.stringify(q)), { mods: { [dk]: { ext: { y1: 30 } } } }), S);
   const d0 = E.build(q, S).parts.find(v => v.key === dk), d1 = E.build(qm, S).parts.find(v => v.key === dk);
   ok(d0 && d1 && Math.abs(d1.box.sy - d0.box.sy - 30) < 0.1, 'zonadakı qapı yuxarıdan +30');
   const nz = E.normCabinet({ sections: [{ dz: [{ y0: 100, y1: 150 }, { y0: 'a', y1: 900, k: 9 }, { y0: 0, y1: 800, x0: 10, x1: 50 }, 5] }] }, S).sections[0].dz;
   ok(nz.length === 1 && nz[0].y0 === 0 && nz[0].k === 4, 'qapı zonaları normallaşdırılır: ' + JSON.stringify(nz));
+}
+// 14. qapını xətlə kəsmək, birləşdirmək, götürmək
+{ const k0 = E.newCabinet('hinged', S), b0 = E.build(k0, S), g = b0.doorY.gap, D0 = b0.doorsInfo;
+  const sig = b => b.doorsInfo.map(v => [v.sec, Math.round(v.x * 2) / 2, Math.round(v.y * 2) / 2, Math.round(v.w * 2) / 2, Math.round(v.h * 2) / 2, v.hinge].join(',')).sort();
+  // dəyişiklik qapıda qalmalıdır: 2-ci bölmənin sağ qapısına tutacaq/kənar
+  const kR = D0.find(v => v.sec === 1 && v.hinge === 'R' && v.y < b0.antY).key;
+  k0.mods = { [kR]: { ext: { y0: -40 } } };
+  const kc = E.normCabinet(k0, S), bc = E.build(kc, S);
+  // açılma: qapılar zonalara keçəndə görünüş eyni qalır
+  { const c1 = JSON.parse(JSON.stringify(kc)); E.doorRect && 0; const r1 = E.sketchDoorRemove(kc, S, []); ok(!r1.ok, 'boş seçim'); }
+  let r = E.sketchDoorCut(kc, S, { o: 'h', y: 1000, x0: 30, x1: 780 });
+  let b = E.build(r.cab, S);
+  const s0 = b.doorsInfo.filter(v => v.sec === 0 && v.y < b.antY);
+  ok(r.ok && s0.length === 4 && b.doorsInfo.length === D0.length + 2, 'üfüqi xətt 1-ci bölmənin 2 qapısını böldü: ' + r.msg);
+  ok(s0.some(v => Math.abs(v.y + v.h + g / 2 - 1000) < 0.6) && s0.some(v => Math.abs(v.y - g / 2 - 1000) < 0.6), 'kəsik çəkilən yerdə');
+  ok(JSON.stringify(sig(b).filter(x => x[0] === '1')) === JSON.stringify(sig(bc).filter(x => x[0] === '1')), 'qonşu bölmənin qapıları dəyişmədi');
+  ok(b.parts.find(v => v.group === 'door' && v.sec === 1 && v.hinge === 'R' && v.box.y < b.antY && v.ext), 'başqa qapının dəyişikliyi öz qapısında qaldı');
+  ok(s0.filter(v => v.hinge === 'L').length === 2 && s0.filter(v => v.hinge === 'R').length === 2, 'kəsilən qapıların petlə tərəfi qaldı');
+  // rəfə yaxın kəsik rəfin ortasına yapışır
+  const shy = bc.secs[0].shelves[1] + bc.t / 2;
+  r = E.sketchDoorCut(kc, S, { o: 'h', y: shy + 30, x0: 30, x1: 400 }); b = E.build(r.cab, S);
+  ok(r.ok && b.doorsInfo.some(v => v.sec === 0 && Math.abs(v.y - g / 2 - shy) < 0.6), 'kəsik rəfin ortasına yapışdı: ' + r.msg);
+  ok(b.doorsInfo.filter(v => v.sec === 0 && v.y < b.antY).length === 3, 'qısa xətt yalnız bir qapını kəsir');
+  // şaquli kəsik: sol/sağ, petlələr kənarlara
+  r = E.sketchDoorCut(kc, S, { o: 'v', x: 200, y0: 300, y1: 1700 }); b = E.build(r.cab, S);
+  const v0 = b.doorsInfo.filter(v => v.sec === 0 && v.y < b.antY && v.x < 400).sort((m, n) => m.x - n.x);
+  ok(r.ok && v0.length === 2 && v0[0].hinge === 'L' && v0[1].hinge === 'R' && Math.abs(v0[0].x + v0[0].w + g / 2 - 200) < 0.6, 'şaquli kəsik: ' + r.msg);
+  ok(/kəsmir/.test(E.sketchDoorCut(kc, S, { o: 'h', y: 1000, x0: 30, x1: 120 }).msg), 'qapının az hissəsindən keçən xətt kəsmir');
+  ok(!E.sketchDoorCut(kc, S, { o: 'h', y: 120, x0: 30, x1: 780 }).ok, 'kənara 100 mm-dən yaxın kəsik olmur');
+  // birləşdirmək: 2-ci bölmənin iki qapısı + antresol qapıları
+  const two = bc.doorsInfo.filter(v => v.sec === 1 && v.y < bc.antY).map(v => v.key);
+  r = E.sketchDoorMerge(kc, S, two); b = E.build(r.cab, S);
+  const m1 = b.doorsInfo.filter(v => v.sec === 1 && v.y < b.antY);
+  ok(r.ok && m1.length === 1 && Math.abs(m1[0].w - (bc.secs[1].xr - bc.secs[1].xl - g)) < 0.6 && b.doorsInfo.length === D0.length - 1, 'iki qapı bir oldu: ' + r.msg);
+  ok(/600/.test(r.msg), 'enli qapı xəbərdarlığı');
+  const four = bc.doorsInfo.filter(v => v.sec === 1).map(v => v.key);
+  r = E.sketchDoorMerge(kc, S, four); b = E.build(r.cab, S);
+  ok(r.ok && b.doorsInfo.filter(v => v.sec === 1).length === 1 && Math.abs(b.doorsInfo.find(v => v.sec === 1).h - (b.doorY.top - b.doorY.bot - g)) < 0.6, 'qapı + antresol qapısı → bütün hündürlükdə bir qapı: ' + r.msg);
+  // iki bölmənin qapıları (yan-yana): biri olur, eni iki bölmə qədər
+  const across = bc.doorsInfo.filter(v => v.y >= bc.antY && ((v.sec === 0 && v.hinge === 'R') || (v.sec === 1 && v.hinge === 'L'))).map(v => v.key);
+  r = E.sketchDoorMerge(kc, S, across); b = E.build(r.cab, S);
+  ok(r.ok && b.doorsInfo.length === D0.length - 1 && b.doorsInfo.some(v => v.y >= b.antY && Math.abs(v.w - (797)) < 2), 'iki bölmənin qapıları bir oldu: ' + r.msg);
+  ok(/dördbucaq/.test(E.sketchDoorMerge(kc, S, [D0[0].key, D0[7].key]).msg), 'qonşu olmayan qapılar birləşmir');
+  ok(/dördbucaq/.test(E.sketchDoorMerge(kc, S, [D0.find(v => v.sec === 0 && v.y < bc.antY && v.hinge === 'L').key, D0.find(v => v.sec === 0 && v.y >= bc.antY && v.hinge === 'R').key]).msg), 'çarpaz qapılar birləşmir');
+  ok(!E.sketchDoorMerge(kc, S, [D0[0].key]).ok, 'bir qapı birləşmir');
+  // götürmək: yer açıq qalır, qalanlar yerində
+  r = E.sketchDoorRemove(kc, S, two); b = E.build(r.cab, S);
+  ok(r.ok && b.doorsInfo.length === D0.length - 2 && !b.doorsInfo.some(v => two.includes(v.key)), 'seçilən qapılar götürüldü');
+  ok(JSON.stringify(sig(b).filter(x => x[0] === '0')) === JSON.stringify(sig(bc).filter(x => x[0] === '0')), 'qalan qapılar yerində');
+  // ardıcıl: kəs → birləşdir → kəs (açarlar sabit qalır)
+  let c2 = E.sketchDoorCut(kc, S, { o: 'h', y: 1000, x0: 30, x1: 780 }).cab, b2 = E.build(c2, S);
+  const top2 = b2.doorsInfo.filter(v => v.sec === 0 && v.y > 900 && v.y < b2.antY).map(v => v.key);
+  c2 = E.sketchDoorMerge(c2, S, top2).cab; b2 = E.build(c2, S);
+  ok(b2.doorsInfo.filter(v => v.sec === 0 && v.y < b2.antY).length === 3, 'kəs → birləşdir');
+  ok(new Set(b2.doorsInfo.map(v => v.key)).size === b2.doorsInfo.length, 'qapı açarları təkrarlanmır');
+  ok(!E.sketchDoorCut(E.newCabinet('kupe', S), S, { o: 'h', y: 1000, x0: 0, x1: 2000 }).ok && /yoxdur/.test(E.sketchDoorCut(E.sketchBlank(S, 1000, 2000, 500), S, { o: 'h', y: 1000, x0: 0, x1: 900 }).msg), 'kupe / qapısız şkaf');
+  // əl ilə eni dəyişdirilmiş sağ qapı (fw): başqa qapı kəsiləndə yeri və ölçüsü qalır
+  { const kf = JSON.parse(JSON.stringify(kc)), bf0 = E.build(kf, S), dR = bf0.doorsInfo.find(v => v.sec === 0 && v.hinge === 'R' && v.y < bf0.antY);
+    kf.mods[dR.key] = { fw: 300 }; const kfn = E.normCabinet(kf, S), bf1 = E.build(kfn, S), d1 = bf1.doorsInfo.find(v => v.key === dR.key);
+    const rf = E.sketchDoorCut(kfn, S, { o: 'h', y: 1000, x0: 30, x1: 380 }), bf2 = E.build(rf.cab, S), d2 = bf2.doorsInfo.find(v => v.sec === 0 && v.hinge === 'R' && v.y < bf2.antY && v.h > 1500);
+    ok(rf.ok && d2 && Math.abs(d2.x - d1.x) < 0.6 && Math.abs(d2.w - 300) < 0.6, 'əl ilə dəyişilmiş qapı yerində qaldı: ' + JSON.stringify([d1 && [d1.x, d1.w], d2 && [d2.x, d2.w]])); }
+  // rəfə yapışan kəsik qapının kənarına çox yaxın düşürsə — olmur
+  { let qe = E.sketchBlank(S, 800, 2000, 500); qe = E.sketchApply(qe, S, { o: 'h', y: 165, x0: 30, x1: 770 }).cab; qe.doors = { type: 'hinged', count: 0 }; qe = E.normCabinet(qe, S);
+    const be = E.build(qe, S), d = be.doorsInfo[0], re = E.sketchDoorCut(qe, S, { o: 'h', y: d.y + 105, x0: 30, x1: 770 });
+    ok(!re.ok && /yaxındır/.test(re.msg), 'kənara yaxın kəsik: ' + re.msg); }
+  // boş yerləri örtən seçim birləşmir (L forması)
+  { let ql = E.sketchDoorRemove(kc, S, [D0.find(v => v.sec === 0 && v.y < bc.antY && v.hinge === 'R').key, D0.find(v => v.sec === 0 && v.y >= bc.antY && v.hinge === 'L').key]).cab;
+    const bl = E.build(ql, S), ks2 = [bl.doorsInfo.find(v => v.sec === 0 && v.y < bl.antY).key, bl.doorsInfo.find(v => v.sec === 0 && v.y >= bl.antY).key];
+    ok(/dördbucaq/.test(E.sketchDoorMerge(ql, S, ks2).msg), 'çapraz, arası boş qapılar birləşmir'); }
+  // qapının üstünə «qapı qoy» — həmin yerdəki qapılar bir qapı ilə əvəz olunur
+  { const rr = E.sketchCell(kc, S, 0, 600, 'door', 1, 200), br2 = E.build(rr.cab, S), m0 = br2.doorsInfo.filter(v => v.sec === 0 && v.y < br2.antY);
+    const cl = E.sketchCellAt(bc, 0, 600);
+    ok(rr.ok && m0.length === 2 && m0.some(v => v.hinge === 'R' && v.h > 1500) && m0.some(v => Math.abs(v.h - (cl.b - cl.a + bc.t - g)) < 0.6 && v.x < 100), 'qapının üstünə qoyulan qapı onu əvəz edir, qonşu qalır: ' + rr.msg); }
+  // açıq L-yer: yeni qapı ən böyük boş düzbucağı tutur (rəfsiz bölmə)
+  { let qo = E.normCabinet(Object.assign(E.sketchBlank(S, 800, 2000, 500), { doors: { type: 'hinged', count: 0 } }), S);
+    qo = E.sketchDoorCut(qo, S, { o: 'h', y: 1500, x0: 30, x1: 770 }).cab; const bo = E.build(qo, S);
+    qo = E.sketchDoorRemove(qo, S, bo.doorsInfo.filter(v => !(v.hinge === 'R' && v.y > 1400)).map(v => v.key)).cab;
+    const ro = E.sketchCell(qo, S, 0, 600, 'door', 1, 200), bo2 = E.build(ro.cab, S), nw = bo2.doorsInfo.filter(v => v.y < 1000);
+    ok(ro.ok && nw.length === 1 && Math.abs(nw[0].w - (800 - bo2.doorY.gap)) < 0.6 && Math.abs(nw[0].y + nw[0].h + bo2.doorY.gap / 2 - 1500) < 0.6, 'ən böyük boş yer seçildi: ' + JSON.stringify(nw.map(v => [v.x, v.w, v.y, v.h]))); }
+  // seçilmiş qapılar çertyojda rənglənir
+  ok(E.frontPrims(bc, { dsel: [D0[0].key] }).prims.some(p => p.t === 'rect' && p.fill === 'sel' && Math.abs(p.x - D0[0].x) < 0.1 && Math.abs(p.w - D0[0].w) < 0.1), 'seçilmiş qapı çertyojda görünür');
+  // normallaşdırmadan sonra eyni
+  const cn2 = E.normCabinet(JSON.parse(JSON.stringify(c2)), S); ok(JSON.stringify(sig(E.build(cn2, S))) === JSON.stringify(sig(b2)), 'zonalar yenidən normallaşanda dəyişmir');
 }
 // 11. təsadüfi çəkmə: heç vaxt xəta, şkaf həmişə etibarlı
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -254,6 +337,24 @@ for (let it = 0; it < 400; it++) {
   const bb = E.build(cc, S);
   assert.ok(bb.parts.every(p => p.L > 0 && p.Wd > 0 && Number.isFinite(p.L)), 'səhv detal ölçüsü');
   assert.ok(Math.abs(bb.secs[bb.secs.length - 1].x1 - (cc.W - bb.t)) < 1, 'eni pozuldu: ' + cc.W);
+  n++;
+}
+// 15. təsadüfi qapı əməliyyatları: qapılar heç vaxt üst-üstə düşmür, şkafdan çıxmır
+for (let it = 0; it < 200; it++) {
+  let cc = E.normCabinet(Object.assign(E.newCabinet(rnd() < 0.5 ? 'hinged' : 'kupe', S), { doors: { type: 'hinged', count: 0 }, W: 900 + Math.round(rnd() * 1800) }), S);
+  for (let st = 0; st < 8; st++) {
+    const bb0 = E.build(cc, S), q = rnd(), ks = bb0.doorsInfo.map(v => v.key);
+    const res = q < .4 ? E.sketchDoorCut(cc, S, rnd() < .5 ? { o: 'h', y: rnd() * cc.H, x0: rnd() * cc.W * .5, x1: cc.W * (.5 + rnd() * .5) } : { o: 'v', x: rnd() * cc.W, y0: rnd() * cc.H * .3, y1: cc.H * (.6 + rnd() * .4) })
+      : q < .7 ? E.sketchDoorMerge(cc, S, ks.filter(() => rnd() < .35)) : q < .8 ? E.sketchDoorRemove(cc, S, ks.filter(() => rnd() < .2))
+      : E.sketchCell(cc, S, Math.floor(rnd() * cc.sections.length), rnd() * cc.H, 'door', 1 + Math.floor(rnd() * 2), rnd() * cc.W);
+    if (res.ok) cc = res.cab;
+  }
+  const bb = E.build(cc, S), R = bb.doorsInfo;
+  for (let i = 0; i < R.length; i++) {
+    assert.ok(R[i].w > 50 && R[i].h > 50 && R[i].x >= -1 && R[i].x + R[i].w <= cc.W + 1 && R[i].y + R[i].h <= cc.H + 1, 'qapı şkafdan çıxır: ' + JSON.stringify(R[i]));
+    for (let j = i + 1; j < R.length; j++) { const A = R[i], B = R[j]; assert.ok(!(A.x < B.x + B.w - 1 && B.x < A.x + A.w - 1 && A.y < B.y + B.h - 1 && B.y < A.y + A.h - 1), 'qapılar üst-üstə düşür: ' + A.key + ' ' + B.key); }
+  }
+  assert.ok(new Set(R.map(v => v.key)).size === R.length, 'qapı açarı təkrarlanır');
   n++;
 }
 console.log('eskiz: problem yoxdur (' + n + ' yoxlama)');

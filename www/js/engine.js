@@ -380,7 +380,7 @@ function normCabinet(c, S) {
     r.kombi = normKombi(r.kombi);
     // qapı zonaları (eskizdə seçilən yerlər): varsa bölmənin qapıları yalnız bu zonalardadır; [] — qapısız
     if (Array.isArray(r.dz)) r.dz = r.dz.filter(isObj).slice(0, 12).map(z => { const q = { y0: r05(clamp(num(z.y0), -100, 3600)), y1: r05(clamp(num(z.y1), -100, 3600)), k: clamp(int(z.k, 1), 1, 4) };
-      if (Number.isFinite(+z.x0) && z.x0 !== null) q.x0 = r05(clamp(num(z.x0), -100, 6100)); if (Number.isFinite(+z.x1) && z.x1 !== null) q.x1 = r05(clamp(num(z.x1), -100, 6100)); return q; }).filter(z => z.y1 - z.y0 >= 100 && (z.x0 === undefined || z.x1 === undefined || z.x1 - z.x0 >= 100));
+      if (Number.isFinite(+z.x0) && z.x0 !== null) q.x0 = r05(clamp(num(z.x0), -100, 6100)); if (Number.isFinite(+z.x1) && z.x1 !== null) q.x1 = r05(clamp(num(z.x1), -100, 6100)); if (z.h === 'L' || z.h === 'R') q.h = z.h; q.id = typeof z.id === 'string' && /^[\w-]{1,24}$/.test(z.id) ? z.id : uid(); return q; }).filter(z => z.y1 - z.y0 >= 100 && (z.x0 === undefined || z.x1 === undefined || z.x1 - z.x0 >= 100));
     else delete r.dz;
     return r;
   });
@@ -862,8 +862,8 @@ function build(cab, S) {
         for (let j = 0; j < kk; j++) {
           const span = (zr - zl) / kk;
           const dw0 = span - gap, dh0 = yb - ya - gap;
-          const hinge = kk === 1 ? ((z && (z.x0 !== undefined || z.x1 !== undefined) ? (zl + zr) / 2 < W / 2 - 0.01 : i < n / 2 - 0.01) ? 'L' : 'R') : (j < kk / 2 ? 'L' : 'R');
-          const dkey = 'door:' + sc.s.id + ':' + (z ? ri : ranges.indexOf(ranges.find(r => r[0] === ya))) + ':' + j, md = MODS[dkey] || {};
+          const hinge = kk === 1 && z && z.h ? z.h : kk === 1 ? ((z && (z.x0 !== undefined || z.x1 !== undefined) ? (zl + zr) / 2 < W / 2 - 0.01 : i < n / 2 - 0.01) ? 'L' : 'R') : (j < kk / 2 ? 'L' : 'R');
+          const dkey = 'door:' + sc.s.id + ':' + (z ? 'z' + z.id : ranges.indexOf(ranges.find(r => r[0] === ya))) + ':' + j, md = MODS[dkey] || {};
           // əl ilə ölçü: petlə tərəfi və alt kənar yerində qalır
           const dw = md.fw > 0 ? md.fw : dw0, dh = md.fh > 0 ? md.fh : dh0, dx = zl + j * span + gap / 2 + (hinge === 'R' ? dw0 - dw : 0);
           const style = md.style || 'flat';
@@ -1626,7 +1626,8 @@ function frontPrims(b, opt) {
   if (opt.doors !== false) {
     const pick = opt.doorPick;
     b.doorsInfo.forEach(d => {
-      const sel = opt.part === d.key;
+      const sel = opt.part === d.key || (Array.isArray(opt.dsel) && opt.dsel.includes(d.key));
+      if (sel && opt.dsel) P.push({ t: 'rect', x: d.x, y: d.y, w: d.w, h: d.h, fill: 'sel', stroke: 'none', sw: 0 });
       if (d.style === 'glass' || d.style === 'alu') P.push({ t: 'rect', x: d.x, y: d.y, w: d.w, h: d.h, fill: 'glass', stroke: 'none', sw: 0 });
       P.push({ t: 'rect', x: d.x, y: d.y, w: d.w, h: d.h, fill: 'none', stroke: sel ? 'acc' : 'door', sw: sel ? 3 : 1.1, dash: sel ? null : [6, 4], part: pick ? d.key : undefined });
       if (d.style === 'alu') P.push({ t: 'rect', x: d.x + 20, y: d.y + 20, w: d.w - 40, h: d.h - 40, fill: 'none', stroke: 'door', sw: 0.9 });
@@ -3600,7 +3601,7 @@ function sketchCell(c0, S, si, y, act, n, x) {
   n = clamp(int(n, 1), 1, 12);
   let b = build(c, S);
   const t = b.t, sc0 = b.secs[si];
-  x = Number.isFinite(+x) && x !== null ? +x : (sc0.x0 + sc0.x1) / 2;
+  x = Number.isFinite(+x) && x !== null && +x >= sc0.x0 - 0.5 && +x <= sc0.x1 + 0.5 ? +x : (sc0.x0 + sc0.x1) / 2;   // nöqtə bölmədən kənardırsa — bölmənin ortası
   const comp = skComp(b, x, y), ant = b.antY !== null && y > b.mainTop;
   if (!comp) return { ok: false, msg: 'Boş yer tapılmadı' };
   const full = !ant && Math.abs(comp.x0 - sc0.x0) < 1 && Math.abs(comp.x1 - sc0.x1) < 1;
@@ -3615,19 +3616,28 @@ function sketchCell(c0, S, si, y, act, n, x) {
   if (act === 'door' || act === 'nodoor') {
     // seçilən yerə qapı: bölmənin qapıları zonalara keçir (qalan qapılar yerində qalır)
     if (c.doors.type === 'sliding') return { ok: false, msg: 'Kupe şkafda qapılar bütün hündürlükdədir — petləli qapı üçün yuxarıdan «Petləli» seçin' };
-    const DY = b.doorY, ya = comp.y0 <= b.innerBot + 0.5 ? DY.bot : comp.y0 - t / 2, yb = comp.y1 >= b.innerTop - 0.5 ? DY.top : comp.y1 + t / 2;
-    const zx0 = Math.abs(comp.x0 - sc0.x0) < 1 ? undefined : comp.x0 - t / 2, zx1 = Math.abs(comp.x1 - sc0.x1) < 1 ? undefined : comp.x1 + t / 2;
+    const DY = b.doorY; let ya = comp.y0 <= b.innerBot + 0.5 ? DY.bot : comp.y0 - t / 2, yb = comp.y1 >= b.innerTop - 0.5 ? DY.top : comp.y1 + t / 2;
+    let zx0 = Math.abs(comp.x0 - sc0.x0) < 1 ? undefined : comp.x0 - t / 2, zx1 = Math.abs(comp.x1 - sc0.x1) < 1 ? undefined : comp.x1 + t / 2;
     if (c.doors.type !== 'hinged') { c.sections.forEach(q => { q.dz = []; }); c.doors = { type: 'hinged', count: 0 }; }
-    else if (!Array.isArray(s.dz)) {
-      s.dz = []; const by = {};
-      b.doorsInfo.filter(d => d.sec === si).forEach(d => { const kq = Math.round(d.y); (by[kq] = by[kq] || []).push(d); });
-      Object.values(by).forEach(ds => s.dz.push({ y0: ds[0].y - DY.gap / 2, y1: ds[0].y + ds[0].h + DY.gap / 2, k: ds.length }));
-    }
-    const xa = zx0 === undefined ? -Infinity : zx0, xb = zx1 === undefined ? Infinity : zx1;
-    const k0 = s.dz.length;
-    s.dz = s.dz.filter(z => !(z.y0 < yb - 1 && z.y1 > ya + 1 && (z.x0 === undefined ? -Infinity : z.x0) < xb - 1 && (z.x1 === undefined ? Infinity : z.x1) > xa + 1));
-    if (act === 'nodoor') return k0 === s.dz.length ? { ok: false, msg: 'Burada qapı yoxdur' } : { ok: true, cab: normCabinet(c, S), msg: 'Qapı götürüldü' };
-    const kk = n > 0 ? Math.min(n, 4) : (comp.x1 - comp.x0 <= 600 ? 1 : 2), z = { y0: r05(ya), y1: r05(yb), k: kk };
+    else if (!Array.isArray(s.dz)) doorExplode(c, b, si);   // mövcud qapılar yerində qalır (dəyişiklikləri də)
+    let xa = zx0 === undefined ? sc0.xl : zx0, xb = zx1 === undefined ? sc0.xr : zx1;
+    // açıq yer: toxunulan nöqtəni örtməyən qonşu qapılar kənara itələnmir — yeni qapı yalnız boş hissəni tutur
+    if (act === 'door' && c.doors.type === 'hinged') b.doorsInfo.map(d => doorRect(b, d)).forEach(r => {
+      if (!(r.x0 < xb - 1 && r.x1 > xa + 1 && r.y0 < yb - 1 && r.y1 > ya + 1)) return;
+      if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) return;   // nöqtə qapının üstündədir — o qapı əvəz olunur
+      const opt = [];
+      if (x < r.x0) opt.push(['xb', r.x0, (r.x0 - xa) * (yb - ya)]); if (x > r.x1) opt.push(['xa', r.x1, (xb - r.x1) * (yb - ya)]);
+      if (y < r.y0) opt.push(['yb', r.y0, (xb - xa) * (r.y0 - ya)]); if (y > r.y1) opt.push(['ya', r.y1, (xb - xa) * (yb - r.y1)]);
+      const o = opt.sort((m, q) => q[2] - m[2])[0]; if (!o) return;
+      if (o[0] === 'xb') xb = o[1]; else if (o[0] === 'xa') xa = o[1]; else if (o[0] === 'yb') yb = o[1]; else ya = o[1];
+    });
+    if (xa !== (zx0 === undefined ? sc0.xl : zx0)) zx0 = xa; if (xb !== (zx1 === undefined ? sc0.xr : zx1)) zx1 = xb;
+    // bu yerə düşən qapılar (başqa bölmədən uzanan birləşmiş qapı da) götürülür
+    let removed = 0;
+    c.sections.forEach((q, j) => { if (!Array.isArray(q.dz)) return; const sj = b.secs[j], n0 = q.dz.length;
+      q.dz = q.dz.filter(z => !(z.y0 < yb - 1 && z.y1 > ya + 1 && (z.x0 === undefined ? sj.xl : z.x0) < xb - 1 && (z.x1 === undefined ? sj.xr : z.x1) > xa + 1)); removed += n0 - q.dz.length; });
+    if (act === 'nodoor') return !removed ? { ok: false, msg: 'Burada qapı yoxdur' } : { ok: true, cab: normCabinet(c, S), msg: 'Qapı götürüldü' };
+    const kk = n > 0 ? Math.min(n, 4) : (comp.x1 - comp.x0 <= 600 ? 1 : 2), z = { id: uid(), y0: r05(ya), y1: r05(yb), k: kk };
     if (zx0 !== undefined) z.x0 = r05(zx0); if (zx1 !== undefined) z.x1 = r05(zx1);
     if (yb - ya < 100) return { ok: false, msg: 'Qapı üçün yer azdır' };
     s.dz.push(z);
@@ -3679,6 +3689,83 @@ function sketchCell(c0, S, si, y, act, n, x) {
   } else return { ok: false, msg: 'Əməliyyat tanınmadı' };
   sortSecItems(build(c, S), s.items);
   return { ok: true, cab: normCabinet(c, S), msg };
+}
+/* ---------- Qapılarla iş: xətlə kəsmək, birləşdirmək, götürmək ---------- */
+// qapının «yuvası»: qapı + ətrafındakı yarım boşluq (əl ilə dəyişilmiş ölçü nəzərə alınmır — avto ölçü götürülür)
+function doorRect(b, d) {
+  const g = b.doorY.gap, p = b.parts.find(q => q.key === d.key), w0 = p && p.auto ? p.auto.w : d.w, h0 = p && p.auto ? p.auto.h : d.h;
+  const x = d.hinge === 'R' ? d.x - (w0 - d.w) : d.x;
+  return { x0: r05(x - g / 2), x1: r05(x + w0 + g / 2), y0: r05(d.y - g / 2), y1: r05(d.y + h0 + g / 2), h: d.hinge, key: d.key, sec: d.sec };
+}
+// bölmənin qapılarını ayrı-ayrı zonalara çevirir (görünüş dəyişmir); qapı dəyişiklikləri yeni açarlara köçür
+function doorExplode(c, b, si) {
+  const s = c.sections[si], ds = b.doorsInfo.filter(d => d.sec === si), map = {};
+  s.dz = ds.map(d => { const r = doorRect(b, d), id = uid(); map[d.key] = 'door:' + s.id + ':z' + id + ':0'; return { id, x0: r.x0, x1: r.x1, y0: r.y0, y1: r.y1, k: 1, h: r.h }; });
+  c.mods = c.mods || {};
+  const keep = {}; Object.keys(map).forEach(k => { if (c.mods[k]) keep[map[k]] = c.mods[k]; delete c.mods[k]; });
+  Object.assign(c.mods, keep);
+  return map;
+}
+function doorPrep(c0, S) {
+  if (!sketchOK(c0)) return { err: 'Eskiz yalnız düz şkafda işləyir' };
+  if (c0.doors.type === 'sliding') return { err: 'Kupe qapılar bütün hündürlükdədir — kəsmək və birləşdirmək petləli qapılarda olur' };
+  if (c0.doors.type !== 'hinged') return { err: 'Şkafda qapı yoxdur — əvvəlcə boşluğa toxunub qapı qoyun' };
+  const c = clone(c0); return { c, b: build(c, S) };
+}
+const sameR = (z, r) => z.x0 !== undefined && z.x1 !== undefined && Math.abs(z.x0 - r.x0) < 1 && Math.abs(z.x1 - r.x1) < 1 && Math.abs(z.y0 - r.y0) < 1 && Math.abs(z.y1 - r.y1) < 1;
+/** Qapının üstündən çəkilən xətt qapını ikiyə bölür: üfüqi — aşağı/yuxarı, şaquli — sol/sağ */
+function sketchDoorCut(c0, S, ln) {
+  const P0 = doorPrep(c0, S); if (P0.err) return { ok: false, msg: P0.err };
+  const { c, b } = P0;
+  if (!ln || (ln.o !== 'h' && ln.o !== 'v')) return { ok: false, msg: 'Qapını kəsmək üçün üfüqi və ya şaquli xətt çəkin' };
+  const BD = skBoards(b), rs = b.doorsInfo.map(d => doorRect(b, d));
+  const hit = rs.filter(r => ln.o === 'h' ? ln.y > r.y0 + 100 && ln.y < r.y1 - 100 && Math.min(ln.x1, r.x1) - Math.max(ln.x0, r.x0) >= 0.5 * (r.x1 - r.x0)
+    : ln.x > r.x0 + 100 && ln.x < r.x1 - 100 && Math.min(ln.y1, r.y1) - Math.max(ln.y0, r.y0) >= 0.5 * (r.y1 - r.y0));
+  if (!hit.length) return { ok: false, msg: 'Xətt heç bir qapını kəsmir (hər hissə ən azı 100 mm olmalıdır)' };
+  const done = [];
+  hit.forEach(r => {
+    // kəsik yaxındakı rəfin / arakəsmənin ortasına yapışır (50 mm)
+    let v = ln.o === 'h' ? ln.y : ln.x;
+    BD.forEach(q => { const mid = ln.o === 'h' ? (q.y0 + q.y1) / 2 : (q.x0 + q.x1) / 2, thin = ln.o === 'h' ? q.y1 - q.y0 < 60 : q.x1 - q.x0 < 60;
+      const over = ln.o === 'h' ? Math.min(q.x1, r.x1) - Math.max(q.x0, r.x0) > 0 : Math.min(q.y1, r.y1) - Math.max(q.y0, r.y0) > 0;
+      if (thin && over && Math.abs(mid - v) < 50 && Math.abs(mid - (ln.o === 'h' ? ln.y : ln.x)) <= Math.abs(v - (ln.o === 'h' ? ln.y : ln.x)) + 50) v = mid; });
+    v = r05(v);
+    if (v - (ln.o === 'h' ? r.y0 : r.x0) < 100 || (ln.o === 'h' ? r.y1 : r.x1) - v < 100) return;
+    const s = c.sections[r.sec];
+    if (!s.dz || !s.dz.some(z => sameR(z, r) && z.k === 1)) doorExplode(c, build(c, S), r.sec);
+    const i = s.dz.findIndex(z => sameR(z, r)); if (i < 0) return;
+    const z = s.dz[i], a = Object.assign({}, z), d = Object.assign({}, z);
+    d.id = uid();
+    if (ln.o === 'h') { a.y1 = v; d.y0 = v; } else { a.x1 = v; a.h = 'L'; d.x0 = v; d.h = 'R'; }
+    s.dz.splice(i, 1, a, d); done.push(r);
+  });
+  if (!done.length) return { ok: false, msg: 'Kəsik qapının kənarına çox yaxındır (100 mm-dən az qalır)' };
+  return { ok: true, cab: normCabinet(c, S), msg: (done.length > 1 ? done.length + ' qapı' : 'Qapı') + ' ' + (ln.o === 'h' ? 'aşağı və yuxarı' : 'sol və sağ') + ' hissəyə bölündü' };
+}
+/** Seçilən qapıları bir qapı edir — birlikdə düz dördbucaq əmələ gətirməlidirlər */
+function sketchDoorMerge(c0, S, keys) {
+  const P0 = doorPrep(c0, S); if (P0.err) return { ok: false, msg: P0.err };
+  const { c, b } = P0, rs = b.doorsInfo.filter(d => (keys || []).includes(d.key)).map(d => doorRect(b, d));
+  if (rs.length < 2) return { ok: false, msg: 'Birləşdirmək üçün ən azı 2 qapı seçin' };
+  const U = { x0: Math.min(...rs.map(r => r.x0)), x1: Math.max(...rs.map(r => r.x1)), y0: Math.min(...rs.map(r => r.y0)), y1: Math.max(...rs.map(r => r.y1)) };
+  const area = rs.reduce((a, r) => a + (r.x1 - r.x0) * (r.y1 - r.y0), 0), UA = (U.x1 - U.x0) * (U.y1 - U.y0);
+  const others = b.doorsInfo.filter(d => !keys.includes(d.key)).map(d => doorRect(b, d)).some(r => r.x0 < U.x1 - 1 && r.x1 > U.x0 + 1 && r.y0 < U.y1 - 1 && r.y1 > U.y0 + 1);
+  if (Math.abs(area - UA) > UA * 0.01 || others) return { ok: false, msg: 'Seçilən qapılar yan-yana düz dördbucaq əmələ gətirmir — qonşu qapıları seçin' };
+  const secs = [...new Set(rs.map(r => r.sec))];
+  secs.forEach(si => doorExplode(c, build(c, S), si));
+  secs.forEach(si => { const s = c.sections[si]; s.dz = s.dz.filter(z => !rs.some(r => sameR(z, r))); });
+  const host = c.sections[Math.min(...secs)], w = U.x1 - U.x0, h = U.y1 - U.y0;
+  host.dz.push({ x0: U.x0, x1: U.x1, y0: U.y0, y1: U.y1, k: 1, h: (U.x0 + U.x1) / 2 < c.W / 2 - 0.01 ? 'L' : 'R' });
+  const g = b.doorY.gap;
+  return { ok: true, cab: normCabinet(c, S), msg: rs.length + ' qapı bir oldu: ' + fmt(Math.round(w - g)) + ' × ' + fmt(Math.round(h - g)) + ' mm' + (w - g > 600 ? ' — 600 mm-dən enli qapı ağır olur' : '') };
+}
+/** Seçilən qapıları götürür — həmin yer açıq qalır */
+function sketchDoorRemove(c0, S, keys) {
+  const P0 = doorPrep(c0, S); if (P0.err) return { ok: false, msg: P0.err };
+  const { c, b } = P0, rs = b.doorsInfo.filter(d => (keys || []).includes(d.key)).map(d => doorRect(b, d));
+  if (!rs.length) return { ok: false, msg: 'Qapı seçilməyib' };
+  [...new Set(rs.map(r => r.sec))].forEach(si => { doorExplode(c, build(c, S), si); const s = c.sections[si]; s.dz = s.dz.filter(z => !rs.some(r => sameR(z, r))); });
+  return { ok: true, cab: normCabinet(c, S), msg: rs.length + ' qapı götürüldü — yer açıq qalır' };
 }
 /** Xəttə toxunanda: rəf (sh:…), arakəsmə (part:i) və ya antresol (ant…) — act: del | rod | at | w | h */
 function sketchPart(c0, S, key, act, v) {
@@ -3991,7 +4078,7 @@ function erpHesabat(project, S) {
   Object.keys(out.board).forEach(k => { out.board[k] = out.board[k].slice(0, 2); });
   return out;
 }
-const api = { skComp, skBoards, extendPart, secToManual, sortSecItems, sketchLine, sketchApply, sketchCell, sketchCellAt, sketchPart, sketchBlank, erpHesabat, MATCH_KINDS, parseSizes, parseWish, matchTemplates, KOMBI_DEF, normKombi, SHELF_KINDS, planFreeSegs, shelfFit, planShelfPlan, planShelfFill, ASM_STEPS, assemblyPlan, asmStepOf, ACC, SEC_PRESETS, secPreset, cabCombos, drawerZone, HINGE_ZONE, PLAN_OBJ, PLAN_NAMES, normPlan, planGeom, planClose, planFromPoints, polyHit, MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
+const api = { doorRect, sketchDoorCut, sketchDoorMerge, sketchDoorRemove, skComp, skBoards, extendPart, secToManual, sortSecItems, sketchLine, sketchApply, sketchCell, sketchCellAt, sketchPart, sketchBlank, erpHesabat, MATCH_KINDS, parseSizes, parseWish, matchTemplates, KOMBI_DEF, normKombi, SHELF_KINDS, planFreeSegs, shelfFit, planShelfPlan, planShelfFill, ASM_STEPS, assemblyPlan, asmStepOf, ACC, SEC_PRESETS, secPreset, cabCombos, drawerZone, HINGE_ZONE, PLAN_OBJ, PLAN_NAMES, normPlan, planGeom, planClose, planFromPoints, polyHit, MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
   build, cutList, edgeCode, packMaterial, nestAll, costing, frontPrims, sheetPrims, sampleProject, matById, CAT };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

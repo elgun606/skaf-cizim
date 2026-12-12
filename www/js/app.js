@@ -1315,7 +1315,8 @@ function drawFront() {
   const W = el.clientWidth || 340;
   const want = Math.round(Math.max(260, Math.min(window.innerHeight * 0.56, (W - 56) * (b.isFree ? (b.H + b.D + Math.max(160, b.H * 0.12)) / b.W : b.isCorner ? (Math.max(b.corner.W2, b.Dtot) + 60) / (b.W + 60) : b.H / b.W) + 74, 640)));
   el.style.height = want + 'px';
-  const fp = E.frontPrims(b, { sel: ui.sec, part: ui.part, hl: ui.hl ? ui.hl.keys : null, doorPick: ui.pick === 'door', partDims: ui.pdims !== false });
+  const skD = ui.sketch && ui.skMode === 'door';
+  const fp = E.frontPrims(b, { sel: skD ? -1 : ui.sec, part: ui.part, hl: ui.hl ? ui.hl.keys : null, doorPick: ui.pick === 'door' || skD, dsel: skD ? (ui.skSel || []) : null, partDims: ui.pdims !== false });
   fp.prims.forEach(pr => { if (pr.t === 'badge') { const sc = b.secs[+pr.s - 1]; pr.w = sc ? sc.w : 0; } });
   const pen = svgPen(), lo = {};
   layoutFront(fp, W, want, pen, lo);
@@ -1463,11 +1464,14 @@ function extHTML(p, m) {
 }
 /* ---------- Eskiz: barmaqla çəkmək (şkaf həmişə əsasdır — köhnə redaktorlar eyni şkafla işləyir) ---------- */
 function skBarHTML(c) {
-  const on = !!ui.sketch, d = c.doors.type, n = (ui.skUndo || []).length;
+  const on = !!ui.sketch, d = c.doors.type, n = (ui.skUndo || []).length, dm = ui.skMode === 'door', sel = ui.skSel || [];
   return `<div class="skbar${on ? ' on' : ''}"><button type="button" class="btn${on ? ' pri' : ''}" data-act="skToggle" aria-pressed="${on}">✏️ Eskiz${on ? ' — açıq' : ''}</button>`
+    + (on ? `<div class="seg" role="group" aria-label="Nəyi çəkirik"><button type="button" data-act="skMode" data-v="body" aria-pressed="${!dm}">Korpus</button><button type="button" data-act="skMode" data-v="door" aria-pressed="${dm}">🚪 Qapılar</button></div>` : '')
+    + (on && dm ? `<span class="info">Qapının üstündən <b>xətt çəkin</b> — qapı bölünür. Qapılara <b>toxunub seçin</b> — birləşdirin və ya götürün. <b>Boş yerə</b> toxunun — qapı qoyun.</span>`
+      + (sel.length ? `<div class="sksel"><b>${sel.length} qapı seçildi</b><button type="button" class="btn pri" data-act="skMerge"${sel.length < 2 ? ' disabled' : ''}>🔗 Birləşdir</button><button type="button" class="btn" data-act="skDRemove">Götür — açıq qalsın</button><button type="button" class="btn ghost" data-act="skSelClear">Seçimi sil</button></div>` : '') : '')
     + (on ? `<div class="seg" role="group" aria-label="Qapılar">${[['none', 'Qapısız'], ['hinged', 'Petləli'], ['sliding', 'Kupe']].map(([v, l]) => `<button type="button" data-act="skDoor" data-v="${v}" aria-pressed="${d === v}">${l}</button>`).join('')}</div>`
       + `<button type="button" class="btn" data-act="skUndo"${n ? '' : ' disabled'}>↶ Geri</button><button type="button" class="btn" data-tab="3d">🧊 3D</button>`
-      + `<span class="info">Barmaqla çəkin: <b>şaquli</b> — arakəsmə (harada başlayıb bitirsəniz, ora qədər), <b>üfüqi</b> — rəf, <b>çəp</b> — çəp panel; yuxarıda bütün eni boyu — antresol. <b>Boşluğa</b> toxunun — siyirmə, asılqan, rəf, arakəsmə, qapı; <b>xəttə</b> toxunun — ölçü, sil.</span>`
+      + (dm ? '' : `<span class="info">Barmaqla çəkin: <b>şaquli</b> — arakəsmə (harada başlayıb bitirsəniz, ora qədər), <b>üfüqi</b> — rəf, <b>çəp</b> — çəp panel; yuxarıda bütün eni boyu — antresol. <b>Boşluğa</b> toxunun — siyirmə, asılqan, rəf, arakəsmə, qapı; <b>xəttə</b> toxunun — ölçü, sil.</span>`)
       : `<span class="info">Müştərinin yanında çəkin — xətlər özü düzəlir</span>`) + `</div>`;
 }
 function skPush() { const c = C(); if (!c) return; ui.skUndo = (ui.skUndo || []).slice(-29); ui.skUndo.push({ p: P().id, i: ui.cab, cab: JSON.stringify(c) }); }
@@ -1475,6 +1479,7 @@ function skDone(msg) { touchP(); mark3D(); renderChips(); renderCabArea(); rende
 function skCommit(r) {
   skPopClose();
   if (!r || !r.ok) { toast((r && r.msg) || 'Alınmadı'); return false; }
+  ui.skSel = [];
   skPush(); P().cabinets[ui.cab] = r.cab; ui.sec = Math.min(ui.sec, r.cab.sections.length - 1); skDone(r.msg);
   return true;
 }
@@ -1517,9 +1522,21 @@ function skHit(c, xmm, ymm) {
 }
 function skTap(cx, cy, px, py) {
   const c = C(); if (!c) return;
-  const [x, y] = skMM(px, py), h = skHit(c, x, y);
-  if (!h) return;
+  const [x, y] = skMM(px, py);
   const X = '<button type="button" class="iconbtn" data-act="skClose" aria-label="Bağla">×</button>';
+  if (ui.skMode === 'door') {
+    const b = E.build(c, S), d = b.doorsInfo.find(q => x >= q.x - 2 && x <= q.x + q.w + 2 && y >= q.y - 2 && y <= q.y + q.h + 2);
+    if (d) { const sel = ui.skSel = ui.skSel || [], i = sel.indexOf(d.key); if (i >= 0) sel.splice(i, 1); else sel.push(d.key); renderCabArea(); return; }
+    const si = b.secs.findIndex(sc => x >= sc.x0 - 0.5 && x <= sc.x1 + 0.5);
+    if (si < 0 || y < b.innerBot || y > b.innerTop) return;
+    if (c.doors.type === 'sliding') { toast('Kupe şkafda qapılar bütün hündürlükdədir'); return; }
+    const comp = E.skComp(b, x, y); if (!comp) return;
+    ui.skAt = { si, y, x };
+    skPop(`<div class="skh"><b>Açıq yer · ${fmt(Math.round(comp.x1 - comp.x0))} × ${fmt(Math.round(comp.y1 - comp.y0))} mm</b>${X}</div><div class="skr"><span>🚪 Qapı qoy</span><button type="button" class="btn" data-act="skCell" data-v="door" data-n="1">1</button><button type="button" class="btn" data-act="skCell" data-v="door" data-n="2">2</button></div>`, cx, cy);
+    return;
+  }
+  const h = skHit(c, x, y);
+  if (!h) return;
   if (h.key) {
     ui.skAt = { key: h.key };
     const k = h.key, b = h.b;
@@ -1567,6 +1584,7 @@ function skMore() {
 }
 function skStroke(pts) {
   const ln = E.sketchLine(pts.map(q => skMM(q[0], q[1])));
+  if (ui.skMode === 'door') { if (!ln) { drawFront(); toast('Xətt tanınmadı — qapının üstündən düz xətt çəkin'); return; } if (!skCommit(E.sketchDoorCut(C(), S, ln))) drawFront(); return; }
   if (!ln) { drawFront(); toast('Xətt tanınmadı — düz xətt çəkin (üfüqi, şaquli və ya çəp)'); return; }
   if (!skCommit(E.sketchApply(C(), S, ln))) drawFront();
 }
@@ -4908,6 +4926,10 @@ async function act(a, t) {
     case 'skDoor': { const c = C(); if (!c) break; skPush(); c.doors = { type: t.dataset.v, count: 0 }; c.sections.forEach(q => { delete q.dz; }); P().cabinets[ui.cab] = E.normCabinet(c, S); skDone('Qapı: ' + ({ none: 'yoxdur', hinged: 'petləli', sliding: 'kupe' })[t.dataset.v]); break; }
     case 'skUndo': { const u = (ui.skUndo || []).pop(); if (!u) break; const pp = P(); if (pp.id !== u.p || !pp.cabinets[u.i]) break; pp.cabinets[u.i] = E.normCabinet(JSON.parse(u.cab), S); ui.cab = u.i; skDone('Geri qaytarıldı'); break; }
     case 'skNew': skNew(); break;
+    case 'skMode': ui.skMode = t.dataset.v === 'door' ? 'door' : 'body'; ui.skSel = []; skPopClose(); renderCabArea(); if (ui.skMode === 'door' && C() && C().doors.type === 'none') toast('Şkafda hələ qapı yoxdur — boş yerə toxunub qapı qoyun'); break;
+    case 'skMerge': skCommit(E.sketchDoorMerge(C(), S, ui.skSel || [])); break;
+    case 'skDRemove': skCommit(E.sketchDoorRemove(C(), S, ui.skSel || [])); break;
+    case 'skSelClear': ui.skSel = []; renderCabArea(); break;
     case 'skCell': if (ui.skAt && ui.skAt.si !== undefined) skCommit(E.sketchCell(C(), S, ui.skAt.si, ui.skAt.y, t.dataset.v, +t.dataset.n || 1, ui.skAt.x)); break;
     case 'skPart': if (ui.skAt && ui.skAt.key) { const inp = $('#skVal'); skCommit(E.sketchPart(C(), S, ui.skAt.key, t.dataset.v, inp ? +inp.value : 0)); } break;
     case 'skMore': skMore(); break;

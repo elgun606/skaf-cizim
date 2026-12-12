@@ -135,6 +135,34 @@ with sync_playwright() as pw:
     ok(not any('dz' in s for s in cab()['sections']) and nd() > nd0 + 2, '«Petləli» düyməsi qapı yerlərini sıfırlamadı')
     for _ in range(3): pg.click('[data-act=skUndo]'); pg.wait_for_timeout(300)
     ok(cab()['doors']['type'] == 'none' and not any(s.get('dz') for s in cab()['sections']), 'qapını geri al işləmədi')
+    # 10g. Qapılar rejimi: kəs, seç, birləşdir, götür
+    pg.click('[data-act=skDoor][data-v=hinged]'); pg.wait_for_timeout(400)
+    pg.click('[data-act=skMode][data-v=door]'); pg.wait_for_timeout(300)
+    ok(pg.locator('[data-act=skMode][data-v=door][aria-pressed=true]').count() == 1, 'qapı rejimi açılmadı')
+    nd1 = nd()
+    stroke([(1700, 1300), (2300, 1305)])   # 3-cü bölmənin qapısını üfüqi kəs
+    ok(nd() == nd1 + 2, 'xətt (iki qapılı bölmədə) qapıları kəsmədi: %s → %s' % (nd1, nd()))
+    stroke([(900, 500), (905, 1800)])      # 2-ci bölmənin qapısını şaquli kəs (qapının yarısından çoxunu keçməlidir)
+    ok(nd() == nd1 + 3, 'şaquli xətt qapını kəsmədi')
+    # 3-cü bölmədə kəsilmiş iki qapını seç → birləşdir
+    tap(1800, 900); tap(1800, 1700)
+    ok('2 qapı seçildi' in pg.inner_text('.skbar'), 'qapılar seçilmədi: ' + pg.inner_text('.skbar')[:200])
+    pg.click('[data-act=skMerge]'); pg.wait_for_timeout(400)
+    ok(nd() == nd1 + 2 and 'bir oldu' in pg.inner_text('#toast'), 'birləşdirmə işləmədi: %s' % pg.inner_text('#toast'))
+    # birini seç → götür (açıq qalsın)
+    tap(1800, 1200); pg.click('[data-act=skDRemove]'); pg.wait_for_timeout(400)
+    ok(nd() == nd1 + 1, 'götür işləmədi')
+    # açıq yerə toxun → qapı qoy
+    tap(1800, 1200)
+    ok(pg.locator('#skPop [data-act=skCell][data-v=door]').count() == 2, 'açıq yerdə «Qapı qoy» yoxdur')
+    pg.click('#skPop [data-act=skCell][data-v=door][data-n="1"]'); pg.wait_for_timeout(400)
+    ok(nd() == nd1 + 2, 'açıq yerə qapı qoyulmadı: %s' % (nd() - nd1))
+    # seçimi sil
+    tap(1800, 1200); ok('1 qapı seçildi' in pg.inner_text('.skbar') and pg.locator('[data-act=skMerge][disabled]').count() == 1, 'bir qapı ilə «Birləşdir» bağlı olmalıdır')
+    tap(1800, 1200); ok(pg.locator('.sksel').count() == 0, 'ikinci toxunuş seçimi götürmədi')
+    tap(1800, 1200); pg.click('[data-act=skSelClear]'); pg.wait_for_timeout(200)
+    ok(pg.locator('.sksel').count() == 0, 'seçim silinmədi')
+    pg.click('[data-act=skMode][data-v=body]'); pg.wait_for_timeout(200)
     # 10f. qapını yuxarıdan +30 mm
     pg.click('[data-act=skDoor][data-v=hinged]'); pg.wait_for_timeout(400)
     dk = pg.evaluate("[...document.querySelectorAll('#front [data-part^=\"door:\"]')].map(e=>e.getAttribute('data-part'))[0] || ''")

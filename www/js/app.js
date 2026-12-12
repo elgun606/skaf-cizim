@@ -1324,6 +1324,7 @@ function drawFront() {
   frontW = W; frontK = lo.k || 1; frontOX = lo.ox || 0; frontX0 = lo.x0 || 0; frontOY = lo.oy || 0; frontFH = lo.fh || 0;
   // seçilmiş rəf / siyirməni barmaqla yuxarı-aşağı sürüşdürmək olar
   if (ui.part && dragKey(ui.part)) $$(`#front [data-part="${CSS.escape(ui.part)}"]`).forEach(r => r.classList.add('drag'));
+  if (ui.part && !ui.sketch) extHandles(b);
   if (!frontRO) frontRO = new ResizeObserver(() => { const e = $('#front'); if (e && Math.abs(e.clientWidth - frontW) > 1) drawFront(); });
   frontRO.disconnect(); frontRO.observe(el);
 }
@@ -1564,6 +1565,71 @@ function dealWa() {
   const url = 'https://wa.me/' + (I.wa_phone || '') + '?text=' + encodeURIComponent(txt);
   try { window.open(url, '_blank'); } catch (e) { location.href = url; }
 }
+/* ---------- Çertyojda seçilmiş detalın kənarlarında «+»: toxun — addım qədər (5 sm), çək — istədiyin qədər ---------- */
+function extSides(p) {
+  if (!p || !p.box || p.slant || p.kupe || p.free) return [];
+  const th = E.partAxes(p).th, out = [];
+  if (th !== 'x') out.push('x0', 'x1'); if (th !== 'y') out.push('y0', 'y1');
+  return out;
+}
+function extHandles(b) {
+  const svg = $('#front svg'); if (!svg) return;
+  const p = b.parts.find(q => q.key === ui.part), sides = extSides(p); if (!sides.length) return;
+  const X = x => frontOX + (x - frontX0) * frontK, Y = y => frontOY + (frontFH - y) * frontK, bx = p.box;
+  const x0 = X(bx.x), x1 = X(bx.x + bx.sx), yT = Y(bx.y + bx.sy), yB = Y(bx.y), cx = (x0 + x1) / 2, cy = (yT + yB) / 2, off = 20;
+  const vb = svg.viewBox && svg.viewBox.baseVal, SW = vb && vb.width ? vb.width : svg.clientWidth, SH = vb && vb.height ? vb.height : svg.clientHeight;
+  const cl = ([hx, hy]) => [Math.max(17, Math.min(SW - 17, hx)), Math.max(17, Math.min(SH - 17, hy))];   // çertyojun kənarında da görünsün
+  const pos = { x0: cl([x0 - off, cy]), x1: cl([x1 + off, cy]), y0: cl([cx, yB + off]), y1: cl([cx, yT - off]) };
+  const e = ((C().mods || {})[ui.part] || {}).ext || {};
+  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.id = 'extH';
+  g.innerHTML = sides.map(k => { const [hx, hy] = pos[k], v = e[k] || 0;
+    return `<g class="exth" data-ext="${k}" transform="translate(${hx.toFixed(1)},${hy.toFixed(1)})"><circle r="15"/><path d="M-6 0H6M0 -6V6"/>${v ? `<text y="${k === 'y1' && hy > 40 ? -22 : 30}" text-anchor="middle">${v > 0 ? '+' : ''}${fmt(v)}</text>` : ''}</g>`; }).join('');
+  svg.appendChild(g);
+}
+function extSet(k, v, light) {
+  const c = C(); if (!c || !ui.part) return false;
+  c.mods = c.mods || {}; const m = c.mods[ui.part] = c.mods[ui.part] || {}, e = m.ext = Object.assign({}, m.ext || {});
+  e[k] = Math.round(v * 2) / 2; if (!e[k]) delete e[k]; if (!Object.keys(e).length) delete m.ext;
+  if (light) { P().cabinets[ui.cab] = E.normCabinet(C(), S); drawFront(); return true; }
+  afterEdit('pm.ext', 'btn'); return true;
+}
+let extDrag = null;
+function extBind() {
+  document.addEventListener('pointerdown', e => {
+    const h = e.target.closest && (e.target.closest('#front .exth') || e.target.closest('#pSketch .eplus')); if (!h) return;
+    e.preventDefault(); e.stopPropagation();
+    const k = h.dataset.ext, e0 = ((C().mods || {})[ui.part] || {}).ext || {};
+    // ekranda hansı istiqamət böyüdür: çertyojda dünya oxu, sxemdə sxemin tərəfi
+    const sd = h.dataset.side || { x0: 'l', x1: 'r', y0: 'b', y1: 't' }[k], sc = h.dataset.side ? +h.dataset.k : frontK;
+    extDrag = { id: e.pointerId, k, sd, sc, x: e.clientX, y: e.clientY, v0: e0[k] || 0, moved: false, last: e0[k] || 0, sk: !!h.dataset.side };
+    try { h.setPointerCapture(e.pointerId); } catch (er) { /* yox */ }
+  }, true);
+  document.addEventListener('pointermove', e => {
+    const d = extDrag; if (!d || e.pointerId !== d.id) return;
+    e.preventDefault();
+    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (!d.moved && Math.hypot(dx, dy) < 6) return;
+    d.moved = true;
+    const mm = { l: -dx, r: dx, b: dy, t: -dy }[d.sd] / (d.sc || 1), v = Math.round((d.v0 + mm) / 5) * 5;   // 5 mm addımla
+    if (v === d.last) return;
+    const prev = d.last; extSet(d.k, v, true); if (d.sk) drawSketch();
+    const pi = partInfo();
+    if (!pi || (pi.p.ext ? pi.p.ext[d.k] || 0 : 0) !== v) { extSet(d.k, prev, true); if (d.sk) drawSketch(); return; }   // detal yox olur — əvvəlki
+    d.last = v; toast(EXT_NM[d.k] + ' tərəf: ' + (v > 0 ? '+' : '') + fmt(v) + ' mm · ' + fmt(pi.p.L) + ' × ' + fmt(pi.p.Wd));
+  }, { passive: false });
+  const end = e => {
+    const d = extDrag; if (!d || e.pointerId !== d.id) return; extDrag = null;
+    if (e.type === 'pointercancel') { extSet(d.k, d.v0); return; }
+    if (!d.moved) {   // toxunuş: addım qədər böyüt
+      const st = ui.extStep || 50, v = d.v0 + st; extSet(d.k, v);
+      const pi = partInfo(); if (!pi || !pi.p.ext || pi.p.ext[d.k] !== v) { extSet(d.k, d.v0); toast('Bu tərəfə böyümür'); return; }
+      toast(EXT_NM[d.k] + ' tərəf: ' + (v > 0 ? '+' : '') + fmt(v) + ' mm · ölçü ' + fmt(pi.p.L) + ' × ' + fmt(pi.p.Wd));
+      return;
+    }
+    extSet(d.k, d.last);   // tam yeniləmə (vərəqə, 3D, kəsim)
+  };
+  document.addEventListener('pointerup', end, true); document.addEventListener('pointercancel', end, true);
+}
 /* ---------- Detalı istənilən tərəfdən böyütmək / kiçiltmək (bütün detallara) ---------- */
 const SZK = { x: 'sx', y: 'sy', z: 'sz' };
 const EXT_NM = { x0: 'Sol', x1: 'Sağ', y0: 'Alt', y1: 'Üst', z0: 'Arxa', z1: 'Ön' };
@@ -1578,7 +1644,8 @@ function extHTML(p, m) {
       + (op ? `<span class="extin"><b>${ui.extOpen.sign > 0 ? '+' : '−'}</b><input class="inp num" id="extVal" type="number" inputmode="decimal" min="0" max="2000" step="0.5" placeholder="mm" aria-label="Neçə mm"><span class="mut">mm</span><button type="button" class="btn pri" data-act="extApply">OK</button><button type="button" class="btn ghost" data-act="extCancel">×</button></span>` : '') + `</div>`; };
   return `<h4 class="ph4" data-tl="Kənarlar">Kənarlardan böyüt / kiçilt</h4>
     <div class="extbox">${ctl('t')}<div class="extmid">${ctl('l')}<div class="extpan"><b class="num">${fmt(Math.round(p.box[SZK[hA]] * 2) / 2)} × ${fmt(Math.round(p.box[SZK[vA]] * 2) / 2)}</b><span class="mut">${vA === 'y' ? 'en × hündürlük' : 'en × dərinlik'}, mm</span></div>${ctl('r')}</div>${ctl('b')}</div>
-    <p class="info" style="margin:0">Tərəfin <b>+</b> və ya <b>−</b> düyməsini basın, neçə mm olduğunu yazın (3 sm = 30 mm). Detal yalnız həmin tərəfə doğru böyüyür/kiçilir; kəsim siyahısı, çertyoj və 3D özü yenilənir.</p>`;
+    <div class="line"><span>Çertyojdakı «+» addımı</span><div class="seg" role="group">${[[10, '1 sm'], [50, '5 sm'], [100, '10 sm']].map(([v, n]) => `<button type="button" data-act="extStep" data-v="${v}" aria-pressed="${(ui.extStep || 50) === v}">${n}</button>`).join('')}</div></div>
+    <p class="info" style="margin:0"><b>Çertyojda</b> detalın kənarındakı <b>+</b> işarəsinə toxunun — seçilən addım qədər böyüyür; <b>+ işarəsini çəkin</b> — istədiyiniz qədər uzanır/qısalır. Burada isə tərəfin <b>+</b> və ya <b>−</b> düyməsini basıb dəqiq rəqəm yaza bilərsiniz (3 sm = 30 mm). Detal yalnız həmin tərəfə doğru böyüyür/kiçilir; kəsim siyahısı, çertyoj və 3D özü yenilənir.</p>`;
 }
 /* ---------- Eskiz: barmaqla çəkmək (şkaf həmişə əsasdır — köhnə redaktorlar eyni şkafla işləyir) ---------- */
 function skBarHTML(c) {
@@ -2139,8 +2206,13 @@ function drawSketch() {
     <text x="${f1(X(L))}" y="${f1(y0 - 14)}" text-anchor="end" font-size="12" fill="var(--mut)">${ax.v0} tərəf ↑</text>
   </svg>`;
   const corners = [[X(0) - 13, Y(0) - 13], [X(L) + 13, Y(0) - 13], [X(0) - 13, Y(Wd) + 13], [X(L) + 13, Y(Wd) + 13]].map(([cx, cy], i) => `<button type="button" class="corner" style="left:${f1(cx)}px;top:${f1(cy)}px" data-act="pmCorner" data-i="${i}" aria-pressed="${!!cs[i]}" aria-label="Künc: ${CORNER_LBL[i]}"${notched.includes(i) ? ' disabled hidden' : ''}></button>`).join('');
+  // kənarların «+» işarələri: toxun — addım, çək — istənilən qədər (sxemin oxları: u — sağa, v — aşağı)
+  const ek = { l: ax.uAx + '0', r: ax.uAx + '1', t: ax.vAx === 'x' ? 'x0' : ax.vAx + '1', b: ax.vAx === 'x' ? 'x1' : ax.vAx + '0' }, ev0 = m.ext || {};
+  const epos = { l: [X(0) - 24, Y(0) + Wd * k * 0.3], r: [X(L) + 24, Y(0) + Wd * k * 0.7], t: [X(0) + L * k * 0.72, Y(0) - 26], b: [X(0) + L * k * 0.28, Y(Wd) + 24] };
+  const plus = (p.slant || p.kupe || p.free) ? '' : ['l', 'r', 't', 'b'].map(sd => { const kk = ek[sd], v = ev0[kk] || 0;
+    return `<button type="button" class="eplus" data-ext="${kk}" data-side="${sd}" data-k="${k}" style="left:${f1(epos[sd][0])}px;top:${f1(epos[sd][1])}px" aria-label="${EXT_NM[kk]} tərəfdən uzat">+<i>${EXT_NM[kk]}${v ? ' ' + (v > 0 ? '+' : '') + fmt(v) : ''}</i></button>`; }).join('');
   el.style.height = f1(Hb) + 'px';
-  el.innerHTML = svg + corners + (bad ? '<div class="warn" style="position:absolute;left:0;bottom:-2px;font-size:13px">deşik kənardan çıxır</div>' : '');
+  el.innerHTML = svg + corners + plus + (bad ? '<div class="warn" style="position:absolute;left:0;bottom:-2px;font-size:13px">deşik kənardan çıxır</div>' : '');
 }
 function secInfo(b, sc) {
   const a = ['rəf dərinliyi ' + fmt(b.shelfD) + ' mm'];
@@ -5328,6 +5400,7 @@ async function act(a, t) {
     case 'extOpen': ui.extOpen = { k: t.dataset.k, sign: +t.dataset.sign }; renderPart(); setTimeout(() => { const i = $('#extVal'); if (i) { i.focus(); i.select(); } }, 30); break;
     case 'xpDel': { const r = E.sketchPart(C(), S, ui.part, 'del'); if (r.ok) { P().cabinets[ui.cab] = r.cab; closeSheets(); skDone(r.msg); } else toast(r.msg); break; }
     case 'extCancel': ui.extOpen = null; renderPart(); break;
+    case 'extStep': ui.extStep = +t.dataset.v || 50; renderPart(); break;
     case 'extApply': case 'extReset': {
       const c = C(), k = a === 'extApply' ? (ui.extOpen || {}).k : t.dataset.k; if (!c || !ui.part || !/^[xyz][01]$/.test(k || '')) break;
       const v = a === 'extApply' ? Math.round(Math.abs(+($('#extVal') || {}).value || 0) * 2) / 2 * ui.extOpen.sign : 0;
@@ -5584,21 +5657,21 @@ function bind() {
       return;
     }
     tapA = null;
-    if (!(e.target.closest && e.target.closest('#front:not(.sk)')) || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (!(e.target.closest && e.target.closest('#front:not(.sk)')) || (e.pointerType === 'mouse' && e.button !== 0) || e.target.closest('.exth')) return;
     const c = C(); if (!c || E.isFreeKind(c.kind) || E.isCornerKind(c.kind)) return;
     const svg = $('#front svg'); if (!svg) return; const rc = svg.getBoundingClientRect();
     const xmm = (e.clientX - rc.left - frontOX) / frontK + frontX0, b = E.build(c, S);
     const si = b.secs.findIndex(sc => xmm >= sc.x0 && xmm <= sc.x1); if (si < 0) return;
     tapA = { t: now, x: e.clientX, y: e.clientY, xmm, si };
   }, true);
-  skBind();
+  skBind(); extBind();
   document.addEventListener('input', e => { const k = e.target && e.target.dataset && e.target.dataset.deal; if (!k) return; dealInput(k, e.target.value); });
   document.addEventListener('pointermove', e => { if (fDrag) (fDrag.side ? sideDragMove(e) : fDrag.fpMove ? fpDragMove(e) : dragMove(e)); }, { passive: false });
   document.addEventListener('pointerup', dragEnd);
   document.addEventListener('pointercancel', dragEnd);
   document.addEventListener('click', e => {
     if (Date.now() - frontDragged < 350 && e.target.closest && e.target.closest('#front')) return;
-    if (e.target.closest && e.target.closest('#front.sk')) return;   // eskiz: toxunuş öz menyusunu açır
+    if (e.target.closest && (e.target.closest('#front.sk') || e.target.closest('#front .exth'))) return;   // eskiz / + tutacağı: öz işi var
     if (Date.now() - planDragged < 400 && e.target.closest && e.target.closest('#planSvg')) return;
     const ptEl = e.target.closest && e.target.closest('#front [data-part]');
     if (ptEl) { openPart(ptEl.getAttribute('data-part')); return; }

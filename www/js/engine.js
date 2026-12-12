@@ -414,7 +414,7 @@ function normProject(p, S) {
   o.room = { on: !!RM.on, wall: /^#[0-9a-f]{6}$/i.test(RM.wall || '') ? RM.wall : '#e8e3da', wallT: ['paint', 'plaster', 'brick', 'stripes', 'slats'].includes(RM.wallT) ? RM.wallT : 'paint',
     floor: ['oakL', 'oakD', 'oakG', 'weave', 'tile', 'marble', 'concrete'].includes(RM.floor) ? RM.floor : 'oakL',
     views: (Array.isArray(RM.views) ? RM.views : ['iso', 'isoR', 'rFront']).filter(v => ['cur', 'iso', 'isoR', 'rFront', 'close', 'high'].includes(v)).slice(0, 6),
-    q: [8, 32, 64, 128, 256].includes(+RM.q) ? +RM.q : 32, px: [1920, 2400, 3200].includes(+RM.px) ? +RM.px : 2400,
+    q: [8, 32, 64, 128, 256].includes(+RM.q) ? +RM.q : 32, px: [1920, 2400, 3200].includes(+RM.px) ? +RM.px : 2400, ptq: ['fast', 'high', 'max'].includes(RM.ptq) ? RM.ptq : 'max',
     objs: { window: RO.window !== false, plant: RO.plant !== false, lamp: RO.lamp !== false, rug: RO.rug !== false, chair: !!RO.chair } };
   o.plan = normPlan(o.plan);
   o.layout = { type: L.type === 'L' ? 'L' : 'line', side: L.side === 'right' ? 'right' : 'left', A: clamp(num(L.A), 0, 20000), B: clamp(num(L.B), 0, 20000) };

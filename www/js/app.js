@@ -2346,6 +2346,7 @@ function renderCons() {
     ${fitHTML(c)}
     ${obstHTML(c)}
     <div class="fld"><span>Arxalıq</span>${seg('c.backType', c.backType, [['dvp', 'DVP'], ['ldsp', 'LDSP'], ['none', 'Arxalıqsız']])}</div>
+    ${c.backType === 'ldsp' ? `<div class="fld"><span>LDSP arxalıq harada</span><div class="seg" role="group" style="flex-wrap:wrap"><button type="button" data-set="c.backFit" data-v="" aria-pressed="${c.backFit !== 'over'}">Yanların arasında</button><button type="button" data-set="c.backFit" data-v="over" aria-pressed="${c.backFit === 'over'}">Üstə (yanların arxasına)</button></div></div>` : ''}
     ${c.backType === 'dvp' ? `<div class="fld"><span>DVP necə bərkidilir</span><div class="seg" role="group" style="flex-wrap:wrap"><button type="button" data-set="c.backMount" data-v="" aria-pressed="${!c.backMount}">Ümumi (${S.backMount === 'groove' ? 'kanal' : 'mismar'})</button><button type="button" data-set="c.backMount" data-v="nail" aria-pressed="${c.backMount === 'nail'}">Mismarla vurulur</button><button type="button" data-set="c.backMount" data-v="groove" aria-pressed="${c.backMount === 'groove'}">Frezlə kanala salınır</button></div></div>` : ''}
     <p class="info" style="margin:0">${backNote(c)}</p>
     <div class="line"><span>Montaj hündürlüyü<br><span class="info">üst modullar üçün, yerdən</span></span>${mmIn('c.elev', c.elev, 0, 3000, 'in-c-elev', 'mm', 'Montaj hündürlüyü')}</div>
@@ -3177,7 +3178,7 @@ function renderSettings() {
 }
 /* ---------- Standartlar: hər mebel növü üçün yadda qalan ayarlar ---------- */
 const STD_LABEL = { top: { between: 'Yanlar arasında', over: 'Yanların üstündə', rails: '2 planka' }, bottom: { between: 'Yanlar arasında', under: 'Yanların altında' },
-  backType: { dvp: 'DVP', ldsp: 'LDSP', none: 'Arxalıqsız' }, backMount: { nail: 'Mismarla', groove: 'Kanala (frez)' }, drawerType: { internal: 'Daxili', facade: 'Fasadlı' }, antMode: { shared: 'Ümumi yanlarla', box: 'Ayrıca korpus' },
+  backType: { dvp: 'DVP', ldsp: 'LDSP', none: 'Arxalıqsız' }, backMount: { nail: 'Mismarla', groove: 'Kanala (frez)' }, backFit: { inset: 'Yanların arasında', over: 'Üstə' }, drawerType: { internal: 'Daxili', facade: 'Fasadlı' }, antMode: { shared: 'Ümumi yanlarla', box: 'Ayrıca korpus' },
   join: { confirmat: 'Konfirmat (şrup)', minifix: 'Minifiks', corner: 'Zaqatovka + uqolnik' },
   antJoint: { full: 'Hər ikisi tam panel', lowRails: 'Aşağının üstü planka', antRails: 'Antresolun altı planka' }, ltop: { between: 'Yanlar arasında', over: 'Yanların üstündə', rails: '2 planka' }, abot: { between: 'Yanlar arasında', under: 'Yanların altında', rails: '2 planka' }, 'plinth.type': { panel: 'LDSP sokol', legs: 'Ayaqlar', none: 'Yoxdur' } };
 function stdHTML() {
@@ -5210,7 +5211,7 @@ function parseVal(t, final) {
 function levelOf(k) {
   if (k === 'secs' || /^c\.(corner|doors\.type|antMode|antJoint)/.test(k)) return 'cab';
   if (/^c\.(ltop|abot|antresol)/.test(k)) return 'cons';
-  if (/^c\.(doors|drawerType|slide|plinth|top|bottom|backType|backMount|trim\.|join|fit|sideOff|obst|worktop)/.test(k)) return 'cons';
+  if (/^c\.(doors|drawerType|slide|plinth|top|bottom|backType|backMount|backFit|trim\.|join|fit|sideOff|obst|worktop)/.test(k)) return 'cons';
   if (/^s\./.test(k)) return 'sec';
   if (k === 'p.status') return 'status';
   return 'light';
@@ -5526,7 +5527,7 @@ async function act(a, t) {
     case 'stdReset': { const kind = ui.stdKind || '*'; if (S.std) delete S.std[kind]; touchS(); renderSettings(); toast('Standartlar silindi'); break; }
     case 'stdFromCab': {
       const c = C(); if (!c) break; const kind = t.dataset.v === '*' ? '*' : c.kind;
-      const src = { fit: c.fit, join: c.join, backMount: c.backMount, top: c.top, bottom: c.bottom, backType: c.backType, drawerType: c.drawerType, antMode: c.antMode, antJoint: c.antJoint, ltop: c.ltop, abot: c.abot, body: c.body, facade: c.facade, back: c.back,
+      const src = { fit: c.fit, join: c.join, backMount: c.backMount, backFit: c.backFit, top: c.top, bottom: c.bottom, backType: c.backType, drawerType: c.drawerType, antMode: c.antMode, antJoint: c.antJoint, ltop: c.ltop, abot: c.abot, body: c.body, facade: c.facade, back: c.back,
         plinth: { type: c.plinth.type, h: c.plinth.h, front: c.plinth.front, sides: c.plinth.sides, setback: c.plinth.setback }, handle: c.handle };
       if (c.antresol > 0 || kind !== '*') src.antresol = c.antresol;
       S.std = S.std || {}; S.std[kind] = Object.assign({}, S.std[kind] || {}, E.pickStd(src));

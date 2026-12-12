@@ -209,7 +209,7 @@ const PRESETS = {
 
 
 // Standart kimi yadda saxlanan sahələr
-const STD_KEYS = ['fit', 'join', 'backMount', 'top', 'bottom', 'ltop', 'abot', 'backType', 'drawerType', 'antMode', 'antJoint', 'body', 'facade', 'back', 'W', 'H', 'D', 'antresol'];
+const STD_KEYS = ['fit', 'join', 'backMount', 'backFit', 'top', 'bottom', 'ltop', 'abot', 'backType', 'drawerType', 'antMode', 'antJoint', 'body', 'facade', 'back', 'W', 'H', 'D', 'antresol'];
 function pickStd(o) {
   const r = {};
   STD_KEYS.forEach(k => { if (o[k] !== undefined && o[k] !== null && o[k] !== '') r[k] = o[k]; });
@@ -310,6 +310,8 @@ function normCabinet(c, S) {
   { const f = isObj(o.fit) ? o.fit : {}, ok = v => v === 'in' ? 'in' : 'over'; o.fit = { l: ok(f.l), r: ok(f.r), t: ok(f.t), b: ok(f.b), m: ok(f.m) }; }
   { const so = isObj(o.sideOff) ? o.sideOff : {}; o.sideOff = { l: clamp(num(so.l), -40, 150), r: clamp(num(so.r), -40, 150) }; }
   if (!['nail', 'groove'].includes(o.backMount)) delete o.backMount;
+  // LDSP arxalıq: 'inset' — yanların arasında (əvvəlki kimi), 'over' — yanların, üstün və altın arxasına vurulur
+  if (o.backType !== 'ldsp' || o.backFit !== 'over') delete o.backFit;
   o.slide = o.slide === 'under' ? 'under' : 'side';
   const mods = {};
   if (isObj(o.mods)) Object.keys(o.mods).slice(0, 300).forEach(k => {
@@ -985,6 +987,13 @@ function build(cab, S) {
     if (P < LS.h[0] || P > LS.h[1]) W1('«' + LS.name + '» ayaq adətən ' + LS.h[0] + '–' + LS.h[1] + ' mm olur (indi ' + fmt(P) + ')');
   }
 
+  // LDSP arxalıq üstə: korpusun yanları, üstü, altı arxalığın qalınlığı qədər irəli çəkilir və qısalır
+  const backOver = cab.backType === 'ldsp' && cab.backFit === 'over';
+  if (backOver) parts.forEach(p => {
+    if (!p.box || !/^(side:[LR]|aside:[LR]|top|bottom|ltop|abot)$/.test(p.key || '') || p.box.z > 0.5) return;
+    p.box.z += t; p.box.sz -= t; p.Wd = r05(p.Wd - t);
+  });
+  if (backOver) parts.forEach(p => { if (/^(lrail|arail):b$/.test(p.key || '') && p.box && p.box.z < 0.5) p.box.z += t; });
   // Arxa divar
   if (cab.backType !== 'none') {
     const ldsp = cab.backType === 'ldsp';
@@ -993,8 +1002,9 @@ function build(cab, S) {
     const uL = M.L - 2 * S.trim, uW = M.W - 2 * S.trim;
     const fits = (w, h) => M.grain ? (h <= uL && w <= uW) : ((w <= uL && h <= uW) || (w <= uW && h <= uL));
     const g = ldsp ? 0 : S.backGap, gi = GR.d - GR.gap; // kanala girən hissə
-    const X0 = ldsp ? t : groove ? t - gi : g, X1 = ldsp ? W - t : groove ? W - t + gi : W - g;
-    const yRanges = groove
+    const X0 = backOver ? 0 : ldsp ? t : groove ? t - gi : g, X1 = backOver ? W : ldsp ? W - t : groove ? W - t + gi : W - g;
+    const yOb = Math.min(Y0, sideBot);
+    const yRanges = backOver ? (antOK ? [[yOb, Hl], [Hl, H]] : [[yOb, H]]) : groove
       ? (antOK ? [[innerBot - gi, Hl - t + gi], [Hl + t - gi, innerTop + gi]] : [[innerBot - gi, innerTop + gi]])
       : antOK ? [[ldsp ? innerBot : Y0 + g, ldsp ? Hl - t : Hl - g], [ldsp ? Hl + t : Hl + g, ldsp ? innerTop : H - g]] : [[ldsp ? innerBot : Y0 + g, ldsp ? innerTop : H - g]];
     yRanges.forEach(([y0, y1]) => {
@@ -1014,21 +1024,23 @@ function build(cab, S) {
       pieces.push([edgeX(a, 'start'), edgeX(b, 'end')]);
       a = b;
     }
-    const name = ldsp ? 'Arxa divar (LDSP)' : 'Arxa divar';
+    const name = backOver ? 'Arxa divar (LDSP, üstə)' : ldsp ? 'Arxa divar (LDSP)' : 'Arxa divar';
     const mat = ldsp ? 'body' : 'back';
     pieces.forEach(([xa, xb]) => {
       const pw = xb - xa;
       const zz = ldsp ? 0 : groove ? GR.off : -tb, th = ldsp ? t : tb;
       const fix = (w, h) => { if (ldsp) hw.confirmat += Math.max(4, Math.ceil(2 * (w + h) / 350)); else if (!groove) hw.backScrews += Math.ceil(2 * (w + h) / 150); };
       const nm = groove ? 'Arxa divar (kanala)' : name;
+      // üstə vurulan LDSP: çöldən görünən kənarlara kromka (sol/sağ — uzun tərəflər, üst/alt — qısa)
+      const oe = backOver ? (ya, yb) => [xa < 0.5 ? TH : 0, xb > W - 0.5 ? TH : 0, yb > H - 0.5 || (antOK && Math.abs(yb - Hl) < 0.5) ? TH : 0, ya <= yOb + 0.5 || (antOK && Math.abs(ya - Hl) < 0.5) ? TH : 0] : null;
       if (fits(pw, hh)) {
-        add({ name: nm, mat, L: hh, Wd: pw, box: { x: xa, y: y0, z: zz, sx: pw, sy: hh, sz: th } });
+        add({ name: nm, mat, L: hh, Wd: pw, edges: oe ? oe(y0, y1) : undefined, box: { x: xa, y: y0, z: zz, sx: pw, sy: hh, sz: th } });
         fix(pw, hh);
       } else {
         W1(groove ? 'Kanala salınan arxa divar list ölçüsünə sığmır — üfüqi iki hissəyə bölündü (birləşmə yerinə H-profil və ya planka qoyun)' : 'Arxa divar list ölçüsünə sığmır — üfüqi iki hissəyə bölündü (birləşmə yerinə planka qoyun)');
         const h2 = (hh - 2) / 2;
         [y0, y0 + h2 + 2].forEach(yy => {
-          add({ name: nm, mat, L: h2, Wd: pw, box: { x: xa, y: yy, z: zz, sx: pw, sy: h2, sz: th } });
+          add({ name: nm, mat, L: h2, Wd: pw, edges: oe ? oe(yy, yy + h2) : undefined, box: { x: xa, y: yy, z: zz, sx: pw, sy: h2, sz: th } });
           fix(pw, h2);
         });
         if (groove) hw.hProfile = (hw.hProfile || 0) + pw;

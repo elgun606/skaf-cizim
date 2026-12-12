@@ -463,7 +463,7 @@ function renderCust() {
 function renderChips() {
   const p = P();
   $('#cabChips').innerHTML = p.cabinets.map((c, i) => `<span class="chipw"><button type="button" class="chip" data-act="cab" data-i="${i}" aria-pressed="${i === ui.cab}"><b>${esc(c.name)}</b><span>${fmt(c.W)}×${fmt(c.H)}×${fmt(c.D)}</span></button><button type="button" class="chipx" data-act="delCabI" data-i="${i}" aria-label="${esc(c.name)} — sil" title="Sil">×</button></span>`).join('')
-    + `<button type="button" class="chip add" data-act="addCabSheet">${ICO.plus} Şkaf</button><button type="button" class="chip add" data-act="aiOpen">🔎 Təsvirdən</button>`;
+    + `<button type="button" class="chip add" data-act="addCabSheet">${ICO.plus} Şkaf</button>`;
 }
 const stepHTML = (k, v, step, min, max, id, label) => `<div class="step" data-k="${k}" data-step="${step}" data-min="${min}" data-max="${max}"><button type="button" data-act="dec" aria-label="${label} azalt">−</button><input id="${id}" inputmode="numeric" data-k="${k}" data-type="num" data-min="${min}" data-max="${max}" value="${fin(v)}" aria-label="${label}"><button type="button" data-act="inc" aria-label="${label} artır">+</button></div>`;
 const METAL_FINS = () => Object.keys(E.LEG_FIN).filter(k => E.LEG_FIN[k].metal || k === 'white');
@@ -3258,14 +3258,14 @@ function openTpl() {
     rest = Object.keys(E.PRESETS).filter(k => !seen.has(k));
   if (rest.length) G.push({ id: 'other', label: 'Digər', desc: '', kinds: rest });
   const cur = G.some(g => g.id === ui.tplGrp) ? ui.tplGrp : 'all';
-  $('#tplGrid').innerHTML = `<div class="sknew"><b>✏️ Boş eskiz — müştərinin yanında özüm çəkim</b><div class="row">${[['skW', 'En', 2000], ['skH', 'Hündürlük', 2400], ['skD', 'Dərinlik', 600]].map(([id, l, v]) => `<label>${l}<input class="inp num" id="${id}" type="number" inputmode="numeric" min="150" max="6000" step="10" value="${v}"></label>`).join('')}<button type="button" class="btn pri" data-act="skNew">Çəkməyə başla</button></div></div><button type="button" class="btn pri" data-act="aiOpen" style="width:100%;margin-bottom:10px">🔎 Təsvirdən tap — müştərinin istəyini yazın, bazadan uyğun şablon seçilsin</button><div class="tplnav" role="group" aria-label="Bölmə">${[{ id: 'all', label: 'Hamısı' }].concat(G).map(g => `<button type="button" data-act="tplGrp" data-v="${g.id}" aria-pressed="${cur === g.id}">${esc(g.label)}</button>`).join('')}</div>`
+  $('#tplGrid').innerHTML = `<div class="sknew"><b>✏️ Boş eskiz — müştərinin yanında özüm çəkim</b><div class="row">${[['skW', 'En', 2000], ['skH', 'Hündürlük', 2400], ['skD', 'Dərinlik', 600]].map(([id, l, v]) => `<label>${l}<input class="inp num" id="${id}" type="number" inputmode="numeric" min="150" max="6000" step="10" value="${v}"></label>`).join('')}<button type="button" class="btn pri" data-act="skNew">Çəkməyə başla</button></div></div><div class="tplnav" role="group" aria-label="Bölmə">${[{ id: 'all', label: 'Hamısı' }].concat(G).map(g => `<button type="button" data-act="tplGrp" data-v="${g.id}" aria-pressed="${cur === g.id}">${esc(g.label)}</button>`).join('')}</div>`
     + G.filter(g => cur === 'all' || g.id === cur).map(g => `<section class="tplgrp"><h3>${esc(g.label)}<span>${esc(g.desc)} · ${g.kinds.length}</span></h3><div class="tpls">${g.kinds.map(card).join('')}</div></section>`).join('');
   if ($('#shTpl').hidden) openSheet('#shTpl');
 }
 
 /* ================= Vərəqələr, dialoq, bildiriş ================= */
 function openSheet(id) {
-  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust', '#shAi', '#shErp', '#shDeal', '#shHes'].forEach(s => { $(s).hidden = s !== id; });
+  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust', '#shErp', '#shDeal', '#shHes'].forEach(s => { $(s).hidden = s !== id; });
   if (ui.part) { ui.part = null; drawFront(); hl3D(); }
   $('#scrim').hidden = false;
   if (id === '#shProjects') renderProjects();
@@ -3275,7 +3275,7 @@ function openSheet(id) {
 }
 function closeSheets() {
   const wasSettings = !$('#shSettings').hidden;
-  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust', '#shAi', '#shErp', '#shDeal', '#shHes'].forEach(s => { $(s).hidden = true; });
+  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust', '#shErp', '#shDeal', '#shHes'].forEach(s => { $(s).hidden = true; });
   $('#scrim').hidden = true;
   if (ui.part) { ui.part = null; drawFront(); hl3D(); }
   if (wasSettings) { S = E.normSettings(S); const p = P(); p.cabinets = p.cabinets.map(c => E.normCabinet(c, S)); REV++; saveLocal(); renderAll(); }
@@ -5178,37 +5178,6 @@ async function erpSend(btn) {
   } catch (e) { alert('ERP-yə göndərilmədi: ' + e.message); }
   finally { if (btn) btn.disabled = false; }
 }
-/* ================= Təsvirdən şkaf (öz bazamızdan) ================= */
-// Yazılı təsvirdən proqramın şablonları və bölmə düzülüşləri ilə ən uyğun şkaflar seçilir — internetsiz, pulsuz
-try { localStorage.removeItem('skaf.aitext'); } catch (e) { /* yox */ }   // köhnə AI açarı cihazda qalmasın
-const AI_EX = ['Pəncərənin altında 1800 en, 850 hündür, 400 dərin şkaf, qapılı rəflər', '2400×2600×600 kupe: asılqan, siyirmə və rəflər', 'Dəhliz üçün 1200 en ayaqqabılıq, 2100 hündür, 350 dərin', 'Dairəvi jurnal masası Ø800, 450 hündür'];
-function renderAi() {
-  const st = ui.aiSt || {};
-  $('#aiBody').innerHTML = `<div class="aibox form">
-    <p class="info" style="margin:0">Müştərinin istədiyini sözlə yazın: növ, ölçülər, qapı sayı, asılqan / siyirmə / rəf. Proqram öz şablonlarımızdan və bölmə düzülüşlərimizdən ən uyğunlarını seçir.</p>
-    <textarea id="aiTxt" placeholder="Məs.: paltar dolabı 4 qapı, 2 m en, 2.4 m hündür, asılqan və siyirmə">${esc(ui.aiTxt || '')}</textarea>
-    <div class="aiex">${AI_EX.map((x, i) => `<button type="button" class="btn ghost" data-act="aiEx" data-v="${i}">${esc(x.slice(0, 38))}…</button>`).join('')}</div>
-    <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn pri" data-act="aiMatch">🔎 Bazadan tap</button>${ui.aiUndo ? '<button type="button" class="btn ghost" data-act="aiUndo">↶ Geri al</button>' : ''}</div>
-    ${ui.aiCands && ui.aiCands.length ? `<div class="aicands"><b>Bazadan uyğun şablonlar</b><div class="tpls">${ui.aiCands.map((r, i) => aiCandCard(r, i)).join('')}</div><span class="info">Kartı basın — şkaf əlavə olunur, sonra adi qaydada düzəldə bilərsiniz.</span></div>` : ''}
-    ${st.err ? `<div class="aistat err"><b>Alınmadı</b><span>${esc(st.err)}</span></div>` : st.note ? `<div class="aistat"><b>Hazırdır</b><span>${esc(st.note)}</span>${(st.warn || []).map(w => `<span class="warn-t">⚠ ${esc(w)}</span>`).join('')}</div>` : ''}
-  </div>`;
-}
-function aiOpen() { openSheet('#shAi'); renderAi(); }
-function aiCandCard(r, i) {
-  const b = E.build(r.cab, S), fp = E.frontPrims(b, { compact: true }), pen = svgPen();
-  layoutFront(fp, 150, 110, pen, { compact: true, scale: 0.6 });
-  return `<button type="button" class="tpl" data-act="aiCand" data-i="${i}"><div class="th"><svg viewBox="0 0 150 110" aria-hidden="true">${pen.out.join('')}</svg></div><b>${esc(E.PRESETS[r.kind] ? E.PRESETS[r.kind].label : r.cab.name)}</b><span>${fmt(r.cab.W)}×${fmt(r.cab.H)}×${fmt(r.cab.D)} · ${esc(r.why)}</span>${r.warn.length ? `<span class="warn-t">⚠ ${esc(r.warn[0])}</span>` : ''}</button>`;
-}
-function aiMatch() {
-  const txt = ($('#aiTxt') && $('#aiTxt').value.trim()) || ''; ui.aiTxt = txt;
-  if (!txt) { ui.aiSt = { err: 'Nə qurmaq lazım olduğunu yazın' }; ui.aiCands = null; renderAi(); return; }
-  ui.aiCands = E.matchTemplates(txt, S, 3); ui.aiSt = null; renderAi();
-}
-function aiAddCabs(list) {
-  const p = P(); ui.aiUndo = JSON.stringify({ cabinets: p.cabinets, cab: ui.cab });
-  list.forEach(c => { c = E.normCabinet(Object.assign(E.clone(c), { id: E.uid() }), S); c.name = uniqueName(c.name); if (p.plan && p.plan.on) c.pw = Math.min(ui.pwall | 0, p.plan.walls.length - 1); p.cabinets.push(c); });
-  ui.cab = p.cabinets.length - list.length; ui.sec = 0;
-}
 async function makePdf(kind, btn) {
   if (pdfBusy) return;
   pdfBusy = true;
@@ -5337,7 +5306,6 @@ async function act(a, t) {
     case 'tab': setTab(t.dataset.t); break;
     case 'cab': ui.hl = null; ui.cab = +t.dataset.i; ui.sec = 0; ensureCur(); renderChips(); renderCabArea(); mark3D(); render3DTools(); saveLocal(); break;
     case 'addCabSheet': openTpl(); break;
-    case 'aiOpen': aiOpen(); break;
     case 'erpOpen': erpOpenSheet(); break;
     case 'erpLoad': { const q = $('#erpQ'); if (q) ui.erp.q = q.value.trim(); erpLoad(); break; }
     case 'erpF': ui.erp.f = t.dataset.v; erpLoad(); break;
@@ -5371,10 +5339,6 @@ async function act(a, t) {
     case 'skClose': skPopClose(); break;
     case 'erpUnlink': if (confirm('Layihənin ERP sifarişi ilə bağlantısı silinsin? (ERP-dəki məlumata toxunulmur)')) { P().erp = null; touchP(); renderAll(); renderCust(); } break;
     case 'erpPing': erpFetch('?a=ping').then(() => { toast('ERP bağlantısı işləyir'); erpLoad(); }).catch(e => { ui.erp.err = e.message; renderErp(); }); break;
-    case 'aiMatch': aiMatch(); break;
-    case 'aiCand': { const r = ui.aiCands && ui.aiCands[+t.dataset.i]; if (!r) break; aiAddCabs([r.cab]); ui.aiSt = { note: (E.PRESETS[r.kind] ? E.PRESETS[r.kind].label : 'Şkaf') + ' bazadan əlavə edildi — ' + r.why, warn: r.warn.slice(0, 4) }; touchP(); mark3D(); renderAll(); renderAi(); toast('Şkaf bazadan əlavə edildi'); break; }
-    case 'aiEx': ui.aiTxt = AI_EX[+t.dataset.v]; renderAi(); break;
-    case 'aiUndo': if (ui.aiUndo) { const u = JSON.parse(ui.aiUndo); p.cabinets = u.cabinets; ui.cab = Math.min(u.cab, Math.max(0, p.cabinets.length - 1)); ui.sec = 0; ui.aiUndo = null; ui.aiSt = null; touchP(); mark3D(); renderAll(); renderAi(); toast('Geri qaytarıldı'); } break;
     case 'tplGrp': ui.tplGrp = t.dataset.v; openTpl(); { const sb = $('#tplGrid').closest('.sh-b'); if (sb) sb.scrollTop = 0; } break;
     case 'addCab': {
       const kind = t.dataset.kind, pr = E.PRESETS[kind];

@@ -4107,95 +4107,6 @@ function assemblyPlan(b, S) {
 
 
 
-// ===== Təsvirdən şablon: AI-siz, proqramın öz bazasından (şablonlar + bölmə düzülüşləri) =====
-// Mətndən növ, ölçülər, qapı/siyirmə sayı və bölmə istəkləri (asılqan, siyirmə, rəf, ayaqqabı) çıxarılır,
-// ən uyğun şablonlar həmin ölçülərlə və uyğun bölmə düzülüşü ilə qurulur. İnternet və pul tələb etmir.
-const MATCH_KINDS = [
-  { k: 'kupe', re: /kupe|sürüş|sürüsən|sliding/, w: 5 },
-  { k: 'kombi3', re: /kombi|qaz qazan/, w: 6, alt: d => (d.doors === 2 ? 'kombi2' : d.doors === 1 || /qutu|örtmək|ört/.test(d.t) ? 'kombi2d' : d.doors >= 3 ? 'kombi3' : null) },
-  { k: 'sink', re: /moyka|yuyucu|lavabo|rakovina/, w: 5 },
-  { k: 'wallHood', re: /aspirator|vıtyajka|vytyajka|soyurucu/, w: 5 },
-  { k: 'baseDrawers', re: /(alt|aşağı)[^.]*siyirm|siyirməli alt/, w: 4 },
-  { k: 'base', re: /mətbəx[^.]*alt|alt modul|alt şkaf|tumba/, w: 4 },
-  { k: 'wall', re: /asma|üst modul|mətbəx[^.]*üst|divardan as/, w: 4 },
-  { k: 'tall', re: /penal|soyuducu|duxovka|soba yeri/, w: 4 },
-  { k: 'drawers', re: /komod|siyirməli şkaf/, w: 4 },
-  { k: 'tvstand', re: /\btv\b|televizor|tv stend/, w: 5 },
-  { k: 'reception', re: /resepşn|resepsion|reception|qəbul masası/, w: 5 },
-  { k: 'round', re: /dairəvi|jurnal masası|yumru masa/, w: 5 },
-  { k: 'deskLam', re: /yazı masası|ofis masası|kompüter masası/, w: 5 },
-  { k: 'table', re: /masa/, w: 2 },
-  { k: 'loft', re: /loft|metal|stelaj/, w: 4 },
-  { k: 'cornerDiag', re: /diaqonal künc|çəp künc/, w: 5 },
-  { k: 'corner', re: /künc/, w: 3 },
-  { k: 'open', re: /açıq rəf|kitab|qapısız|rəf şkafı|ayaqqabılıq/, w: 3 },
-  { k: 'hinged', re: /paltar|qarderob|yataq|petləli|qapılı|dolab|şkaf/, w: 1 },
-];
-const SIZE_W = /(en|eni|enində|genişlik|uzunluq|uzunluğu)/, SIZE_H = /(hündür|hündürlük|hündürlüyü|boy|boyu)/, SIZE_D = /(dərin|dərinlik|dərinliyi)/;
-function parseSizes(t) {
-  const out = {}, mm = (v, u) => { let x = parseFloat(String(v).replace(',', '.')); if (!(x > 0)) return 0; if (u === 'm' || (!u && x < 10)) x *= 1000; else if (u === 'sm' || u === 'cm' || (!u && x < 300 && x >= 10)) x *= 10; return Math.round(x); };
-  const tri = t.match(/(\d+(?:[.,]\d+)?)\s*[x×*х]\s*(\d+(?:[.,]\d+)?)(?:\s*[x×*х]\s*(\d+(?:[.,]\d+)?))?\s*(mm|sm|cm|m)?/);
-  if (tri) { out.W = mm(tri[1], tri[4]); out.H = mm(tri[2], tri[4]); if (tri[3]) out.D = mm(tri[3], tri[4]); }
-  const num = '(\\d+(?:[.,]\\d+)?)\\s*(mm|sm|cm|m)?';
-  [['W', SIZE_W], ['H', SIZE_H], ['D', SIZE_D]].forEach(([k, re]) => {
-    const a = t.match(new RegExp(num + '\\s*' + re.source)), b = t.match(new RegExp(re.source + '\\s*[:=-]?\\s*' + num));
-    const v = a ? mm(a[1], a[2]) : b ? mm(b[2], b[3]) : 0; if (v) out[k] = v;
-  });
-  const dm = t.match(/[øØ]\s*(\d{3,4})/); if (dm) { out.W = out.W || +dm[1]; out.D = out.D || +dm[1]; }
-  ['W', 'H', 'D'].forEach(k => { if (out[k] && (out[k] < 150 || out[k] > 6000)) delete out[k]; });
-  return out;
-}
-function parseWish(text) {
-  const t = String(text || '').toLowerCase().replace(/\s+/g, ' ');
-  const d = { t, sz: parseSizes(t) };
-  const dn = t.match(/(\d|iki|üç|dörd|bir)\s*(qapı|qanad)/); if (dn) d.doors = { bir: 1, iki: 2, üç: 3, dörd: 4 }[dn[1]] || +dn[1];
-  const dr = t.match(/(\d+)\s*siyirm/); if (dr) d.drawers = +dr[1];
-  d.want = { rod: /asılqan|paltar|kostyum|köynək/.test(t), drw: /siyirm/.test(t), shelf: /rəf/.test(t), shoes: /ayaqqabı/.test(t), double: /iki qat|qoşa asılqan/.test(t), long: /uzun asılqan|palto|don|plaş/.test(t) };
-  return d;
-}
-const PRESET_FEAT = { long: ['rod', 'long'], double: ['rod', 'double'], hangShelf: ['rod', 'shelf'], hangDrw: ['rod', 'drw'], shelves: ['shelf'], drwShelf: ['drw', 'shelf'], hangShelfDrw: ['rod', 'shelf', 'drw'], hangMid: ['rod', 'shelf'], hangLow: ['rod', 'shelf'], drawersMany: ['drw'], shelvesDense: ['shelf'], shoes: ['shoes', 'shelf'], open: [] };
-function matchTemplates(text, S, max) {
-  const d = parseWish(text), sc = {};
-  MATCH_KINDS.forEach(m => { if (!m.re.test(d.t)) return; const k = (m.alt && m.alt(d)) || m.k; sc[k] = (sc[k] || 0) + m.w; });
-  if (d.want.shoes) sc.open = (sc.open || 0) + 2;
-  if (d.drawers && !sc.base && !sc.baseDrawers && !/şkaf|qarderob|dolab|kupe/.test(d.t)) sc.drawers = (sc.drawers || 0) + 2;
-  let kinds = Object.keys(sc).filter(k => PRESETS[k]).sort((a, b) => sc[b] - sc[a]);
-  const strong = kinds.length && sc[kinds[0]] >= 3;
-  if (!kinds.length) kinds = ['hinged', 'open', 'drawers'];
-  if (!strong) ['hinged', 'kupe', 'open', 'drawers'].forEach(k => { if (!kinds.includes(k)) kinds.push(k); });
-  const res = kinds.map(kind => {
-    let c = newCabinet(kind, S); const why = [];
-    if (sc[kind]) why.push('təsvirə uyğun növ'); else why.push('ümumi variant');
-    const sz = d.sz;
-    if (c.gen && (sz.W || sz.H || sz.D)) { ['W', 'H', 'D'].forEach(k => { if (sz[k]) c.gen[k] = sz[k]; }); c.panels = genPanels(c.gen); }
-    ['W', 'H', 'D'].forEach(k => { if (sz[k]) c[k] = sz[k]; });
-    if (c.antresol > 0 && (c.H || 0) < 1900) c.antresol = 0;   // alçaq şkafda antresol olmur
-    if (sz.W || sz.H || sz.D) why.push('ölçülər təsvirdən');
-    if (d.doors && c.doors && c.doors.type === 'hinged' && !c.gen) { c.doors = Object.assign({}, c.doors, { count: d.doors }); why.push(d.doors + ' qapı'); }
-    c = normCabinet(c, S);
-    // bölmə düzülüşü: istənən xüsusiyyətlərə ən uyğun hazır variant (bazadakı düzülüşlər)
-    const wantF = Object.keys(d.want).filter(k => d.want[k]);
-    if (!c.gen && !isCornerKind(c.kind) && !isFreeKind(c.kind) && !/^kombi/.test(c.kind) && wantF.length && ['hinged', 'kupe', 'open', 'blank'].includes(c.kind)) {
-      if (d.doors && c.kind === 'hinged' && c.sections.length !== Math.max(1, Math.ceil(d.doors / 2))) { c.sections = Array.from({ length: Math.max(1, Math.ceil(d.doors / 2)) }, () => sec({ doors: -1 })); c = normCabinet(c, S); }
-      const b = build(c, S), Hin = b.mainTop - b.innerBot, n = c.sections.length;
-      const opts = (n >= 2 ? cabCombos(n) : []).concat(SEC_PRESETS.map(p2 => Array.from({ length: n }, () => p2.id)));
-      const score = cb => cb.reduce((a, id) => a + (PRESET_FEAT[id] || []).filter(f => d.want[f]).length, 0) + (wantF.every(f => cb.some(id => (PRESET_FEAT[id] || []).includes(f))) ? 5 : 0) - cb.filter(id => Hin < SEC_PRESETS.find(p2 => p2.id === id).min).length * 20;
-      const base0 = build(c, S).warn.length, ranked = opts.filter(cb => score(cb) > 0).sort((x, y) => score(y) - score(x)).slice(0, 8);
-      // ən yüksək bal alan, amma yeni xəbərdarlıq verməyən düzülüş
-      for (const cb of ranked) {
-        const c2 = clone(c); cb.forEach((id, i) => Object.assign(c2.sections[i], secPreset(id, Hin, b.t, S.drawerH, drawerZone(c, S, i))));
-        const n2 = normCabinet(c2, S);
-        if (build(n2, S).warn.length <= base0) { c = n2; why.push('bölmələr: ' + cb.map(id => SEC_PRESETS.find(p2 => p2.id === id).name.toLowerCase()).join(' · ')); break; }
-      }
-    }
-    if (d.drawers && c.sections && !c.gen && /drawers|baseDrawers/.test(c.kind)) { c.sections[0].drawers = clamp(d.drawers, 1, 12); c = normCabinet(c, S); why.push(d.drawers + ' siyirmə'); }
-    return { cab: c, kind, score: sc[kind] || 0, why: why.join(' · '), warn: build(c, S).warn.filter(w => !/furnitura təxminidir/.test(w)) };
-  });
-  // güclü uyğunluq varsa yalnız uyğun növlər; ümumi variantlar yalnız xəbərdarlıqsız olanda
-  const keep = res.filter(r => r.score > 0 || !r.warn.length);
-  return (keep.length ? keep : res.slice().sort((a, b) => a.warn.length - b.warn.length).slice(0, 1)).slice(0, max || 3);
-}
-
 
 // ERP kəsim hesabatı (hesabat.php formatı): laminant (LDSP, DVP) və MDF ayrı; en/uzunluq — kəsim ölçüsü, band — hansı kənar kromkalıdır
 function erpHesabat(project, S) {
@@ -4215,7 +4126,7 @@ function erpHesabat(project, S) {
   Object.keys(out.board).forEach(k => { out.board[k] = out.board[k].slice(0, 2); });
   return out;
 }
-const api = { sketchMove, doorRect, sketchDoorCut, sketchDoorMerge, sketchDoorRemove, skComp, skBoards, extendPart, secToManual, sortSecItems, sketchLine, sketchApply, sketchCell, sketchCellAt, sketchPart, sketchBlank, erpHesabat, MATCH_KINDS, parseSizes, parseWish, matchTemplates, KOMBI_DEF, normKombi, SHELF_KINDS, planFreeSegs, shelfFit, planShelfPlan, planShelfFill, ASM_STEPS, assemblyPlan, asmStepOf, ACC, SEC_PRESETS, secPreset, cabCombos, drawerZone, HINGE_ZONE, PLAN_OBJ, PLAN_NAMES, normPlan, planGeom, planClose, planFromPoints, polyHit, MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
+const api = { sketchMove, doorRect, sketchDoorCut, sketchDoorMerge, sketchDoorRemove, skComp, skBoards, extendPart, secToManual, sortSecItems, sketchLine, sketchApply, sketchCell, sketchCellAt, sketchPart, sketchBlank, erpHesabat, KOMBI_DEF, normKombi, SHELF_KINDS, planFreeSegs, shelfFit, planShelfPlan, planShelfFill, ASM_STEPS, assemblyPlan, asmStepOf, ACC, SEC_PRESETS, secPreset, cabCombos, drawerZone, HINGE_ZONE, PLAN_OBJ, PLAN_NAMES, normPlan, planGeom, planClose, planFromPoints, polyHit, MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
   build, cutList, edgeCode, packMaterial, nestAll, costing, frontPrims, sheetPrims, sampleProject, matById, CAT };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

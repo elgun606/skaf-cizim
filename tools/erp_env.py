@@ -19,7 +19,9 @@ class Env:
         USE axt;
         CREATE TABLE sifarisler (id INT AUTO_INCREMENT PRIMARY KEY, sifaris_id VARCHAR(20), musteri_adi VARCHAR(100), telefon VARCHAR(30), unvan VARCHAR(200), tarix DATE,
          custom_product_name VARCHAR(200), aciqlama TEXT, status_slug VARCHAR(40), order_type VARCHAR(20), en DECIMAL(10,2), derinlik DECIMAL(10,2), hundurluk DECIMAL(10,2),
-         qiymet DECIMAL(12,2), miqdar INT DEFAULT 1, arxiv TINYINT DEFAULT 0, deleted_at DATETIME NULL, created_at DATETIME DEFAULT CURRENT_TIMESTAMP);
+         qiymet DECIMAL(12,2), miqdar INT DEFAULT 1, satis DECIMAL(12,2) DEFAULT 0, arxiv TINYINT DEFAULT 0, deleted_at DATETIME NULL, created_at DATETIME DEFAULT CURRENT_TIMESTAMP);
+        CREATE TABLE satis_odenisleri (id INT AUTO_INCREMENT PRIMARY KEY, satis_type VARCHAR(20), satis_id INT, pay_dt DATETIME, mebleg DECIMAL(12,2), method VARCHAR(40), qeyd VARCHAR(255), deleted_at DATETIME NULL);
+        CREATE TABLE admin_notifications (id INT AUTO_INCREMENT PRIMARY KEY, type VARCHAR(40), title VARCHAR(200), body TEXT, link VARCHAR(255), to_user_id INT, created_at DATETIME DEFAULT CURRENT_TIMESTAMP);
         CREATE TABLE hesabat_bolmeleri (id INT AUTO_INCREMENT PRIMARY KEY, ad VARCHAR(80), slug VARCHAR(40), aktiv TINYINT DEFAULT 1);
         INSERT INTO hesabat_bolmeleri (ad, slug) VALUES ('Laminant','laminant'),('MDF','mdf');
         CREATE TABLE hesabatlar (id INT AUTO_INCREMENT PRIMARY KEY, sifaris_id INT, bolme_id INT, user_id INT, data_json MEDIUMTEXT, qeyd TEXT, yaradildi_at DATETIME DEFAULT CURRENT_TIMESTAMP);

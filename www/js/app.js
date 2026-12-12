@@ -1446,6 +1446,124 @@ function addItem(type, kind) {
   s.items.push(it);
   sortItems(b, s.items);
 }
+/* ---------- Yerində razılaşma: qiymət, endirim, avans → ERP müqaviləsi → planşetdə imza → izləmə linki ----------
+   Müqavilə mətni, imza və ondan sonrakı hər şey (istehsalın açılması, WhatsApp, bildiriş) ERP-nin öz məntiqi ilə gedir. */
+function dealCost() {
+  const A = calc(), c = A.cost, base = Math.ceil((c.matTotal + c.hwTotal + c.metalTotal + c.labor + c.delivery) / 10) * 10;
+  return { base, disc: c.discount, final: c.final, paid: c.paid, left: Math.max(0, c.final - c.paid) };
+}
+async function dealOpen() {
+  const p = P();
+  ui.deal = { step: 'price', busy: false, err: '', info: null };
+  openSheet('#shDeal'); renderDeal();
+  if (!p.erp) return;
+  ui.deal.busy = true; renderDeal();
+  try { const r = await erpFetch('?a=deal&id=' + p.erp.id); ui.deal.info = r.deal; if (r.deal.contract && r.deal.contract.status === 'imzalandi') ui.deal.step = 'done'; }
+  catch (e) { ui.deal.err = e.message; }
+  ui.deal.busy = false; renderDeal();
+}
+function renderDeal() {
+  const el = $('#dealBody'), p = P(), D = ui.deal || {}; if (!el) return;
+  if (!p.erp) { el.innerHTML = `<div class="card empty" style="gap:10px"><b>Bu layihə ERP sifarişinə bağlı deyil</b><span class="mut small">Müqavilə, avans və izləmə linki ERP sifarişi üzərindən gedir. Əvvəlcə layihəni sifarişə bağlayın.</span><button type="button" class="btn pri" data-act="erpOpen">📋 ERP sifarişləri</button></div>`; return; }
+  const I = D.info, st = D.step || 'price', steps = [['price', '1. Qiymət'], ['contract', '2. Müqavilə'], ['sign', '3. İmza'], ['done', '4. İzləmə']], si = steps.findIndex(x => x[0] === st);
+  let h = `<div class="dsteps">${steps.map(([k, l], i) => `<span class="${i === si ? 'on' : i < si ? 'ok' : ''}">${l}</span>`).join('')}</div>`;
+  if (D.err) h += `<div class="warn" style="margin-bottom:10px">${esc(D.err)}</div>`;
+  if (D.busy) h += `<p class="info">ERP ilə əlaqə…</p>`;
+  const signed = I && I.contract && I.contract.status === 'imzalandi';
+  if (st === 'price') {
+    const c = dealCost(), pr = p.price || {}, m = pr.method || 'Nağd';
+    h += `<p class="info" style="margin:0">Sifariş: <b>${esc(p.erp.code || p.erp.id)}</b> · ${esc((p.customer && p.customer.name) || (I && I.musteri) || '')}</p>
+      <div class="dsum"><div><span>Hesablanan qiymət</span><b>${fmt(c.base)} ₼</b></div>
+        <label class="fld"><span>Endirim, ₼</span><input class="inp" type="number" inputmode="decimal" min="0" data-deal="discount" value="${pr.discount || ''}" placeholder="0"></label>
+        <label class="fld"><span>Razılaşdırılmış qiymət, ₼ <span class="info">(boş — hesablanan, endirimlə)</span></span><input class="inp" type="number" inputmode="decimal" min="0" data-deal="agreed" value="${pr.agreed || ''}" placeholder="${c.final}"></label>
+        <div class="big"><span>Yekun</span><span data-out="dealFinal">${fmt(c.final)} ₼</span></div>
+        <label class="fld"><span>Avans (bu gün alınan), ₼</span><input class="inp" type="number" inputmode="decimal" min="0" data-deal="paid" value="${pr.paid || ''}" placeholder="0"></label>
+        <div class="seg" role="group" aria-label="Ödəniş üsulu">${['Nağd', 'Kart', 'Köçürmə'].map(v => `<button type="button" data-act="dealMethod" data-v="${v}" aria-pressed="${m === v}">${v}</button>`).join('')}</div>
+        <div><span>Qalıq</span><b data-out="dealLeft">${fmt(c.left)} ₼</b></div>
+        <label class="fld"><span>Təxmini hazır olma tarixi</span><input class="inp" type="date" data-deal="due" value="${esc(p.dueDate || (I && I.eta) || '')}"></label></div>
+      ${signed ? `<div class="ddone"><b>✓ Müqavilə artıq imzalanıb</b><span>Qiymət və avans indi ERP-də dəyişdirilir.</span><button type="button" class="btn" data-act="dealStep" data-v="done">İzləmə linki</button></div>`
+        : `<button type="button" class="btn pri" data-act="dealPrep"${D.busy ? ' disabled' : ''} style="margin-top:10px">📄 Müqaviləni hazırla</button><p class="info">Qiymət, endirim, avans və tarix ERP sifarişinə yazılır, müqavilə ERP-nin şablonundan hazırlanır (eskizin siyahısı ilə).</p>`}`;
+  } else if (st === 'contract') {
+    h += `<div class="dtext">${esc(I && I.contract ? I.contract.text : '')}</div>
+      <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button type="button" class="btn ghost" data-act="dealStep" data-v="price">← Qiymət</button><button type="button" class="btn pri" data-act="dealStep" data-v="sign">✍️ Müştəri imzalasın</button></div>`;
+  } else if (st === 'sign') {
+    const nm = (p.customer && p.customer.name) || (I && I.musteri) || '';
+    h += `<p class="info" style="margin:0">Müştəri müqavilə ilə tanış olub ad-soyadını yazır və barmağı ilə imza atır. İmza ERP-nin onlayn imzası ilə eyni qüvvədədir.</p>
+      <label class="fld"><span>Ad, soyad</span><input class="inp" id="dealName" value="${esc(nm)}" autocomplete="off"></label>
+      <div class="dpad" id="dealPad"><canvas id="dealCv"></canvas><span>Bura imza atın</span></div>
+      <label class="line" style="gap:8px;justify-content:flex-start"><input type="checkbox" id="dealAgree"> <span>Müqavilənin mətni ilə tanış oldum və razıyam</span></label>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn ghost" data-act="dealStep" data-v="contract">← Müqavilə</button><button type="button" class="btn" data-act="dealPadClear">Təmizlə</button><button type="button" class="btn pri" data-act="dealSign"${D.busy ? ' disabled' : ''}>✓ İmzala</button></div>`;
+  } else {
+    const C2 = I && I.contract;
+    h += signed ? `<div class="ddone"><b>✓ Müqavilə imzalandı</b><span>${esc(C2.imza_ad)} · ${esc(erpDT(C2.signed_at))}. Sifariş ERP-də istehsala açıldı.</span>
+        <div class="dsum" style="background:#fff;color:var(--ink)"><div><span>Yekun</span><b>${fmt(I.total)} ₼</b></div><div><span>Ödənilib</span><b>${fmt(I.paid)} ₼</b></div><div><span>Qalıq</span><b>${fmt(I.left)} ₼</b></div></div>
+        <button type="button" class="btn pri" data-act="dealWa">📲 İzləmə linkini WhatsApp-da göndər</button><button type="button" class="btn" data-act="dealCopy">🔗 Linki kopyala</button>
+        <span class="small" style="word-break:break-all">${esc(I.track)}</span></div>
+        <button type="button" class="btn ghost" data-act="dealStep" data-v="contract" style="margin-top:10px">Müqaviləyə bax</button>`
+      : `<p class="info">Müqavilə hələ imzalanmayıb.</p>`;
+  }
+  el.innerHTML = h;
+  if (st === 'sign') dealPadInit();
+}
+function dealInput(k, v) {
+  const p = P(); p.price = p.price || {};
+  if (k === 'due') { p.dueDate = /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ''; touchP(); return; }
+  const n = parseFloat(String(v).replace(',', '.')); p.price[k] = Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : (k === 'agreed' ? 0 : 0);
+  touchP();
+  const c = dealCost(), f = $('[data-out=dealFinal]'), l = $('[data-out=dealLeft]'); if (f) f.textContent = fmt(c.final) + ' ₼'; if (l) l.textContent = fmt(c.left) + ' ₼';
+  const ag = $('[data-deal=agreed]'); if (ag && k !== 'agreed') ag.placeholder = c.final;
+}
+async function dealPrep(btn) {
+  const p = P(), D = ui.deal, c = dealCost();
+  if (!(c.final > 0)) { toast('Qiymət sıfırdır — şkafları və qiymətləri yoxlayın'); return; }
+  if (c.paid > c.final) { toast('Avans yekun məbləğdən çox ola bilməz'); return; }
+  D.busy = true; D.err = ''; renderDeal();
+  try {
+    // əvvəl layihə (eskiz siyahısı müqaviləyə düşsün), sonra qiymət/avans
+    const A = calc(), proj = JSON.parse(JSON.stringify(p)); delete proj.summary;
+    await erpFetch('?a=save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: p.erp.id, project: proj, summary: { cabinets: p.cabinets.length, parts: A.cut.total, list: p.cabinets.map(q => q.name + ' ' + fmt(q.W) + '×' + fmt(q.H) + '×' + fmt(q.D)) }, by: 'razılaşma' }) });
+    const r = await erpFetch('?a=deal&id=' + p.erp.id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ total: c.final, endirim: c.disc + Math.max(0, c.base - c.disc - c.final), avans: c.paid, method: (p.price && p.price.method) || 'Nağd', eta: p.dueDate || '', by: 'tətbiq' }) });
+    D.info = r.deal; D.step = 'contract';
+  } catch (e) { D.err = e.message; try { const g = await erpFetch('?a=deal&id=' + p.erp.id); D.info = g.deal; if (g.deal.contract && g.deal.contract.status === 'imzalandi') D.step = 'done'; } catch (e2) { /* yox */ } }
+  D.busy = false; renderDeal();
+}
+function dealPadInit() {
+  const cv = $('#dealCv'); if (!cv) return;
+  const r = cv.getBoundingClientRect(), k = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = Math.max(1, Math.round(r.width * k)); cv.height = Math.max(1, Math.round(r.height * k));
+  const x = cv.getContext('2d'); x.scale(k, k); x.lineWidth = 2.6; x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = '#14163c';
+  ui.deal.ink = 0;
+  let last = null;
+  const pt = e => { const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+  cv.onpointerdown = e => { e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (er) { /* yox */ } last = pt(e); };
+  cv.onpointermove = e => { if (!last) return; e.preventDefault(); const q = pt(e); x.beginPath(); x.moveTo(last[0], last[1]); x.lineTo(q[0], q[1]); x.stroke(); ui.deal.ink += Math.hypot(q[0] - last[0], q[1] - last[1]); last = q; };
+  cv.onpointerup = cv.onpointercancel = () => { last = null; };
+}
+function dealPadClear() { const cv = $('#dealCv'); if (!cv) return; cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); ui.deal.ink = 0; }
+async function dealSign() {
+  const p = P(), D = ui.deal, nm = (($('#dealName') || {}).value || '').trim();
+  if (nm.length < 3) { toast('Müştərinin ad və soyadını yazın'); return; }
+  if (!(D.ink > 80)) { toast('İmza çəkilməyib'); return; }
+  if (!($('#dealAgree') || {}).checked) { toast('Müştəri «tanış oldum» qutusunu işarələməlidir'); return; }
+  const png = $('#dealCv').toDataURL('image/png');
+  D.busy = true; D.err = ''; renderDeal();
+  try {
+    const r = await erpFetch('?a=deal&id=' + p.erp.id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ do: 'sign', ad: nm, png }) });
+    D.info = r.deal; D.step = 'done';
+    if (p.status === 'measure') p.status = 'agreed';
+    if (!p.customer.name) p.customer.name = nm;
+    touchP(); try { renderTop(); } catch (e) { /* yox */ }
+    toast('Müqavilə imzalandı — istehsal açıldı');
+  } catch (e) { D.err = e.message; D.step = 'sign'; }
+  D.busy = false; renderDeal();
+}
+function dealWa() {
+  const I = (ui.deal || {}).info; if (!I || !I.track) return;
+  const nm = (P().customer && P().customer.name) || I.musteri || '';
+  const txt = 'Salam' + (nm ? ', ' + nm : '') + '! Sifarişiniz (№ ' + I.code + ') qəbul edildi, müqavilə imzalandı. Gedişatı bu linkdən izləyə bilərsiniz: ' + I.track;
+  const url = 'https://wa.me/' + (I.wa_phone || '') + '?text=' + encodeURIComponent(txt);
+  try { window.open(url, '_blank'); } catch (e) { location.href = url; }
+}
 /* ---------- Detalı istənilən tərəfdən böyütmək / kiçiltmək (bütün detallara) ---------- */
 const SZK = { x: 'sx', y: 'sy', z: 'sz' };
 const EXT_NM = { x0: 'Sol', x1: 'Sağ', y0: 'Alt', y1: 'Üst', z0: 'Arxa', z1: 'Ön' };
@@ -2833,6 +2951,7 @@ function renderHesab() {
         <div class="pay">
           <label class="fld"><span>Razılaşdırılmış qiymət, ₼</span><input class="inp" id="in-pr-agreed" inputmode="decimal" data-k="pr.agreed" data-type="num" data-min="0" data-max="100000000" value="${c.agreed || ''}" placeholder="${c.calc}"></label>
           <label class="fld"><span>Beh (avans), ₼</span><input class="inp" id="in-pr-paid" inputmode="decimal" data-k="pr.paid" data-type="num" data-min="0" data-max="100000000" value="${c.paid || ''}" placeholder="0"></label>
+          ${P().erp ? '<button type="button" class="btn pri" data-act="dealOpen" style="grid-column:1/-1">🤝 Razılaşma, müqavilə və imza</button>' : ''}
         </div>
         <div class="rest"><span>Qalıq</span><b data-out="rest">${money(c.rest)}</b></div>
         <div class="acts" style="margin:14px 0 0"><button type="button" class="btn pri" data-act="pdfCustomer">${ICO.file} PDF — müştəri üçün</button><button type="button" class="btn" data-act="copyQuote">${ICO.copy} Təklifi kopyala</button></div>
@@ -3044,7 +3163,7 @@ function openTpl() {
 
 /* ================= Vərəqələr, dialoq, bildiriş ================= */
 function openSheet(id) {
-  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust', '#shAi', '#shErp'].forEach(s => { $(s).hidden = s !== id; });
+  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust', '#shAi', '#shErp', '#shDeal'].forEach(s => { $(s).hidden = s !== id; });
   if (ui.part) { ui.part = null; drawFront(); hl3D(); }
   $('#scrim').hidden = false;
   if (id === '#shProjects') renderProjects();
@@ -3054,7 +3173,7 @@ function openSheet(id) {
 }
 function closeSheets() {
   const wasSettings = !$('#shSettings').hidden;
-  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust', '#shAi', '#shErp'].forEach(s => { $(s).hidden = true; });
+  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust', '#shAi', '#shErp', '#shDeal'].forEach(s => { $(s).hidden = true; });
   $('#scrim').hidden = true;
   if (ui.part) { ui.part = null; drawFront(); hl3D(); }
   if (wasSettings) { S = E.normSettings(S); const p = P(); p.cabinets = p.cabinets.map(c => E.normCabinet(c, S)); REV++; saveLocal(); renderAll(); }
@@ -4693,7 +4812,7 @@ const erpDT = v => { if (!v) return ''; const d = new Date(String(v).replace(' '
 function erpLinkHTML(p) {
   if (!p.erp) return `<div class="erplink"><b>ERP sifarişi</b><span class="info" style="color:#3d3f44">Bu layihə ERP sifarişinə bağlı deyil.</span><button type="button" class="btn" data-act="erpOpen">📋 ERP sifarişləri</button></div>`;
   return `<div class="erplink"><b>ERP sifarişi: ${esc(p.erp.code || p.erp.id)}</b><span style="font-size:13px">${p.erp.sent ? 'Son göndərmə: ' + esc(p.erp.sent) : 'Hələ göndərilməyib'}</span>
-    <div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn pri" data-act="erpSend">📤 ERP-yə göndər</button><button type="button" class="btn" data-act="erpHes">✂️ Kəsimə göndər</button><button type="button" class="btn ghost" data-act="erpUnlink">Bağlantını sil</button></div></div>`;
+    <div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn pri" data-act="dealOpen">🤝 Razılaşma və müqavilə</button><button type="button" class="btn" data-act="erpSend">📤 ERP-yə göndər</button><button type="button" class="btn" data-act="erpHes">✂️ Kəsimə göndər</button><button type="button" class="btn ghost" data-act="erpUnlink">Bağlantını sil</button></div></div>`;
 }
 function renderErp() {
   const c = erpCfg(), E2 = ui.erp || (ui.erp = { f: 'olcu', q: '', list: null, busy: false, err: '' });
@@ -4951,6 +5070,14 @@ async function act(a, t) {
     case 'erpOrder': erpOrder(+t.dataset.id); break;
     case 'erpSend': erpSend(t); break;
     case 'erpHes': erpHes(t); break;
+    case 'dealOpen': dealOpen(); break;
+    case 'dealPrep': dealPrep(t); break;
+    case 'dealStep': ui.deal.step = t.dataset.v; renderDeal(); break;
+    case 'dealSign': dealSign(t); break;
+    case 'dealPadClear': dealPadClear(); break;
+    case 'dealMethod': P().price.method = t.dataset.v; touchP(); renderDeal(); break;
+    case 'dealWa': dealWa(); break;
+    case 'dealCopy': try { await navigator.clipboard.writeText((ui.deal.info || {}).track || ''); toast('İzləmə linki kopyalandı'); } catch (e) { toast('Kopyalanmadı'); } break;
     case 'skToggle': ui.sketch = !ui.sketch; skPopClose(); renderCabArea(); if (ui.sketch) toast('Eskiz: barmaqla çəkin — şaquli xətt arakəsmə, üfüqi xətt rəf'); break;
     case 'skDoor': { const c = C(); if (!c) break; skPush(); c.doors = { type: t.dataset.v, count: 0 }; c.sections.forEach(q => { delete q.dz; }); P().cabinets[ui.cab] = E.normCabinet(c, S); skDone('Qapı: ' + ({ none: 'yoxdur', hinged: 'petləli', sliding: 'kupe' })[t.dataset.v]); break; }
     case 'skUndo': { const u = (ui.skUndo || []).pop(); if (!u) break; const pp = P(); if (pp.id !== u.p || !pp.cabinets[u.i]) break; pp.cabinets[u.i] = E.normCabinet(JSON.parse(u.cab), S); ui.cab = u.i; skDone('Geri qaytarıldı'); break; }
@@ -5309,6 +5436,7 @@ function bind() {
     tapA = { t: now, x: e.clientX, y: e.clientY, xmm, si };
   }, true);
   skBind();
+  document.addEventListener('input', e => { const k = e.target && e.target.dataset && e.target.dataset.deal; if (!k) return; dealInput(k, e.target.value); });
   document.addEventListener('pointermove', e => { if (fDrag) (fDrag.side ? sideDragMove(e) : fDrag.fpMove ? fpDragMove(e) : dragMove(e)); }, { passive: false });
   document.addEventListener('pointerup', dragEnd);
   document.addEventListener('pointercancel', dragEnd);

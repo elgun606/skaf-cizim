@@ -1414,7 +1414,7 @@ function build(cab, S) {
     if (cab.appl !== 'dw' && cab.appl !== 'wm') { hw.handles = 0; hw.handleList = {}; doorsInfo.length = 0; }
   }
   return { doorY: { bot: yBot, top: fy1, ant: antSplit, gap }, cab, W, H, D, Dtot, extF, extB, Wtot, Htot, trim: TR, t, tf, tb, P, Y0, pt, bottom, top, innerBot, innerTop, mainTop, antY, antBox: antOK, Hl, partD, shelfD, zPartFront,
-    xl, xr, backInset, zone, secs, parts, rods, kupe, kombi, appl: (cab.kapp || []).map(q => Object.assign({}, q, q.top ? { y: H + (cab.worktop && cab.worktop.on ? cab.worktop.t : 0) } : {})), doorsInfo, hw, warn: kitchenWarn(cab, warn, hw, W, D), isKupe, isHinged, legs: legsPos, obst, worktop: cab.worktop && cab.worktop.on ? Object.assign({ W, D: D + (cab.worktop.over || 0) + (cab.worktop.back || 0) }, cab.worktop) : null, mats: { body: bodyM, facade: facM, back: backM } };
+    xl, xr, backInset, zone, secs, parts, rods, kupe, kombi, appl: (cab.kapp || []).map(q => Object.assign({}, q, q.top ? { y: H + (cab.worktop && cab.worktop.on ? cab.worktop.t : 0) } : {})), doorsInfo, hw, warn: kitchenWarn(cab, warn, hw, W, D), isKupe, isHinged, legs: legsPos, obst, worktop: cab.worktop && cab.worktop.on ? Object.assign({ W, D: D + extB + (cab.worktop.over || 0) + (cab.worktop.back || 0) }, cab.worktop) : null, mats: { body: bodyM, facade: facM, back: backM } };
 }
 
 /* ---------- Kəsim siyahısı ---------- */
@@ -4210,7 +4210,7 @@ function kitchenExt(pl, o, plan, G, S) {
     const r = pl.runs.find(q => (f.a + f.b) / 2 >= q.u0 - 1e-6 && (f.a + f.b) / 2 <= q.u1 + 1e-6); if (!r) return;
     const a = r.r0 + f.a - r.u0, b = r.r0 + f.b - r.u0, row = f.row === 'up' ? 'up' : 'low';
     // planka yalnız modul ilə divar / başqa modul arasında (maneə yanında yox); hündür penala qoyulmur — o biri sırada yer boş olmaya bilər
-    const nb = md => md.wi === r.wi && !noCab(md) && rows(md).includes(row), ok = md => nb(md) && md.role !== 'corner' && md.role !== 'keep' && !tallR.includes(md.role), L = G.walls[r.wi].L;
+    const nb = md => md.wi === r.wi && !noCab(md) && rows(md).includes(row), ok = md => nb(md) && md.role !== 'corner' && md.role !== 'keep' && !(md.role === 'wm' && o.wm.type === 'free') && !tallR.includes(md.role), L = G.walls[r.wi].L;
     const L0 = mods.find(md => ok(md) && Math.abs(md.s + md.W - a) < 1), R0 = mods.find(md => ok(md) && Math.abs(md.s - b) < 1);
     const wallR = b >= L - 1 || mods.some(md => nb(md) && Math.abs(md.s - b) < 1), wallL = a <= 1 || mods.some(md => nb(md) && Math.abs(md.s + md.W - a) < 1);
     if (L0 && wallR) get(L0).tr = Math.max(get(L0).tr, Math.round(b - a)); else if (R0 && wallL) get(R0).tl = Math.max(get(R0).tl, Math.round(b - a));
@@ -4261,7 +4261,7 @@ function kitchenApply(project, S, o0, X) {
   pl.mods.forEach(md => kitchenCabs(md, K, o, S).forEach(({ c: c0, dx }) => {
     let c = c0; c.pw = md.wi; c.pgap = 0; c.kis = true; c.krole = md.role; if (md.noOven) c.knoOven = true;
     const ex = EXT.get(md);
-    if (ex && !c.appl && !isCornerKind(c.kind)) { if (ex.tl || ex.tr) c.trim = Object.assign({}, c.trim || {}, { l: ex.tl || 0, r: ex.tr || 0 }); if (ex.pl || ex.pr) c.sidePanel = ex.pl && ex.pr ? 'both' : ex.pl ? 'l' : 'r'; }
+    if (ex && (!c.appl || c.appl === 'dw' || c.appl === 'wm') && !isCornerKind(c.kind)) { if (ex.tl || ex.tr) c.trim = Object.assign({}, c.trim || {}, { l: ex.tl || 0, r: ex.tr || 0 }); if ((ex.pl || ex.pr) && !c.appl) c.sidePanel = ex.pl && ex.pr ? 'both' : ex.pl ? 'l' : 'r'; }
     c = normCabinet(c, S);
     const b = build(c, S), g = G.walls[md.wi], W = b.Wtot, s0 = md.s + dx - (b.xl || 0);   // s0 — ayaq izinin başlanğıcı (sol planka / panel daxil)
     c.obst = kitchenObst(c, b, md.wi, s0 + (b.xl || 0), plan); if (!c.obst.length) delete c.obst; c = normCabinet(c, S);

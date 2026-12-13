@@ -289,6 +289,12 @@ details.flat>summary{display:none}
 .chipw .chip{padding-right:34px}
 .chipx{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:28px;height:28px;border-radius:8px;border:0;background:transparent;color:var(--mut);font:inherit;font-size:18px;line-height:1;cursor:pointer;display:grid;place-items:center}
 .chipx:hover{background:var(--rule);color:var(--ink)}
+.chipw .chip{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.chipw.dragging{opacity:.3}
+.chipw.ins-l::before,.chipw.ins-r::after{content:"";position:absolute;top:4px;bottom:4px;width:4px;border-radius:2px;background:var(--acc);pointer-events:none}
+.chipw.ins-l::before{left:-6px}.chipw.ins-r::after{right:-6px}
+.chipghost{position:fixed;z-index:1000;pointer-events:none;margin:0;box-shadow:var(--shadow);transform:rotate(-2deg);opacity:.9}
+body.chipdrag,body.chipdrag *{cursor:grabbing!important}
 .mitem.hl{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset;background:color-mix(in srgb,var(--acc) 8%,var(--bg))}
 .tabmark{display:none}
 .freehead{display:flex;flex-direction:column;gap:2px}

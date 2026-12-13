@@ -462,8 +462,85 @@ function renderCust() {
 }
 function renderChips() {
   const p = P();
-  $('#cabChips').innerHTML = p.cabinets.map((c, i) => `<span class="chipw"><button type="button" class="chip" data-act="cab" data-i="${i}" aria-pressed="${i === ui.cab}"><b>${esc(c.name)}</b><span>${fmt(c.W)}×${fmt(c.H)}×${fmt(c.D)}</span></button><button type="button" class="chipx" data-act="delCabI" data-i="${i}" aria-label="${esc(c.name)} — sil" title="Sil">×</button></span>`).join('')
+  $('#cabChips').innerHTML = p.cabinets.map((c, i) => `<span class="chipw"><button type="button" class="chip" data-act="cab" data-i="${i}" aria-pressed="${i === ui.cab}" title="Sürüşdürüb yerini dəyişin (Alt + ← / →)"><b>${esc(c.name)}</b><span>${fmt(c.W)}×${fmt(c.H)}×${fmt(c.D)}</span></button><button type="button" class="chipx" data-act="delCabI" data-i="${i}" aria-label="${esc(c.name)} — sil" title="Sil">×</button></span>`).join('')
     + `<button type="button" class="chip add" data-act="addCabSheet">${ICO.plus} Şkaf</button>`;
+}
+// Şkafların sırasını dəyişmək: siyahıdakı sıra = divardakı sıra (hər divarda, alt və üst cərgə ayrıca, soldan sağa)
+function moveCab(from, to) {
+  const p = P(), n = p.cabinets.length;
+  if (!(from >= 0 && from < n) || !(to >= 0 && to < n) || from === to) return false;
+  const [c] = p.cabinets.splice(from, 1); p.cabinets.splice(to, 0, c);
+  ui.cab = to; ui.sec = 0; ui.part = null; ui.hl = null;
+  touchP(); ensureCur(); renderOlcu(); mark3D(); renderTop(); placeViewer();
+  return true;
+}
+let chipDrag = null, chipDragged = 0;
+function chipDragBind() {
+  const clear = () => document.querySelectorAll('#cabChips .ins-l, #cabChips .ins-r').forEach(el => el.classList.remove('ins-l', 'ins-r'));
+  const start = () => {
+    const d = chipDrag; d.on = true; clearTimeout(d.timer);
+    const r = d.wrap.getBoundingClientRect(), g = d.wrap.cloneNode(true);
+    g.classList.add('chipghost'); g.style.width = r.width + 'px'; g.style.left = r.left + 'px'; g.style.top = r.top + 'px';
+    d.dx = d.x - r.left; d.dy = d.y - r.top + (d.touch ? r.height * 0.9 : 0); d.ghost = g; g.style.top = (d.y - d.dy) + 'px';   // barmaq altında qalmasın: yuxarı qaldırılır
+    document.body.appendChild(g);
+    d.wrap.classList.add('dragging'); document.body.classList.add('chipdrag');
+    if (d.touch && navigator.vibrate) try { navigator.vibrate(12); } catch (e) { /* yox */ }
+  };
+  const stop = commit => {
+    const d = chipDrag; if (!d) return; chipDrag = null; clearTimeout(d.timer);
+    if (!d.on) return;
+    chipDragged = Date.now(); clear();
+    if (d.ghost) d.ghost.remove(); d.wrap.classList.remove('dragging'); document.body.classList.remove('chipdrag');
+    if (commit && d.to !== null && d.to !== d.i) {
+      const name = P().cabinets[d.i] && P().cabinets[d.i].name;
+      if (moveCab(d.i, d.to)) toast('«' + name + '» ' + (d.to + 1) + '-ci yerə keçdi');
+    }
+  };
+  document.addEventListener('pointerdown', e => {
+    const b = e.target.closest && e.target.closest('#cabChips .chipw > .chip[data-i]');
+    if (!b || (e.pointerType === 'mouse' && e.button !== 0) || P().cabinets.length < 2) return;
+    const touch = e.pointerType !== 'mouse';
+    chipDrag = { i: +b.dataset.i, wrap: b.parentNode, x: e.clientX, y: e.clientY, id: e.pointerId, touch, on: false, to: null };
+    // barmaqla: bir az basıb saxlayın (sürüşdürmə səhifəni sürüşdürməsin); siçanla: dərhal
+    if (touch) chipDrag.timer = setTimeout(() => { if (chipDrag && !chipDrag.on) start(); }, 300);
+  });
+  document.addEventListener('pointermove', e => {
+    const d = chipDrag; if (!d || e.pointerId !== d.id) return;
+    if (!d.on) {
+      const m = Math.hypot(e.clientX - d.x, e.clientY - d.y);
+      if (d.touch) { if (m > 10) { clearTimeout(d.timer); chipDrag = null; } return; }
+      if (m < 6) return;
+      start();
+    }
+    e.preventDefault();
+    d.ghost.style.left = (e.clientX - d.dx) + 'px'; d.ghost.style.top = (e.clientY - d.dy) + 'px';
+    clear(); d.to = null;
+    const el = document.elementFromPoint(e.clientX, e.clientY), w = el && el.closest && el.closest('#cabChips .chipw');
+    if (!w) return;
+    const ch = w.querySelector('.chip[data-i]'); if (!ch) return;
+    const ti = +ch.dataset.i, r = w.getBoundingClientRect(), before = e.clientX < r.left + r.width / 2;
+    if (ti === d.i) { d.to = d.i; return; }
+    w.classList.add(before ? 'ins-l' : 'ins-r');
+    let to = before ? ti : ti + 1; if (to > d.i) to--;
+    d.to = to;
+  }, { passive: false });
+  document.addEventListener('pointerup', e => { if (chipDrag && e.pointerId === chipDrag.id) stop(true); });
+  document.addEventListener('pointercancel', e => { if (chipDrag && e.pointerId === chipDrag.id) stop(false); });
+  document.addEventListener('touchmove', e => { if (chipDrag && chipDrag.on) e.preventDefault(); }, { passive: false });
+  document.addEventListener('contextmenu', e => { if (chipDrag && e.target.closest && e.target.closest('#cabChips')) e.preventDefault(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && chipDrag && chipDrag.on) stop(false); });
+  // sürüşdürmədən sonra gələn klik şkafı seçməsin
+  document.addEventListener('click', e => {
+    if (Date.now() - chipDragged < 400 && e.target.closest && e.target.closest('#cabChips')) { e.stopPropagation(); e.preventDefault(); }
+  }, true);
+  // klaviatura: Alt + ← / →
+  document.addEventListener('keydown', e => {
+    const b = e.target.closest && e.target.closest('#cabChips .chip[data-i]');
+    if (!b || !e.altKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+    e.preventDefault();
+    const i = +b.dataset.i, to = i + (e.key === 'ArrowLeft' ? -1 : 1);
+    if (moveCab(i, to)) { const nb = $(`#cabChips .chip[data-i="${to}"]`); if (nb) nb.focus(); }
+  });
 }
 const stepHTML = (k, v, step, min, max, id, label) => `<div class="step" data-k="${k}" data-step="${step}" data-min="${min}" data-max="${max}"><button type="button" data-act="dec" aria-label="${label} azalt">−</button><input id="${id}" inputmode="numeric" data-k="${k}" data-type="num" data-min="${min}" data-max="${max}" value="${fin(v)}" aria-label="${label}"><button type="button" data-act="inc" aria-label="${label} artır">+</button></div>`;
 const METAL_FINS = () => Object.keys(E.LEG_FIN).filter(k => E.LEG_FIN[k].metal || k === 'white');
@@ -6295,7 +6372,7 @@ function bind() {
     const si = b.secs.findIndex(sc => xmm >= sc.x0 && xmm <= sc.x1); if (si < 0) return;
     tapA = { t: now, x: e.clientX, y: e.clientY, xmm, si };
   }, true);
-  skBind(); extBind();
+  skBind(); extBind(); chipDragBind();
   document.addEventListener('change', e => { const q = e.target && e.target.dataset && e.target.dataset.hesq; if (q !== undefined) hesSetQ(+q, e.target.value); });
   document.addEventListener('input', e => { const k = e.target && e.target.dataset && e.target.dataset.deal; if (!k) return; dealInput(k, e.target.value); });
   document.addEventListener('pointermove', e => { if (fDrag) (fDrag.side ? sideDragMove(e) : fDrag.fpMove ? fpDragMove(e) : dragMove(e)); }, { passive: false });

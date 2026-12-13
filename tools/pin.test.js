@@ -56,5 +56,13 @@ ok(!E.normCabinet({ pin: 'x' }, S).pin && E.normCabinet({ pin: { wi: 1, c: 500 }
   const r2 = E.kitchenApply(p, S, { ant: { on: true }, fridge: { to: 'ceil' } }), L2 = E.computePlanLayout(r2.project, S), fr = L2.items.find(it => r2.project.cabinets[it.i].krole === 'fridge');
   ok(!L2.items.some(it => r2.project.cabinets[it.i].krole === 'ant' && it.s < fr.s + fr.W - 1 && it.s + it.W > fr.s + 1), 'tavana qədər soyuducu penalının üstündə antresol var');
   ok(!L2.warn.some(w => /sığmır|girir/.test(w)), 'antresol (tavana qədər penal): ' + L2.warn.join('; ')); }
+
+// aspirator modulu üst modullarla bir xətdə
+{ const r = E.kitchenApply(base(), S, { hood: { type: 'built', align: 'line' } }), hd = r.project.cabinets.find(c => c.krole === 'hood'), w = r.project.cabinets.find(c => c.krole === 'wall');
+  ok(hd && w && hd.elev === w.elev && hd.H === w.H, 'aspirator modulu üst modullarla bir xətdə deyil');
+  const r2 = E.kitchenApply(base(), S, {}), hd2 = r2.project.cabinets.find(c => c.krole === 'hood'); ok(hd2 && hd2.elev > w.elev, 'adi rejimdə aspirator modulu qaldırılmalıdır'); }
+// köhnə antresol (qeydsiz) penalın üstündədirsə — yenidən qurulanda penal dərinliyi
+{ const r = E.kitchenApply(base(), S, { ant: { on: true } }), pr = r.project, i = pr.cabinets.findIndex(c => c.kantT); delete pr.cabinets[i].kantT; pr.cabinets[i].D = 320;
+  const rr = E.kitchenModRebuild(pr, S, i, pr.kit, {}); ok(rr.ok && rr.cab.kantT && rr.cab.D === 580, 'köhnə antresol penal dərinliyinə gətirilmədi'); }
 console.log(bad ? 'sabit yer: ' + bad + ' problem' : 'sabit yer: problem yoxdur');
 process.exit(bad ? 1 : 0);

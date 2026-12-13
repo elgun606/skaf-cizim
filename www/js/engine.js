@@ -3602,7 +3602,7 @@ function normKitchen(o) {
     hob: { W: clamp(num(hb.W, 600), 300, 1200), gas, at: num(hb.at, -1) >= 0 ? num(hb.at) : -1, pin: kitPinN(hb.pin, 'c') },
     oven: { place: ['hob', 'tall', 'none'].includes(ov.place) ? ov.place : 'hob', W: clamp(num(ov.W, 595), 450, 900), H: clamp(num(ov.H, 595), 350, 900), D: clamp(num(ov.D, 560), 300, 650), pin: kitPinN(ov.pin, 'e') },
     mw: { place: ['none', 'upper', 'tall'].includes(mw.place) ? mw.place : 'none', W: clamp(num(mw.W, 595), 400, 900), H: clamp(num(mw.H, 380), 250, 600), D: clamp(num(mw.D, 400), 250, 600), pin: kitPinN(mw.pin, 'e') },
-    hood: { type: ['built', 'chimney', 'incline', 'none'].includes(hd.type) ? hd.type : 'built', W: clamp(num(hd.W, 600), 400, 1200), clr: num(hd.clr, 0) > 0 ? clamp(num(hd.clr), 400, 1000) : (gas ? 700 : 600) },
+    hood: { type: ['built', 'chimney', 'incline', 'none'].includes(hd.type) ? hd.type : 'built', W: clamp(num(hd.W, 600), 400, 1200), clr: num(hd.clr, 0) > 0 ? clamp(num(hd.clr), 400, 1000) : (gas ? 700 : 600), align: hd.align === 'line' ? 'line' : 'clr' },   // align: line — aspirator modulunun altı üst modullarla bir xətdə
     fridge: { type: ftype, W: clamp(num(fr.W, gd.W), 400, 1200), H: clamp(num(fr.H, gd.H), 800, 2400), D: clamp(num(fr.D, gd.D), 400, 900),
       gL: clamp(num(fr.gL, gd.gL), 0, 300), gR: clamp(num(fr.gR, gd.gR), 0, 300), gT: clamp(num(fr.gT, gd.gT), 0, 600),
       box: ['open', 'top', 'side'].includes(fr.box) ? fr.box : 'side', to: fr.to === 'ceil' ? 'ceil' : 'line', doors: int(fr.doors) === 2 ? 2 : 1, side: fr.side === 'end' ? 'end' : 'start', pin: kitPinN(fr.pin, 'e') },
@@ -3921,6 +3921,7 @@ function kitchenPlan0(project, S, o0, X) {
       if (free(up, a, b)) { upMods.push({ a, b, role: o.hood.type === 'built' ? 'hood' : 'hoodFree', row: 'up' }); occ(up, a, b, 'hood'); }
       else info.push('Plitənin üstündə pəncərə / maneə var — aspirator yeri saxlanmadı');
       if (o.hood.type === 'none') warn.push('Plitənin üstündə aspirator yoxdur — buxar və yağ üst modulları korlayır');
+      if (o.hood.type === 'built' && o.hood.align === 'line' && K.uElev - o.wt < o.hood.clr - 50) info.push('Aspirator modulu üst modullarla bir xətdədir: altı plitədən ' + fmt(K.uElev - o.wt) + ' mm (tövsiyə ' + fmt(o.hood.clr) + ' mm) — aspiratorun təlimatına baxın');
     }
     runs.forEach(r => gaps(up, r.u0, r.u1).forEach(([a, b]) => { const len = b - a; if (len < 250) { if (len >= 1) fillers.push({ a, b, row: 'up' }); return; } let t = a; split(len, 600, 250, 900).forEach(w => { upMods.push({ a: t, b: t + w, role: 'wall', row: 'up' }); t += w; }); }));
     // mikrodalğalı üst modulda: eni çatan modul (plitəyə yaxın, aspiratorun yanında yox)
@@ -4052,7 +4053,7 @@ function kitchenCabs0(md, K, o, S) {
   let c = newCabinet(kind, S); c.name = md.name;
   if (md.row === 'up') {
     c.W = md.W; c.D = o.upper.D;
-    if (md.role === 'hood') { c.elev = Math.min(K.uElev + K.uH - 150, o.wt + o.hood.clr); c.H = Math.max(150, K.uElev + K.uH - c.elev); c.sections = [sec({ shelves: 0, doors: 1 })]; c.name = 'Aspirator modulu ' + fmt(o.hood.W) + ' (altı kəsilir)'; }
+    if (md.role === 'hood') { c.elev = o.hood.align === 'line' ? K.uElev : Math.min(K.uElev + K.uH - 150, o.wt + o.hood.clr); c.H = Math.max(150, K.uElev + K.uH - c.elev); c.sections = [sec({ shelves: o.hood.align === 'line' && c.H > 500 ? 1 : 0, doors: 1 })]; c.name = 'Aspirator modulu ' + fmt(o.hood.W) + ' (altı kəsilir)'; }
     else { c.H = K.uH; c.elev = K.uElev; }
     if (md.role === 'mwUpper') kitNiche(c, S, [{ h: o.mw.H + 10, kind: 'niche' }, { kind: 'box', door: true }]);
     return [{ c, dx: 0 }];
@@ -4276,6 +4277,9 @@ function kitchenModRebuild(project, S, i, o0, opt) {
   const c0 = project.cabinets[i], role0 = kitRoleOf(c0), role = opt.role && KBASE_ROLES.includes(opt.role) && KBASE_ROLES.includes(role0) ? opt.role : role0;
   if (!c0 || !KMOD_ROLES.includes(role)) return { ok: false, msg: 'Bu modulun xüsusi ayarı yoxdur' };
   const prev = kitModOpts(project, c0, opt.base), o = normKitchen(Object.assign({}, KIT_DEF, o0));
+  // köhnə antresol: penalın üstündədirsə (qeydi yoxdursa yerindən tapılır) — penal dərinliyi
+  let antOver = role === 'ant' && c0.kantT ? 'tall' : undefined;
+  if (role === 'ant' && !c0.kantT && project.plan && project.plan.on) { const L = computePlanLayout(project, S), me = L.items.find(x => x.i === i); if (me && L.items.some(x => x.wi === me.wi && (x.lv === 'both' || x.lv === 'all') && x.s < me.s + me.W - 1 && x.s + x.W > me.s + 1)) antOver = 'tall'; }
   const noOven0 = kitModNoOven(c0, prev), noOven = opt.noOven === undefined ? noOven0 : !!opt.noOven;
   const plan = project.plan, H = plan && plan.on ? plan.H : 2700, tB = (matById(S, (S.def || {}).body || 'ldsp-white') || { t: 18 }).t;
   const uElev = o.wt + o.upper.gap, uTop = Math.min(uElev + o.upper.H, H - 20);
@@ -4283,7 +4287,7 @@ function kitchenModRebuild(project, S, i, o0, opt) {
   const K = { wt: o.wt, baseH: o.wt - 38, uElev, uH: uTop - uElev, tallH: tallH0, ceilH: ceilH0, tB, antElev, antH: Math.max(150, o.ant.H > 0 ? Math.min(o.ant.H, ceilH0 - antElev) : ceilH0 - antElev) };
   // en: cihazın ölçüsü dəyişibsə yenidən hesablanır, yoxsa əl ilə verilmiş en qalır
   const w0 = kitModW(role, prev, noOven0, S), w1 = kitModW(role, o, noOven, S), W = w1 && w1 !== w0 ? w1 : c0.W;
-  const r = kitchenCabs({ role, W, over: role === 'ant' && c0.kantT ? 'tall' : undefined, row: role === 'ant' ? 'ant' : c0.elev > 0 && role !== 'fridge' ? 'up' : 'low', name: role !== role0 ? KBASE_NAME[role] : c0.name, noOven }, K, o, S);
+  const r = kitchenCabs({ role, W, over: antOver, row: role === 'ant' ? 'ant' : c0.elev > 0 && role !== 'fridge' ? 'up' : 'low', name: role !== role0 ? KBASE_NAME[role] : c0.name, noOven }, K, o, S);
   if (!r.length) return { ok: false, msg: 'Bu seçimlə modul qalmır — lazım deyilsə × ilə silin' };
   let c = r[0].c;
   ['id', 'pw', 'pgap', 'px', 'pz', 'prot', 'body', 'facade', 'back', 'handle', 'obst', 'pin'].forEach(k => { if (c0[k] !== undefined && !(k === 'handle' && role === 'ant')) c[k] = clone(c0[k]); });   // antresolun açılışı ayardan (bas-aç / tutacaq)

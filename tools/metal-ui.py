@@ -8,7 +8,7 @@ def ok(c, m):
     if not c: bad.append(m); print('■ metal eskiz (brauzer):', m)
 with sync_playwright() as pw:
     br = pw.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/google-chrome'), args=['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist', '--allow-file-access-from-files'])
-    pg = br.new_page(viewport={'width': 1024, 'height': 1300}, has_touch=True, is_mobile=True); pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg = br.new_page(viewport={'width': 400, 'height': 860}, has_touch=True, is_mobile=True); pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.on('dialog', lambda d: d.accept())
     pg.route('**/fonts.g*/**', lambda r: r.abort())
     pg.goto('file://' + ROOT + '/www/index.html'); pg.wait_for_timeout(1500)
@@ -42,6 +42,9 @@ with sync_playwright() as pw:
     ok(pg.evaluate("__skaf.P().cabinets.length") == n0 + 1 and c['kind'] == 'loft' and c['gen']['v'] == 'rack' and c['gen']['W'] == 1800 and c['gen']['H'] == 1800 and c['gen']['D'] == 400, 'metal stelaj yaranmadı: %s %s' % (c.get('kind'), c.get('gen', {}).get('v')))
     ok(c['gen']['ys'] == [100] and c['gen']['cols'] == [], 'boş stelaj: alt rəf + üst səth olmalıdır: %s' % c['gen'].get('ys'))
     ok(pg.locator('#front.sk').count() == 1 and pg.locator('.skbar.on').count() == 1, 'metal stelajda eskiz açılmadı')
+    # laminant eskizi kimi: çəkmə sahəsi yuxarıda, ekranda görünür; stelaj ayarları ondan sonra (bağlı bölmədə)
+    ok(pg.evaluate("(()=>{const f=document.querySelector('#front').getBoundingClientRect(),b=document.querySelector('.skbar').getBoundingClientRect();return f.top<innerHeight&&f.bottom>0&&b.top<innerHeight})()"), 'eskiz paneli / çəkmə sahəsi ekranda görünmür')
+    ok(pg.evaluate("(()=>{const d=document.querySelector('#lsSet'),f=document.querySelector('#front');return !!d&&!d.open&&!!(f.compareDocumentPosition(d)&Node.DOCUMENT_POSITION_FOLLOWING)&&!!d.querySelector('#in-c-gen-n')})()"), 'stelaj ayarları çəkmə sahəsindən sonra bağlı bölmədə deyil')
     ok('plinth' not in c or c.get('plinth', {}).get('type') != 'metal', 'metal stelaj laminant şkaf kimi yarandı')
     # metal dirəklər çertyojda metal rəngdə (taxta yox)
     ok(pg.evaluate("(()=>{const b=Engine.build(__skaf.C(),__skaf.S()),fp=Engine.frontPrims(b,{}).prims;return fp.filter(q=>q.t==='poly'&&q.fill&&q.fill!=='board'&&q.fill!=='front'&&q.fill!=='sel').length})()") >= 4, 'dirəklər çertyojda metal rəngdə deyil')

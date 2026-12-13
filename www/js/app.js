@@ -480,12 +480,15 @@ function renderCabArea() {
     return;
   }
   if (E.isFreeKind(c.kind)) {
+    // metal stelaj eskizi: çəkmə sahəsi yuxarıda (laminant eskizi kimi), stelajın ayarları altda bağlı bölmədə
+    const lsk = E.loftSketchOK(c);
     el.innerHTML = `
-    ${c.gen ? genHTML(c) : ''}
+    ${c.gen && !lsk ? genHTML(c) : ''}
     <div class="freehead"><b class="num" id="freeDims"></b><span class="info">ümumi ölçü (en × hündürlük × dərinlik) — panellərin yerinə görə özü hesablanır</span></div>
     <div class="line" style="margin-top:6px;min-height:40px"><span class="info">Detalların ölçüləri</span><button type="button" class="sw" role="switch" aria-checked="${ui.pdims !== false}" data-act="pdims" aria-label="Detalların ölçüləri"></button></div>
-    ${E.loftSketchOK(c) ? loftSkBarHTML() : ''}
-    <div class="figbox" style="margin-top:6px"><div id="front"${E.loftSketchOK(c) && ui.sketch ? ' class="sk"' : ''} role="img" aria-label="Öndən və yuxarıdan görünüş"></div></div>
+    ${lsk ? loftSkBarHTML() : ''}
+    <div class="figbox" style="margin-top:6px"><div id="front"${lsk && ui.sketch ? ' class="sk"' : ''} role="img" aria-label="Öndən və yuxarıdan görünüş"></div></div>
+    ${lsk ? `<details class="box flat lsset" id="lsSet"${ui.lsSetOpen ? ' open' : ''}><summary>Stelaj ayarları — ölçü, profil, rəng, bərkitmə<svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>${genHTML(c)}</details>` : ''}
     ${panesNav('free')}
     <div class="pane" data-pane="sec"><div class="card sec" id="secEd"></div></div>
     <div class="pane" data-pane="cons"><details class="box flat" id="consBox" open><summary>Material və yığım<span class="tag" id="consTag"></span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="cons" id="consForm"></div></details></div>
@@ -506,6 +509,7 @@ function renderCabArea() {
     <div class="pane" data-pane="room">${roomBoxHTML()}</div>
     <div class="pane" data-pane="sum"><div class="warns" id="warnBox"></div><div class="mini" id="miniBox" style="margin-top:12px"></div></div>`;
     safeAll([showPane, drawFront, drawRoom, renderSecEd, renderCons, renderWarn, () => renderMini(true)]);
+    { const d = $('#lsSet'); if (d) d.addEventListener('toggle', () => { ui.lsSetOpen = d.open; }); }
     return;
   }
   el.innerHTML = `
@@ -1716,6 +1720,7 @@ function skNew() {
   if (p.plan && p.plan.on) c.pw = Math.min(ui.pwall | 0, p.plan.walls.length - 1);
   p.cabinets.push(c); ui.cab = p.cabinets.length - 1; ui.sec = 0; ui.sketch = true; ui.skUndo = [];
   touchP(); mark3D(); closeSheets(); setTab('olcu');
+  setTimeout(() => { const f = $('#front'); if (f) f.scrollIntoView({ block: 'center' }); }, 60);
   toast(ui.skMetal ? 'Metal stelaj hazırdır — üfüqi xətt rəf, şaquli xətt ara dirək' : 'Çərçivə hazırdır — içini barmaqla çəkin');
 }
 function skMM(px, py) { return [(px - frontOX) / frontK + frontX0, frontFH - (py - frontOY) / frontK]; }

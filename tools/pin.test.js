@@ -89,5 +89,11 @@ for (const w of [3600, 4000, 4500]) for (const v of [0, 15]) { const p = E.normP
   const r = E.kitchenApply(p, S, { fridge: { type: 'free', box: 'top' }, oven: { place: 'tall' }, mw: { place: 'tall' }, ant: { on: true }, hob: { pin: { on: true, ref: 'L', v: 2000, to: 'c' } }, variant: v }), L = E.computePlanLayout(r.project, S);
   for (const k of ['up', 'ant']) { const a = L.items.filter(it => it.lv === k || it.lv === 'both' || (k === 'ant' && it.lv === 'all')).map(it => [it.s, it.s + it.W]).sort((x, y) => x[0] - y[0]);
     for (let i = 1; i < a.length; i++) ok(a[i][0] - a[i - 1][1] < 2, w + ' v' + v + ' ' + k + ' sırasında boşluq: ' + Math.round(a[i][0] - a[i - 1][1]) + ' mm'); } }
+
+// sabit moyka / plitə — ölçü yuxarıdakı çıxışdan (təkrar yazmağa ehtiyac yoxdur); əl ilə ölçü yazılsa — o
+{ const p = base(); p.plan.objs = [{ id: 'w', t: 'water', w: 0, x: 1470, W: 60, H: 60, D: 0, y: 500 }, { id: 'v', t: 'vent', w: 0, x: 2900, W: 200, H: 200, D: 0, y: 2300 }]; p.plan = E.normPlan(p.plan);
+  const r = E.kitchenPlan(p, S, { sink: { pin: { on: true } }, hob: { pin: { on: true } }, fridge: { type: 'none' } }), m = k => r.mods.find(q => q.role === k);
+  ok(Math.abs(m('sink').u + m('sink').W / 2 - 1500) < 0.6 && Math.abs(m('hob').u + m('hob').W / 2 - 3000) < 0.6 && r.cat === 'ideal', 'sabit yer çıxışdan götürülmədi');
+  const r2 = E.kitchenPlan(p, S, { sink: { pin: { on: true, src: 'man', ref: 'L', v: 2000, to: 'c' } }, fridge: { type: 'none' } }), s2 = r2.mods.find(q => q.role === 'sink'); ok(Math.abs(s2.u + s2.W / 2 - 2000) < 0.6, 'əl ilə yazılan ölçü götürülmədi'); }
 console.log(bad ? 'sabit yer: ' + bad + ' problem' : 'sabit yer: problem yoxdur');
 process.exit(bad ? 1 : 0);

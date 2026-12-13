@@ -3998,7 +3998,9 @@ function renderKit() {
   const num = (path, v, lab, min, max) => `<label class="fld"><span>${lab}</span><div class="inpmm" data-u="mm"><input class="inp" inputmode="numeric" data-kit="${path}" data-min="${min}" data-max="${max}" value="${fin(v)}"></div></label>`;
   const nW = plan.walls.length;
   let pl; try { pl = E.kitchenPlan(kitProject(), S, o); } catch (e) { pl = { ok: false, msg: String(e.message || e) }; }
-  const objs = kitObjList(), kw = new Set(o.walls), kp = key => key === 'dwPin' || key === 'wmPin' ? 'o.' + key : 'o.' + key + '.pin';
+  const objs = kitObjList(), kw = new Set(o.walls);
+  const ptOf = key => { if (!['sink', 'hob'].includes(key)) return null; const order = key === 'sink' ? [['drain'], ['water']] : [['vent']].concat(o.hob.gas ? [] : [['socket']], [['gasp']]); for (const ts of order) { const q = objs.find(z => ts.includes(z.t) && kw.has(z.w)); if (q) return q; } return null; };
+  const kp = key => key === 'dwPin' || key === 'wmPin' ? 'o.' + key : 'o.' + key + '.pin';
   el.innerHTML = `
   <p class="info" style="margin:0">Ölçünü və formanı seçin — modullar standart qaydalarla özü düzülür: iş üçbucağı, moykanın və plitənin yanında səth, qabyuyan moykanın yanında, aspirator plitənin üstündə. Kolon, riger və boru olan yerdə modullar avtomatik kəsilir, qapı / pəncərə / radiator / qaz sayğacı qarşısına modul qoyulmur.</p>
   <div class="fld"><span>Forma</span>${seg('o.shape', o.shape, [['line', 'Düz'], ['L', 'L-forma'], ['U', 'U-forma']])}</div>
@@ -4070,9 +4072,13 @@ function renderKit() {
   <div class="row" style="flex-wrap:wrap">${[['water', '+ Su / kanalizasiya'], ['vent', '+ Ventilyasiya'], ['socket', '+ Rozetka (plitə)'], ['gasp', '+ Qaz çıxışı'], ['column', '+ Kolon'], ['beam', '+ Riger'], ['pipe', '+ Boru'], ['window', '+ Pəncərə']].map(([t, l]) => `<button type="button" class="btn ghost" data-kact="objAdd" data-v="${t}">${l}</button>`).join('')}</div>
   <h3 class="kith">Sabit yerlər</h3>
   <p class="info" style="margin:0">Moyka, plitə və ya soyuducu mütləq müəyyən yerdə olmalıdırsa (su, kanalizasiya, qaz, aspirator çıxışı), yerini yazın — modullar ona görə düzülür. Ölçü mətbəx xəttinin sol və ya sağ ucundan götürülür (düz mətbəxdə — divarın küncündən). Burada yer yazılmayıbsa: moyka su / kanalizasiya çıxışının, plitə qaz çıxışının (yoxdursa ventilyasiyanın) üstünə qoyulur — ən yaxşısı modulun ortası, alınmasa çıxış modulun kənarından ən azı ${fmt(E.kitRules(S).edge)} mm içəridə qalır (Ayarlar → Mətbəx qaydaları). Quranda bu modullar sabitlənir.</p>
-  ${[['sink', 'Moyka', o.sink.pin], ['hob', 'Plitə', o.hob.pin]].concat(o.fridge.type !== 'none' ? [['fridge', 'Soyuducu', o.fridge.pin]] : [], o.oven.place === 'tall' ? [['oven', o.mw.place === 'tall' ? 'Duxovka + mikrodalğalı penalı' : 'Duxovka penalı', o.oven.pin]] : [], o.mw.place === 'tall' && o.oven.place !== 'tall' ? [['mw', 'Mikrodalğalı penalı', o.mw.pin]] : [], o.mw.place === 'upper' ? [['mw', 'Mikrodalğalı (üst modul)', o.mw.pin]] : [], o.dw ? [['dwPin', 'Qabyuyan', o.dwPin]] : [], o.wm.type !== 'none' ? [['wmPin', 'Paltaryuyan', o.wmPin]] : []).map(([key, lab, q]) => `<div class="kpin"><div class="line"><span><b>${lab}</b>${q.on ? ` — ${q.ref === 'L' ? 'soldan' : 'sağdan'} ${fmt(q.v)} mm, ${q.to === 'c' ? 'mərkəzinə' : 'yaxın kənarına'} qədər` : ' — özü seçilir'}</span><button type="button" class="sw" role="switch" aria-checked="${q.on}" data-kit="${kp(key)}.on" data-v="${!q.on}" aria-label="${lab} sabit yer"></button></div>
+  ${[['sink', 'Moyka', o.sink.pin], ['hob', 'Plitə', o.hob.pin]].concat(o.fridge.type !== 'none' ? [['fridge', 'Soyuducu', o.fridge.pin]] : [], o.oven.place === 'tall' ? [['oven', o.mw.place === 'tall' ? 'Duxovka + mikrodalğalı penalı' : 'Duxovka penalı', o.oven.pin]] : [], o.mw.place === 'tall' && o.oven.place !== 'tall' ? [['mw', 'Mikrodalğalı penalı', o.mw.pin]] : [], o.mw.place === 'upper' ? [['mw', 'Mikrodalğalı (üst modul)', o.mw.pin]] : [], o.dw ? [['dwPin', 'Qabyuyan', o.dwPin]] : [], o.wm.type !== 'none' ? [['wmPin', 'Paltaryuyan', o.wmPin]] : []).map(([key, lab, q]) => { const pt = ptOf(key), usePt = !!pt && q.src !== 'man';   // moyka / plitə: yuxarıda yazılan çıxışın ölçüsü götürülür
+    return `<div class="kpin"><div class="line"><span><b>${lab}</b>${q.on ? (usePt ? ` — ${KIT_OBJ[pt.t].toLowerCase()} çıxışının üstündə (soldan ${fmt(Math.round(pt.x + pt.W / 2))} mm)` : ` — ${q.ref === 'L' ? 'soldan' : 'sağdan'} ${fmt(q.v)} mm, ${q.to === 'c' ? 'mərkəzinə' : 'yaxın kənarına'} qədər`) : pt ? ' — sabit deyil (çıxışa yaxın qoyulur)' : ' — özü seçilir'}</span><button type="button" class="sw" role="switch" aria-checked="${q.on}" data-kit="${kp(key)}.on" data-v="${!q.on}" aria-label="${lab} sabit yer"></button></div>
     ${q.on ? pinRes(key, pl) : ''}
-    ${q.on ? `<div class="grid3">${num(kp(key) + '.v', q.v, 'Məsafə', 0, 30000)}<div class="fld"><span>Haradan</span>${seg(kp(key) + '.ref', q.ref, [['L', 'Soldan'], ['R', 'Sağdan']])}</div><div class="fld"><span>Nəyə qədər</span>${seg(kp(key) + '.to', q.to, [['c', 'Mərkəzinə'], ['e', 'Kənarına']])}</div></div>` : ''}</div>`).join('')}
+    ${q.on && usePt ? `<div class="row"><button type="button" class="btn ghost" data-kit="${kp(key)}.src" data-v="man">Başqa ölçü yaz (çıxışdan fərqli yer)</button></div>` : ''}
+    ${q.on && !usePt && pt ? `<div class="row"><button type="button" class="btn ghost" data-kit="${kp(key)}.src" data-v="pt">Çıxışın ölçüsünü götür (soldan ${fmt(Math.round(pt.x + pt.W / 2))} mm)</button></div>` : ''}
+    ${q.on && !usePt && !pt && ['sink', 'hob'].includes(key) ? `<p class="info" style="margin:0">Yuxarıda ${key === 'sink' ? 'su / kanalizasiya' : 'ventilyasiya, rozetka və ya qaz'} çıxışı yazsanız, ölçü oradan götürüləcək — burada yazmaq lazım olmayacaq.</p>` : ''}
+    ${q.on && !usePt ? `<div class="grid3">${num(kp(key) + '.v', q.v, 'Məsafə', 0, 30000)}<div class="fld"><span>Haradan</span>${seg(kp(key) + '.ref', q.ref, [['L', 'Soldan'], ['R', 'Sağdan']])}</div><div class="fld"><span>Nəyə qədər</span>${seg(kp(key) + '.to', q.to, [['c', 'Mərkəzinə'], ['e', 'Kənarına']])}</div></div>` : ''}</div>`; }).join('')}
   <h3 class="kith">Variantlar</h3>
   <p class="info" style="margin:0">Sabit yerlər və çıxışlar dəyişmədən, qalan modulların fərqli düzülüşləri. Birini seçin — aşağıdakı ilkin baxış və «Mətbəxi qur» onunla olacaq.</p>
   <div class="kvars" id="kitVars"><span class="info">Hesablanır…</span></div>
@@ -4103,7 +4109,7 @@ function pinRes(key, pl) {
   if (!pl || !pl.ok) return '';
   const role = { sink: 'sink', hob: 'hob', fridge: 'fridge', oven: 'ovenTall', mw: pl.o.mw.place === 'upper' ? 'mwUpper' : 'mwTall', dwPin: 'dw', wmPin: 'wm' }[key], m = pl.mods.find(q => q.role === role); if (!m) return '';
   const L = (kitPlanObj().walls[m.wi] || {}).L || 0, tol = ['sink', 'hob'].includes(key), e = E.kitRules(S).edge;
-  return `<p class="info" style="margin:0">${tol ? 'İdeal yer — mərkəzi yazılan nöqtədə; mane olan varsa modul sürüşə bilər, nöqtə onun kənarından ən azı ' + fmt(e) + ' mm içəridə qalır. ' : 'Dəqiq yer. '}İlkin baxışda: <b>soldan ${fmt(m.s)}–${fmt(m.s + m.W)} mm</b>${L ? ' (sağdan ' + fmt(Math.round(L - m.s - m.W)) + '–' + fmt(Math.round(L - m.s)) + ')' : ''}</p>`;
+  return `<p class="info" style="margin:0">${tol ? 'İdeal yer — mərkəzi çıxışın (və ya yazılan nöqtənin) üstündə; mane olan varsa modul sürüşə bilər, nöqtə onun kənarından ən azı ' + fmt(e) + ' mm içəridə qalır. ' : 'Dəqiq yer. '}İlkin baxışda: <b>soldan ${fmt(m.s)}–${fmt(m.s + m.W)} mm</b>${L ? ' (sağdan ' + fmt(Math.round(L - m.s - m.W)) + '–' + fmt(Math.round(L - m.s)) + ')' : ''}</p>`;
 }
 // xəbərdarlığa toxunanda: onu aradan qaldıran variant və ya ayar dəyişikliyi təklif olunur
 function kitWarnFix(i) {
@@ -4167,6 +4173,7 @@ function kitSet(path, raw, isNum) {
   }
   let t = k; for (let i = 0; i < parts.length - 1; i++) { if (!isObjU(t[parts[i]]) && !Array.isArray(t[parts[i]])) t[parts[i]] = /^\d+$/.test(parts[i + 1]) ? [] : {}; t = t[parts[i]]; }
   t[parts[parts.length - 1]] = v;
+  if (/\.pin\.v$|^o\.(dw|wm)Pin\.v$/.test(path)) t.src = 'man';   // əl ilə ölçü yazılıb — çıxışdan yox, bu ölçüdən
   if (path === 'o.shape') k.o.runs = [];
   // soyuducu növü dəyişəndə ölçü və boşluqlar həmin növün standartına qayıdır
   if (path === 'o.fridge.type') ['W', 'H', 'D', 'gL', 'gR', 'gT'].forEach(f => { delete k.o.fridge[f]; });

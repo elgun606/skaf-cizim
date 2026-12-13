@@ -3589,7 +3589,8 @@ const KIT_DEF = { shape: 'line', walls: [0], runs: [], wt: 870, baseD: 580, uppe
 const KIT_STD = [300, 400, 450, 500, 600, 800, 900, 1000, 1200];
 const kitStd = w => KIT_STD.find(x => x >= w - 0.5) || Math.ceil(w / 50) * 50;
 // sabit yer (mətbəx qurucusu): xəttin solundan (L) və ya sağından (R) v mm — cihazın mərkəzinə (c) və ya yaxın kənarına (e)
-function kitPinN(x, to0) { x = isObj(x) ? x : {}; return { on: !!x.on, ref: x.ref === 'R' ? 'R' : 'L', v: clamp(num(x.v, 0), 0, 30000), to: ['c', 'e'].includes(x.to) ? x.to : to0 }; }
+// src: pt — yuxarıda yazılan çıxışın ölçüsü (moyka — su / kanalizasiya, plitə — ventilyasiya / rozetka / qaz), man — əl ilə yazılan ölçü
+function kitPinN(x, to0) { x = isObj(x) ? x : {}; return { on: !!x.on, ref: x.ref === 'R' ? 'R' : 'L', v: clamp(num(x.v, 0), 0, 30000), to: ['c', 'e'].includes(x.to) ? x.to : to0, src: x.src === 'man' ? 'man' : 'pt' }; }
 function kitPinA(pin, W, U) { if (!pin || !pin.on) return null; const a = pin.ref === 'L' ? (pin.to === 'c' ? pin.v - W / 2 : pin.v) : (pin.to === 'c' ? U - pin.v - W / 2 : U - pin.v - W); return Math.round(a * 2) / 2; }
 function normKitchen(o) {
   o = isObj(o) ? o : {};
@@ -3782,7 +3783,7 @@ function kitchenPlan0(project, S, o0, X) {
   if (F.type !== 'none') tallList.push({ role: 'fridge', W: fOut });
   if (o.oven.place === 'tall') tallList.push({ role: 'ovenTall', W: Math.max(600, kitStd(o.oven.W + 5)) });
   else if (o.mw.place === 'tall') tallList.push({ role: 'mwTall', W: Math.max(600, kitStd(o.mw.W + 5)) });
-  const pinTxt = (n, q) => n + ' (' + (q.ref === 'L' ? 'soldan ' : 'sağdan ') + fmt(q.v) + ' mm)';
+  const pinTxt = (n, q) => { const k = q === o.sink.pin ? 'sink' : q === o.hob.pin ? 'hob' : null; if (k && q.src !== 'man' && pinPt[k] !== null) return n + ' (' + (k === 'sink' ? 'su / kanalizasiya' : 'ventilyasiya / rozetka / qaz') + ' çıxışına görə)'; return n + ' (' + (q.ref === 'L' ? 'soldan ' : 'sağdan ') + fmt(q.v) + ' mm)'; };
   // qurulmuş mətbəxdən saxlanılan (sabitlənmiş) şkaflar: yerləri tutulur, onlar üçün yeni modul qoyulmur
   FX.forEach(f => {
     if (['fridge', 'ovenTall', 'mwTall'].includes(f.role)) { const i = tallList.findIndex(t => t.role === f.role); if (i >= 0) tallList.splice(i, 1); const r = addSlot(f.a, f.b, f.role, 'tall'); r.keep = true; if (f.role === 'fridge') fridge = r; else ovenT = r; return; }
@@ -3792,11 +3793,16 @@ function kitchenPlan0(project, S, o0, X) {
     if (f.row === 'tall') { occ(low, f.a, f.b, 'keep'); occ(up, f.a, f.b, 'keep'); } else if (f.row === 'up') occ(up, f.a, f.b, f.role === 'hood' ? 'hood' : 'keep'); else occ(low, f.a, f.b, 'keepc');
   });
   // sabit hündür modullar (soyuducu, duxovka / mikrodalğalı penalı): istifadəçinin yazdığı yerə (sığmırsa — xəbərdarlıq, adi qaydada)
+  // çıxışlar (erkən): sabit moyka / plitə ölçünü buradan götürür
+  const ptE = types => { let best = null; plan.objs.forEach(ob => { if (!types.includes(ob.t)) return; runs.forEach(r => { if (ob.w !== r.wi) return; const x = ob.x + ob.W / 2; if (x < r.r0 || x > r.r1) return; const u = r.u0 + x - r.r0; if (best === null) best = u; }); }); return best; };
+  const pinPt = { sink: ptE(['drain']) !== null ? ptE(['drain']) : ptE(['water']), hob: ptE(['vent']) !== null ? ptE(['vent']) : (!o.hob.gas && ptE(['socket']) !== null) ? ptE(['socket']) : ptE(['gasp']) };
+  // sabit moyka / plitənin mərkəzi (mətbəx xətti boyu): çıxışdan (yazılıbsa) və ya əl ilə ölçüdən
+  const pinC = (key, W, oo) => { const pn = (oo || o)[key].pin; if (!pn || !pn.on) return null; if (pn.src !== 'man' && pinPt[key] !== null) return pinPt[key]; const a = kitPinA(pn, W, U); return a === null ? null : a + W / 2; };
   // istifadəçinin yazdığı moyka / plitə yeri penallardan önəmlidir: penallar o yerə qoyulmur (sonra yer yenə boşalır — moyka / plitə axtarışı üçün)
   const resv = [], resvFull = [];
   if (!FX.some(f => f.role === 'sink' || f.role === 'hob')) { const sw0 = kitStd(Math.max(450, o.sink.W)), hw0 = o.oven.place === 'hob' ? Math.max(600, kitStd(Math.max(o.hob.W, o.oven.W + 5))) : kitStd(Math.max(450, o.hob.W));
     // sabit yer — ideal yer ± tolerans: modul hara sürüşsə də nöqtə ± R.edge həmişə onun içindədir, penallar o hissəyə qoyulmur
-    [[o.sink.pin, sw0, 0], [o.hob.pin, hw0, 150]].forEach(([pn, w, m]) => { const a = kitPinA(pn, w, U); if (a === null) return; const c = a + w / 2, e = Math.min(R.edge, w / 2), q = { a: c - e - m, b: c + e + m, what: 'pinres' }; if (q.a >= -0.5 && q.b <= U + 0.5) { low.push(q); resv.push(q); } resvFull.push({ a: Math.max(0, c - w + e - m), b: Math.min(U, c + w - e + m), what: 'pinres' }); }); }   // plitənin yanında penal / soyuducu ən azı 150 mm aralı
+    [['sink', sw0, 0], ['hob', hw0, 150]].forEach(([key, w, m]) => { const c = pinC(key, w); if (c === null) return; const e = Math.min(R.edge, w / 2), q = { a: c - e - m, b: c + e + m, what: 'pinres' }; if (q.a >= -0.5 && q.b <= U + 0.5) { low.push(q); resv.push(q); } resvFull.push({ a: Math.max(0, c - w + e - m), b: Math.min(U, c + w - e + m), what: 'pinres' }); }); }   // plitənin yanında penal / soyuducu ən azı 150 mm aralı
   const tallPin = { fridge: F.pin, ovenTall: o.oven.pin, mwTall: o.mw.pin }, tallName = { fridge: 'soyuducu', ovenTall: 'duxovka penalı', mwTall: 'mikrodalğalı penalı' };
   tallList.slice().forEach(t => {
     const pa = kitPinA(tallPin[t.role], t.W, U); if (pa === null) return;
@@ -3844,7 +3850,7 @@ function kitchenPlan0(project, S, o0, X) {
   const fridgeC = fridge ? wP((fridge.a + fridge.b) / 2) : null;
   const sinkPref = o.sink.at >= 0 ? o.sink.at : water !== null ? water : null, hobPref = o.hob.at >= 0 ? o.hob.at : hPt ? hPt.u : gasP !== null ? gasP : null;
   const step = U > 4500 ? 20 : 10;
-  const sPinC0 = kitPinA(o.sink.pin, sW, U), hPinC0 = kitPinA(o.hob.pin, hW, U), sPinC = sPinC0 === null ? null : sPinC0 + sW / 2, hPinC = hPinC0 === null ? null : hPinC0 + hW / 2;
+  const sPinC = pinC('sink', sW), hPinC = pinC('hob', hW), sPinC0 = sPinC === null ? null : sPinC - sW / 2, hPinC0 = hPinC === null ? null : hPinC - hW / 2;
   const score = (sk, dwI, hb, wmI) => {
     let pen = 0;
     const ex = [sk, hb];
@@ -3910,7 +3916,7 @@ function kitchenPlan0(project, S, o0, X) {
   // sabit moyka / plitə: istifadəçinin yazdığı yer dəqiq; yazılmayıbsa — çıxışın (kanalizasiya / su, qaz / ventilyasiya) üstü, ±100 mm
   // çıxış modulun içində: ideal — mərkəzdə; olmasa modulun sol / sağ kənarından ən azı R.edge mm içəridə (ümumi ayarlar)
   const near = (c, W) => { const e = Math.min(R.edge, W / 2), lo = c - W + e, hi = c - e, a0 = Math.round((c - W / 2) * 2) / 2, out = [a0]; for (let d = 10; a0 - d >= lo - 1e-6 || a0 + d <= hi + 1e-6; d += 10) { if (a0 - d >= lo - 1e-6) out.push(a0 - d); if (a0 + d <= hi + 1e-6) out.push(a0 + d); } return out; };
-  const sFix0 = kitPinA(o.sink.pin, sW, U), hFix0 = kitPinA(o.hob.pin, hW, U);
+  const sFix0 = sPinC0, hFix0 = hPinC0;
   const SA = fS ? [fS.a] : sFix0 !== null ? near(sFix0 + sW / 2, sW) : sPt ? near(sPt.u, sW) : null, HA = fH ? [fH.a] : hFix0 !== null ? near(hFix0 + hW / 2, hW) : hPt ? near(hPt.u, hW) : null;
   const sWhy = sFix0 !== null ? pinTxt('moyka', o.sink.pin) : sPt ? 'moyka ' + sPt.n + 'nın üstünə' : '', hWhy = hFix0 !== null ? pinTxt('plitə', o.hob.pin) : hPt ? 'plitə ' + hPt.n + 'nın qarşısına' : '';
   // ən yaxşı 3 variant bir dəfə hesablanır (eyni girişlə ikinci dəfə — yaddaşdan)
@@ -4060,7 +4066,7 @@ function kitchenPlan0(project, S, o0, X) {
   if (U < 1500) warn.push('Mətbəx çox qısadır (' + fmt(U) + ' mm) — bir nəfər üçün ən azı 1500 mm iş yeri lazımdır');
   cutObs.forEach(({ ob, row }) => { const T0 = PLAN_OBJ[ob.t]; const s0 = T0.name + ' ' + PLAN_NAMES[ob.w] + ' divarında (soldan ' + fmt(ob.x) + ' mm)'; if (!info.includes(s0 + ' — modullar onun ətrafında kəsilir')) info.push(s0 + ' — modullar onun ətrafında kəsilir'); });
   // variantın növü: ideal — moyka / plitə tam yazılan yerdə (sabit yer və ya çıxış), alternativ — tolerans içində sürüşüb, məcburi — sabit yer / çıxış pozulub
-  const ref = X.ref || o, sRefA = kitPinA(ref.sink.pin, sW, U), hRefA = kitPinA(ref.hob.pin, hW, U), sRef = sRefA !== null ? sRefA + sW / 2 : sPt0 ? sPt0.u : null, hRef = hRefA !== null ? hRefA + hW / 2 : hPt0 ? hPt0.u : null;
+  const ref = X.ref || o, sRefC = pinC('sink', sW, ref), hRefC = pinC('hob', hW, ref), sRef = sRefC !== null ? sRefC : sPt0 ? sPt0.u : null, hRef = hRefC !== null ? hRefC : hPt0 ? hPt0.u : null;
   const dev = { sink: sink && sRef !== null ? Math.round(Math.abs((sink.a + sink.b) / 2 - sRef)) : null, hob: hob && hRef !== null ? Math.round(Math.abs((hob.a + hob.b) / 2 - hRef)) : null };
   const tolS = (sink ? sink.b - sink.a : sW) / 2 - R.edge, tolH = (hob ? hob.b - hob.a : hW) / 2 - R.edge;
   const forced = warn.some(w => /^Alınmadı/.test(w)) || (dev.sink !== null && dev.sink > tolS + 0.5) || (dev.hob !== null && dev.hob > tolH + 0.5) || (sRef !== null && !sink) || (hRef !== null && !hob);

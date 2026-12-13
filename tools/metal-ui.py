@@ -56,7 +56,7 @@ with sync_playwright() as pw:
     nb = pg.evaluate("Engine.build(__skaf.C(),__skaf.S()).parts.filter(p=>/^(Rəf|Üst səth)$/.test(p.name)).length")
     ok(nb == 8, 'ara dirəkdən sonra hər aralığın öz rəfi olmalıdır (8), var: %s' % nb)
     ys0 = c['gen']['ys']
-    stroke((300, 300), (900, 800)); ok(cab()['gen']['ys'] == ys0, 'çəp xətt nəsə dəyişdi')
+    stroke((300, 300), (900, 800)); ok(cab()['gen']['ys'] == ys0 and (cab()['gen'].get('segs') or [{}])[-1].get('t') == 'd', 'çəp xətt metal xətt olmadı (və ya rəflər dəyişdi)')
     stroke((150, 950), (1650, 950)); ok(cab()['gen']['ys'] == ys0, 'əvvəlki rəfə çox yaxın rəf qoyuldu')
     # --- toxunuş: rəfin dəqiq yeri, dirəyi silmək
     y1 = sorted(ys0)[1]
@@ -78,6 +78,32 @@ with sync_playwright() as pw:
     c = cab(); ok('ys' not in c['gen'] or c['gen'].get('ys') is None, '«Rəf sayı» dəyişəndə eskiz rəfləri qaldı: %s' % c['gen'].get('ys'))
     ok(pg.evaluate("Engine.build(__skaf.C(),__skaf.S()).parts.filter(p=>/^(Rəf|Üst səth)$/.test(p.name)).length") == 4 * 2, 'rəf sayı 4 tətbiq olunmadı')
     stroke((150, 1500), (1650, 1500)); ok(cab()['gen'].get('ys') and len(cab()['gen']['ys']) == 4, 'rəf sayından sonra eskizlə rəf əlavə olunmadı: %s' % cab()['gen'].get('ys'))
+    # --- əlavə metal: rəflər arasında şaquli — ara metal, çəp — metal xətt, dairə əl ilə, boş xana — avtomatik oval, toxunub sil
+    import math
+    ys = sorted(cab()['gen']['ys']); yA, yB = ys[-2], ys[-1]
+    n0 = len(cab()['gen'].get('segs') or [])
+    stroke((450, yA + 60), (452, yB - 60)); g = cab()['gen']
+    ok(len(g.get('segs') or []) == n0 + 1 and g['segs'][-1]['t'] == 'v', 'rəflər arasında şaquli xətt ara metal olmadı: %s' % g.get('segs'))
+    stroke((1000, ys[0] + 60), (1600, yA - 40)); g = cab()['gen']
+    ok(g['segs'][-1]['t'] == 'd', 'çəp xətt metal xətt olmadı: %s' % g['segs'][-1])
+    def loop(cx, cy, rx, ry):
+        view(); P = [scr(cx + rx * math.cos(t / 20 * 2 * math.pi), cy + ry * math.sin(t / 20 * 2 * math.pi)) for t in range(21)]; ev('pointerdown', *P[0])
+        for i in range(1, len(P)): ev('pointermove', *P[i])
+        ev('pointerup', *P[-1]); pg.wait_for_timeout(400)
+    cl = pg.evaluate("([x,y])=>Engine.loftCellAt(__skaf.C(),x,y)", [1250, (yA + yB) / 2]); rr = int(min(cl['x1'] - cl['x0'], cl['y1'] - cl['y0']) * 0.35)
+    loop((cl['x0'] + cl['x1']) / 2, (cl['y0'] + cl['y1']) / 2, rr, rr); g = cab()['gen']
+    ok(g['segs'][-1]['t'] == 'o' and g['segs'][-1]['rx'] == g['segs'][-1]['ry'], 'əl ilə çəkilən dairə tanınmadı: %s' % g['segs'][-1])
+    fp = pg.evaluate("([a,b])=>{const c=__skaf.C(),tol=16/__skaf.front().k;for(let x=100;x<1700;x+=40){const q=Engine.loftCellAt(c,x,(a+b)/2);if(!q)continue;const cx=(q.x0+q.x1)/2,cy=(q.y0+q.y1)/2;if(!Engine.loftSketchHit(c,cx,cy,tol))return [cx,cy];}return null}", [ys[0], ys[1]])
+    ok(fp is not None, 'boş xana tapılmadı')
+    tap(*(fp or (300, (ys[0] + ys[1]) / 2)))
+    ok(pg.locator('#skPop [data-act=lsAuto][data-v=oval]').count() == 1, 'boş xanaya toxunanda dairə / oval menyusu açılmadı')
+    if pg.locator('#skPop [data-act=lsAuto][data-v=oval]').count(): pg.click('#skPop [data-act=lsAuto][data-v=oval]'); pg.wait_for_timeout(400)
+    g = cab()['gen']; ok(g['segs'][-1]['t'] == 'o', 'avtomatik oval qoyulmadı')
+    ok(pg.evaluate("Engine.build(__skaf.C(),__skaf.S()).parts.some(p=>/^Metal (oval|dairə)/.test(p.name))") and pg.evaluate("Engine.build(__skaf.C(),__skaf.S()).parts.filter(p=>/^Ara metal/.test(p.name)).length") >= 2, 'əlavə metal stelajda qurulmadı')
+    n1 = len(g['segs']); tap(451, (yA + yB) / 2)
+    ok(pg.locator('#skPop [data-act=lsDel]').count() == 1 and 'Ara metal' in pg.inner_text('#skPop'), 'ara metala toxunanda silmək menyusu açılmadı')
+    if pg.locator('#skPop [data-act=lsDel]').count(): pg.click('#skPop [data-act=lsDel]'); pg.wait_for_timeout(400)
+    ok(len(cab()['gen']['segs']) == n1 - 1, 'ara metal silinmədi')
     # --- hesab
     pg.evaluate("setTab('hesab')"); pg.wait_for_timeout(600)
     ok('Profil' in pg.inner_text('body') and 'Toz boya' in pg.inner_text('body'), 'hesabda metal profil / toz boya yoxdur')

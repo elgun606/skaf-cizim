@@ -1,0 +1,78 @@
+# Mətbəx qurucusu (brauzer): vərəqə, otaq ölçüləri, forma, maneələr, ilkin baxış, «Mətbəxi qur», yaddaş, əvəzetmə
+import os, json
+from playwright.sync_api import sync_playwright
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+bad = []; errs = []
+def ok(c, m):
+    if not c: bad.append(m); print('■ mətbəx qurucusu (brauzer):', m)
+with sync_playwright() as pw:
+    br = pw.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/google-chrome'), args=['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist', '--allow-file-access-from-files'])
+    for vw, vh, touch in ((1280, 1000, False), (400, 860, True)):
+        tag = '[%dpx] ' % vw
+        pg = br.new_page(viewport={'width': vw, 'height': vh}, has_touch=touch); pg.on('pageerror', lambda e: errs.append(str(e)))
+        pg.on('dialog', lambda d: d.accept())
+        pg.route('**/fonts.g*/**', lambda r: r.abort())
+        pg.goto('file://' + ROOT + '/www/index.html'); pg.wait_for_timeout(1500)
+        pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(1500)
+        pg.evaluate("(()=>{const p=__skaf.P();p.cabinets=[];p.plan=null;__skaf.renderAll()})()"); pg.wait_for_timeout(300)
+        P = lambda: json.loads(pg.evaluate("JSON.stringify({n:__skaf.P().cabinets.length,plan:__skaf.P().plan,kis:__skaf.P().cabinets.filter(c=>c.kis).length,isl:__skaf.P().cabinets.filter(c=>c.kis&&c.pw<0).length})"))
+        # giriş
+        pg.evaluate("openTpl()"); pg.wait_for_timeout(300)
+        ok(pg.locator('#tplGrid [data-act=kitOpen]').count() == 1, tag + 'şablon vərəqəsində «Mətbəx qurucusu» yoxdur')
+        pg.click('#tplGrid [data-act=kitOpen]'); pg.wait_for_timeout(500)
+        ok(pg.locator('#shKit:not([hidden])').count() == 1 and pg.locator('#shTpl:not([hidden])').count() == 0, tag + 'mətbəx vərəqəsi açılmadı')
+        # plansız: otaq ölçüləri
+        ok(pg.locator('#kitBody [data-kit="room.A"]').count() == 1, tag + 'plan yoxdursa otaq ölçüləri soruşulmur')
+        ok(pg.locator('#kitBody .kitsvg').count() == 1 and pg.locator('#kitBody [data-kact=apply]:not([disabled])').count() == 1, tag + 'düz mətbəxin ilkin baxışı yoxdur')
+        pg.fill('#kitBody [data-kit="room.A"]', '3600'); pg.locator('#kitBody [data-kit="room.A"]').dispatch_event('change'); pg.wait_for_timeout(300)
+        pg.click('#kitBody [data-kit="o.shape"][data-v=L]'); pg.wait_for_timeout(400)
+        ok(pg.locator('#kitBody .kitsvg').count() == 2, tag + 'L-də iki divarın baxışı olmalıdır: %s' % pg.locator('#kitBody .kitsvg').count())
+        ok('K' in pg.inner_text('#kitBody .kitprev'), tag + 'ilkin baxışda künc modulu yoxdur')
+        # maneə: kolon küncdə → künc modulu qoyulmur
+        pg.click('#kitBody [data-kact=objAdd][data-v=column]'); pg.wait_for_timeout(400)
+        ok(pg.locator('#kitBody .kitobj').count() == 1, tag + 'kolon əlavə olunmadı')
+        ok('künc modulu qoyulmadı' in pg.inner_text('#kitBody'), tag + 'küncdəki kolon üçün kor künc məlumatı yoxdur')
+        # kolonu divarın ortasına çək → modullar kəsilir
+        pg.fill('#kitBody [data-kit="obj.0.x"]', '1500'); pg.locator('#kitBody [data-kit="obj.0.x"]').dispatch_event('change'); pg.wait_for_timeout(400)
+        ok('ətrafında kəsilir' in pg.inner_text('#kitBody') and 'künc modulu qoyulmadı' not in pg.inner_text('#kitBody'), tag + 'kolon yeri dəyişəndə ilkin baxış yenilənmədi')
+        pg.click('#kitBody [data-kact=objAdd][data-v=beam]'); pg.wait_for_timeout(300)
+        ok(pg.locator('#kitBody .kitobj').count() == 2 and pg.locator('#kitBody [data-kit="obj.1.y"]').count() == 1, tag + 'riger əlavə olunmadı (hündürlük sahəsi ilə)')
+        # avadanlıq
+        pg.click('#kitBody [data-kit="o.dw"][data-v="600"]'); pg.wait_for_timeout(300)
+        ok(pg.evaluate("__skaf.ui().kit.o.dw") == 600 and 'Q' in pg.inner_text('#kitBody .kitprev'), tag + 'qabyuyan seçimi işləmədi')
+        pg.click('#kitBody [data-kit="o.fridge.type"][data-v=free]'); pg.wait_for_timeout(300)
+        ok(pg.evaluate("__skaf.ui().kit.o.fridge.type") == 'free', tag + 'soyuducu seçimi işləmədi')
+        ok(pg.locator('#kitBody .kittri').count() == 1, tag + 'iş üçbucağı göstərilmir')
+        # yaddaş: vərəqəni bağlayıb açanda seçimlər qalır
+        pg.evaluate("closeSheets()"); pg.evaluate("saveNow()"); pg.wait_for_timeout(200); pg.reload(); pg.wait_for_timeout(1500)
+        pg.evaluate("(()=>{const p=__skaf.P();p.cabinets=[];p.plan=null;__skaf.renderAll();openKit()})()"); pg.wait_for_timeout(500)
+        ok(pg.evaluate("__skaf.ui().kit.o.shape") == 'L' and pg.evaluate("__skaf.ui().kit.objs.length") == 2 and pg.input_value('#kitBody [data-kit="room.A"]') == '3600', tag + 'qurucunun seçimləri yadda qalmadı')
+        # qur
+        pg.click('#kitBody [data-kact=apply]'); pg.wait_for_timeout(1500)
+        st = P()
+        ok(st['plan'] and st['plan']['on'] and st['kis'] >= 10 and st['n'] == st['kis'], tag + 'mətbəx qurulmadı: %s' % {k: st[k] for k in ('n', 'kis')})
+        ok(st['plan'] and len([q for q in st['plan']['objs'] if q['t'] in ('column', 'beam')]) == 2, tag + 'kolon/riger plana yazılmadı')
+        ok(pg.evaluate("__skaf.ui().tab") == '3d' and pg.evaluate("__skaf.ui().scope") == 'all' and pg.locator('#shKit:not([hidden])').count() == 0, tag + 'qurandan sonra 3D-də bütün mətbəx açılmadı')
+        ok(pg.evaluate("__skaf.P().cabinets.some(c=>(c.obst||[]).some(q=>q.type==='column'))"), tag + 'kolon qarşısındakı modul kəsilmədi')
+        ok(pg.evaluate("__skaf.P().cabinets.some(c=>c.appl==='fridge')") and pg.evaluate("__skaf.P().cabinets.some(c=>c.appl==='dw'&&c.W===600)"), tag + 'soyuducu / qabyuyan yeri yoxdur')
+        ok(len(pg.evaluate("Engine.computeLayout(__skaf.P(),__skaf.S()).warn")) == 0, tag + 'planda toqquşma var: %s' % pg.evaluate("Engine.computeLayout(__skaf.P(),__skaf.S()).warn"))
+        # plan var: divar seçimi, maneə planda dəyişir, ikinci dəfə — əvəz olunur
+        pg.evaluate("openKit()"); pg.wait_for_timeout(500)
+        ok(pg.locator('#kitBody [data-kit="room.A"]').count() == 0 and pg.locator('#kitBody [data-kit="o.walls.0"]').count() == 4, tag + 'plan varkən divar seçimi göstərilmir')
+        pg.fill('#kitBody [data-kit="obj.0.D"]', '150'); pg.locator('#kitBody [data-kit="obj.0.D"]').dispatch_event('change'); pg.wait_for_timeout(400)
+        ok([q for q in P()['plan']['objs'] if q['t'] == 'column'][0]['D'] == 150, tag + 'maneə dəyişəndə plan yenilənmədi')
+        n1 = P()['n']
+        pg.click('#kitBody [data-kact=apply]'); pg.wait_for_timeout(1500)
+        want = pg.evaluate("(()=>{const pl=Engine.kitchenPlan(__skaf.P(),__skaf.S(),__skaf.ui().kit.o);return pl.mods.length+pl.island.length})()")
+        ok(P()['n'] == want and P()['kis'] == want, tag + 'ikinci dəfə quranda köhnələr qaldı / dublikat: %s şkaf, plan %s modul' % (P()['n'], want))
+        # ada: böyük otaqda
+        pg.evaluate("(()=>{const p=__skaf.P();p.plan=Engine.kitchenRoom(4800,4400,2700);p.cabinets=[];__skaf.ui().kit.o.shape='line';__skaf.renderAll();openKit()})()"); pg.wait_for_timeout(500)
+        pg.click('#kitBody [data-kit="o.island.on"]'); pg.wait_for_timeout(400)
+        ok(pg.locator('#kitBody [data-kit="o.island.L"]').count() == 1, tag + 'ada seçimləri çıxmadı')
+        pg.click('#kitBody [data-kact=apply]'); pg.wait_for_timeout(1500)
+        ok(P()['isl'] >= 2, tag + 'ada modulları yaranmadı: %s' % P()['isl'])
+        pg.close()
+    br.close()
+for e in errs: bad.append('JS xətası: ' + e); print('■ JS xətası:', e)
+if bad: raise SystemExit(1)
+print('mətbəx qurucusu (brauzer): problem yoxdur')

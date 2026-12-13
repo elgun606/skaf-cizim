@@ -1,0 +1,113 @@
+// Mətbəx qurucusu: düz / L / U / ada, avadanlıq qaydaları, kolon-riger-boru avtomatik kəsimi, planla uyğunluq
+const E = require('../www/js/engine.js');
+let bad = 0, checks = 0;
+const ok = (c, m) => { checks++; if (!c) { bad++; if (bad < 25) console.log('■ mətbəx qurucusu:', m); } };
+const S = E.normSettings({});
+let seed = 99; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, pick = a => a[Math.floor(rnd() * a.length)];
+const segX = (a0, a1, b0, b1) => Math.min(a1, b1) - Math.max(a0, b0);
+function check(proj, o, tag, expectClean) {
+  const t0 = Date.now(), r = E.kitchenApply(proj, S, o), ms = Date.now() - t0;
+  ok(ms < 1500, tag + ' çox yavaş: ' + ms + ' ms');
+  if (!r.ok) { ok(typeof r.msg === 'string' && r.msg.length > 5, tag + ' səhv mesajsız'); return null; }
+  const P = r.plan, p = r.project, plan = p.plan, K = P.K, G = E.planGeom(plan);
+  // 1) modullar üst-üstə düşmür və öz divar hissəsindədir
+  ['low', 'up'].forEach(row => {
+    const ms2 = P.mods.filter(m => m.row === row || (row !== 'up' && m.row === 'tall') || (row === 'up' && m.row === 'tall'));
+    for (let i = 0; i < ms2.length; i++) for (let j = i + 1; j < ms2.length; j++) {
+      const A = ms2[i], B = ms2[j]; if (A.wi !== B.wi) continue;
+      if (segX(A.s, A.s + A.W, B.s, B.s + B.W) > 0.6) ok(false, tag + ' ' + row + ' üst-üstə: ' + A.name + ' ' + A.s + '+' + A.W + ' / ' + B.name + ' ' + B.s + '+' + B.W);
+    }
+    ms2.forEach(m => { const run = P.runs.find(q => q.wi === m.wi); ok(run && m.s >= run.r0 - 0.6 && m.s + m.W <= run.r1 + 0.6, tag + ' modul divar hissəsindən çıxır: ' + m.name + ' ' + m.s + '+' + m.W); });
+  });
+  ok(P.mods.every(m => m.W >= (m.row === 'up' ? 250 : 150) - 0.6), tag + ' çox dar modul var');
+  // 2) planla uyğunluq: sığmır / şkaflar bir-birinə girir / qapı-pəncərə-radiator qarşısında şkaf — yoxdur
+  ok(r.layoutWarn.length === 0, tag + ' plan xəbərdarlığı: ' + r.layoutWarn.slice(0, 2).join(' | '));
+  // 3) avadanlıq qaydaları
+  const sl = P.slots, sink = sl.sink, hob = sl.hob, dw = sl.dw, fr = sl.fridge;
+  if (dw && sink) ok(Math.abs(dw.a - sink.b) < 1 || Math.abs(dw.b - sink.a) < 1, tag + ' qabyuyan moykanın yanında deyil');
+  if (hob && fr) ok(hob.b <= fr.a - 150 + 0.5 || hob.a >= fr.b + 150 - 0.5, tag + ' plitə soyuducuya 150 mm-dən yaxındır');
+  if (o.dw && sink && !dw) ok(P.warn.some(w => /Qabyuyan/.test(w)), tag + ' qabyuyan çıxarıldı, amma xəbərdarlıq yoxdur');
+  // 4) kəsilən maneələr: duxovka / qabyuyan / penal onların qarşısında deyil; kəsiləcək hər şkafda maneə yazılıb
+  const cabs = p.cabinets.filter(c => c.kis && c.pw >= 0), L0 = E.computeLayout(p, S);
+  cabs.forEach(c => {
+    const it = L0.items[p.cabinets.indexOf(c)], b = E.build(c, S), elev = c.elev || 0, top = elev + b.Htot;
+    plan.objs.forEach(q => {
+      if (q.w !== c.pw || !['column', 'pipe', 'beam'].includes(q.t)) return;
+      const oh = q.H || plan.H; if (segX(elev, top, q.y, q.y + oh) <= 1 || segX(it.s, it.s + it.W, q.x, q.x + q.W) <= 0.5) return;
+      ok((c.obst || []).some(x => x.type === q.t), tag + ' ' + c.name + ' ' + q.t + ' qarşısındadır, amma kəsilməyib');
+      if (q.t !== 'beam') ok(c.appl !== 'dw' && !/Plitə altı \(duxovka\)|penalı|Soyuducu yeri/.test(c.name), tag + ' ' + c.name + ' (tam dərinlik) ' + q.t + ' qarşısına qoyulub');
+    });
+  });
+  // 5) hündürlüklər
+  cabs.forEach(c => {
+    if (c.elev > 0) { ok(c.name === 'Aspirator üstü' ? Math.abs(c.elev + c.H - (K.uElev + K.uH)) < 1 : Math.abs(c.elev - K.uElev) < 1, tag + ' üst modulun hündürlüyü: ' + c.name + ' ' + c.elev); ok(c.D === P.o.upper.D, tag + ' üst modul dərinliyi ' + c.D); }
+    else if (/penalı|Soyuducu/.test(c.name)) ok(Math.abs(c.H - K.tallH) < 1, tag + ' penal hündürlüyü ' + c.H + ' ≠ ' + K.tallH);
+    else ok(Math.abs(c.H - K.baseH) < 1 && c.worktop && c.worktop.on, tag + ' alt modul hündürlüyü / səth: ' + c.name + ' ' + c.H);
+  });
+  ok(Math.abs(K.uElev - (P.o.wt + P.o.upper.gap)) < 1, tag + ' üst sıranın hündürlüyü');
+  // 6) xüsusi modullar
+  cabs.filter(c => c.appl === 'dw').forEach(c => { const b = E.build(c, S); ok(b.parts.length >= 1 && b.parts.every(q => q.group === 'door') && b.worktop, tag + ' qabyuyan yerində korpus kəsilir'); });
+  cabs.filter(c => c.appl === 'fridge').forEach(c => ok(E.build(c, S).parts.length === 0, tag + ' sərbəst soyuducu yerində detal var'));
+  // 7) kəsim və smeta qurulur
+  const cut = E.cutList(p, S, false), co = E.costing(p, S, cut, E.nestAll(cut, S));
+  ok(cut.total > 0 && co.final > 0, tag + ' kəsim / smeta boşdur');
+  // təmiz otaq: iş üçbucağından başqa xəbərdarlıq yoxdur, üçbucaq 7 m-dən qısadır (düz mətbəxdə soyuducu ucda olanda bir tərəfi 2,7 m-i keçə bilər)
+  if (expectClean) { ok(P.warn.filter(w => !/İş üçbucağı/.test(w)).length === 0, tag + ' xəbərdarlıq gözlənilmirdi: ' + P.warn.join(' | ')); ok(P.tri.sum && P.tri.sum <= 7000, tag + ' üçbucaq: ' + P.tri.sum); }
+  return r;
+}
+// --- təmiz otaqlar: xəbərdarlıq olmamalıdır
+check({ cabinets: [], plan: E.kitchenRoom(4800, 3000, 2700) }, { shape: 'line', walls: [0] }, 'düz 4800', true);
+check({ cabinets: [], plan: E.kitchenRoom(3600, 3000, 2700) }, { shape: 'L', walls: [0, 1] }, 'L 3600×3000', true);
+check({ cabinets: [], plan: E.kitchenRoom(2400, 3000, 2700) }, { shape: 'U', walls: [0, 1, 2] }, 'U 2400×3000', true);
+{ const r = check({ cabinets: [], plan: E.kitchenRoom(3600, 4400, 2700) }, { shape: 'U', walls: [0, 1, 2], island: { on: true } }, 'U + ada', true); ok(r && r.plan.island.length >= 1, 'böyük U otağında ada qoyulmadı'); }
+{ const r = check({ cabinets: [], plan: E.kitchenRoom(2400, 3000, 2700) }, { shape: 'U', walls: [0, 1, 2], island: { on: true } }, 'dar U + ada'); ok(r && r.plan.island.length === 0 && r.plan.warn.some(w => /Ada üçün yer yoxdur.*keçid/.test(w)), 'dar U-da ada qoyuldu / səbəb yazılmadı'); }
+// --- qısa mətbəx: xəbərdarlıq verilir
+{ const r = check({ cabinets: [], plan: E.kitchenRoom(2000, 3000, 2700) }, { shape: 'line', walls: [0] }, 'düz 2000'); ok(r && r.plan.warn.length > 0, 'qısa mətbəxdə xəbərdarlıq yoxdur'); }
+// --- səhv girişlər
+ok(!E.kitchenApply({ cabinets: [], plan: E.kitchenRoom(3600, 3000, 2700) }, S, { shape: 'L', walls: [0, 2] }).ok, 'ardıcıl olmayan divarlar qəbul olundu');
+ok(!E.kitchenApply({ cabinets: [], plan: E.kitchenRoom(3600, 3000, 2700) }, S, { shape: 'L', walls: [0, 1], runs: [500, 3000] }).ok, 'küncdə yer olmadan qəbul olundu');
+ok(!E.kitchenApply({ cabinets: [], plan: null }, S, { shape: 'line' }).ok, 'plansız qəbul olundu');
+// --- su nöqtəsi: moyka onun yanında
+{ const pl = E.kitchenRoom(4200, 3000, 2700); pl.objs = [{ t: 'water', w: 0, x: 3000, W: 60, y: 500 }];
+  const r = check({ cabinets: [], plan: E.normPlan(pl) }, { shape: 'line', walls: [0] }, 'su nöqtəsi'); const sk = r.plan.slots.sink; ok(sk && Math.abs((sk.a + sk.b) / 2 - 3030) <= 600, 'moyka su çıxışından uzaqdır: ' + (sk && (sk.a + sk.b) / 2)); }
+// --- pəncərə: plitə altında deyil, üst modul pəncərə qarşısında yox
+{ const pl = E.kitchenRoom(4200, 3000, 2700); pl.objs = [{ t: 'window', w: 0, x: 2600, W: 1200, y: 900, H: 1400 }];
+  const r = check({ cabinets: [], plan: E.normPlan(pl) }, { shape: 'line', walls: [0] }, 'pəncərə'); const hb = r.plan.slots.hob;
+  ok(hb && !(hb.a < 3800 && hb.b > 2600), 'plitə pəncərənin altındadır'); ok(!r.plan.mods.some(m => m.row === 'up' && segX(m.s, m.s + m.W, 2600, 3800) > 0.5), 'üst modul pəncərənin qarşısındadır'); }
+// --- kolon küncdə: künc modulu yox, kor zona
+{ const pl = E.kitchenRoom(3600, 3000, 2700); pl.objs = [{ t: 'column', w: 0, x: 3200, W: 400, D: 400 }];
+  const r = check({ cabinets: [], plan: E.normPlan(pl) }, { shape: 'L', walls: [0, 1] }, 'kolon küncdə'); ok(!r.plan.mods.some(m => m.role === 'corner') && r.plan.info.some(t => /künc modulu qoyulmadı/.test(t)), 'küncdə kolon olanda künc modulu qoyuldu'); }
+// --- riger: hündür penal və üst modullar kəsilir
+{ const pl = E.kitchenRoom(4200, 3000, 2500); pl.objs = [{ t: 'beam', w: 0, x: 0, W: 4200, D: 350, y: 2100, H: 400 }];
+  const r = check({ cabinets: [], plan: E.normPlan(pl) }, { shape: 'line', walls: [0] }, 'riger'); ok(r.project.cabinets.filter(c => c.elev > 0 || /penalı/.test(c.name)).every(c => (c.obst || []).some(q => q.type === 'beam')), 'riger altındakı modullar kəsilmədi');
+  ok(r.project.cabinets.some(c => c.elev > 0 && E.build(c, S).warn.some(w => /riger/i.test(w))), 'riger kəsimi detallara çatmadı'); }
+// --- dayaz kolon (200 mm): modul qoyulur və kəsilir (boş yer qalmır)
+{ const pl = E.kitchenRoom(4200, 3000, 2700); pl.objs = [{ t: 'column', w: 0, x: 3300, W: 300, D: 200 }];
+  const r = check({ cabinets: [], plan: E.normPlan(pl) }, { shape: 'line', walls: [0], fridge: { type: 'none' } }, 'dayaz kolon');
+  ok(r.plan.mods.some(m => m.row !== 'up' && m.s < 3300 + 300 && m.s + m.W > 3300), 'dayaz kolonun önündə modul yoxdur (bloklanıb)');
+  ok(r.project.cabinets.some(c => c.elev === undefined || !c.elev ? (c.obst || []).some(q => q.type === 'column') : false), 'kolonun önündəki alt modul kəsilmədi'); }
+// --- stoyak: su nöqtəsi yoxdursa moyka onun önündə (boru moykanın arxasından keçir)
+{ const pl = E.kitchenRoom(4200, 3000, 2700); pl.objs = [{ t: 'pipe', w: 0, x: 2000, W: 110, D: 80 }];
+  const r = check({ cabinets: [], plan: E.normPlan(pl) }, { shape: 'line', walls: [0] }, 'stoyak'); const sk = r.plan.slots.sink;
+  ok(sk && sk.a <= 2000 && sk.b >= 2110, 'moyka stoyakın önündə deyil: ' + (sk && [sk.a, sk.b])); }
+// --- əvəzetmə: iki dəfə quranda dublikat yoxdur; əvəz etməsəniz köhnələr qalır
+{ const base = { cabinets: [E.normCabinet(Object.assign(E.newCabinet('hinged', S), { pw: 2 }), S)], plan: E.kitchenRoom(3600, 3000, 2700) };
+  const r1 = E.kitchenApply(base, S, { shape: 'L', walls: [0, 1] }), n1 = r1.project.cabinets.length;
+  const r2 = E.kitchenApply(r1.project, S, { shape: 'L', walls: [0, 1] }); ok(r2.project.cabinets.length === n1 && r2.removed === n1 - 1, 'ikinci dəfə dublikat: ' + n1 + ' → ' + r2.project.cabinets.length);
+  ok(r2.project.cabinets.some(c => c.kind === 'hinged' && c.pw === 2), 'başqa divardakı şkaf silindi');
+  const r3 = E.kitchenApply(r1.project, S, { shape: 'L', walls: [0, 1], replace: false }); ok(r3.project.cabinets.length > n1, 'əvəz etmədən köhnələr qalmadı');
+  const r4 = E.kitchenApply(base, S, { shape: 'L', walls: [0, 1] }); ok(JSON.stringify(r4.plan.mods) === JSON.stringify(r1.plan.mods), 'nəticə təkrarlanmır'); }
+// --- avadanlıq variantları
+for (const fr of ['built', 'free', 'none']) for (const ov of ['hob', 'tall', 'none']) for (const dw of [0, 450, 600]) for (const side of ['start', 'end'])
+  check({ cabinets: [], plan: E.kitchenRoom(4200, 3000, 2700) }, { shape: 'L', walls: [0, 1], fridge: { type: fr, side }, oven: ov, dw }, 'L ' + fr + '/' + ov + '/' + dw + '/' + side);
+// --- təsadüfi otaqlar
+const T = ['column', 'beam', 'pipe', 'window', 'door', 'water', 'radiator', 'vent'];
+for (let k = 0; k < 120; k++) {
+  const shape = pick(['line', 'L', 'U']), A = 1800 + Math.round(rnd() * 3600 / 10) * 10, B = 1800 + Math.round(rnd() * 3000 / 10) * 10, H = pick([2500, 2700, 3000]);
+  const pl = E.kitchenRoom(A, B, H), m = shape === 'U' ? 3 : shape === 'L' ? 2 : 1, n = Math.floor(rnd() * 5);
+  pl.objs = Array.from({ length: n }, () => { const t = pick(T), w = Math.floor(rnd() * m), L = w % 2 ? B : A, T0 = E.PLAN_OBJ[t]; return { t, w, x: Math.round(rnd() * (L - 200)), W: t === 'beam' ? Math.round(300 + rnd() * L) : T0.W, D: t === 'column' ? pick([150, 300, 450]) : T0.D, y: t === 'beam' ? H - pick([250, 400]) : T0.y, H: t === 'beam' ? 400 : T0.H }; });
+  const o = { shape, walls: Array.from({ length: m }, (_, i) => i), sink: { W: pick([600, 800]) }, dw: pick([0, 450, 600]), hob: { W: pick([450, 600, 900]), gas: rnd() < 0.5 }, oven: pick(['hob', 'tall', 'none']), fridge: { type: pick(['built', 'free', 'none']), side: pick(['start', 'end']) }, island: { on: rnd() < 0.2 }, wt: pick([850, 870, 900]), upper: { on: rnd() < 0.85, H: pick([720, 920]), gap: pick([500, 550, 600]) } };
+  check({ cabinets: [], plan: E.normPlan(pl) }, o, '#' + k + ' ' + shape + ' ' + A + '×' + B);
+}
+if (bad) { console.log('mətbəx qurucusu: ' + bad + ' problem (' + checks + ' yoxlama)'); process.exit(1); }
+console.log('mətbəx qurucusu: problem yoxdur (' + checks + ' yoxlama)');

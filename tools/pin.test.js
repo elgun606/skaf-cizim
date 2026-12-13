@@ -122,3 +122,8 @@ process.exit(bad ? 1 : 0);
   const p2 = E.clone(r.project), i0 = p2.cabinets.findIndex(c => c.krole === 'base' || c.krole === 'drawers' || c.krole === 'cargo'); p2.cabinets.forEach(c => { delete c.hingeFlip; });
   const C = E.kitCollide(p2, S); ok(C.length > 0, 'divara bitişik petlə tapılmadı');
   const w = C[0], f = E.kitCollideFix(p2, S, w, 'trim'); ok(E.kitCollide(f, S, w.i).length === 0, '50 mm planka toqquşmanı aradan qaldırmadı: ' + w.msg); }
+// gola: alt modulların fasadları qısa, profil metrlə hesabda, «tutacaq uzundur» xəbərdarlığı yoxdur; üst modullar bas-aç
+{ const r = E.kitchenApply(base(), S, { gola: { on: true, G: 30 }, oven: { place: 'tall' }, acc: { lift: 'none' } }), cut = E.cutList(r.project, S, false), co = E.costing(r.project, S, cut, E.nestAll(cut, S));
+  const lw = r.project.cabinets.filter(c => c.gola); ok(lw.length > 0 && lw.every(c => !E.build(c, S).warn.some(w => /Gola|uzundur/.test(w))), 'gola modullarında xəbərdarlıq var');
+  ok(co.hwl.some(l => /^Gola profil L/.test(l.name) && l.q > 0), 'gola L profili hesabda yoxdur');
+  ok(r.project.cabinets.filter(c => c.elev > 0 && c.krole === 'wall').every(c => c.handle && c.handle.none), 'gola mətbəxində üst modullar bas-aç deyil'); }

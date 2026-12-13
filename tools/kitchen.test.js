@@ -159,10 +159,10 @@ const geo = c => { const b = E.build(c, S), sides = b.parts.filter(p => /Yan/.te
   ok(c && Math.abs(g.inner - 660) < 0.6 && Math.abs(g.sh[0] - 1910) < 0.6, 'yan qutunun eni / rəfi: ' + (g && [g.inner, g.sh[0]]));
   ok(c && g.doors.every(d => d.y > g.sh[0]), 'sərbəst soyuducunun önündə qapı var'); }
 { const r = check(room(), { shape: 'line', walls: [0], fridge: { type: 'free', W: 700, H: 1900, gL: 30, gR: 30, gT: 50, box: 'top', to: 'ceil' } }, 'üst qutu'); const c = cabOf(r, /^Soyuducu üstü/)[0];
-  ok(c && c.elev === 1950 && c.W === 760 && Math.abs(c.elev + c.H - (2700 - 20)) < 1, 'üst qutu: ' + (c && [c.elev, c.W, c.H]));
+  ok(c && c.elev === 1950 && c.W === 796 && Math.abs(c.elev + c.H - (2700 - 20)) < 1, 'üst qutu: ' + (c && [c.elev, c.W, c.H]));
   const f = r.plan.slots.fridge; ok(f && !r.plan.mods.some(m => m.row !== 'up' && m.role !== 'fridge' && m.s < f.b && m.s + m.W > f.a), 'soyuducunun yerinə alt modul qoyulub'); }
 { const r = check(room(), { shape: 'line', walls: [0], fridge: { type: 'free', W: 600, H: 1850, gL: 25, gR: 25, box: 'open' } }, 'açıq soyuducu'); const c = cabOf(r, /^Soyuducu yeri/)[0];
-  ok(c && c.appl === 'fridge' && c.W === 650 && E.build(c, S).parts.length === 0, 'açıq soyuducu yeri'); }
+  ok(c && c.appl === 'fridge' && c.W === 686 && E.build(c, S).parts.length === 0, 'açıq soyuducu yeri'); }
 { const r = check(room(), { shape: 'line', walls: [0], fridge: { type: 'built', to: 'ceil' } }, 'penal tavana'); const c = cabOf(r, /^Soyuducu penalı/)[0]; ok(c && c.H === 2680, 'tavana qədər penal: ' + (c && c.H)); }
 { const r = check(room(), { shape: 'line', walls: [0], oven: { place: 'hob', W: 595, H: 595 }, hob: { W: 600 } }, 'duxovka plitə altında'); const c = cabOf(r, /duxovka altı/)[0], g = c && geo(c);
   ok(c && g.doors.length === 0 && g.b.parts.some(p => /Siyirmə fasadı/.test(p.name)), 'duxovka nişinin önündə qapı var / siyirmə yoxdur');

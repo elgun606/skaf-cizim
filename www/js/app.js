@@ -485,7 +485,7 @@ function antSync(p) {
   for (let pass = 0; pass < 4; pass++) {
     let L; try { L = E.computePlanLayout(p, S); } catch (e) { return; }
     const ov = (a, t) => Math.min(a.s + a.W, t.s + t.W) - Math.max(a.s, t.s);
-    const talls = L.items.filter(t => t.lv === 'both' && t.wi >= 0), ants = L.items.filter(a => a.lv === 'ant');
+    const talls = L.items.filter(t => t.wi >= 0 && (t.lv === 'both' || (t.lv === 'up' && E.kitRoleOf(p.cabinets[t.i]) === 'fridge'))), ants = L.items.filter(a => a.lv === 'ant');   // soyuducu üstü qutu da penal kimi
     const isT = a => !!p.cabinets[a.i].kantT;
     let did = false;
     // 1) penalın üstündə olmayan «penal antresolu» — artıqdır (penal tavana qədər olub və ya yox olub)

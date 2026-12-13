@@ -404,7 +404,8 @@ function normCabinet(c, S) {
       q.top ? { top: true } : {}, q.hid ? { hid: true } : {}, q.gas ? { gas: true } : {}, ['built', 'chimney', 'incline'].includes(q.k) ? { k: q.k } : {}, int(q.doors) === 2 ? { doors: 2 } : {}));
     if (!o.kapp.length) delete o.kapp; } else delete o.kapp;
   if (o.nicheFloor) o.nicheFloor = true; else delete o.nicheFloor;
-  if (o.klift === 'HK') o.klift = 'HK'; else delete o.klift;   // üst modul: qapı qaldırıcı mexanizmlə (petləsiz)
+  if (o.klift === 'HK') o.klift = 'HK'; else delete o.klift;
+  if (o.hingeFlip) o.hingeFlip = true; else delete o.hingeFlip;   // üst modul: qapı qaldırıcı mexanizmlə (petləsiz)
   if (isObj(o.kacc)) { const a = {}; Object.keys(o.kacc).forEach(k => { if (HW_ITEMS[k] && num(o.kacc[k]) > 0) a[k] = Math.round(clamp(num(o.kacc[k]), 0, 100) * 10) / 10; }); if (Object.keys(a).length) o.kacc = a; else delete o.kacc; } else delete o.kacc;   // mətbəx qurucusundan gəlib (yenidən qurulanda əvəz olunur)
   o.px = clamp(num(o.px, 1000), -30000, 30000); o.pz = clamp(num(o.pz, 1000), -30000, 30000); o.prot = ((Math.round(num(o.prot)) % 360) + 360) % 360;
   // Dərinlik həmişə ümumi ölçüdür (qapı/fasad və DVP daxil). Köhnə «yalnız korpus» şkaflar bir dəfə çevrilir — korpus eyni qalır
@@ -948,7 +949,8 @@ function build(cab, S) {
         for (let j = 0; j < kk; j++) {
           const span = (zr - zl) / kk;
           const dw0 = span - gap, dh0 = yb - ya - gap;
-          const hinge = kk === 1 && z && z.h ? z.h : kk === 1 ? ((z && (z.x0 !== undefined || z.x1 !== undefined) ? (zl + zr) / 2 < W / 2 - 0.01 : i < n / 2 - 0.01) ? 'L' : 'R') : (j < kk / 2 ? 'L' : 'R');
+          const hinge0 = kk === 1 && z && z.h ? z.h : kk === 1 ? ((z && (z.x0 !== undefined || z.x1 !== undefined) ? (zl + zr) / 2 < W / 2 - 0.01 : i < n / 2 - 0.01) ? 'L' : 'R') : (j < kk / 2 ? 'L' : 'R');
+          const hinge = cab.hingeFlip && kk === 1 && !(z && z.h) ? (hinge0 === 'L' ? 'R' : 'L') : hinge0;   // açılış o biri tərəfə (divar / qonşu şkaf)
           const dkey = 'door:' + sc.s.id + ':' + (z ? 'z' + z.id : ranges.indexOf(ranges.find(r => r[0] === ya))) + ':' + j, md = MODS[dkey] || {};
           // əl ilə ölçü: petlə tərəfi və alt kənar yerində qalır
           const dw = md.fw > 0 ? md.fw : dw0, dh = md.fh > 0 ? md.fh : dh0, dx = zl + j * span + gap / 2 + (hinge === 'R' ? dw0 - dw : 0);
@@ -3677,6 +3679,55 @@ function kitchenPlan(project, S, o0, X) {
   if (r.ok) r.variant = v;
   return r;
 }
+// ===== Açılış yoxlaması: qapı (petləli) və siyirmə açılanda divara, başqa şkafa dəyirmi (otaq planında) =====
+// qapı ~95° açılır (tutacaqla birlikdə), siyirmə tam çəkilir; eyni hündürlükdə olan şkaf / divar ilə kəsişmə — xəbərdarlıq və həll
+function pipXZ(p, poly) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1] + 1e-12) + a[0]) c = !c; } return c; }
+function kitCollide(project, S, only) {
+  const plan = project.plan; if (!plan || !plan.on) return [];
+  const R = computePlanLayout(project, S), G = R.geom, room = G.walls.map(g => g.p0), out = [];
+  const items = R.items.filter(it => it.wi >= 0 || it.wi === -1);
+  const W = (it, lx, lz) => { const cs = Math.cos(it.rot), sn = Math.sin(it.rot); return [it.x + lx * cs + lz * sn, it.z - lx * sn + lz * cs]; };
+  const hitAt = (it, P, y0, y1) => { if (!pipXZ(P, room)) return { what: 'wall' };
+    for (const o of items) { if (o === it || o.y1 <= y0 + 5 || o.y0 >= y1 - 5) continue; if (pipXZ(P, o.world)) return { what: 'cab', o }; }
+    return null; };
+  items.forEach(it => {
+    if (only !== undefined && it.i !== only) return;
+    const c = project.cabinets[it.i], b = R.builds[it.i]; if (!b || c.appl) return;
+    const elev = c.elev || 0, res = [];
+    b.parts.forEach(p => {
+      const bx = p.box; if (!bx) return;
+      const zf = bx.z + bx.sz, y0 = elev + bx.y, y1 = y0 + bx.sy;
+      if (p.group === 'door' && !p.lift && !isCornerKind(c.kind)) {
+        const L = p.hinge === 'L', sgn = L ? 1 : -1, hx = L ? bx.x + 2 : bx.x + bx.sx - 2, w = bx.sx - 2, t = bx.sz;
+        let hit = null;
+        // 15°…90°: qapının ön üzü, sərbəst ucu və tutacaq; 90°-də qapının qalınlığı petlə tərəfə çıxır (divara bitişik petlə — planka lazımdır)
+        for (let a = 15; a <= 90 && !hit; a += 15) { const ar = a * Math.PI / 180, ux = sgn * Math.cos(ar), uz = Math.sin(ar), nx = -sgn * Math.sin(ar), nz = Math.cos(ar);
+          const pts = [[hx + ux * w * 0.5, zf + uz * w * 0.5], [hx + ux * w, zf + uz * w], [hx + ux * (w - 40) + nx * 30, zf + uz * (w - 40) + nz * 30]].concat(a === 90 ? [[hx - sgn * (t - 2), zf + w * 0.5]] : []);
+          for (const q of pts) { hit = hitAt(it, W(it, q[0], q[1]), y0, y1); if (hit) { hit.a = a; break; } } }
+        if (hit) res.push({ kind: 'door', key: p.key, hinge: p.hinge, hit, name: p.name });
+      } else if (p.dr && (p.name === 'Siyirmə fasadı' || p.name === 'Siyirmə ön paneli')) {
+        const ext = Math.max(250, (p.Lr || b.D - 60)) + 30;
+        let hit = null;
+        for (const fx of [0.05, 0.5, 0.95]) for (const fz of [0.4, 1]) { if (hit) break; const P = W(it, bx.x + bx.sx * fx, zf + ext * fz); hit = hitAt(it, P, y0, y1); }
+        if (hit && !res.some(q => q.kind === 'drawer')) res.push({ kind: 'drawer', key: p.key, hit, name: p.name });
+      }
+    });
+    res.forEach(q => {
+      const whom = q.hit.what === 'wall' ? 'divara' : '«' + project.cabinets[q.hit.o.i].name + '» şkafına';
+      const msg = '№' + (it.i + 1) + ' «' + c.name + '»: ' + (q.kind === 'door' ? 'qapı ' + (q.hit.a < 90 ? 'tam açılmır — ' + q.hit.a + '°-də ' : '90°-yə açılanda ') + whom + ' dəyir' : 'siyirmə çəkiləndə ' + whom + ' dəyir');
+      out.push({ i: it.i, kind: q.kind, key: q.key, hinge: q.hinge, msg, what: q.hit.what });
+    });
+  });
+  return out;
+}
+// həll: qapının petləsini o biri tərəfə keçirmək kömək edirsə — keçir; olmasa planka (50 mm) təklif
+function kitCollideFix(project, S, w, how) {
+  const p = clone(project), c = p.cabinets[w.i]; if (!c) return null;
+  if (how === 'flip') c.hingeFlip = !c.hingeFlip;
+  else { const side = w.kind === 'door' ? (w.hinge === 'L' ? 'l' : 'r') : 'l'; c.trim = Object.assign({ l: 0, r: 0, top: 0, mat: 'facade', back: true }, c.trim || {}); c.trim[side] = (c.trim[side] || 0) + 50; }
+  p.cabinets[w.i] = normCabinet(c, S);
+  return p;
+}
 // İdeal düzülüş: yalnız otaq ölçüləri və cihazlar — su, kanalizasiya, qaz, ventilyasiya, rozetka nəzərə alınmadan (sabit yerlər də yox)
 // ən yaxşı düzülüş seçilir və hər cihaz üçün çıxışların tövsiyə olunan yeri yazılır (ustaya vermək üçün)
 // hündürlüklər: su 500–600, kanalizasiya 300–450, alt rozetkalar 100–300 (qonşu modulda), səth üstü — səthdən 150–200, aspirator — 2000–2100 və ya üst modulların üstü
@@ -4437,6 +4488,11 @@ function kitchenApply(project, S, o0, X) {
   });
   if (o.extra.sokl) p.kplinth = { sb: o.extra.sb, mat: o.extra.pmat }; else delete p.kplinth;
   p.kit = o;
+  // açılış: qapı divara / şkafa dəyirsə və petləni o biri tərəfə keçirmək kömək edirsə — keçirilir (yalnız yeni şkaflar)
+  { const ids = new Set(added.map(c => c.id)); let C = kitCollide(p, S);
+    C.filter(w => w.kind === 'door' && ids.has(p.cabinets[w.i].id)).map(w => w.i).filter((v, k, A) => A.indexOf(v) === k).forEach(i => {
+      const before = C.filter(w => w.i === i).length, c0 = p.cabinets[i]; p.cabinets[i] = normCabinet(Object.assign({}, c0, { hingeFlip: !c0.hingeFlip }), S);
+      const after = kitCollide(p, S, i).length; if (after >= before) p.cabinets[i] = c0; else C = C.filter(w => w.i !== i).concat(kitCollide(p, S, i)); }); }
   const L = computePlanLayout(p, S);
   return { ok: true, project: p, added: added.map(c => c.id), removed, plan: pl, layoutWarn: L.warn };
 }
@@ -5705,7 +5761,7 @@ function erpHesabat(project, S) {
   Object.keys(out.board).forEach(k => { out.board[k] = out.board[k].slice(0, 2); });
   return out;
 }
-const api = { HW_ITEMS, HW_BRANDS, hwItem, kitIdeal, kitRules, kitchenVariants, kitFixed, KBASE_ROLES, kitRoleOf, kitModOpts, kitModNoOven, kitchenModRebuild, KMOD_ROLES, kitchenPlinth, kitchenExt, worktopPlan, computePlanLayout, KAPP, KAPP_COL, KIT_WT, LOFT_SHAPE, loftShape, loftSketchAuto, loftCell, loftCellAt: (c, x, y) => loftSketchOK(c) ? loftCell(loftSk(c), x, y) : null, KIT_DEF, normKitchen, kitchenRoom, kitchenPlan, kitchenApply, loftSketchOK, loftSketchBlank, loftSketchApply, loftSketchHit, loftSketchEdit, freeFrontOff, sketchMove, doorRect, sketchDoorCut, sketchDoorMerge, sketchDoorRemove, skComp, skBoards, extendPart, secToManual, sortSecItems, sketchLine, sketchApply, sketchCell, sketchCellAt, sketchPart, sketchBlank, erpHesabat, KOMBI_DEF, normKombi, SHELF_KINDS, planFreeSegs, shelfFit, planShelfPlan, planShelfFill, ASM_STEPS, assemblyPlan, asmStepOf, ACC, SEC_PRESETS, secPreset, cabCombos, drawerZone, HINGE_ZONE, PLAN_OBJ, PLAN_NAMES, normPlan, planGeom, planClose, planFromPoints, polyHit, MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
+const api = { kitCollide, kitCollideFix, HW_ITEMS, HW_BRANDS, hwItem, kitIdeal, kitRules, kitchenVariants, kitFixed, KBASE_ROLES, kitRoleOf, kitModOpts, kitModNoOven, kitchenModRebuild, KMOD_ROLES, kitchenPlinth, kitchenExt, worktopPlan, computePlanLayout, KAPP, KAPP_COL, KIT_WT, LOFT_SHAPE, loftShape, loftSketchAuto, loftCell, loftCellAt: (c, x, y) => loftSketchOK(c) ? loftCell(loftSk(c), x, y) : null, KIT_DEF, normKitchen, kitchenRoom, kitchenPlan, kitchenApply, loftSketchOK, loftSketchBlank, loftSketchApply, loftSketchHit, loftSketchEdit, freeFrontOff, sketchMove, doorRect, sketchDoorCut, sketchDoorMerge, sketchDoorRemove, skComp, skBoards, extendPart, secToManual, sortSecItems, sketchLine, sketchApply, sketchCell, sketchCellAt, sketchPart, sketchBlank, erpHesabat, KOMBI_DEF, normKombi, SHELF_KINDS, planFreeSegs, shelfFit, planShelfPlan, planShelfFill, ASM_STEPS, assemblyPlan, asmStepOf, ACC, SEC_PRESETS, secPreset, cabCombos, drawerZone, HINGE_ZONE, PLAN_OBJ, PLAN_NAMES, normPlan, planGeom, planClose, planFromPoints, polyHit, MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
   build, cutList, edgeCode, packMaterial, nestAll, costing, frontPrims, sheetPrims, sampleProject, matById, CAT };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

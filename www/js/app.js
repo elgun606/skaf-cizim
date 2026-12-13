@@ -548,6 +548,7 @@ function allHTML() {
     h += `<div class="row" style="margin-top:8px"><button type="button" class="btn" data-act="kitOpen">Mətbəx qurucusunu aç</button></div>`;
   }
   h += `</div>`;
+  if (P().plan && P().plan.on) h += `<div class="card allbox"><div class="allhead"><b>Açılış yoxlaması</b><span class="info">qapı və siyirmələr açılanda divara, başqa şkafa dəyirmi</span></div>${colHTML()}</div>`;
   // cihazlı modulların xüsusiyyətləri (soyuducu, duxovka, plitə …) — burada da
   if (kit) ['fridge', 'ovenTall', 'mwTall', 'penal', 'mwUpper', 'hob', 'hood', 'sink', 'dw', 'wm'].forEach(role => { const i = cabs.findIndex(c => E.kitRoleOf(c) === role); if (i >= 0) h += kitModHTML(cabs[i], i); });
   return h;
@@ -579,6 +580,17 @@ function pinOK(i) {
   if (Date.now() - (ui.pinNoT || 0) < 1500) return false;   // indicə «yox» deyildi — yenidən soruşma
   if (!confirm('«' + c.name + '» sabitlənib (' + pinWhere(i) + ').\nDəyişsəniz də mərkəzi yerində qalacaq, qonşulara girə bilər. Davam edək?')) { ui.pinNoT = Date.now(); return false; }
   ui.pinAsk = c.id; return true;
+}
+// açılış yoxlaması: qapı / siyirmə divara və ya başqa şkafa dəyirsə — həll düymələri ilə
+function colList() { const p = P(); if (!p.plan || !p.plan.on) return []; try { return E.kitCollide(p, S); } catch (e) { console.warn(e); return []; } }
+function colHTML(only) {
+  const L = colList().map((w, k) => Object.assign({ k }, w)).filter(w => only === undefined || w.i === only); if (!L.length) return only === undefined ? '<p class="info" style="margin:0">✓ Bütün qapı və siyirmələr sərbəst açılır.</p>' : '';
+  return `<div class="warn kitw colw"><div style="min-width:0;flex:1"><b>Açılış (${L.length})</b><ul>${L.map(w => `<li>${esc(only === undefined ? w.msg : w.msg.replace(/^№\d+ «[^»]*»: /, ''))}<div class="row" style="margin-top:4px;flex-wrap:wrap">${w.kind === 'door' ? `<button type="button" class="btn ghost kfix" data-act="colFix" data-k="${w.k}" data-v="flip">Petləni o biri tərəfə keçir</button>` : ''}<button type="button" class="btn ghost kfix" data-act="colFix" data-k="${w.k}" data-v="trim">${w.kind === 'door' ? 'Petlə tərəfə' : 'Yanına'} 50 mm planka</button>${only === undefined ? `<button type="button" class="btn ghost kfix" data-act="cab" data-i="${w.i}">Şkafı seç</button>` : ''}</div></li>`).join('')}</ul></div></div>`;
+}
+function colFix(k, how) {
+  const L = colList(), w = L[k]; if (!w) return; const p = P(), r = E.kitCollideFix(p, S, w, how); if (!r) return;
+  p.cabinets = r.cabinets; touchP(); mark3D(); renderAll();
+  const n = E.kitCollide(p, S, w.i).length; toast(n ? 'Hələ ' + n + ' toqquşma qalır — o biri həlli yoxlayın' : '✓ Düzəldi');
 }
 function pinHTML(c) {
   const p = P(); if (!(p.plan && p.plan.on) || !(c.pw >= 0)) return '';
@@ -823,7 +835,7 @@ function renderCabArea() {
     return;
   }
   el.innerHTML = `
-    ${pinHTML(c)}${kitModHTML(c)}
+    ${pinHTML(c)}${c.kis || (P().plan && P().plan.on) ? colHTML(ui.cab) : ''}${kitModHTML(c)}
     <div class="dims" id="dimsBox">${stepFld('c.W', 'En', c.W, 10, 150, 6000)}${stepFld('c.H', 'Hündürlük', c.H, 10, 150, 3500)}${stepFld('c.D', 'Dərinlik', c.D, 10, 100, 1200)}</div>
     ${kitchenChips(c)}
     <div class="info" data-out="depthinfo" style="margin-top:6px">${depthInfo(c)}</div>
@@ -4351,7 +4363,7 @@ function kitApply() {
   p.cabinets = r.project.cabinets; p.plan = r.project.plan; p.kit = r.project.kit; if (r.project.kplinth) p.kplinth = r.project.kplinth; else delete p.kplinth;
   const i0 = p.cabinets.findIndex(c => c.id === r.added[0]); ui.cab = Math.max(0, i0); ui.all = false; ui.sec = 0; ui.sketch = false; ui.scope = 'all';
   touchP(); mark3D(); closeSheets(); renderAll(); setTab('3d');
-  toast('Mətbəx quruldu: ' + r.added.length + ' modul' + (r.plan.warn.length ? ' · ' + r.plan.warn.length + ' xəbərdarlıq' : ''));
+  { const nc = colList().length; toast('Mətbəx quruldu: ' + r.added.length + ' modul' + (r.plan.warn.length ? ' · ' + r.plan.warn.length + ' xəbərdarlıq' : '') + (nc ? ' · ' + nc + ' açılış problemi («Bütün şkaflar»da)' : '')); }
 }
 function bindKit() {
   const el = $('#kitBody'); if (!el || el.dataset.b) return; el.dataset.b = '1';
@@ -6522,6 +6534,7 @@ async function act(a, t) {
     case 'skUndo': { const u = (ui.skUndo || []).pop(); if (!u) break; const pp = P(); if (pp.id !== u.p || !pp.cabinets[u.i]) break; pp.cabinets[u.i] = E.normCabinet(JSON.parse(u.cab), S); ui.cab = u.i; skDone('Geri qaytarıldı'); break; }
     case 'skNew': skNew(); break;
     case 'kitOpen': openKit(); break;
+    case 'colFix': colFix(+t.dataset.k, t.dataset.v); break;
     case 'skMetal': {
       // ölçü sahələrindəki yazılanları saxla, işarəni çevir
       const keep = ['skW', 'skH', 'skD'].map(id => [id, $('#' + id) && $('#' + id).value]);

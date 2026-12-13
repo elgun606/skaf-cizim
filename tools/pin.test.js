@@ -116,3 +116,9 @@ process.exit(bad ? 1 : 0);
   const r2 = E.kitchenApply(p, S2, { acc: { lift: 'none', bin: false, dryer: false, cutlery: false, corner: false, rail: false, led: false, soft: false } }), c2 = E.cutList(r2.project, S2, false), co2 = E.costing(r2.project, S2, c2, E.nestAll(c2, S2));
   ok(!r2.project.cabinets.some(c => c.klift || c.kacc) && !co2.hwl.some(l => /Qaldırıcı|Zibil|damperli/.test(l.name)), 'söndürülən aksesuarlar hesaba düşdü');
   ok(E.hwItem(S2, 'blum', 'bin').std, 'Blum-da olmayan məhsul standartdan götürülmədi'); }
+// açılış yoxlaması: divara bitişik petlə — xəbərdarlıq; planka ilə düzəlir; qurucu petləni özü o biri tərəfə keçirir
+{ const p = base(); const r = E.kitchenApply(p, S, { fridge: { type: 'none' }, acc: { lift: 'none' } });
+  ok(!E.kitCollide(r.project, S).some(w => w.kind === 'door' && /Alt modul|Üst modul/.test(r.project.cabinets[w.i].name) && r.project.cabinets[w.i].sections.length === 1 && w.what === 'wall' && !r.project.cabinets[w.i].hingeFlip), 'qurucu divara dəyən tək qapının petləsini keçirmədi');
+  const p2 = E.clone(r.project), i0 = p2.cabinets.findIndex(c => c.krole === 'base' || c.krole === 'drawers' || c.krole === 'cargo'); p2.cabinets.forEach(c => { delete c.hingeFlip; });
+  const C = E.kitCollide(p2, S); ok(C.length > 0, 'divara bitişik petlə tapılmadı');
+  const w = C[0], f = E.kitCollideFix(p2, S, w, 'trim'); ok(E.kitCollide(f, S, w.i).length === 0, '50 mm planka toqquşmanı aradan qaldırmadı: ' + w.msg); }

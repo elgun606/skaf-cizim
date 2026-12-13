@@ -465,6 +465,63 @@ function renderChips() {
   $('#cabChips').innerHTML = p.cabinets.map((c, i) => `<span class="chipw"><button type="button" class="chip" data-act="cab" data-i="${i}" aria-pressed="${i === ui.cab}" title="Sürüşdürüb yerini dəyişin (Alt + ← / →)"><b>${esc(c.name)}</b><span>${fmt(c.W)}×${fmt(c.H)}×${fmt(c.D)}</span></button><button type="button" class="chipx" data-act="delCabI" data-i="${i}" aria-label="${esc(c.name)} — sil" title="Sil">×</button></span>`).join('')
     + `<button type="button" class="chip add" data-act="addCabSheet">${ICO.plus} Şkaf</button>`;
 }
+// Mətbəx modulu: qurucuda seçilən cihazın xüsusiyyətləri (soyuducu, duxovka, plitə …) — sonradan da dəyişir
+const KMOD_T = { fridge: 'Soyuducu', ovenTall: 'Duxovka penalı', mwTall: 'Mikrodalğalı penalı', mwUpper: 'Mikrodalğalı (üst modul)', sink: 'Moyka', dw: 'Qabyuyan', hob: 'Plitə', hood: 'Aspirator' };
+function kitModO(c) { return E.kitModOpts(P(), c, ui.kit && ui.kit.o); }
+function kitModHTML(c) {
+  const role = E.kitRoleOf(c); if (!E.KMOD_ROLES.includes(role)) return '';
+  const o = kitModO(c), F = o.fridge, noOven = E.kitModNoOven(c, o);
+  const seg = (k, val, items) => `<div class="seg" role="group" style="flex-wrap:wrap">${items.map(([v, l]) => `<button type="button" data-kmod="${k}" data-v="${v}" aria-pressed="${String(val) === String(v)}">${l}</button>`).join('')}</div>`;
+  const num = (k, v, label, mn, mx) => `<label class="fld"><span>${label}</span><div class="inpmm" data-u="mm"><input class="inp" inputmode="decimal" data-kmod="${k}" data-min="${mn}" data-max="${mx}" value="${fin(v)}" aria-label="${esc(label)}"></div></label>`;
+  const row = (...a) => `<div class="grid3">${a.join('')}</div>`, fld = (label, html) => `<div class="fld"><span>${label}</span>${html}</div>`;
+  const dims = (pre, a, mn) => row(num(pre + '.W', a.W, 'En', mn[0], mn[1]), num(pre + '.H', a.H, 'Hündürlük', mn[2], mn[3]), num(pre + '.D', a.D, 'Dərinlik', mn[4], mn[5]));
+  let h = '';
+  if (role === 'fridge') {
+    h += fld('Növü', seg('fridge.type', F.type, [['built', 'Quraşdırılan'], ['free', 'Sərbəst dayanan']]));
+    if (F.type === 'free') h += fld('Mebel', seg('fridge.box', F.box, [['side', 'Yan panel + üst'], ['top', 'Yalnız üstündə qutu'], ['open', 'Açıq yer']]));
+    h += `<span class="info">Soyuducunun ölçüsü</span>` + dims('fridge', F, [400, 1200, 800, 2400, 400, 900]);
+    h += `<span class="info">Boşluqlar</span>` + row(num('fridge.gL', F.gL, 'Soldan', 0, 300), num('fridge.gR', F.gR, 'Sağdan', 0, 300), num('fridge.gT', F.gT, 'Üstdən', 0, 600));
+    if (F.type === 'built') h += fld('Fasad qapısı', seg('fridge.doors', F.doors, [[1, '1 qapı'], [2, '2 qapı']]));
+    if (F.type !== 'free' || F.box !== 'open') h += fld('Hündürlük', seg('fridge.to', F.to, [['line', 'Penallarla bir xətt'], ['ceil', 'Tavana qədər']]));
+  }
+  if (role === 'ovenTall') {
+    h += `<span class="info">Duxovka</span>` + dims('oven', o.oven, [450, 900, 350, 900, 300, 650]);
+    h += fld('Mikrodalğalı', seg('mw.place', o.mw.place === 'tall' ? 'tall' : 'none', [['none', 'Yoxdur'], ['tall', 'Bu penalda']]));
+    if (o.mw.place === 'tall') h += dims('mw', o.mw, [400, 900, 250, 600, 250, 600]);
+  }
+  if (role === 'mwTall' || role === 'mwUpper') h += `<span class="info">Mikrodalğalı</span>` + dims('mw', o.mw, [400, 900, 250, 600, 250, 600]);
+  if (role === 'hob') {
+    h += row(num('hob.W', o.hob.W, 'Plitənin eni', 300, 1200)) + fld('Plitə', seg('hob.gas', o.hob.gas ? 1 : 0, [[1, 'Qaz'], [0, 'Elektrik / induksiya']]));
+    h += fld('Altında duxovka', seg('noOven', noOven || o.oven.place !== 'hob' ? 0 : 1, [[1, 'Var'], [0, 'Yoxdur — siyirmələr']]));
+    if (!noOven && o.oven.place === 'hob') h += dims('oven', o.oven, [450, 900, 350, 900, 300, 650]);
+  }
+  if (role === 'sink') h += row(num('sink.W', o.sink.W, 'Moykanın eni', 300, 1200));
+  if (role === 'dw') h += fld('Qabyuyanın eni', seg('dw', o.dw || 450, [[450, '450 mm'], [600, '600 mm']]));
+  if (role === 'hood') h += row(num('hood.W', o.hood.W, 'Aspiratorun eni', 400, 1200), num('hood.clr', o.hood.clr, 'Plitədən hündürlük', 400, 1000));
+  return `<details class="box flat kmod" id="kmodBox" open style="margin-bottom:12px"><summary>${KMOD_T[role]} — xüsusiyyətlər<span class="tag">mətbəx</span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div style="display:flex;flex-direction:column;gap:10px;padding-top:6px">${h}<span class="info">Dəyişəndə modul yenidən qurulur; divardakı yeri, materialı və yan paneli qalır.</span></div></details>`;
+}
+function kitModSet(k, v) {
+  const p = P(), c = C(); if (!c) return;
+  const o = JSON.parse(JSON.stringify(kitModO(c))), opt = { base: ui.kit && ui.kit.o };
+  if (k === 'noOven') { opt.noOven = v === '0'; if (!opt.noOven) o.oven.place = 'hob'; }
+  else if (k === 'dw') o.dw = parseInt(v, 10);
+  else if (k === 'hob.gas') o.hob.gas = v === '1';
+  else { const ks = k.split('.'); let t = o; for (let j = 0; j < ks.length - 1; j++) t = t[ks[j]]; const old = t[ks[ks.length - 1]]; t[ks[ks.length - 1]] = typeof old === 'number' ? (parseFloat(String(v).replace(',', '.')) || 0) : v; }
+  if (k === 'fridge.type') { const d = v === 'built' ? { gL: 3, gR: 3, gT: 10, W: 560, H: 1780, D: 550 } : { gL: 30, gR: 30, gT: 50, W: 600, H: 1850, D: 650 }; Object.assign(o.fridge, d); }   // növə uyğun ilkin ölçülər
+  const W0 = c.W, r = E.kitchenModRebuild(p, S, ui.cab, o, opt);
+  if (!r.ok) { toast(r.msg); renderCabArea(); return; }
+  p.cabinets = r.project.cabinets; p.kit = r.project.kit;
+  ui.sec = 0; ui.part = null; ui.hl = null;
+  touchP(); renderOlcu(); mark3D(); renderTop();
+  toast('«' + r.cab.name + '» yeniləndi' + (r.W !== W0 ? ' · en ' + fmt(W0) + ' → ' + fmt(r.W) + ' mm' : '') + (r.warn.length ? ' · ' + r.warn[0] : ''));
+}
+function kitModBind() {
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button[data-kmod][data-v]'); if (b && b.getAttribute('aria-pressed') !== 'true') kitModSet(b.dataset.kmod, b.dataset.v); });
+  document.addEventListener('change', e => { const t = e.target; if (!t || t.tagName !== 'INPUT' || !t.dataset || !t.dataset.kmod) return;
+    const n = parseFloat(String(t.value).replace(',', '.')), mn = +t.dataset.min, mx = +t.dataset.max; if (!Number.isFinite(n)) { renderCabArea(); return; }
+    kitModSet(t.dataset.kmod, String(Math.max(mn, Math.min(mx, n)))); });
+  document.addEventListener('keydown', e => { const t = e.target; if (e.key === 'Enter' && t && t.tagName === 'INPUT' && t.dataset && t.dataset.kmod) { e.preventDefault(); t.blur(); } });
+}
 // Şkafların sırasını dəyişmək: siyahıdakı sıra = divardakı sıra (hər divarda, alt və üst cərgə ayrıca, soldan sağa)
 function moveCab(from, to) {
   const p = P(), n = p.cabinets.length;
@@ -590,6 +647,7 @@ function renderCabArea() {
     return;
   }
   el.innerHTML = `
+    ${kitModHTML(c)}
     <div class="dims" id="dimsBox">${stepFld('c.W', 'En', c.W, 10, 150, 6000)}${stepFld('c.H', 'Hündürlük', c.H, 10, 150, 3500)}${stepFld('c.D', 'Dərinlik', c.D, 10, 100, 1200)}</div>
     ${kitchenChips(c)}
     <div class="info" data-out="depthinfo" style="margin-top:6px">${depthInfo(c)}</div>
@@ -6372,7 +6430,7 @@ function bind() {
     const si = b.secs.findIndex(sc => xmm >= sc.x0 && xmm <= sc.x1); if (si < 0) return;
     tapA = { t: now, x: e.clientX, y: e.clientY, xmm, si };
   }, true);
-  skBind(); extBind(); chipDragBind();
+  skBind(); extBind(); chipDragBind(); kitModBind();
   document.addEventListener('change', e => { const q = e.target && e.target.dataset && e.target.dataset.hesq; if (q !== undefined) hesSetQ(+q, e.target.value); });
   document.addEventListener('input', e => { const k = e.target && e.target.dataset && e.target.dataset.deal; if (!k) return; dealInput(k, e.target.value); });
   document.addEventListener('pointermove', e => { if (fDrag) (fDrag.side ? sideDragMove(e) : fDrag.fpMove ? fpDragMove(e) : dragMove(e)); }, { passive: false });

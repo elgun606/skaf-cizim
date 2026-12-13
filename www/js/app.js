@@ -63,7 +63,7 @@ function saveNow() {
   if (LIVE_Q) return;
   LS.set(K.p, [...projects.values()]); LS.set(K.s, S);
   const m = document.getElementById('main');
-  LS.set(K.u, { tab: ui.tab, cur: ui.cur, cab: ui.cab, sec: ui.sec, byCab: ui.byCab, door: ui.door, scope: ui.scope, dims: ui.dims, filter: ui.filter, openCust: ui.openCust, openCons: ui.openCons, openNiche: ui.openNiche, openRoom: ui.openRoom, pdims: ui.pdims, pane: ui.pane, ptab: ui.ptab, pick: ui.pick, consOpen: ui.consOpen, mapOpts: ui.mapOpts,
+  LS.set(K.u, { tab: ui.tab, cur: ui.cur, cab: ui.cab, sec: ui.sec, byCab: ui.byCab, door: ui.door, scope: ui.scope, dims: ui.dims, filter: ui.filter, openCust: ui.openCust, openCons: ui.openCons, openNiche: ui.openNiche, openRoom: ui.openRoom, pdims: ui.pdims, pane: ui.pane, ptab: ui.ptab, pick: ui.pick, consOpen: ui.consOpen, mapOpts: ui.mapOpts, skMetal: ui.skMetal, skMetalH: ui.skMetalH,
     part: $('#shPart') && !$('#shPart').hidden ? ui.part : null, scroll: m ? m.scrollTop : 0 });
 }
 function saveLocal() { clearTimeout(tSave); tSave = setTimeout(saveNow, 250); }
@@ -1698,7 +1698,12 @@ function skCommit(r) {
 function skNew() {
   const v = id => Math.round(+($('#' + id) || {}).value || 0), W = v('skW'), H = v('skH'), D = v('skD');
   if (!(W >= 300 && W <= 6000 && H >= 300 && H <= 3500 && D >= 150 && D <= 1200)) { toast('Ölçüləri yoxlayın: en 300–6000, hündürlük 300–3500, dərinlik 150–1200 mm'); return; }
-  const p = P(), c = E.sketchBlank(S, W, H, D); c.name = uniqueName('Eskiz şkaf');
+  const p = P(); let c = E.sketchBlank(S, W, H, D); c.name = uniqueName('Eskiz şkaf');
+  if (ui.skMetal) {
+    const mh = v('skP');
+    if (!(mh >= 60 && mh <= 900 && H - mh >= 300)) { toast('Metal ayaq 60–900 mm olmalıdır, şkafın gövdəsinə ən azı 300 mm qalmalıdır'); return; }
+    ui.skMetalH = mh; c.plinth = { type: 'metal', h: mh, prof: '40x40', fin: 'black', frame: 'top' }; c.name = uniqueName('Metal eskiz'); c = E.normCabinet(c, S);
+  }
   if (p.plan && p.plan.on) c.pw = Math.min(ui.pwall | 0, p.plan.walls.length - 1);
   p.cabinets.push(c); ui.cab = p.cabinets.length - 1; ui.sec = 0; ui.sketch = true; ui.skUndo = [];
   touchP(); mark3D(); closeSheets(); setTab('olcu');
@@ -1947,7 +1952,7 @@ function recover(e, where) {
   } catch (x) { logErr(x, 'recover'); }
 }
 function installGuards() {
-  window.__skaf = { viewError, renderAll, logErr, V: () => V, P: () => P(), ui: () => ui, C: () => C(), S: () => S, pts: () => PTS, map: () => mapLay, front: () => ({ k: frontK, ox: frontOX, x0: frontX0, oy: frontOY, fh: frontFH }) };
+  window.__skaf = { viewError, renderAll, logErr, V: () => V, P: () => P(), ui: () => ui, C: () => C(), S: () => S, pts: () => PTS, map: () => mapLay, asmPages: () => buildAsmPages(), erpSend: () => erpSend(), front: () => ({ k: frontK, ox: frontOX, x0: frontX0, oy: frontOY, fh: frontFH }) };
   window.addEventListener('error', ev => recover(ev.error || ev.message, 'error'));
   window.addEventListener('unhandledrejection', ev => recover(ev.reason, 'promise'));
   // bağlananda / arxa plana keçəndə dərhal yadda saxla
@@ -1995,6 +2000,7 @@ function renderPartInner() {
   if (!info) { closeSheets(); return; }
   const { c, b, p } = info, isDr = ui.part.startsWith('dr:');
   if (p.free) { $('#partTitle').textContent = p.name; el.innerHTML = fpEdHTML(c, b, p); drawFpSketch(p); return; }
+  if (p.metal) { $('#partTitle').textContent = p.name; el.innerHTML = `<p><b>${esc(E.metalName(p.metal.prof, p.metal.ws))}</b> · ${fmt(p.metal.len)} mm · ${esc((E.LEG_FIN[p.metal.fin] || {}).name || '')}</p><p class="info">Metal karkasın hissəsidir. Hündürlük, profil, rəng və çərçivə «Konstruksiya → Sokol və ayaqlar» bölməsində dəyişir.</p>`; return; }
   const M = p.matId ? E.matById(S, p.matId) : p.mat === 'facade' ? b.mats.facade : p.mat === 'back' ? b.mats.back : b.mats.body;
   if (isDr) {
     $('#partTitle').textContent = 'Siyirmə ' + (p.dj + 1) + ' · bölmə ' + (p.sec + 1);
@@ -2342,7 +2348,7 @@ function consVals(c) {
   const m = id => E.matById(S, id).name;
   const T3 = { between: 'yanlar arasında', over: 'yanların üstündə', rails: '2 planka' };
   const doors = { none: 'Qapısız', hinged: 'Petləli', sliding: 'Kupe' }[c.doors.type] + (c.doors.type === 'sliding' ? (c.doors.count ? ' · ' + c.doors.count + ' qapı' : '') : ' · ' + (c.drawerType === 'facade' ? 'fasadlı siyirmə' : 'daxili siyirmə'));
-  const base = { panel: 'LDSP sokol ' + fmt(c.plinth.h) + ' mm', legs: 'Ayaq ' + fmt(c.plinth.h) + ' mm', none: 'Yoxdur' }[c.plinth.type];
+  const base = { panel: 'LDSP sokol ' + fmt(c.plinth.h) + ' mm', legs: 'Ayaq ' + fmt(c.plinth.h) + ' mm', metal: 'Metal karkas ' + fmt(c.plinth.h) + ' mm', none: 'Yoxdur' }[c.plinth.type];
   const back = { dvp: 'DVP', ldsp: 'LDSP', none: 'Arxalıqsız' }[c.backType] || '';
   const wl = c.wall || {}, tr = c.trim || {}, w = [];
   if (wl.bh || wl.lh || wl.rh) w.push('plintus');
@@ -2386,8 +2392,9 @@ function renderCons() {
     ${topBottomHTML(c, seg)}
     `)}
     ${grp('base', 'Sokol və ayaqlar', `
-    <div class="fld"><span>Sokol</span>${seg('c.plinth.type', c.plinth.type, [['panel', 'LDSP sokol'], ['legs', 'Ayaqlar'], ['none', 'Yoxdur']])}</div>
-    ${c.plinth.type !== 'none' ? `<div class="line sub"><span>${c.plinth.type === 'legs' ? 'Ayaq hündürlüyü' : 'Sokol hündürlüyü'}</span>${mmIn('c.plinth.h', c.plinth.h, 0, 400, 'in-c-ph', 'mm', 'Sokol hündürlüyü')}</div>` : ''}
+    <div class="fld"><span>Sokol</span>${seg('c.plinth.type', c.plinth.type, [['panel', 'LDSP sokol'], ['legs', 'Ayaqlar']].concat(E.isCornerKind(c.kind) || E.isFreeKind(c.kind) ? [] : [['metal', '🔩 Metal karkas']], [['none', 'Yoxdur']]))}</div>
+    ${c.plinth.type !== 'none' ? `<div class="line sub"><span>${c.plinth.type === 'legs' || c.plinth.type === 'metal' ? 'Ayaq hündürlüyü' : 'Sokol hündürlüyü'}</span>${mmIn('c.plinth.h', c.plinth.h, 0, c.plinth.type === 'metal' ? 900 : 400, 'in-c-ph', 'mm', 'Sokol hündürlüyü')}</div>` : ''}
+    ${c.plinth.type === 'metal' ? metalBaseHTML(c, seg) : ''}
     ${c.plinth.type === 'legs' ? legPickHTML(c) : ''}
     ${c.plinth.type === 'legs' ? `<div class="line sub"><span>Ön baza (ayaqların önünə)</span><button type="button" class="sw" role="switch" aria-checked="${c.plinth.front}" data-toggle="c.plinth.front" aria-label="Ön baza"></button></div>
       <div class="line sub"><span>Yan baza</span>${seg('c.plinth.sides', c.plinth.sides, [['none', 'Yox'], ['left', 'Sol'], ['right', 'Sağ'], ['both', 'İkisi']])}</div>` : ''}
@@ -2770,6 +2777,15 @@ function legIcon(style, fin) {
   const sil = E.legSil(style, 100, 40), F = E.LEG_FIN[fin] || {}, d = 'M' + sil.map(([x, y]) => f1(30 + x * 0.42) + ',' + f1(48 - y * 0.42)).join('L') + 'Z';
   return `<svg width="60" height="52" viewBox="0 0 60 52" aria-hidden="true"><rect x="8" y="2" width="44" height="6" rx="1" fill="var(--board)" stroke="var(--ink)" stroke-width=".8"/><path d="${d}" fill="${F.color || 'var(--board)'}" stroke="var(--ink)" stroke-width=".8"/></svg>`;
 }
+// metal ayaqlı karkas: profil, rəng, çərçivə
+function metalBaseHTML(c, seg) {
+  const pl = c.plinth, profs = E.METAL.filter(m => !m.rod && !m.strip && m.a >= 15);
+  const fins = Object.keys(E.LEG_FIN).filter(k => E.LEG_FIN[k].metal || k === 'white');
+  return `<div class="line sub"><span>Profil</span><select class="inp" id="in-c-mprof" data-k="c.plinth.prof" style="width:auto">${profs.map(m => `<option value="${esc(m.id)}"${m.id === pl.prof ? ' selected' : ''}>${esc(E.metalName(m.id))}</option>`).join('')}</select></div>
+    <div class="line sub"><span>Rəng (toz boya)</span><select class="inp" id="in-c-mfin" data-k="c.plinth.fin" style="width:auto">${fins.map(k => `<option value="${k}"${k === pl.fin ? ' selected' : ''}>${esc(E.LEG_FIN[k].name)}</option>`).join('')}</select></div>
+    <div class="fld"><span>Çərçivə (tirlər)</span>${seg('c.plinth.frame', pl.frame, [['top', 'Yalnız üst'], ['both', 'Üst və alt'], ['none', 'Yoxdur']])}</div>
+    <p class="info" style="margin:0">Küncdə və ortada metal ayaqlar, aralarında tirlər qaynaqla birləşir; korpus üstünə qoyulub altdan şurupla bərkidilir. Metal kəsim siyahısı və toz boya hesabda avtomatik.</p>`;
+}
 function legPickHTML(c) {
   const L = c.plinth.leg || {}, cur = E.LEG_BY[L.style] || E.LEGS[0];
   return `<div class="fld sub"><span>Ayağın forması</span><div class="pats legs" role="group">${E.LEGS.map(l => `<button type="button" class="pat" data-act="legStyle" data-v="${l.id}" aria-pressed="${cur.id === l.id}">${legIcon(l.id, l.id === cur.id ? L.fin : l.fin)}<span>${esc(l.name)}</span></button>`).join('')}</div></div>
@@ -3024,7 +3040,7 @@ function renderKesim() {
     </div>
     <div class="acts">
       <button type="button" class="btn pri" data-act="copyCut">${ICO.copy} Mətni kopyala</button>
-      <button type="button" class="btn" data-act="pdfShop">${ICO.file} PDF — sex üçün</button><button type="button" class="btn" data-act="pdfAsm">${ICO.file} PDF — yığım ustası üçün</button>${P().erp ? `<button type="button" class="btn pri" data-act="erpSend">📤 ERP-yə göndər (${esc(P().erp.code || P().erp.id)})</button><button type="button" class="btn" data-act="erpHes">✂️ Kəsimə göndər (hesabat)</button>` : ''}
+      <button type="button" class="btn" data-act="pdfShop">${ICO.file} PDF — sex üçün</button><button type="button" class="btn" data-act="pdfAsm">${ICO.file} PDF — yığım ustası üçün</button>${P().erp ? `<button type="button" class="btn pri" data-act="erpSend">📤 ERP-yə göndər (${esc(P().erp.code || P().erp.id)})</button><button type="button" class="btn" data-act="erpHes">✂️ Kəsimə göndər (hesabat)</button><button type="button" class="btn" data-act="erpAsm" title="Yığım təlimatı ERP-də yığım ustasının ekranına səhifə-səhifə düşür">🔩 Yığım ustasına göndər</button>` : ''}
       <button type="button" class="btn" data-act="csv">${ICO.down} CSV (Excel)</button>
       <button type="button" class="btn" data-act="dxf" data-v="parts" title="Hər detalın konturu, deşiklər, petlə kasaları, kanal və CNC frez — laylara bölünüb">${ICO.down} DXF — detallar (CNC)</button>
       <button type="button" class="btn" data-act="dxf" data-v="sheets" title="List xəritəsi: detallar listin üstündə yerləşdirilib">${ICO.down} DXF — list xəritəsi (CNC)</button>
@@ -3500,7 +3516,7 @@ function openTpl() {
     rest = Object.keys(E.PRESETS).filter(k => !seen.has(k));
   if (rest.length) G.push({ id: 'other', label: 'Digər', desc: '', kinds: rest });
   const cur = G.some(g => g.id === ui.tplGrp) ? ui.tplGrp : 'all';
-  $('#tplGrid').innerHTML = `<div class="sknew"><b>✏️ Boş eskiz — müştərinin yanında özüm çəkim</b><div class="row">${[['skW', 'En', 2000], ['skH', 'Hündürlük', 2400], ['skD', 'Dərinlik', 600]].map(([id, l, v]) => `<label>${l}<input class="inp num" id="${id}" type="number" inputmode="numeric" min="150" max="6000" step="10" value="${v}"></label>`).join('')}<button type="button" class="btn pri" data-act="skNew">Çəkməyə başla</button></div></div><div class="tplnav" role="group" aria-label="Bölmə">${[{ id: 'all', label: 'Hamısı' }].concat(G).map(g => `<button type="button" data-act="tplGrp" data-v="${g.id}" aria-pressed="${cur === g.id}">${esc(g.label)}</button>`).join('')}</div>`
+  $('#tplGrid').innerHTML = `<div class="sknew"><b>✏️ Boş eskiz — müştərinin yanında özüm çəkim</b><div class="row">${[['skW', 'En', 2000], ['skH', 'Hündürlük', 2400], ['skD', 'Dərinlik', 600]].map(([id, l, v]) => `<label>${l}<input class="inp num" id="${id}" type="number" inputmode="numeric" min="150" max="6000" step="10" value="${v}"></label>`).join('')}<button type="button" class="btn skmet" data-act="skMetal" aria-pressed="${!!ui.skMetal}" title="Şkaf metal ayaqlar (karkas) üzərində çəkilsin">🔩 Metal</button><label class="skml"${ui.skMetal ? '' : ' hidden'}>Metal ayaq<input class="inp num" id="skP" type="number" inputmode="numeric" min="60" max="900" step="10" value="${ui.skMetalH || 300}"></label><button type="button" class="btn pri" data-act="skNew">Çəkməyə başla</button></div>${ui.skMetal ? '<div class="info skmi">🔩 Metal karkas: şkaf metal ayaqlar və tirlər üzərində çəkilir (profil və rəng sonra Konstruksiyada). Hündürlüyə ayaq da daxildir.</div>' : ''}</div><div class="tplnav" role="group" aria-label="Bölmə">${[{ id: 'all', label: 'Hamısı' }].concat(G).map(g => `<button type="button" data-act="tplGrp" data-v="${g.id}" aria-pressed="${cur === g.id}">${esc(g.label)}</button>`).join('')}</div>`
     + G.filter(g => cur === 'all' || g.id === cur).map(g => `<section class="tplgrp"><h3>${esc(g.label)}<span>${esc(g.desc)} · ${g.kinds.length}</span></h3><div class="tpls">${g.kinds.map(card).join('')}</div></section>`).join('');
   if ($('#shTpl').hidden) openSheet('#shTpl');
 }
@@ -3925,7 +3941,8 @@ function cabGroup(b, withDims) {
         (F.bars || []).forEach(q => { const d = Math.hypot(q[2] - q[0], q[3] - q[1]), geo = pr.rod ? new T.CylinderGeometry(pr.a / 2, pr.a / 2, d, 10) : new T.BoxGeometry(pr.b || 20, d, F.depth);
           const m = new T.Mesh(geo, mm); m.userData.own = true; m.userData.pkey = p.key; m.position.set((q[0] + q[2]) / 2, (q[1] + q[3]) / 2, 0); m.rotation.z = Math.atan2(q[3] - q[1], q[2] - q[0]) - Math.PI / 2; grp.add(m); });
         if (F.plane === 'zy') grp.rotation.y = -Math.PI / 2; const outer = new T.Group(); outer.add(grp); outer.position.set(F.c.x, F.c.y, F.c.z); outer.rotation.y = F.rot; g.add(outer); }
-      else g.add(freeMesh(p, mm));
+      else if (p.free) g.add(freeMesh(p, mm));
+      else { const geo = new T.BoxGeometry(bx.sx, bx.sy, bx.sz), m = new T.Mesh(geo, mm); m.position.set(bx.x + bx.sx / 2, bx.y + bx.sy / 2, bx.z + bx.sz / 2); m.userData.own = true; m.userData.pkey = p.key; m.castShadow = true; m.receiveShadow = true; const ln = new T.LineSegments(new T.EdgesGeometry(geo, 25), V.lineMat); ln.userData.own = true; m.add(ln); g.add(m); }
       return; }
     if (p.slant) { g.add(freeMesh({ key: p.key, free: p.slant }, p.matId ? surfMat(E.matById(S, p.matId)) : mB)); return; }
     if (p.free) { const fm = p.matId ? surfMat(E.matById(S, p.matId)) : p.mat === 'facade' ? mF : p.mat === 'back' ? mK : mB; g.add(freeMesh(p, fm)); if (p.handle) addHandle3D(p, g, 0, 0, 0);
@@ -5282,6 +5299,41 @@ function pAsmCabinet(doc, ci) {
     cur.forEach(o => { if (stp.id !== 'doors') done.push(o); });
   });
 }
+// yığım təlimatının səhifələri ayrıca JPEG: ERP-də usta səhifə-səhifə vərəqləyir
+async function buildAsmPages() {
+  const p = P(), doc = pdfDoc('Yığım təlimatı');
+  p.cabinets.forEach((c, ci) => pAsmCabinet(doc, ci));
+  pdfFooters(doc);
+  const out = [];
+  for (const c of doc.pages) out.push(await new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('səhifə şəklə çevrilmədi')), 'image/jpeg', 0.85)));
+  return out;
+}
+// səhifələri bir-bir ERP-yə: dəst tam gələndə ERP köhnəsini əvəz edir (yarımçıq qalsa köhnə dəst görünür)
+async function erpAsmPages(p, prog) {
+  const pages = await buildAsmPages(), dest = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('');
+  if (!pages.length) throw new Error('yığım təlimatında səhifə yoxdur');
+  for (let i = 0; i < pages.length; i++) {
+    if (prog) prog(i + 1, pages.length);
+    const send = () => { const fd = new FormData(); fd.append('id', String(p.erp.id)); fd.append('dest', dest); fd.append('no', String(i + 1)); fd.append('cem', String(pages.length)); fd.append('file', pages[i], 'sehife-' + (i + 1) + '.jpg'); return erpFetch('?a=page', { method: 'POST', body: fd }); };
+    try { await send(); } catch (e) { if (/Naməlum əməliyyat/.test(e.message)) throw new Error('ERP serveri köhnədir — səhifə-səhifə baxış hələ qurulmayıb'); await send(); }
+  }
+  return pages.length;
+}
+// yalnız yığım ustası üçün: PDF + səhifələr
+async function erpAsmSend(btn) {
+  const p = P(); if (!p.erp) return;
+  if (!p.cabinets.length) { alert('Layihədə şkaf yoxdur.'); return; }
+  if (btn) btn.disabled = true;
+  try {
+    try { await document.fonts.load(`700 24px "Archivo"`); } catch (e) { }
+    toast('Yığım təlimatı hazırlanır…');
+    const blob = await buildAsmPdf(), fd = new FormData(); fd.append('id', String(p.erp.id)); fd.append('kind', 'asm'); fd.append('file', blob, 'Yigim ' + (p.erp.code || p.erp.id) + '.pdf');
+    await erpFetch('?a=file', { method: 'POST', body: fd });
+    const n = await erpAsmPages(p, (i, t) => toast('Yığım ustasına göndərilir: səhifə ' + i + ' / ' + t));
+    toast('Yığım ustasına göndərildi: ' + n + ' səhifə');
+  } catch (e) { alert('Yığım təlimatı göndərilmədi: ' + e.message); }
+  finally { if (btn) btn.disabled = false; }
+}
 async function buildAsmPdf() {
   const p = P(), doc = pdfDoc('Yığım təlimatı');
   p.cabinets.forEach((c, ci) => pAsmCabinet(doc, ci));
@@ -5414,6 +5466,8 @@ async function erpSend(btn) {
       try { const blob = await fn(), fd = new FormData(); fd.append('id', String(p.erp.id)); fd.append('kind', kind); fd.append('file', blob, nm + ' ' + (p.erp.code || p.erp.id) + '.pdf'); await erpFetch('?a=file', { method: 'POST', body: fd }); }
       catch (e) { bad.push(nm + ': ' + e.message); }
     }
+    try { await erpAsmPages(p, (i, t) => toast('ERP-yə göndərilir: yığım səhifəsi ' + i + ' / ' + t)); }
+    catch (e) { bad.push('Yığım səhifələri: ' + e.message); }
     p.erp.rev = r.rev || p.erp.rev; p.erp.sent = new Date().toLocaleString('az-AZ').slice(0, 17); touchP(p); renderAll();
     if (!$('#shCust').hidden) renderCust();
     if (bad.length) alert('Layihə ERP-yə yazıldı, amma bəzi PDF-lər getmədi:\n' + bad.join('\n')); else toast('ERP-yə göndərildi: ' + (p.erp.code || p.erp.id));
@@ -5554,6 +5608,7 @@ async function act(a, t) {
     case 'erpOrder': erpOrder(+t.dataset.id); break;
     case 'erpSend': erpSend(t); break;
     case 'erpHes': hesOpen(); break;
+    case 'erpAsm': erpAsmSend(t); break;
     case 'erpHesGo': erpHes(t); break;
     case 'hesQ': { const cb = P().cabinets[+t.dataset.i]; if (!cb) break; const inp = $('#hesQ' + t.dataset.i); const v = Math.max(1, Math.min(999, (+(inp && inp.value) || cb.qty || 1) + +t.dataset.d)); hesSetQ(+t.dataset.i, v); break; }
     case 'dealOpen': dealOpen(); break;
@@ -5571,6 +5626,13 @@ async function act(a, t) {
     case 'skDoor': { const c = C(); if (!c) break; skPush(); c.doors = { type: t.dataset.v, count: 0 }; c.sections.forEach(q => { delete q.dz; }); P().cabinets[ui.cab] = E.normCabinet(c, S); skDone('Qapı: ' + ({ none: 'yoxdur', hinged: 'petləli', sliding: 'kupe' })[t.dataset.v]); break; }
     case 'skUndo': { const u = (ui.skUndo || []).pop(); if (!u) break; const pp = P(); if (pp.id !== u.p || !pp.cabinets[u.i]) break; pp.cabinets[u.i] = E.normCabinet(JSON.parse(u.cab), S); ui.cab = u.i; skDone('Geri qaytarıldı'); break; }
     case 'skNew': skNew(); break;
+    case 'skMetal': {
+      // ölçü sahələrindəki yazılanları saxla, işarəni çevir
+      const keep = ['skW', 'skH', 'skD', 'skP'].map(id => [id, $('#' + id) && $('#' + id).value]);
+      ui.skMetal = !ui.skMetal; saveLocal(); openTpl();
+      keep.forEach(([id, v]) => { if (v && $('#' + id)) $('#' + id).value = v; });
+      break;
+    }
     case 'skMode': ui.skMode = t.dataset.v === 'door' ? 'door' : 'body'; ui.skSel = []; skPopClose(); renderCabArea(); if (ui.skMode === 'door' && C() && C().doors.type === 'none') toast('Şkafda hələ qapı yoxdur — boş yerə toxunub qapı qoyun'); break;
     case 'skMerge': skCommit(E.sketchDoorMerge(C(), S, ui.skSel || [])); break;
     case 'skDRemove': skCommit(E.sketchDoorRemove(C(), S, ui.skSel || [])); break;

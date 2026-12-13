@@ -16,12 +16,12 @@
     "android:add": "cap add android",
     "android:sync": "cap sync android",
     "android:open": "cap open android",
-    "audit": "node tools/audit.js 4000 && node tools/fuzz.js && node tools/engine.test.js && node tools/live.test.js && node tools/plan.test.js && node tools/sec.test.js && node tools/asm.test.js && node tools/sketch.test.js && node tools/back.test.js && node tools/thick.test.js && node tools/qty.test.js && node tools/strip.test.js",
+    "audit": "node tools/audit.js 4000 && node tools/fuzz.js && node tools/engine.test.js && node tools/live.test.js && node tools/plan.test.js && node tools/sec.test.js && node tools/asm.test.js && node tools/sketch.test.js && node tools/back.test.js && node tools/thick.test.js && node tools/qty.test.js && node tools/strip.test.js && node tools/metal.test.js",
     "test:live": "python3 tools/live-e2e.py",
     "live:login": "npx -y firebase-tools@13 login",
     "live:deploy": "npx -y firebase-tools@13 deploy --only hosting,database --project",
     "test:erp": "python3 tools/erp_api_test.py && python3 tools/erp_hesabat_test.py && python3 tools/erp_deal_test.py && python3 tools/erp_e2e.py && python3 tools/erp_deal_ui.py && python3 tools/erp_asm_test.py",
-    "test:plan-ui": "python3 tools/plan-ui.py && python3 tools/plan-touch.py && python3 tools/asm-ui.py && python3 tools/sketch-ui.py && python3 tools/ext-ui.py && python3 tools/map-ui.py && python3 tools/cons-ui.py",
+    "test:plan-ui": "python3 tools/plan-ui.py && python3 tools/plan-touch.py && python3 tools/asm-ui.py && python3 tools/sketch-ui.py && python3 tools/ext-ui.py && python3 tools/map-ui.py && python3 tools/cons-ui.py && python3 tools/metal-ui.py",
     "test:render": "python3 tools/pt-ui.py"
   },
   "dependencies": {

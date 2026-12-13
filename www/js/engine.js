@@ -262,8 +262,16 @@ function normCabinet(c, S) {
   if (!['between', 'over', 'rails'].includes(o.top)) o.top = 'between';
   if (!['between', 'under'].includes(o.bottom)) o.bottom = 'between';
   o.plinth = Object.assign({ type: 'panel', h: 80 }, isObj(o.plinth) ? o.plinth : {});
-  if (!['panel', 'legs', 'none'].includes(o.plinth.type)) o.plinth.type = 'panel';
-  o.plinth.h = clamp(num(o.plinth.h, 80), 0, 400);
+  if (!['panel', 'legs', 'none', 'metal'].includes(o.plinth.type)) o.plinth.type = 'panel';
+  // metal ayaqlı karkas: yalnız düz şkafda (künc və sərbəst növlərdə — adi ayaq)
+  if (o.plinth.type === 'metal' && (isCornerKind(o.kind) || isFreeKind(o.kind))) o.plinth.type = 'legs';
+  o.plinth.h = clamp(num(o.plinth.h, 80), 0, o.plinth.type === 'metal' ? 900 : 400);
+  if (o.plinth.type === 'metal') {
+    const pr = METAL_BY[o.plinth.prof];
+    o.plinth.prof = pr && isTubeM(pr) && pr.a >= 15 ? pr.id : '40x40';
+    o.plinth.fin = LEG_FIN[o.plinth.fin] && (LEG_FIN[o.plinth.fin].metal || o.plinth.fin === 'white') ? o.plinth.fin : 'black';
+    o.plinth.frame = ['top', 'both', 'none'].includes(o.plinth.frame) ? o.plinth.frame : 'top';
+  }
   o.plinth.front = !!o.plinth.front;
   o.plinth.setback = clamp(num(o.plinth.setback), 0, 200);
   o.plinth.sides = ['none', 'left', 'right', 'both'].includes(o.plinth.sides) ? o.plinth.sides : 'none';
@@ -511,7 +519,9 @@ function build(cab, S) {
   const cj = depth => Math.max(2, Math.round(depth / 200));
 
   const pt = cab.plinth.type;
-  const P = pt === 'none' ? 0 : Math.min(cab.plinth.h, H / 3);
+  // metal karkas hündür ola bilər (stolaltı, hündür ayaqlı şkaf): gövdəyə ən azı 300 mm qalsın
+  const P = pt === 'none' ? 0 : pt === 'metal' ? Math.max(0, Math.min(cab.plinth.h, H - 300)) : Math.min(cab.plinth.h, H / 3);
+  if (pt === 'metal' && P < cab.plinth.h) W1('Metal ayaq ' + fmt(cab.plinth.h) + ' mm çox hündürdür — gövdəyə ən azı 300 mm qalmalıdır, ' + fmt(P) + ' mm götürüldü');
   const bottom = pt === 'panel' ? 'between' : cab.bottom;
   const top = cab.top;
   const Y0 = P;
@@ -994,6 +1004,30 @@ function build(cab, S) {
   [['l', WL.lh, WL.lt, 'Sol'], ['r', WL.rh, WL.rt, 'Sağ']].forEach(([k, h, tt, nm]) => {
     if (h > 0 && sideBot < h && !(TR[k] > 0)) W1(nm + ' divarda plintus var — yan panel ona dəyir: şkafı ' + fmt(tt) + ' mm aralı qoyun və ' + nm.toLowerCase() + ' planka verin');
   });
+  // Metal ayaqlı karkas: dirəklər (küncdə və ortada) + dirəklər arasında tirlər (gövdənin altında; istəsə aşağıda da)
+  if (pt === 'metal' && P > 0) {
+    const pr = METAL_BY[PL.prof] || METAL_BY['40x40'], ws = metalWall(pr.id, 0), fin = PL.fin;
+    const pw = pr.b, pd = pr.a, rh = pr.b, rd = pr.a;   // dirək: geniş üzü önə; tir: hündürlüyü rh, qalınlığı rd
+    const nRow = W <= 1000 ? 2 : W <= 2000 ? 3 : 4, xs = Array.from({ length: nRow }, (_, i) => (W - pw) * i / (nRow - 1));
+    const zs = [backOff, D - pd], fz = D - pd - backOff - pd;
+    const mp = (key, name, axis, len, box, floor) => parts.push({ key, name, noCut: true, mat: 'body', L: r05(len), Wd: axis === 'y' ? pw : rh, edges: [0, 0, 0, 0], group: 'metal',
+      metal: { prof: pr.id, ws, len: r05(len), qty: 1, fin, axis, floor: floor ? 1 : 0 }, box });
+    let n = 0, rails = 0;
+    xs.forEach((x, i) => zs.forEach((z, j) => mp('mb:p' + i + j, 'Metal ayaq ' + (++n), 'y', P, { x, y: 0, z, sx: pw, sy: P, sz: pd }, true)));
+    const levels = PL.frame === 'none' ? [] : PL.frame === 'both' && P >= 250 ? [[P - rh, ''], [Math.min(120, Math.round(P * 0.2)), 'alt ']] : [[P - rh, '']];
+    if (PL.frame === 'both' && P < 250) W1('Metal ayaq ' + fmt(P) + ' mm — alt çərçivə üçün yer azdır (ən azı 250 mm), yalnız üst çərçivə qoyuldu');
+    if (PL.frame === 'none' && P > 300) W1('Çərçivəsiz ' + fmt(P) + ' mm metal ayaq yırğalanar — çərçivə seçin');
+    levels.forEach(([y, lb], li) => {
+      for (let i = 0; i + 1 < xs.length; i++) {
+        const x0 = xs[i] + pw, len = xs[i + 1] - x0;
+        if (len > 20) zs.forEach((z, j) => { rails++; mp('mb:x' + li + i + j, 'Metal ' + lb + 'tir (' + (j ? 'ön' : 'arxa') + ')', 'x', len, { x: x0, y, z, sx: len, sy: rh, sz: rd }); });
+      }
+      if (fz > 20) xs.forEach((x, i) => { rails++; mp('mb:z' + li + i, 'Metal ' + lb + 'tir (' + (i === 0 || i === xs.length - 1 ? 'yan' : 'ara') + ')', 'z', fz, { x: x + (pw - rd) / 2, y, z: backOff + pd, sx: rd, sy: rh, sz: fz }); });
+    });
+    hw.metalScrews = (hw.metalScrews || 0) + (PL.frame === 'none' ? xs.length * 2 : rails * 2);
+    if (P < 60) W1('Metal ayaq çox alçaqdır (' + fmt(P) + ' mm) — ən azı 60 mm');
+    if (WL.bh > Y0) W1('Arxa plintus (' + fmt(WL.bh) + ' mm) metal ayaqdan hündürdür — şkafı divardan ' + fmt(WL.bt) + ' mm aralı qoyun');
+  }
   const legsPos = [];
   if (pt === 'legs') {
     const LG = cab.plinth.leg || { style: 'std' }, LS = LEG_BY[LG.style] || LEGS[0], ld = LG.d > 0 ? LG.d : LS.d;
@@ -1696,7 +1730,7 @@ function frontPrims(b, opt) {
   // korpus
   b.parts.forEach(p => {
     const nm = p.name, bx = p.box;
-    if (p.group === 'door' || p.group === 'drawer' || p.group === 'trim' || /Arxa|dayağı/.test(nm)) return;
+    if (p.group === 'door' || p.group === 'drawer' || p.group === 'trim' || p.group === 'metal' || /Arxa|dayağı/.test(nm)) return;
     if (nm === 'Üst planka' && bx.z < b.D / 2) return;
     const selp = (opt.part && opt.part === p.key) || (opt.hl && p.key && opt.hl.includes(p.key)), mod = p.ops || p.shortD || p.shortL || p.thick || p.sizeMod;
     const o = { part: p.key, sw: (nm === 'Rəf' || nm === 'Antresol rəfi') ? 0.8 : 1 };
@@ -1705,6 +1739,8 @@ function frontPrims(b, opt) {
     rect(bx.x, bx.y, bx.sx, bx.sy, mod ? 'acc' : 'board', o);
   });
   b.parts.forEach(p => { if (p.name === 'Yan planka (nalıçnik)' || p.name === 'Üst tac planka') rect(p.box.x, p.box.y, p.box.sx, p.box.sy, 'front', opt.part === p.key ? { sw: 3, stroke: 'acc', part: p.key } : { sw: 1, part: p.key }); });
+  // metal ayaqlı karkas: öndən görünən dirəklər və tirlər
+  if (b.pt === 'metal' && b.P > 0) b.parts.forEach(p => { if (!p.metal || !p.box || p.metal.axis === 'z' || p.box.z + p.box.sz < b.D - 1) return; const LF = LEG_FIN[p.metal.fin] || {}; rect(p.box.x, p.box.y, p.box.sx, p.box.sy, LF.color || 'metal', opt.part === p.key ? { sw: 3, stroke: 'acc', part: p.key } : { stroke: 'line', sw: 0.8, part: p.key }); });
   // ayaqlar
   if (b.pt === 'legs' && b.P > 0 && !b.parts.some(q => q.name === 'Sokol (ön)')) {
     const fr = (b.legs || []).filter(l => l.z > b.D / 2);
@@ -4141,6 +4177,7 @@ function assemblyPlan(b, S) {
     if (!ps.length && !extra.length) return;
     const notes = [];
     if (D.id === 'base') {
+      if (b.pt === 'metal' && b.P > 0) { const mb = b.parts.filter(p => p.metal && /^mb:/.test(p.key || '')); notes.push('Metal karkas (' + metalName(b.cab.plinth.prof) + ', ' + ((LEG_FIN[b.cab.plinth.fin] || {}).name || '').toLowerCase() + '): ' + mb.filter(p => p.metal.axis === 'y').length + ' ayaq, ' + mb.filter(p => p.metal.axis !== 'y').length + ' tir, hündürlük ' + R(b.P) + ' mm — əvvəl karkası qaynaqla yığın, sonra korpusu üstünə qoyub altdan şurupla bərkidin'); }
       if (b.pt === 'legs' && (b.legs || []).length) notes.push('Ayaqlar: ' + b.legs.length + ' ədəd, hündürlük ' + R(b.legs[0].h) + ' mm — alt panelin altına bərkidilir');
       const sk = ps.find(p => /^Sokol/.test(p.name) && !/dayağı/.test(p.name)), fr = sides.length ? Math.max(...sides.map(q => q.box.z + q.box.sz)) : null;
       if (sk && fr !== null && !b.isCorner) { const g = R(fr - sk.box.z - sk.box.sz); notes.push(g > 0.5 ? 'Sokol yanların ön kənarından ' + g + ' mm içəridə' : 'Sokol yanların ön kənarı ilə bir xətdə'); }

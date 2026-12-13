@@ -63,7 +63,7 @@ function saveNow() {
   if (LIVE_Q) return;
   LS.set(K.p, [...projects.values()]); LS.set(K.s, S);
   const m = document.getElementById('main');
-  LS.set(K.u, { tab: ui.tab, cur: ui.cur, cab: ui.cab, sec: ui.sec, byCab: ui.byCab, door: ui.door, scope: ui.scope, dims: ui.dims, filter: ui.filter, openCust: ui.openCust, openCons: ui.openCons, openNiche: ui.openNiche, openRoom: ui.openRoom, pdims: ui.pdims, pane: ui.pane, ptab: ui.ptab, pick: ui.pick, consOpen: ui.consOpen, mapOpts: ui.mapOpts, skMetal: ui.skMetal, skMetalH: ui.skMetalH,
+  LS.set(K.u, { tab: ui.tab, cur: ui.cur, cab: ui.cab, sec: ui.sec, byCab: ui.byCab, door: ui.door, scope: ui.scope, dims: ui.dims, filter: ui.filter, openCust: ui.openCust, openCons: ui.openCons, openNiche: ui.openNiche, openRoom: ui.openRoom, pdims: ui.pdims, pane: ui.pane, ptab: ui.ptab, pick: ui.pick, consOpen: ui.consOpen, mapOpts: ui.mapOpts, skMetal: ui.skMetal,
     part: $('#shPart') && !$('#shPart').hidden ? ui.part : null, scroll: m ? m.scrollTop : 0 });
 }
 function saveLocal() { clearTimeout(tSave); tSave = setTimeout(saveNow, 250); }
@@ -484,7 +484,8 @@ function renderCabArea() {
     ${c.gen ? genHTML(c) : ''}
     <div class="freehead"><b class="num" id="freeDims"></b><span class="info">ümumi ölçü (en × hündürlük × dərinlik) — panellərin yerinə görə özü hesablanır</span></div>
     <div class="line" style="margin-top:6px;min-height:40px"><span class="info">Detalların ölçüləri</span><button type="button" class="sw" role="switch" aria-checked="${ui.pdims !== false}" data-act="pdims" aria-label="Detalların ölçüləri"></button></div>
-    <div class="figbox" style="margin-top:6px"><div id="front" role="img" aria-label="Öndən və yuxarıdan görünüş"></div></div>
+    ${E.loftSketchOK(c) ? loftSkBarHTML() : ''}
+    <div class="figbox" style="margin-top:6px"><div id="front"${E.loftSketchOK(c) && ui.sketch ? ' class="sk"' : ''} role="img" aria-label="Öndən və yuxarıdan görünüş"></div></div>
     ${panesNav('free')}
     <div class="pane" data-pane="sec"><div class="card sec" id="secEd"></div></div>
     <div class="pane" data-pane="cons"><details class="box flat" id="consBox" open><summary>Material və yığım<span class="tag" id="consTag"></span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="cons" id="consForm"></div></details></div>
@@ -1686,28 +1687,36 @@ function skBarHTML(c) {
       + (dm ? '' : `<span class="info">Barmaqla çəkin: <b>şaquli</b> — arakəsmə (harada başlayıb bitirsəniz, ora qədər), <b>üfüqi</b> — rəf, <b>çəp</b> — çəp panel; yuxarıda bütün eni boyu — antresol. <b>Boşluğa</b> toxunun — siyirmə, asılqan, rəf, arakəsmə, qapı; <b>xəttə</b> toxunun — ölçü, sil; <b>basıb saxlayın</b> — sürüşdürün.</span>`)
       : `<span class="info">Müştərinin yanında çəkin — xətlər özü düzəlir</span>`) + `</div>`;
 }
+// metal stelaj eskizi: yalnız rəf və ara dirək
+function loftSkBarHTML() {
+  const on = !!ui.sketch, n = (ui.skUndo || []).length;
+  return `<div class="skbar${on ? ' on' : ''}"><button type="button" class="btn${on ? ' pri' : ''}" data-act="skToggle" aria-pressed="${on}">✏️ Eskiz${on ? ' — açıq' : ''}</button>`
+    + (on ? `<button type="button" class="btn" data-act="skUndo"${n ? '' : ' disabled'}>↶ Geri</button><button type="button" class="btn" data-tab="3d">🧊 3D</button><span class="info">Öndən görünüşdə barmaqla çəkin: <b>üfüqi xətt</b> — rəf, <b>şaquli xətt</b> — ara dirək (stelaj aralıqlara bölünür). Rəfə və ya dirəyə <b>toxunun</b> — dəqiq ölçü yazın və ya silin.</span>` : `<span class="info">Rəf və dirəkləri barmaqla çəkmək üçün eskizi açın</span>`) + `</div>`;
+}
+// metal stelaj: eskiz nöqtəsi (öndən görünüş üst görünüşün üstündədir)
+function skMMl(px, py) { const [x, y] = skMM(px, py), b = E.build(C(), S); return [x, y - E.freeFrontOff(b)]; }
 function skPush() { const c = C(); if (!c) return; ui.skUndo = (ui.skUndo || []).slice(-29); ui.skUndo.push({ p: P().id, i: ui.cab, cab: JSON.stringify(c) }); }
 function skDone(msg) { touchP(); mark3D(); renderChips(); renderCabArea(); renderTop(); if (msg) toast(msg); }
 function skCommit(r) {
   skPopClose();
   if (!r || !r.ok) { toast((r && r.msg) || 'Alınmadı'); return false; }
   ui.skSel = [];
-  skPush(); P().cabinets[ui.cab] = r.cab; ui.sec = Math.min(ui.sec, r.cab.sections.length - 1); skDone(r.msg);
+  skPush(); P().cabinets[ui.cab] = r.cab; ui.sec = Math.max(0, Math.min(ui.sec, (r.cab.sections || []).length - 1)); skDone(r.msg);
   return true;
 }
 function skNew() {
   const v = id => Math.round(+($('#' + id) || {}).value || 0), W = v('skW'), H = v('skH'), D = v('skD');
   if (!(W >= 300 && W <= 6000 && H >= 300 && H <= 3500 && D >= 150 && D <= 1200)) { toast('Ölçüləri yoxlayın: en 300–6000, hündürlük 300–3500, dərinlik 150–1200 mm'); return; }
-  const p = P(); let c = E.sketchBlank(S, W, H, D); c.name = uniqueName('Eskiz şkaf');
+  const p = P(); let c;
   if (ui.skMetal) {
-    const mh = v('skP');
-    if (!(mh >= 60 && mh <= 900 && H - mh >= 300)) { toast('Metal ayaq 60–900 mm olmalıdır, şkafın gövdəsinə ən azı 300 mm qalmalıdır'); return; }
-    ui.skMetalH = mh; c.plinth = { type: 'metal', h: mh, prof: '40x40', fin: 'black', frame: 'top' }; c.name = uniqueName('Metal eskiz'); c = E.normCabinet(c, S);
-  }
+    // metal stelaj: dirəklər + üst səth + alt rəf; içi barmaqla (üfüqi — rəf, şaquli — ara dirək)
+    if (H > 2600) { toast('Metal stelajın hündürlüyü ən çox 2600 mm ola bilər'); return; }
+    c = E.loftSketchBlank(S, W, H, D); c.name = uniqueName('Metal stelaj');
+  } else { c = E.sketchBlank(S, W, H, D); c.name = uniqueName('Eskiz şkaf'); }
   if (p.plan && p.plan.on) c.pw = Math.min(ui.pwall | 0, p.plan.walls.length - 1);
   p.cabinets.push(c); ui.cab = p.cabinets.length - 1; ui.sec = 0; ui.sketch = true; ui.skUndo = [];
   touchP(); mark3D(); closeSheets(); setTab('olcu');
-  toast('Çərçivə hazırdır — içini barmaqla çəkin');
+  toast(ui.skMetal ? 'Metal stelaj hazırdır — üfüqi xətt rəf, şaquli xətt ara dirək' : 'Çərçivə hazırdır — içini barmaqla çəkin');
 }
 function skMM(px, py) { return [(px - frontOX) / frontK + frontX0, frontFH - (py - frontOY) / frontK]; }
 function skPopClose() { const el = $('#skPop'); if (el) el.remove(); ui.skAt = null; }
@@ -1739,6 +1748,15 @@ function skHit(c, xmm, ymm) {
 }
 function skTap(cx, cy, px, py) {
   const c = C(); if (!c) return;
+  if (E.loftSketchOK(c)) {
+    const [x, y] = skMMl(px, py), h = E.loftSketchHit(c, x, y, 16 / frontK), X = '<button type="button" class="iconbtn" data-act="skClose" aria-label="Bağla">×</button>';
+    if (!h) { toast('Üfüqi xətt çəkin — rəf, şaquli xətt — ara dirək'); return; }
+    ui.skAt = { loft: h.kind, i: h.i };
+    if (h.kind === 'shelf' && h.top) { skPop(`<div class="skh"><b>Üst səth · yerdən ${fmt(Math.round(h.y))} mm</b>${X}</div><div class="info">Üst səth stelajın hündürlüyü ilə dəyişir (yuxarıda «Hündürlük»).</div>`, cx, cy); return; }
+    const v0 = Math.round(h.kind === 'shelf' ? h.y : h.x);
+    skPop(`<div class="skh"><b>${h.kind === 'shelf' ? 'Rəf' : 'Ara dirək'}</b>${X}</div><div class="skr"><span>${h.kind === 'shelf' ? 'Yerdən' : 'Soldan (ortasına)'}</span><input class="inp num" id="lsVal" type="number" inputmode="numeric" value="${v0}" style="width:100px"> mm<button type="button" class="btn pri" data-act="lsSet">Yaz</button></div><div class="skr"><button type="button" class="btn danger" data-act="lsDel">🗑 Sil</button></div>`, cx, cy);
+    return;
+  }
   const [x, y] = skMM(px, py);
   const X = '<button type="button" class="iconbtn" data-act="skClose" aria-label="Bağla">×</button>';
   if (ui.skMode === 'door') {
@@ -1800,13 +1818,14 @@ function skMore() {
   const el = $('#secEd'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 function skStroke(pts) {
+  if (E.loftSketchOK(C())) { const l2 = E.sketchLine(pts.map(q => skMMl(q[0], q[1]))); if (!l2) { drawFront(); toast('Xətt tanınmadı — düz xətt çəkin: üfüqi — rəf, şaquli — dirək'); return; } if (!skCommit(E.loftSketchApply(C(), S, l2))) drawFront(); return; }
   const ln = E.sketchLine(pts.map(q => skMM(q[0], q[1])));
   if (ui.skMode === 'door') { if (!ln) { drawFront(); toast('Xətt tanınmadı — qapının üstündən düz xətt çəkin'); return; } if (!skCommit(E.sketchDoorCut(C(), S, ln))) drawFront(); return; }
   if (!ln) { drawFront(); toast('Xətt tanınmadı — düz xətt çəkin (üfüqi, şaquli və ya çəp)'); return; }
   if (!skCommit(E.sketchApply(C(), S, ln))) drawFront();
 }
 function skHoldStart(s0) {
-  if (s0.moved || s0.done || ui.skMode === 'door') return;
+  if (s0.moved || s0.done || ui.skMode === 'door' || E.loftSketchOK(C())) return;
   const c = C(); if (!c) return;
   const [x, y] = skMM(s0.pts[0][0], s0.pts[0][1]), h = skHit(c, x, y);
   if (!h || !h.key || !/^(a?part:\d|d?sh:|xp:|antb?:)/.test(h.key)) return;
@@ -3516,7 +3535,7 @@ function openTpl() {
     rest = Object.keys(E.PRESETS).filter(k => !seen.has(k));
   if (rest.length) G.push({ id: 'other', label: 'Digər', desc: '', kinds: rest });
   const cur = G.some(g => g.id === ui.tplGrp) ? ui.tplGrp : 'all';
-  $('#tplGrid').innerHTML = `<div class="sknew"><b>✏️ Boş eskiz — müştərinin yanında özüm çəkim</b><div class="row">${[['skW', 'En', 2000], ['skH', 'Hündürlük', 2400], ['skD', 'Dərinlik', 600]].map(([id, l, v]) => `<label>${l}<input class="inp num" id="${id}" type="number" inputmode="numeric" min="150" max="6000" step="10" value="${v}"></label>`).join('')}<button type="button" class="btn skmet" data-act="skMetal" aria-pressed="${!!ui.skMetal}" title="Şkaf metal ayaqlar (karkas) üzərində çəkilsin">🔩 Metal</button><label class="skml"${ui.skMetal ? '' : ' hidden'}>Metal ayaq<input class="inp num" id="skP" type="number" inputmode="numeric" min="60" max="900" step="10" value="${ui.skMetalH || 300}"></label><button type="button" class="btn pri" data-act="skNew">Çəkməyə başla</button></div>${ui.skMetal ? '<div class="info skmi">🔩 Metal karkas: şkaf metal ayaqlar və tirlər üzərində çəkilir (profil və rəng sonra Konstruksiyada). Hündürlüyə ayaq da daxildir.</div>' : ''}</div><div class="tplnav" role="group" aria-label="Bölmə">${[{ id: 'all', label: 'Hamısı' }].concat(G).map(g => `<button type="button" data-act="tplGrp" data-v="${g.id}" aria-pressed="${cur === g.id}">${esc(g.label)}</button>`).join('')}</div>`
+  $('#tplGrid').innerHTML = `<div class="sknew"><b>✏️ Boş eskiz — müştərinin yanında özüm çəkim</b><div class="row">${[['skW', 'En', 2000], ['skH', 'Hündürlük', 2400], ['skD', 'Dərinlik', 600]].map(([id, l, v]) => `<label>${l}<input class="inp num" id="${id}" type="number" inputmode="numeric" min="150" max="6000" step="10" value="${v}"></label>`).join('')}<button type="button" class="btn skmet" data-act="skMetal" aria-pressed="${!!ui.skMetal}" title="Şkaf yox — metal stelaj (dirəklər + rəflər) çəkilsin">🔩 Metal</button><button type="button" class="btn pri" data-act="skNew">Çəkməyə başla</button></div>${ui.skMetal ? '<div class="info skmi">🔩 <b>Metal stelaj</b>: bu ölçülərdə metal dirəklər və üst səth açılır. Barmaqla <b>üfüqi xətt</b> — rəf, <b>şaquli xətt</b> — ara dirək. Hündürlük ən çox 2600 mm.</div>' : ''}</div><div class="tplnav" role="group" aria-label="Bölmə">${[{ id: 'all', label: 'Hamısı' }].concat(G).map(g => `<button type="button" data-act="tplGrp" data-v="${g.id}" aria-pressed="${cur === g.id}">${esc(g.label)}</button>`).join('')}</div>`
     + G.filter(g => cur === 'all' || g.id === cur).map(g => `<section class="tplgrp"><h3>${esc(g.label)}<span>${esc(g.desc)} · ${g.kinds.length}</span></h3><div class="tpls">${g.kinds.map(card).join('')}</div></section>`).join('');
   if ($('#shTpl').hidden) openSheet('#shTpl');
 }
@@ -5533,6 +5552,8 @@ function afterEdit(k, src) {
   const pre = k.split('.')[0];
   if (k === 's.doors') { const s0 = SC(); if (s0) delete s0.dz; }   // köhnə «qapı sayı» seçimi eskizdəki qapı yerlərini əvəz edir
   if (pre === 'sf') { ui.shelfOpen = true; if (src !== 'input') reRoom(); else { const o = $('[data-out=shelfpv]'); if (o) { const b = document.createElement('div'); b.innerHTML = shelfFillHTML(Math.min(ui.pwall | 0, P().plan.walls.length - 1)); const n = b.querySelector('[data-out=shelfpv]'); if (n) o.innerHTML = n.innerHTML; } } return; }
+  // rəf sayı / aralıqlar əllə dəyişəndə eskizlə çəkilmiş rəf yerləri buraxılır (yoxsa bu sahələr təsirsiz qalar)
+  if (/^c\.gen\.(n|gmode|gaps|y0)\b/.test(k) && C() && C().gen && src !== 'input') delete C().gen.ys;
   if (k.startsWith('c.gen.')) { if (src !== 'input') regenFree(); return; }
   if (pre === 'fp') {
     { const c0 = C(); if (c0 && c0.gen && !/^fp\.(add|dup|del)$/.test(k)) c0.gen.edited = true; }
@@ -5628,7 +5649,7 @@ async function act(a, t) {
     case 'skNew': skNew(); break;
     case 'skMetal': {
       // ölçü sahələrindəki yazılanları saxla, işarəni çevir
-      const keep = ['skW', 'skH', 'skD', 'skP'].map(id => [id, $('#' + id) && $('#' + id).value]);
+      const keep = ['skW', 'skH', 'skD'].map(id => [id, $('#' + id) && $('#' + id).value]);
       ui.skMetal = !ui.skMetal; saveLocal(); openTpl();
       keep.forEach(([id, v]) => { if (v && $('#' + id)) $('#' + id).value = v; });
       break;
@@ -5640,6 +5661,7 @@ async function act(a, t) {
     case 'skCell': if (ui.skAt && ui.skAt.si !== undefined) skCommit(E.sketchCell(C(), S, ui.skAt.si, ui.skAt.y, t.dataset.v, +t.dataset.n || 1, ui.skAt.x)); break;
     case 'skPart': if (ui.skAt && ui.skAt.key) { const inp = $('#skVal'); skCommit(E.sketchPart(C(), S, ui.skAt.key, t.dataset.v, inp ? +inp.value : 0)); } break;
     case 'skMore': skMore(); break;
+    case 'lsSet': case 'lsDel': { const at = ui.skAt; if (at && at.loft) { const inp = $('#lsVal'); skCommit(E.loftSketchEdit(C(), S, at.loft, at.i, a === 'lsDel' ? 'del' : 'set', inp ? +inp.value : 0)); } break; }
     case 'skClose': skPopClose(); break;
     case 'erpUnlink': if (confirm('Layihənin ERP sifarişi ilə bağlantısı silinsin? (ERP-dəki məlumata toxunulmur)')) { P().erp = null; touchP(); renderAll(); renderCust(); } break;
     case 'erpPing': erpFetch('?a=ping').then(() => { toast('ERP bağlantısı işləyir'); erpLoad(); }).catch(e => { ui.erp.err = e.message; renderErp(); }); break;

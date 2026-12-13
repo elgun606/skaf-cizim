@@ -74,6 +74,9 @@ function kitRules(S) {
 }
 function normSettings(s) {
   const out = deepMerge(DEFAULTS, s);
+  // furnitura firması (mətbəx qurucusunda seçilməyibsə) və firmaların qiymətləri
+  out.hwBrand = HW_BRANDS[out.hwBrand] ? out.hwBrand : 'std'; out.hwSoft = !!out.hwSoft;
+  { const bp = isObj(out.hwBrandP) ? out.hwBrandP : {}, o2 = {}; Object.keys(HW_BRANDS).forEach(b => { const q = isObj(bp[b]) ? bp[b] : {}, r = {}; Object.keys(HW_ITEMS).forEach(k => { if (q[k] !== undefined && q[k] !== null && q[k] !== '' && isFinite(+q[k])) r[k] = clamp(+q[k], 0, 100000); }); if (Object.keys(r).length) o2[b] = r; }); out.hwBrandP = o2; }
   { const w0 = isObj(out.worktop) ? out.worktop : {}, st = (Array.isArray(w0.stock) ? w0.stock : [3000, 4100]).map(v => Math.round(clamp(num(v), 1000, 6000))).filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => a - b).slice(0, 4);
     out.worktop = { stock: st.length ? st : [3000, 4100], wideD: clamp(num(w0.wideD, 1200), 700, 1500), kerf: clamp(num(w0.kerf, 4), 0, 10), bill: w0.bill === 'm' ? 'm' : 'sheet', cut: clamp(num(w0.cut, 15), 0, 1000), joint: clamp(num(w0.joint, 12), 0, 1000),
       plinthM: clamp(num(w0.plinthM, 6), 0, 1000), endCap: clamp(num(w0.endCap, 3), 0, 1000), apronM2: clamp(num(w0.apronM2, 0), 0, 10000), apronH: clamp(num(w0.apronH, 0), 0, 1200) }; }
@@ -400,7 +403,9 @@ function normCabinet(c, S) {
     o.kapp = o.kapp.filter(q => isObj(q) && KAPP[q.t]).slice(0, 8).map(q => Object.assign({ t: q.t, x: n(q.x, -3000, 6000), y: n(q.y, -3000, 4000), z: n(q.z, -500, 2000), w: n(q.w, 20, 3000), h: n(q.h, 5, 3000), d: n(q.d, 20, 2000), col: KAPP_COL[q.col] ? q.col : 'inox' },
       q.top ? { top: true } : {}, q.hid ? { hid: true } : {}, q.gas ? { gas: true } : {}, ['built', 'chimney', 'incline'].includes(q.k) ? { k: q.k } : {}, int(q.doors) === 2 ? { doors: 2 } : {}));
     if (!o.kapp.length) delete o.kapp; } else delete o.kapp;
-  if (o.nicheFloor) o.nicheFloor = true; else delete o.nicheFloor;   // mətbəx qurucusundan gəlib (yenidən qurulanda əvəz olunur)
+  if (o.nicheFloor) o.nicheFloor = true; else delete o.nicheFloor;
+  if (o.klift === 'HK') o.klift = 'HK'; else delete o.klift;   // üst modul: qapı qaldırıcı mexanizmlə (petləsiz)
+  if (isObj(o.kacc)) { const a = {}; Object.keys(o.kacc).forEach(k => { if (HW_ITEMS[k] && num(o.kacc[k]) > 0) a[k] = Math.round(clamp(num(o.kacc[k]), 0, 100) * 10) / 10; }); if (Object.keys(a).length) o.kacc = a; else delete o.kacc; } else delete o.kacc;   // mətbəx qurucusundan gəlib (yenidən qurulanda əvəz olunur)
   o.px = clamp(num(o.px, 1000), -30000, 30000); o.pz = clamp(num(o.pz, 1000), -30000, 30000); o.prot = ((Math.round(num(o.prot)) % 360) + 360) % 360;
   // Dərinlik həmişə ümumi ölçüdür (qapı/fasad və DVP daxil). Köhnə «yalnız korpus» şkaflar bir dəfə çevrilir — korpus eyni qalır
   if (legacyDepth && S && !isCornerKind(o.kind)) {
@@ -965,8 +970,9 @@ function build(cab, S) {
             dp.order = { kind: style, glass: md.glass || (style === 'glass' ? 'clear' : 'frosted'), w: dw, h: dh, gw: r05(gw), gh: r05(gh), prof: style === 'alu' ? 2 * (dw + dh) / 1000 : 0 };
             if (style === 'glass') hw.hingesGlass = (hw.hingesGlass || 0) + nH; else hw.hingesAlu = (hw.hingesAlu || 0) + nH;
           } else {
-            hw.hinges += nH; dp.hingeKind = edgeKind(hinge); hw.hingeKinds[dp.hingeKind] += nH;
-            dp.ops = Object.assign({}, dp.ops || {}, { hinges: { side: hinge, pos: hp, edge: S.hingeEdge, d: 35 } });
+            if (cab.klift) { hw.kacc = hw.kacc || {}; hw.kacc.liftHK = (hw.kacc.liftHK || 0) + 1; dp.lift = cab.klift; }   // qaldırıcı mexanizm — petlə yoxdur
+            else { hw.hinges += nH; dp.hingeKind = edgeKind(hinge); hw.hingeKinds[dp.hingeKind] += nH;
+            dp.ops = Object.assign({}, dp.ops || {}, { hinges: { side: hinge, pos: hp, edge: S.hingeEdge, d: 35 } }); }
           }
           if (md.fw > 0 || md.fh > 0) { dp.sizeMod = true; dp.auto = { w: r05(dw0), h: r05(dh0) }; }
           doorsInfo.push({ sec: i, x: dx, y: ya + gap / 2, w: dw, h: dh, hinge, key: dkey, style, hinges: dp.hinges, cnc: dp.ops && dp.ops.cnc });
@@ -1335,8 +1341,8 @@ function build(cab, S) {
     if (!isDoor && !isDr) return;
     const md = (p.key && MODS[p.key]) || {}, hd = normHandle(md.handle || cab.handle, cab.handle);
     if (hd.none) { p.handle = { none: true, off: true }; return; }
-    const bx = p.box, open = isDoor ? (p.hinge === 'L' ? 'R' : 'L') : 'C';
-    const pl = placeHandle(hd, isDoor ? 'door' : 'drawer', bx.sx, bx.sy, open, (cab.elev || 0) + bx.y, cab);
+    const bx = p.box, lift = isDoor && p.lift, open = isDoor && !lift ? (p.hinge === 'L' ? 'R' : 'L') : 'C';   // qaldırıcılı qapı — tutacaq siyirmədəki kimi ortada
+    const pl = placeHandle(hd, isDoor && !lift ? 'door' : 'drawer', bx.sx, bx.sy, open, (cab.elev || 0) + bx.y, cab);
     if (!pl) return;
     p.handle = pl; hw.handles++;
     if (pl.none) { hw.pushOpen++; p.ops = Object.assign({}, p.ops || {}, { handle: { name: pl.m.name, none: true } }); }
@@ -1491,6 +1497,7 @@ function cutList(project, S, byCab) {
   reps.forEach(([b, ci]) => {
     const h = b.hw;
     if (h.acc) { hw.acc = hw.acc || {}; Object.keys(h.acc).forEach(k => { hw.acc[k] = (hw.acc[k] || 0) + h.acc[k]; }); }
+    [h.kacc, b.cab && b.cab.kacc].forEach(ka => { if (ka) { hw.kacc = hw.kacc || {}; Object.keys(ka).forEach(k => { hw.kacc[k] = (hw.kacc[k] || 0) + ka[k]; }); } });   // qaldırıcı (build) + mətbəx aksesuarları (şkafın özündə)
     hw.vents = (hw.vents || 0) + (h.vents || 0);
     hw.cncArea += h.cncArea || 0; hw.patinaArea = (hw.patinaArea || 0) + (h.patinaArea || 0); hw.pushOpen += h.pushOpen || 0; Object.keys(h.handleList || {}).forEach(k => { const a = h.handleList[k], e = hw.handleList[k] || (hw.handleList[k] = { id: a.id, fin: a.fin, col: a.col, q: 0 }); e.q += a.q; }); hw.plinthClips += h.plinthClips || 0; hw.hingesGlass += h.hingesGlass || 0; hw.hingesAlu += h.hingesAlu || 0; hw.worktop = (hw.worktop || 0) + (h.worktop || 0); hw.legList = hw.legList || {}; (b.legs || []).concat(b.freeLegs || []).forEach(l => { const k = l.style + '|' + l.fin + '|' + Math.round(l.h); const e = hw.legList[k] || (hw.legList[k] = { style: l.style, fin: l.fin, h: Math.round(l.h), q: 0 }); e.q++; }); hw.hinges += h.hinges; hw.hingeKinds = hw.hingeKinds || { full: 0, half: 0, inset: 0 }; Object.keys(h.hingeKinds || {}).forEach(k => { hw.hingeKinds[k] += h.hingeKinds[k]; }); hw.handles += h.handles; hw.legs += h.legs; hw.rodLen += h.rodLen; hw.rods += h.rods;
     hw.supports += h.supports; hw.backScrews += h.backScrews; hw.hProfile = (hw.hProfile || 0) + (h.hProfile || 0);
@@ -1728,13 +1735,16 @@ function costing(project, S, cut, nests) {
   const h = cut.hw, P = S.hw;
   const hwl = [];
   const addHw = (name, q, u, unit) => { if (q > 0) hwl.push({ k: 'hw', name, q, u, unit, sum: q * unit }); };
-  { const hk = h.hingeKinds || {}, tot = (hk.full || 0) + (hk.half || 0) + (hk.inset || 0);
-    if (tot && tot === h.hinges) { addHw('Petlə nakladnoy', hk.full, 'əd.', P.hinge); addHw('Petlə yarım-nakladnoy', hk.half, 'əd.', P.hinge); addHw('Petlə vkladnoy', hk.inset, 'əd.', P.hinge); }
-    else addHw('Petlə (menteşə)', h.hinges, 'əd.', P.hinge); }
+  // furnitura firması: mətbəx qurucusundakı seçim, yoxdursa Parametrlər; damperli petlə — mətbəxdə ilkin olaraq açıq
+  const ka = project.kit && isObj(project.kit.acc) ? project.kit.acc : null, brand = (ka && ka.brand) || S.hwBrand || 'std', soft = ka ? ka.soft !== false : !!S.hwSoft;
+  const HI = hwItem(S, brand, soft ? 'hingeSoft' : 'hinge');
+  { const hk = h.hingeKinds || {}, tot = (hk.full || 0) + (hk.half || 0) + (hk.inset || 0), nm = HI.name.replace(/^Petlə( damperli \(yumşaq bağlanan\))?/, '');
+    if (tot && tot === h.hinges) { addHw('Petlə nakladnoy' + (soft ? ' damperli' : '') + nm, hk.full, 'əd.', HI.price); addHw('Petlə yarım-nakladnoy' + (soft ? ' damperli' : '') + nm, hk.half, 'əd.', HI.price); addHw('Petlə vkladnoy' + (soft ? ' damperli' : '') + nm, hk.inset, 'əd.', HI.price); }
+    else addHw(HI.name, h.hinges, 'əd.', HI.price); }
   addHw('Şüşə qapı petləsi', h.hingesGlass, 'əd.', P.hingeGlass);
   addHw('Profil qapı petləsi', h.hingesAlu, 'əd.', P.hingeAlu);
   if (h.cncArea > 0) addHw('CNC frez (fasad naxışı)', Math.round(h.cncArea * 100) / 100, 'm²', P.cncM2 || 0);
-  if (h.acc) Object.keys(h.acc).forEach(k => { const A = ACC[k]; if (!A || !(h.acc[k] > 0)) return; const pr = P.acc && P.acc[k] !== undefined ? P.acc[k] : A.price; addHw(A.name, A.perM ? Math.round(h.acc[k] * 100) / 100 : h.acc[k], A.perM ? 'm' : 'əd.', pr); });
+  if (h.acc) Object.keys(h.acc).forEach(k => { const A = ACC[k]; if (!A || !(h.acc[k] > 0)) return; if ((k === 'cargo' || k === 'led') && brand !== 'std') { const it = hwItem(S, brand, k); addHw(it.name, A.perM ? Math.round(h.acc[k] * 100) / 100 : h.acc[k], A.perM ? 'm' : 'əd.', it.price); return; } const pr = P.acc && P.acc[k] !== undefined ? P.acc[k] : A.price; addHw(A.name, A.perM ? Math.round(h.acc[k] * 100) / 100 : h.acc[k], A.perM ? 'm' : 'əd.', pr); });
   if (h.vents > 0) addHw('Havalandırma barmaqlığı', h.vents, 'əd.', P.vent !== undefined ? P.vent : 6);
   if (h.patinaArea > 0) addHw('Qızılı patina (xonça)', Math.round(h.patinaArea * 100) / 100, 'm²', P.patinaM2 || 0);
   const GL = { clear: 'şəffaf', frosted: 'matlı', tinted: 'tonlu', mirror: 'güzgü' };
@@ -1744,8 +1754,9 @@ function costing(project, S, cut, nests) {
     if (o.prof) hwl.push({ k: 'hw', name: 'Alüminium profil', q: o.prof, u: 'm', unit: P.aluM, sum: o.prof * P.aluM });
   });
   const pairs = pre => Object.keys(h.slides).filter(k => k[0] === pre).reduce((a, k) => a + h.slides[k], 0);
-  addHw('Şarikli rels (yandan)', pairs('Y'), 'cüt', P.slide);
-  addHw('Gizli rels (altdan)', pairs('A'), 'cüt', P.slideUnder);
+  { const a = hwItem(S, brand, 'slide'), b = hwItem(S, brand, 'slideUnder'); addHw(a.name + ' (yandan)', pairs('Y'), 'cüt', a.price); addHw(b.name + ' (altdan)', pairs('A'), 'cüt', b.price); }
+  // mətbəx aksesuarları (qurucudan): qaldırıcı, zibil qabı, qabquruducu, qaşıq qabı, künc mexanizmi, relinq, LED
+  if (h.kacc) Object.keys(HW_ITEMS).forEach(k => { const q = h.kacc[k]; if (!(q > 0)) return; const it = hwItem(S, brand, k); addHw(it.name, Math.round(q * 10) / 10, it.u, it.price); });
   Object.keys(h.handleList || {}).forEach(k => { const a = h.handleList[k], M = HANDLE_BY[a.id]; if (!M || !a.q) return; addHw('Tutacaq: ' + M.name + ', ' + (FIN_BY[a.fin] || FINISHES[0]).name.toLowerCase(), a.q, M.full ? 'əd.' : 'əd.', handlePrice(S, a.id, a.fin)); });
   addHw('Push-to-open mexanizmi', h.pushOpen, 'əd.', handlePrice(S, 'push', 'chrome'));
   { const ll = Object.values(h.legList || {}), cnt = ll.reduce((a, l) => a + l.q, 0);
@@ -3619,6 +3630,8 @@ function normKitchen(o) {
       box: ['open', 'top', 'side'].includes(fr.box) ? fr.box : 'side', to: fr.to === 'ceil' ? 'ceil' : 'line', doors: int(fr.doors) === 2 ? 2 : 1, side: fr.side === 'end' ? 'end' : 'start', pin: kitPinN(fr.pin, 'e') },
     // əlavə penal (rəfli, iki qapı): sayı, eni, yeri — soyuducu / duxovka penalının yanında və ya xəttin o biri başında
     penal: (() => { const q = isObj(o.penal) ? o.penal : {}; return { n: clamp(int(q.n, 0), 0, 4), W: clamp(num(q.W, 600), 300, 1000), at: q.at === 'other' ? 'other' : 'next' }; })(),
+    // mətbəx aksesuarları: firma ('' — Parametrlərdəki), damperli petlə, üst modulda qaldırıcı, zibil qabı, qabquruducu, qaşıq qabı, künc mexanizmi, relinq, LED
+    acc: (() => { const q = isObj(o.acc) ? o.acc : {}, on = k => q[k] !== false; return { brand: HW_BRANDS[q.brand] ? q.brand : '', soft: on('soft'), lift: q.lift === 'none' ? 'none' : 'HK', bin: on('bin'), dryer: on('dryer'), cutlery: on('cutlery'), corner: on('corner'), rail: on('rail'), led: on('led') }; })(),
     corner: clamp(num(o.corner, 900), 800, 1200),
     island: { on: !!is.on, L: clamp(num(is.L, 1800), 600, 4000), D: clamp(num(is.D, 900), 500, 1200), aisle: clamp(num(is.aisle, 1100), 800, 2000) },
     // rənglər: fasad (alt), üst modulların fasadı ('' — alt ilə eyni), korpus ('' — şablonun), səth, avadanlıq
@@ -4235,6 +4248,7 @@ function kitchenCabs0(md, K, o, S) {
     c.W = md.W; c.D = o.upper.D;
     if (md.role === 'hood') { c.elev = o.hood.align === 'line' ? K.uElev : Math.min(K.uElev + K.uH - 150, o.wt + o.hood.clr); c.H = Math.max(150, K.uElev + K.uH - c.elev); c.sections = [sec({ shelves: o.hood.align === 'line' && c.H > 500 ? 1 : 0, doors: 1 })]; c.name = 'Aspirator modulu ' + fmt(o.hood.W) + ' (altı kəsilir)'; }
     else { c.H = K.uH; c.elev = K.uElev; }
+    if (md.role === 'wall' && o.acc && o.acc.lift === 'HK' && md.W <= 1200 && c.H <= 900) { c.klift = 'HK'; c.sections.forEach(sc => { sc.doors = 1; }); }   // qapı qaldırıcı mexanizmlə yuxarı açılır
     if (md.role === 'mwUpper') kitNiche(c, S, [{ h: o.mw.H + 10, kind: 'niche' }, { kind: 'box', door: true }]);
     return [{ c, dx: 0 }];
   }
@@ -4377,6 +4391,15 @@ function kitchenApply(project, S, o0, X) {
     c.obst = kitchenObst(c, b, md.wi, s0 + (b.xl || 0), plan); if (!c.obst.length) delete c.obst; c = normCabinet(c, S);
     want.set(c, { wi: md.wi, off: g.s === 'R' ? g.L - s0 - W : s0 }); if (md.pin) c.__pin = true; added.push(c); spans.push({ c, wi: md.wi, s0, W, R: g.s === 'R', xl: b.xl || 0 });
   }));
+  // mətbəx aksesuarları (seçilən firma ilə hesaba düşür): moyka altında zibil qabı, üstündə qabquruducu, siyirmədə qaşıq qabı, küncdə mexanizm, relinq, LED
+  { const A = o.acc || {}, put = (c, k, q) => { if (!c) return; c.kacc = Object.assign({}, c.kacc || {}, { [k]: q }); };
+    const low = spans.filter(q => !(q.c.elev > 0)), ups = spans.filter(q => q.c.elev > 0 && kitchenOf(q.c) !== 'ant'), sk = low.find(q => q.c.krole === 'sink');
+    if (A.bin && sk) put(sk.c, 'bin', 1);
+    if (A.dryer && sk) { const cx = sk.s0 + sk.W / 2, u = ups.find(q => q.wi === sk.wi && q.c.krole === 'wall' && cx >= q.s0 - 1 && cx <= q.s0 + q.W + 1); put(u && u.c, 'dryer', 1); }
+    if (A.cutlery) { const dr = low.filter(q => q.c.krole === 'drawers' || (q.c.krole === 'hob' && (q.c.sections || []).some(sc => sc.drawers > 0))).sort((a, b) => (sk ? Math.abs(a.s0 - sk.s0) - Math.abs(b.s0 - sk.s0) : a.s0 - b.s0))[0]; put(dr && dr.c, 'cutlery', 1); }
+    if (A.corner) low.filter(q => q.c.krole === 'corner').forEach(q => put(q.c, 'corner', 1));
+    if (A.rail && sk) { const m = low.filter(q => ['base', 'drawers', 'narrow', 'cargo', 'dw', 'wm', 'sink', 'hob'].includes(q.c.krole)).reduce((a, q) => a + q.W, 0) / 1000; if (m >= 0.5) put(sk.c, 'rail', Math.min(3, Math.round(m * 0.5 * 2) / 2)); }
+    if (A.led && ups.length) { const m = ups.reduce((a, q) => a + q.W, 0) / 1000; put(ups[0].c, 'led', Math.round(m * 10) / 10); } }
   // divar / maili aspirator: modulu yoxdur — görüntüsü altındakı plitə modulunun üstündə (şkafın öz koordinatında)
   pl.mods.filter(md => md.role === 'hoodFree' && (o.hood.type === 'chimney' || o.hood.type === 'incline')).forEach(md => {
     const hc = md.s + md.W / 2, sp = spans.find(q => q.wi === md.wi && !(q.c.elev > 0) && hc >= q.s0 - 0.5 && hc <= q.s0 + q.W + 0.5); if (!sp) return;
@@ -4490,7 +4513,7 @@ function kitchenModRebuild(project, S, i, o0, opt) {
   const r = kitchenCabs({ role, W, over: antOver, overD: antD, row: role === 'ant' ? 'ant' : c0.elev > 0 && role !== 'fridge' ? 'up' : 'low', name: role !== role0 ? KBASE_NAME[role] : c0.name, noOven }, K, o, S);
   if (!r.length) return { ok: false, msg: 'Bu seçimlə modul qalmır — lazım deyilsə × ilə silin' };
   let c = r[0].c;
-  ['id', 'pw', 'pgap', 'px', 'pz', 'prot', 'body', 'facade', 'back', 'handle', 'obst', 'pin'].forEach(k => { if (c0[k] !== undefined && !(k === 'handle' && role === 'ant')) c[k] = clone(c0[k]); });   // antresolun açılışı ayardan (bas-aç / tutacaq)
+  ['id', 'pw', 'pgap', 'px', 'pz', 'prot', 'body', 'facade', 'back', 'handle', 'obst', 'pin', 'kacc'].forEach(k => { if (c0[k] !== undefined && !(k === 'handle' && role === 'ant')) c[k] = clone(c0[k]); });   // antresolun açılışı ayardan (bas-aç / tutacaq)
   if (!c.appl) { if (c0.trim) c.trim = clone(c0.trim); if (c0.sidePanel) c.sidePanel = c0.sidePanel; }
   c.kis = true; c.krole = role; if (noOven && role === 'hob') c.knoOven = true; else delete c.knoOven;
   if (role === 'hob') { const hd = (c0.kapp || []).filter(q => q.t === 'hood' && q.k && q.k !== 'built'); if (hd.length) c.kapp = (c.kapp || []).concat(clone(hd)); }   // divar / maili aspiratorun görüntüsü
@@ -4744,6 +4767,25 @@ function normKombi(k) {
     flue: ['top', 'back', 'none'].includes(k.flue) ? k.flue : 'top', fd: clamp(num(k.fd, KOMBI_DEF.fd), 40, 300), fz: clamp(num(k.fz, KOMBI_DEF.fz), 40, 700),
     vent: ['grille', 'none'].includes(k.vent) ? k.vent : 'grille', pd: clamp(num(k.pd, KOMBI_DEF.pd), 0, 500),
     below: ['none', 'drawers', 'shelves'].includes(k.below) ? k.below : 'none', bn: clamp(int(k.bn, KOMBI_DEF.bn), 1, 8) };
+}
+// Furnitura firmaları (mətbəx): petlə, rels, qaldırıcı mexanizm və mətbəx aksesuarları — model və TƏXMİNİ qiymət (₼), Parametrlərdə dəyişir
+// null — bu firmada belə məhsul yoxdur (və ya bilinmir): standart götürülür
+const HW_ITEMS = { hinge: ['Petlə', 'əd.'], hingeSoft: ['Petlə damperli (yumşaq bağlanan)', 'əd.'], slide: ['Şarikli rels', 'cüt'], slideUnder: ['Gizli rels, tam açılan, damperli', 'cüt'], liftHK: ['Qaldırıcı mexanizm (qapı yuxarı açılır)', 'əd.'],
+  cargo: ['Kargo (çəkilən səbət)', 'əd.'], corner: ['Künc mexanizmi (karusel / çəkilən)', 'əd.'], bin: ['Zibil qabı (moyka altı, qapıya)', 'əd.'], dryer: ['Qabquruducu (moyka üstü modul)', 'əd.'], cutlery: ['Qaşıq-çəngəl qabı (siyirməyə)', 'əd.'], rail: ['Relinq (fartuk boyu)', 'm'], led: ['LED işıq (üst modulların altı)', 'm'] };
+const HW_BRANDS = {
+  std: { name: 'Standart', m: { hinge: ['', 3], hingeSoft: ['', 5], slide: ['45 mm', 14], slideUnder: ['', 35], liftHK: ['qaz amortizator', 10], cargo: ['', 60], corner: ['karusel 3/4', 90], bin: ['', 25], dryer: ['nerj., 2 yaruslu', 30], cutlery: ['plastik', 8], rail: ['+ qarmaqlar', 12], led: ['profil + lent', 12] } },
+  samet: { name: 'Samet (Türkiyə)', m: { hinge: ['', 4], hingeSoft: ['damperli', 6], slide: ['', 18], slideUnder: ['Smartslide', 40], liftHK: ['', 35], cargo: ['', 80], corner: ['', 130], bin: ['', 35], dryer: ['', 45], cutlery: ['', 12], rail: ['', 18], led: ['', 15] } },
+  gtv: { name: 'GTV (Polşa)', m: { hinge: ['', 3.5], hingeSoft: ['damperli', 5.5], slide: ['', 16], slideUnder: ['Axis Pro', 38], liftHK: ['', 30], cargo: ['', 75], corner: ['', 120], bin: ['', 30], dryer: ['', 40], cutlery: ['', 10], rail: ['', 15], led: ['', 14] } },
+  hettich: { name: 'Hettich (Almaniya)', m: { hinge: ['Sensys', 7], hingeSoft: ['Sensys, damperli', 10], slide: ['', 30], slideUnder: ['Actro', 75], liftHK: ['Lift Advanced HK', 110], cargo: ['', 160], corner: ['', 280], bin: ['', 70], dryer: ['', 90], cutlery: ['', 35], rail: ['', 30], led: ['', 25] } },
+  blum: { name: 'Blum (Avstriya)', m: { hinge: ['CLIP top', 8], hingeSoft: ['CLIP top BLUMOTION', 12], slide: null, slideUnder: ['MOVENTO', 90], liftHK: ['AVENTOS HK-S', 140], cargo: null, corner: null, bin: null, dryer: null, cutlery: ['ORGA-LINE', 45], rail: null, led: null } },
+};
+// firmanın məhsulu: ad və qiymət (Parametrlərdə yazılan qiymət üstündür; standartda — köhnə furnitura qiymətləri)
+function hwItem(S, brand, k) {
+  const B = HW_BRANDS[brand] || HW_BRANDS.std, m0 = B.m[k], useStd = !m0, B2 = useStd ? HW_BRANDS.std : B, m = B2.m[k] || ['', 0];
+  const P = S.hw || {}, ov = ((S.hwBrandP || {})[useStd ? 'std' : brand] || {})[k];
+  const stdP = { hinge: P.hinge, slide: P.slide, slideUnder: P.slideUnder, cargo: (P.acc || {}).cargo, led: (P.acc || {}).led }[k];
+  const price = typeof ov === 'number' ? ov : (B2 === HW_BRANDS.std && typeof stdP === 'number' ? stdP : m[1]);
+  return { name: HW_ITEMS[k][0] + (B2 === HW_BRANDS.std ? (m[0] ? ' (' + m[0] + ')' : '') : ' — ' + B2.name.replace(/ \(.*\)/, '') + (m[0] ? ' ' + m[0] : '')), u: HW_ITEMS[k][1], price, std: useStd && brand !== 'std' };
 }
 // Bölmə aksesuarları: h — tutduğu hündürlük (zona), block — eni tutur (rəf/siyirmə ilə üst-üstə düşməməlidir),
 // minW/maxW — bölmənin iç eni (mexanizmin ölçüləri), minD — rəf dərinliyi, price — standart qiymət (₼, Parametrlərdə dəyişir)
@@ -5663,7 +5705,7 @@ function erpHesabat(project, S) {
   Object.keys(out.board).forEach(k => { out.board[k] = out.board[k].slice(0, 2); });
   return out;
 }
-const api = { kitIdeal, kitRules, kitchenVariants, kitFixed, KBASE_ROLES, kitRoleOf, kitModOpts, kitModNoOven, kitchenModRebuild, KMOD_ROLES, kitchenPlinth, kitchenExt, worktopPlan, computePlanLayout, KAPP, KAPP_COL, KIT_WT, LOFT_SHAPE, loftShape, loftSketchAuto, loftCell, loftCellAt: (c, x, y) => loftSketchOK(c) ? loftCell(loftSk(c), x, y) : null, KIT_DEF, normKitchen, kitchenRoom, kitchenPlan, kitchenApply, loftSketchOK, loftSketchBlank, loftSketchApply, loftSketchHit, loftSketchEdit, freeFrontOff, sketchMove, doorRect, sketchDoorCut, sketchDoorMerge, sketchDoorRemove, skComp, skBoards, extendPart, secToManual, sortSecItems, sketchLine, sketchApply, sketchCell, sketchCellAt, sketchPart, sketchBlank, erpHesabat, KOMBI_DEF, normKombi, SHELF_KINDS, planFreeSegs, shelfFit, planShelfPlan, planShelfFill, ASM_STEPS, assemblyPlan, asmStepOf, ACC, SEC_PRESETS, secPreset, cabCombos, drawerZone, HINGE_ZONE, PLAN_OBJ, PLAN_NAMES, normPlan, planGeom, planClose, planFromPoints, polyHit, MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
+const api = { HW_ITEMS, HW_BRANDS, hwItem, kitIdeal, kitRules, kitchenVariants, kitFixed, KBASE_ROLES, kitRoleOf, kitModOpts, kitModNoOven, kitchenModRebuild, KMOD_ROLES, kitchenPlinth, kitchenExt, worktopPlan, computePlanLayout, KAPP, KAPP_COL, KIT_WT, LOFT_SHAPE, loftShape, loftSketchAuto, loftCell, loftCellAt: (c, x, y) => loftSketchOK(c) ? loftCell(loftSk(c), x, y) : null, KIT_DEF, normKitchen, kitchenRoom, kitchenPlan, kitchenApply, loftSketchOK, loftSketchBlank, loftSketchApply, loftSketchHit, loftSketchEdit, freeFrontOff, sketchMove, doorRect, sketchDoorCut, sketchDoorMerge, sketchDoorRemove, skComp, skBoards, extendPart, secToManual, sortSecItems, sketchLine, sketchApply, sketchCell, sketchCellAt, sketchPart, sketchBlank, erpHesabat, KOMBI_DEF, normKombi, SHELF_KINDS, planFreeSegs, shelfFit, planShelfPlan, planShelfFill, ASM_STEPS, assemblyPlan, asmStepOf, ACC, SEC_PRESETS, secPreset, cabCombos, drawerZone, HINGE_ZONE, PLAN_OBJ, PLAN_NAMES, normPlan, planGeom, planClose, planFromPoints, polyHit, MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
   build, cutList, edgeCode, packMaterial, nestAll, costing, frontPrims, sheetPrims, sampleProject, matById, CAT };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -106,3 +106,13 @@ process.exit(bad ? 1 : 0);
   ok(!r.objs.some(q => q.t === 'socket' && q.y > 900 && q.y < 1300 && ((c(q) > sk.s && c(q) < sk.s + sk.W) || (c(q) > hb.s && c(q) < hb.s + hb.W))), 'ideal: səth rozetkası moyka / plitənin üstündədir');
   const p2 = E.clone(p); p2.plan = E.normPlan(Object.assign({}, p2.plan, { objs: r.objs })); const a = E.kitchenApply(p2, S, Object.assign({}, r.o, { variant: r.variant }));
   ok(a.ok && !E.computePlanLayout(a.project, S).warn.length, 'ideal çıxışlarla qurulanda xəbərdarlıq var'); }
+// furnitura firması: mətbəx aksesuarları və qaldırıcı hesaba firmanın adı / qiyməti ilə düşür; Parametrlərdəki qiymət üstündür
+{ const S2 = E.normSettings({ hwBrandP: { gtv: { bin: 33 } } }), p = base();
+  const r = E.kitchenApply(p, S2, { shape: 'L', walls: [0, 1], oven: { place: 'tall' }, acc: { brand: 'gtv' } }), cut = E.cutList(r.project, S2, false), co = E.costing(r.project, S2, cut, E.nestAll(cut, S2));
+  const ln = re => co.hwl.find(l => re.test(l.name));
+  ok(r.project.cabinets.some(c => c.klift === 'HK') && ln(/^Qaldırıcı mexanizm.*GTV/), 'qaldırıcı mexanizm hesabda yoxdur');
+  ok(ln(/^Zibil qabı.*GTV/) && ln(/^Zibil qabı/).unit === 33, 'zibil qabının qiyməti Parametrlərdən götürülmədi');
+  ok(ln(/^Künc mexanizmi/) && ln(/^Qabquruducu/) && ln(/^Relinq/) && ln(/^Petlə.*damperli/), 'mətbəx aksesuarları hesabda yoxdur');
+  const r2 = E.kitchenApply(p, S2, { acc: { lift: 'none', bin: false, dryer: false, cutlery: false, corner: false, rail: false, led: false, soft: false } }), c2 = E.cutList(r2.project, S2, false), co2 = E.costing(r2.project, S2, c2, E.nestAll(c2, S2));
+  ok(!r2.project.cabinets.some(c => c.klift || c.kacc) && !co2.hwl.some(l => /Qaldırıcı|Zibil|damperli/.test(l.name)), 'söndürülən aksesuarlar hesaba düşdü');
+  ok(E.hwItem(S2, 'blum', 'bin').std, 'Blum-da olmayan məhsul standartdan götürülmədi'); }

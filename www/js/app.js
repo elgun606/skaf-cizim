@@ -3866,6 +3866,11 @@ function renderSettings() {
       ${setNum('set.hw.support', 'Rəf tutucu', H.support, '₼', 0, 100)}${setNum('set.hw.confirmat', 'Konfirmat', H.confirmat, '₼', 0, 100)}${E.METAL.map(m => setNum('set.metalPrices.' + m.id.replace('x', '_'), E.metalName(m.id) + (m.rod || m.strip ? '' : ' (standart qalınlıq; başqa qalınlıq çəkiyə görə hesablanır)') + ', 1 m', E.metalPrice(S, m.id), '₼', 0, 500)).join('')}<div class="fld" style="grid-column:1/-1"><span>Metal hesabı<br><span class="info">metr ilə (+ tullantı %) və ya bütöv boru ilə (alınan boru sayı × boru qiyməti)</span></span><div class="seg" role="group"><button type="button" data-set="set.metal.bill" data-v="m" aria-pressed="${S.metal.bill !== 'bar'}">Metr ilə</button><button type="button" data-set="set.metal.bill" data-v="bar" aria-pressed="${S.metal.bill === 'bar'}">Bütöv boru ilə</button></div></div>${setNum('set.metal.stock', 'Borunun uzunluğu', S.metal.stock, 'mm', 1000, 12000)}${setNum('set.metal.kerf', 'Mişar kəsimi (metal)', S.metal.kerf, 'mm', 0, 10)}${setNum('set.metal.waste', 'Metal tullantısı (metr ilə)', S.metal.waste, '%', 0, 50)}${setNum('set.hw.paintM2', 'Toz boya, 1 m²', H.paintM2, '₼', 0, 500)}${setNum('set.hw.weld', 'Qaynaq, 1 birləşmə', H.weld, '₼', 0, 100)}${setNum('set.hw.metalFoot', 'Metal ayaq tənzimləyicisi', H.metalFoot, '₼', 0, 100)}${setNum('set.hw.metalScrew', 'Şurup (rəf → metal)', H.metalScrew, '₼', 0, 10)}${E.LEGS.filter(l => l.id !== 'std').map(l => setNum('set.legPrices.' + l.id, 'Ayaq: ' + l.name, (S.legPrices || {})[l.id] !== undefined ? S.legPrices[l.id] : l.price, '₼', 0, 1000)).join('')}${setNum('set.hw.backNail', 'DVP mismarı', H.backNail, '₼', 0, 100)}${setNum('set.hw.grooveM', 'Kanal frezi, 1 m', H.grooveM, '₼', 0, 100)}${setNum('set.hw.hProfileM', 'H-profil, 1 m', H.hProfileM, '₼', 0, 100)}${setNum('set.hw.minifix', 'Minifiks', H.minifix, '₼', 0, 100)}${setNum('set.hw.dowel', 'Şkant', H.dowel, '₼', 0, 100)}${setNum('set.hw.corner', 'Uqolnik', H.corner, '₼', 0, 100)}${setNum('set.hw.cornerScrew', 'Uqolnik şurupu', H.cornerScrew, '₼', 0, 100)}
       ${setNum('set.hw.kupeSet', 'Kupe qapı dəsti', H.kupeSet, '₼', 0, 10000)}${setNum('set.hw.kupeRail', 'Kupe relsi, 1 m', H.kupeRail, '₼', 0, 1000)}
     </div>
+    <h3>Furnitura firması</h3>
+    <p class="info">Petlə, rels, qaldırıcı mexanizm və mətbəx aksesuarları seçilən firmanın adı və qiyməti ilə hesaba düşür. Mətbəx qurucusunda hər mətbəx üçün ayrıca firma seçmək olar. Qiymətlər təxminidir — öz alış qiymətlərinizi yazın.</p>
+    <div class="seg" role="group" style="flex-wrap:wrap">${Object.keys(E.HW_BRANDS).map(b => `<button type="button" data-set="set.hwBrand" data-v="${b}" aria-pressed="${(S.hwBrand || 'std') === b}">${esc(E.HW_BRANDS[b].name)}</button>`).join('')}</div>
+    <div class="line"><span>Petlələr damperli<br><span class="info">mətbəxdən kənar şkaflar üçün (mətbəxdə — qurucuda)</span></span><button type="button" class="sw" role="switch" aria-checked="${!!S.hwSoft}" data-toggle="set.hwSoft" aria-label="Damperli petlə"></button></div>
+    ${Object.keys(E.HW_BRANDS).map(b => `<details class="box" style="margin-top:6px"><summary>${esc(E.HW_BRANDS[b].name)}<span class="tag">qiymətlər</span></summary><div class="grid2" style="padding:0 12px 12px">${Object.keys(E.HW_ITEMS).filter(k => E.HW_BRANDS[b].m[k] || b === 'std').map(k => { const q = E.hwItem(S, b, k); return setNum('set.hwBrandP.' + b + '.' + k, esc(q.name) + (q.u !== 'əd.' ? ', 1 ' + q.u : ''), q.price, '₼', 0, 100000); }).join('')}</div></details>`).join('')}
     <h4 class="ph4 tabmark" data-tl="Mətbəx">Mətbəx</h4>
     <h3>Mətbəx qaydaları</h3>
     ${(() => { const KR = E.kitRules(S), sg = (k, cur, items) => `<div class="seg" role="group" style="flex-wrap:wrap">${items.map(([v, l]) => `<button type="button" data-set="set.kit.${k}" data-v="${v}" aria-pressed="${String(cur) === String(v)}">${l}</button>`).join('')}</div>`;
@@ -4060,6 +4065,7 @@ function renderKit() {
   const nPt = objs.filter(q => KIT_PT.includes(q.t)).length, nOb = objs.filter(q => KIT_OBJ[q.t] && !KIT_PT.includes(q.t)).length, nPin = ['sink', 'hob', 'fridge', 'oven', 'mw'].filter(x => o[x] && o[x].pin && o[x].pin.on).length + (o.dwPin && o.dwPin.on ? 1 : 0) + (o.wmPin && o.wmPin.on ? 1 : 0);
   const sumPts = (nPt ? nPt + ' çıxış' : 'çıxış yazılmayıb') + (nOb ? ' · ' + nOb + ' maneə' : '') + (nPin ? ' · ' + nPin + ' sabit' : '');
   const sumSize = 'səth ' + fmt(o.wt) + (o.upper.on ? ' · üst ' + fmt(o.upper.H) : ' · üst modul yox') + (o.ant.on ? ' · antresol' : '');
+  const sumAcc = E.HW_BRANDS[o.acc.brand || S.hwBrand || 'std'].name.replace(/ \(.*\)/, '') + ' · ' + (['soft', 'bin', 'dryer', 'cutlery', 'rail', 'led'].filter(k => o.acc[k]).length + (o.acc.lift === 'HK' ? 1 : 0)) + ' seçim';
   const sumLook = [o.extra && o.extra.sokl === false ? '' : 'sokol', o.extra && o.extra.panel === false ? '' : 'panel', o.extra && o.extra.fill === false ? '' : 'planka'].filter(Boolean).join(' · ');
   el.innerHTML = `
   <p class="info" style="margin:0">Addım-addım doldurun — modullar standart qaydalarla özü düzülür. Nəticə və «Mətbəxi qur» ən aşağıdadır.</p>
@@ -4155,6 +4161,17 @@ function renderKit() {
     + (x.sokl !== false ? `<div class="grid3">${num('o.extra.sb', x.sb == null ? 50 : x.sb, 'Qapılardan içəri', 0, 150)}</div><div class="fld"><span>Sokolun materialı</span>${seg('o.extra.pmat', x.pmat || 'facade', [['facade', 'Fasad kimi'], ['body', 'Korpus kimi']])}</div>` : '')
     + `<div class="line"><span>Açıq yanlara dekor panel<br><span class="info">sıranın divara söykənməyən ucunda (alt, üst və penal)</span></span><button type="button" class="sw" role="switch" aria-checked="${x.panel !== false}" data-kit="o.extra.panel" data-v="${x.panel === false}" aria-label="Dekor panel"></button></div>`
     + `<div class="line"><span>Kiçik boşluqlara doldurucu planka<br><span class="info">divarla modul arasında qalan boşluq qonşu modulun yan plankası ilə bağlanır</span></span><button type="button" class="sw" role="switch" aria-checked="${x.fill !== false}" data-kit="o.extra.fill" data-v="${x.fill === false}" aria-label="Doldurucu"></button></div>`; })()}
+  </div></details>
+  <details class="box kstep" data-ks="acc"${kOpen('acc') ? ' open' : ''}><summary><span class="kno">6</span><span class="kst">Furnitura və aksesuarlar</span><span class="tag">${esc(sumAcc)}</span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="kbody">
+  ${(() => { const A = o.acc, bk = A.brand || S.hwBrand || 'std', sw = (k, lab, sub) => `<div class="line"><span>${lab}${sub ? `<br><span class="info">${sub}</span>` : ''}</span><button type="button" class="sw" role="switch" aria-checked="${!!A[k]}" data-kit="o.acc.${k}" data-v="${!A[k]}" aria-label="${esc(lab)}"></button></div>`;
+    const it = k => E.hwItem(S, bk, k), row = k => { const q = it(k); return `<li><span>${esc(q.name)}${q.std ? ' <span class="info">(bu firmada yoxdur — standart)</span>' : ''}</span><b>${fmt(q.price)} ₼ / ${q.u}</b></li>`; };
+    return `<div class="fld"><span>Firma</span>${seg('o.acc.brand', A.brand, [['', 'Parametrlərdəki (' + E.HW_BRANDS[S.hwBrand || 'std'].name.replace(/ \(.*\)/, '') + ')']].concat(Object.keys(E.HW_BRANDS).map(b => [b, E.HW_BRANDS[b].name])))}</div>`
+      + sw('soft', 'Petlələr damperli', 'qapı yavaş, səssiz bağlanır')
+      + `<div class="fld"><span>Üst modulların qapısı</span>${seg('o.acc.lift', A.lift, [['HK', 'Qaldırıcı mexanizm (yuxarı açılır)'], ['none', 'Petlə (yana açılır)']])}<span class="info">Qaldırıcıda üst modulda bir qapı olur (en 1200 mm-ə qədər).</span></div>`
+      + sw('bin', 'Moyka altında zibil qabı') + sw('dryer', 'Moyka üstündə qabquruducu') + sw('cutlery', 'Siyirmədə qaşıq-çəngəl qabı')
+      + (o.shape !== 'line' ? sw('corner', 'Künc modulunda mexanizm', 'karusel və ya çəkilən künc') : '')
+      + sw('rail', 'Relinq (fartuk boyu)', 'səth uzunluğunun yarısı qədər, ən çox 3 m') + (o.upper.on ? sw('led', 'LED işıq üst modulların altında') : '')
+      + `<p class="info" style="margin:0">Seçilən firmanın qiymətləri (təxmini, «Parametrlər → Qiymətlər → Furnitura firması»nda dəyişin) — hesaba bu adlarla düşür:</p><ul class="kprice">${['hingeSoft', 'hinge', 'slide', 'slideUnder', 'liftHK', 'cargo', 'corner', 'bin', 'dryer', 'cutlery', 'rail', 'led'].filter(k => k !== (A.soft ? 'hinge' : 'hingeSoft')).map(row).join('')}</ul>`; })()}
   </div></details>
   <h3 class="kith">Nəticə</h3>
   ${pl.ok ? kitPreviewSVG(pl, plan) + `
@@ -4851,7 +4868,11 @@ function cabGroup(b, withDims) {
     }
     mesh = boxMesh(bx.sx, bx.sy, bx.sz, mat, front && gm && gm.grain ? (p.grainH ? (bx.sx >= bx.sz ? 'x' : 'z') : 'y') : undefined);
     mesh.userData.pkey = p.key; mesh.userData.pdr = p.dr;
-    if (p.group === 'door') {
+    if (p.group === 'door' && p.lift) {   // qaldırıcı mexanizm: qapı yuxarı qalxır (üst kənarı ətrafında)
+      const pivot = new T.Group(); pivot.position.set(bx.x + bx.sx / 2, bx.y + bx.sy, bx.z);
+      mesh.position.set(0, -bx.sy / 2, bx.sz / 2); pivot.add(mesh); addGrooves(p, pivot, mat); addHandle3D(p, pivot, pivot.position.x, pivot.position.y, pivot.position.z); g.add(pivot);
+      V.dyn.push({ k: 'door', lift: true, o: pivot, sign: 1, cur: 0, tg: 0 });
+    } else if (p.group === 'door') {
       const pivot = new T.Group(), left = p.hinge === 'L';
       pivot.position.set(left ? bx.x : bx.x + bx.sx, bx.y + bx.sy / 2, bx.z);
       mesh.position.set(left ? bx.sx / 2 : -bx.sx / 2, 0, bx.sz / 2);
@@ -5082,7 +5103,7 @@ function applyMode(instant) {
   kick();
 }
 function applyDyn(d) {
-  if (d.k === 'door') d.o.rotation.y = d.sign * d.cur;
+  if (d.k === 'door') { if (d.lift) d.o.rotation.x = -Math.min(d.cur, 1.4); else d.o.rotation.y = d.sign * d.cur; }
   else if (d.k === 'drawer') d.o.position.z = d.cur;
   else if (d.k === 'kupe') { d.mat.opacity = d.cur; d.mat.transparent = d.cur < 0.99; d.mat.depthWrite = d.cur > 0.5; }
 }

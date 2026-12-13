@@ -607,6 +607,7 @@ function kitModHTML(c, idx) {
     if (F.type === 'free') h += fld('Mebel', seg('fridge.box', F.box, [['side', 'Yan panel + üst'], ['top', 'Yalnız üstündə qutu'], ['open', 'Açıq yer']]));
     h += `<span class="info">Soyuducunun ölçüsü</span>` + dims('fridge', F, [400, 1200, 800, 2400, 400, 900]);
     h += `<span class="info">Boşluqlar</span>` + row(num('fridge.gL', F.gL, 'Soldan', 0, 300), num('fridge.gR', F.gR, 'Sağdan', 0, 300), num('fridge.gT', F.gT, 'Üstdən', 0, 600));
+    h += `<span class="info">Modulun eni: ${fmt(F.W)} + ${fmt(F.gL)} + ${fmt(F.gR)} boşluq${F.type === 'built' || F.box === 'side' ? ' + 2 × ' + fmt(kitTB()) + ' yan panel' : ''} = <b>${fmt(fridgeOut(F))} mm</b></span>`;
     if (F.type === 'built') h += fld('Fasad qapısı', seg('fridge.doors', F.doors, [[1, '1 qapı'], [2, '2 qapı']]));
     if (F.type !== 'free' || F.box !== 'open') h += fld('Hündürlük', seg('fridge.to', F.to, [['line', 'Penallarla bir xətt'], ['ceil', 'Tavana qədər']]));
   }
@@ -678,7 +679,7 @@ function kitModBind() {
     if (t.id === 'cabChips' && P().cabinets.length > 1 && !ui.all) allOn(); });
   document.addEventListener('change', e => { const t = e.target; if (t && t.tagName === 'SELECT' && t.dataset && t.dataset.all) allSet(t.dataset.all, t.value); });
   document.addEventListener('toggle', e => { if (e.target && e.target.id === 'kvarBox') { ui.kvarOpen = e.target.open; if (e.target.open) setTimeout(renderKvarList, 20); } }, true);
-  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-kvar]'); if (b) kitVarApply(+b.dataset.kvar); });
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-kvar]'); if (!b || (e.target.closest('#kvZoom'))) return; const v = +b.dataset.kvar; clearTimeout(kvPend); kvPend = setTimeout(() => { kvPend = 0; kitVarApply(v); }, 400); });   // 400 ms gözlə — ikinci basış böyütməkdir
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-pin]'); if (b) pinToggle(); });
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button[data-kmod][data-v]'); if (b && b.getAttribute('aria-pressed') !== 'true') kitModSet(b.dataset.kmod, b.dataset.v, b.dataset.kmi === undefined ? undefined : +b.dataset.kmi); });
   document.addEventListener('change', e => { const t = e.target; if (!t || t.tagName !== 'INPUT' || !t.dataset || !t.dataset.kmod) return;
@@ -4056,7 +4057,7 @@ function renderKit() {
   ${o.fridge.type !== 'none' ? `
   <div class="grid3">${num('o.fridge.W', o.fridge.W, 'Soyuducunun eni', 400, 1200)}${num('o.fridge.H', o.fridge.H, 'Hündürlüyü', 800, 2400)}${num('o.fridge.D', o.fridge.D, 'Dərinliyi', 400, 900)}</div>
   <div class="grid3">${num('o.fridge.gL', o.fridge.gL, 'Soldan boşluq', 0, 300)}${num('o.fridge.gR', o.fridge.gR, 'Sağdan boşluq', 0, 300)}${num('o.fridge.gT', o.fridge.gT, 'Üstdən boşluq', 0, 600)}</div>
-  <p class="info" style="margin:0">Yazılan ölçü soyuducunun özünün (xalis) ölçüsüdür; modul ona görə hesablanır: en ${fmt(o.fridge.W)} + ${fmt(o.fridge.gL)} + ${fmt(o.fridge.gR)} mm boşluq${o.fridge.type === 'built' || o.fridge.box === 'side' ? ' + yan panellər' : ''}, üstdən ${fmt(o.fridge.gT)} mm. ${o.fridge.type === 'built' ? 'Penalın nişi: ' + fmt(o.fridge.W + o.fridge.gL + o.fridge.gR) + ' × ' + fmt(o.fridge.H + o.fridge.gT) + ' mm (soyuducunun təlimatındakı niş ölçüsü ilə yoxlayın). Soyuducunun qapısına fasad bərkidilir.' : 'Sərbəst soyuducu üçün təlimatda yandan 20–50, üstdən 50–100 mm boşluq tövsiyə olunur (havalandırma, qapının açılması).'}</p>
+  <p class="info" style="margin:0">Yazılan ölçü soyuducunun özünün (xalis) ölçüsüdür; modul ona görə hesablanır: en ${fmt(o.fridge.W)} + ${fmt(o.fridge.gL)} + ${fmt(o.fridge.gR)} mm boşluq${o.fridge.type === 'built' || o.fridge.box === 'side' ? ' + yan panellər 2 × ' + fmt(kitTB()) : ''} = <b>${fmt(fridgeOut(o.fridge))} mm</b> (variantlarda soyuducu yeri bu enlə görünür), üstdən ${fmt(o.fridge.gT)} mm. ${o.fridge.type === 'built' ? 'Penalın nişi: ' + fmt(o.fridge.W + o.fridge.gL + o.fridge.gR) + ' × ' + fmt(o.fridge.H + o.fridge.gT) + ' mm (soyuducunun təlimatındakı niş ölçüsü ilə yoxlayın). Soyuducunun qapısına fasad bərkidilir.' : 'Sərbəst soyuducu üçün təlimatda yandan 20–50, üstdən 50–100 mm boşluq tövsiyə olunur (havalandırma, qapının açılması).'}</p>
   ${o.fridge.type === 'free' ? `<div class="fld"><span>Kənarları</span>${seg('o.fridge.box', o.fridge.box, [['open', 'Açıq qalsın'], ['top', 'Yalnız üst qutu'], ['side', 'Yan panel + üst qutu']])}</div>` : ''}
   ${o.fridge.type === 'built' || o.fridge.box !== 'open' ? `<div class="fld"><span>${o.fridge.type === 'built' ? 'Penal' : 'Üst qutu'} hara qədər</span>${seg('o.fridge.to', o.fridge.to, [['line', 'Üst modulların xəttinə'], ['ceil', 'Tavana qədər']])}</div>` : ''}
   ${o.fridge.type === 'built' ? `<div class="fld"><span>Soyuducu fasadı</span>${seg('o.fridge.doors', o.fridge.doors, [[1, '1 qapı'], [2, '2 qapı (dondurucu ayrı)']])}</div>` : ''}
@@ -4135,12 +4136,33 @@ function renderKit() {
 }
 let kitVarT = 0;
 // variantların kiçik şəkilləri (seçiləndə o.variant)
+const kitTB = () => (E.matById(S, (S.def || {}).body || 'ldsp-white') || { t: 18 }).t;
+const fridgeOut = F => F.type === 'none' ? 0 : F.W + F.gL + F.gR + (F.type === 'built' || F.box === 'side' ? 2 * kitTB() : 0);
+// variant şəklinə iki dəfə basanda — böyüdülmüş görünüş (bir basış: seçim / tətbiq)
+let kvLast = null, kvPend = 0;
+// ikinci basış eyni yerdədirsə (ilk basışdan sonra siyahı yenidən çəkilə bilər — hədəf element dəyişir) — həmin variant böyüdülür
+document.addEventListener('click', e => { const now = Date.now();
+  if (kvLast && now - kvLast.t < 400 && Math.hypot(e.clientX - kvLast.x, e.clientY - kvLast.y) < 30) { const b0 = document.querySelector(kvLast.sel) || kvLast.el; kvLast = null;
+    if (b0) { e.stopImmediatePropagation(); e.preventDefault(); clearTimeout(kvPend); kvPend = 0; kvZoom(b0); return; } }
+  const b = e.target.closest && e.target.closest('.kvar'); if (!b) { kvLast = null; return; }
+  const box = b.closest('[id]'), sel = (box ? '#' + box.id + ' ' : '') + (b.dataset.kvar != null ? '.kvar[data-kvar="' + b.dataset.kvar + '"]' : '.kvar[data-v="' + b.dataset.v + '"]');
+  kvLast = { sel, el: b, t: now, x: e.clientX, y: e.clientY }; }, true);
+function kvZoom(b) {
+  const old = $('#kvZoom'); if (old) old.remove();
+  const post = b.dataset.kvar != null, name = (b.querySelector('.kvh b') || {}).innerHTML || '', d = document.createElement('div');
+  d.id = 'kvZoom'; d.className = 'kvzoom'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true');
+  d.innerHTML = `<div class="kvzin"><div class="kvzh"><b>${name}</b><button type="button" class="btn ghost" data-kvz="x" aria-label="Bağla">✕</button></div><div class="kvzb">${(b.querySelector('.kitprev') || {}).innerHTML || ''}</div>${b.querySelector('.kitleg') ? '<div class="info kitleg">' + b.querySelector('.kitleg').innerHTML + '</div>' : ''}${post ? `<button type="button" class="btn pri" data-kvz="ok">Bu variantı tətbiq et</button>` : ''}</div>`;
+  d.querySelectorAll('.kvzb svg.kitsvg').forEach(sv => { const w = +sv.getAttribute('width') || 300; sv.setAttribute('width', Math.round(w * 2)); sv.style.maxWidth = 'none'; sv.style.height = 'auto'; });
+  const close = () => { d.remove(); document.removeEventListener('keydown', esc1, true); }, esc1 = e => { if (e.key === 'Escape') { e.stopImmediatePropagation(); e.preventDefault(); close(); } };
+  d.addEventListener('click', e => { const t = e.target.closest('[data-kvz]'); if (e.target === d || (t && t.dataset.kvz === 'x')) close(); else if (t && t.dataset.kvz === 'ok') { close(); kitVarApply(+b.dataset.kvar); } });
+  document.addEventListener('keydown', esc1, true); document.body.appendChild(d); const x = d.querySelector('[data-kvz="x"]'); if (x) x.focus();
+}
 function kitVarsHTML(V, plan, cur, attr) {
   if (!V.length) return '<span class="info">Variant tapılmadı</span>';
   if (V.length === 1) return '<span class="info">Bu şərtlərlə bir variant var — sabit yerlər və çıxışlar düzülüşü tam müəyyən edir.</span>';
   const CN = { ideal: ['İdeal', 'Moyka və plitə tam yazılan yerdədir (sabit yer / su, ventilyasiya xətti)'], alt: ['Alternativ', 'Moyka / plitə ±tolerans içində sürüşüb — çıxış modulun içində qalır'], forced: ['Məcburi', 'Sabit yer və ya çıxış pozulub — dəyişiklik lazımdır'] };
   let last = '';
-  return V.map((x, k) => { const w = x.plan.warn.length, pl = x.plan.keepMods && x.plan.keepMods.length ? Object.assign({}, x.plan, { mods: x.plan.mods.concat(x.plan.keepMods) }) : x.plan, c = x.plan.cat || 'ideal', d = x.plan.dev || {};
+  return '<span class="info" style="grid-column:1/-1;margin:0">Variantın şəklinə iki dəfə basın — böyük görünür.</span>' + V.map((x, k) => { const w = x.plan.warn.length, pl = x.plan.keepMods && x.plan.keepMods.length ? Object.assign({}, x.plan, { mods: x.plan.mods.concat(x.plan.keepMods) }) : x.plan, c = x.plan.cat || 'ideal', d = x.plan.dev || {};
     const why = c === 'ideal' ? '' : [d.sink ? 'moyka ' + fmt(d.sink) + ' mm' : '', d.hob ? 'plitə ' + fmt(d.hob) + ' mm' : ''].filter(Boolean).join(', ') + (d.sink || d.hob ? (c === 'alt' ? ' sürüşüb' : ' aralı') : '') + (c === 'forced' && x.plan.warn.some(q => /^Alınmadı/.test(q)) ? (d.sink || d.hob ? '; ' : '') + 'sabit yer alınmadı' : '');
     const head = c !== last ? `<div class="kvgrp kv-${c}"><b>${CN[c][0]} variantlar</b><span class="info">${CN[c][1]}</span></div>` : ''; last = c;
     return head + `<button type="button" class="kvar" ${attr}="${x.v}" aria-pressed="${x.v === cur}"><span class="kvh"><b>Variant ${k + 1} <span class="kvtag kv-${c}">${CN[c][0]}</span></b><span class="${w ? 'kvw' : 'kvok'}">${w ? w + ' xəbərdarlıq' : '✓ qaydalar ödənir'}</span></span>${why ? `<span class="info" style="font-size:12px">${esc(why)}</span>` : ''}${kitPreviewSVG(pl, plan)}</button>`; }).join('') + (V.some(x => x.plan.keepMods && x.plan.keepMods.length) ? '<span class="info" style="grid-column:1/-1">Qalın çərçivə — sabitlənmiş modul (yerində qalır).</span>' : '');

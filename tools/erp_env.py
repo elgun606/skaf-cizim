@@ -44,7 +44,8 @@ class Env:
         if had: shutil.copy(cfg, cfg + '.bak_test')
         open(cfg, 'w').write("<?php return ['DB_HOST'=>'localhost','DB_USER'=>'axt','DB_PASS'=>'pw','DB_NAME'=>'axt','DB_PORT'=>3306,'SKAF_API_KEY'=>'%s'];" % (KEY,))
         port = free_port()
-        ini = os.path.join(tmp, 'php.ini'); open(ini, 'w').write("mysqli.default_socket=%s\nupload_max_filesize=20M\npost_max_size=25M\n" % sock)
+        ini = os.path.join(tmp, 'php.ini'); self.sess = os.path.join(tmp, 'sess'); os.makedirs(self.sess, exist_ok=True)
+        open(ini, 'w').write("mysqli.default_socket=%s\nupload_max_filesize=20M\npost_max_size=25M\nsession.save_path=%s\n" % (sock, self.sess))
         web = subprocess.Popen(['php', '-c', ini, '-S', '127.0.0.1:%d' % port, '-t', ERP], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         time.sleep(1.2)
         self.B = B = 'http://127.0.0.1:%d/skaf_api.php' % port
@@ -56,6 +57,11 @@ class Env:
         f = os.path.join(self.tmp, 'cli.php'); open(f, 'w').write("<?php chdir(%r); require %r; require_once %r; require_once %r; require_once %r; require_once %r;\n" % (ERP, ERP + '/db.php', ERP + '/inc/dash_lib.php', ERP + '/inc/orders_lib.php', ERP + '/inc/tasks_lib.php', ERP + '/inc/skaf_lib.php') + code)
         r = subprocess.run(['php', '-c', self.ini, f], capture_output=True, text=True, cwd=ERP)
         return r.stdout + r.stderr
+    def login(self, uid=1, rol='admin'):
+        # ERP-yə daxil olmuş istifadəçinin sessiyası (brauzerə PHPSESSID cookie kimi verilir)
+        sid = uuid.uuid4().hex
+        open(os.path.join(self.sess, 'sess_' + sid), 'w').write('user_id|i:%d;rol|s:%d:"%s";created_at|i:%d;' % (uid, len(rol), rol, int(time.time())))
+        return sid
     def close(self):
         self.web.terminate(); self.db.terminate()
         if self.had: shutil.move(self.cfg + '.bak_test', self.cfg)

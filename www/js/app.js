@@ -1625,6 +1625,13 @@ function drawFront() {
   const skD = ui.sketch && ui.skMode === 'door';
   const fp = E.frontPrims(b, { sel: skD ? -1 : ui.sec, part: ui.part, hl: ui.skMv ? [ui.skMv] : ui.hl ? ui.hl.keys : null, doorPick: ui.pick === 'door' || skD, dsel: skD ? (ui.skSel || []) : null, partDims: ui.pdims !== false });
   fp.prims.forEach(pr => { if (pr.t === 'badge') { const sc = b.secs[+pr.s - 1]; pr.w = sc ? sc.w : 0; } });
+  // şkafın arxasında qalan su / kanalizasiya / qaz / ventilyasiya / rozetka — şaquli qırıq xətt (deşik yeri üçün)
+  { const p = P(); if (p.plan && p.plan.on && c.pw >= 0 && !b.isFree && !b.isCorner) { try { const it = E.computePlanLayout(p, S).items.find(q => q.i === ui.cab);
+    if (it) { const x0 = it.s + (it.xl || 0), Ht = b.Htot, el0 = c.elev || 0;
+      p.plan.objs.filter(q => q.w === it.wi && PT_STY[q.t]).forEach(q => { const lx = q.x + q.W / 2 - x0; if (lx < -(b.xl || 0) - 1 || lx > b.W + 1) return; const P0 = PT_STY[q.t], ly = q.y - el0;
+        fp.prims.push({ t: 'line', x1: lx, y1: 0, x2: lx, y2: Ht, stroke: P0.c, sw: 1.3, dash: [8, 5] });
+        if (ly >= 0 && ly <= Ht) fp.prims.push({ t: 'circle', x: lx, y: ly, r: 18, mm: true, fill: 'none', stroke: P0.c, sw: 1.3 });
+        fp.prims.push({ t: 'text', x: lx + 8, y: Math.min(Ht, Math.max(0, ly)) + 30, s: P0.l + ': soldan ' + fmt(Math.round(lx)) + ', yerdən ' + fmt(q.y) + ' mm', size: 11, fill: P0.c, anchor: 'start' }); }); } } catch (e) { /* yox */ } } }
   const pen = svgPen(), lo = {};
   layoutFront(fp, W, want, pen, lo);
   el.innerHTML = `<svg viewBox="0 0 ${W} ${want}" width="${W}" height="${want}">${pen.defs()}${pen.out.join('') + pen.hits.join('')}</svg>`;
@@ -3934,6 +3941,7 @@ function openTpl() {
 /* ================= Mətbəx qurucusu (vərəqə) ================= */
 const KIT_OBJ = { column: 'Kolon', beam: 'Riger', pipe: 'Boru (stoyak)', water: 'Su / kanalizasiya', drain: 'Kanalizasiya', socket: 'Rozetka (plitə)', gasp: 'Qaz çıxışı (kran)', vent: 'Ventilyasiya (aspirator)', window: 'Pəncərə', door: 'Qapı', gas: 'Qaz sayğacı' };
 const KIT_PT = ['water', 'drain', 'gasp', 'vent', 'socket'];
+const PT_STY = { water: { c: '#2563eb', l: 'Su' }, drain: { c: '#1e3a8a', l: 'Kan' }, gasp: { c: '#d97706', l: 'Qaz' }, vent: { c: '#475569', l: 'Ven' }, socket: { c: '#dc2626', l: 'Roz' } };
 function kitState() {
   const k = ui.kit = Object.assign({ room: { A: 3600, B: 3000, H: 2700 }, objs: [] }, isObjU(ui.kit) ? ui.kit : {});
   k.room = Object.assign({ A: 3600, B: 3000, H: 2700 }, k.room || {});
@@ -3955,9 +3963,8 @@ function kitPreviewSVG(pl, plan) {
   pl.runs.forEach(r => {
     const L = r.r1 - r.r0, sc = 300 / Math.max(L, 1500), wpx = Math.max(160, L * sc), hpx = H * sc, y = v => hpx - v * sc, x = v => (v - r.r0) * sc;
     let s = `<svg class="kitsvg" viewBox="-4 -16 ${Math.round(wpx + 8)} ${Math.round(hpx + 34)}" width="${Math.round(wpx + 8)}" role="img" aria-label="${PLAN_N(r.wi)} divarı"><rect x="0" y="0" width="${wpx}" height="${hpx}" fill="#fafaf8" stroke="#c8c6bf"/>`;
-    plan.objs.filter(q => q.w === r.wi && KIT_OBJ[q.t]).forEach(q => { const a = Math.max(r.r0, q.x), b = Math.min(r.r1, q.x + q.W); if (b <= a && !['water', 'vent'].includes(q.t)) return; const oh = q.H || H;
-      if (q.t === 'water' || q.t === 'vent') s += `<circle cx="${x(q.x + q.W / 2)}" cy="${y(q.y)}" r="4" fill="${q.t === 'water' ? '#2563eb' : '#64748b'}"><title>${KIT_OBJ[q.t]}</title></circle>`;
-      else s += `<rect x="${x(a)}" y="${y(q.y + oh)}" width="${(b - a) * sc}" height="${oh * sc}" fill="${q.t === 'window' ? '#dbeafe' : q.t === 'door' ? '#f1f5f9' : 'url(#kh)'}" stroke="#94a3b8"><title>${KIT_OBJ[q.t]}</title></rect>`; });
+    plan.objs.filter(q => q.w === r.wi && KIT_OBJ[q.t] && !KIT_PT.includes(q.t)).forEach(q => { const a = Math.max(r.r0, q.x), b = Math.min(r.r1, q.x + q.W); if (b <= a) return; const oh = q.H || H;
+      s += `<rect x="${x(a)}" y="${y(q.y + oh)}" width="${(b - a) * sc}" height="${oh * sc}" fill="${q.t === 'window' ? '#dbeafe' : q.t === 'door' ? '#f1f5f9' : 'url(#kh)'}" stroke="#94a3b8"><title>${KIT_OBJ[q.t]}</title></rect>`; });
     // künc modulunun qanadı əvvəlki divarın sonunda
     pl.mods.filter(md => md.role === 'corner' && pl.runs.some((r2, i) => r2.wi === md.wi && i > 0 && pl.runs[i - 1].wi === r.wi)).forEach(md => { const a = r.r1 - md.W2; s += `<rect x="${x(a)}" y="${y(pl.K.wt)}" width="${md.W2 * sc}" height="${pl.K.wt * sc}" fill="#e7e5e4" stroke="#57534e" stroke-width=".8" stroke-dasharray="3 2"><title>Künc modulu (qanad)</title></rect><text x="${x(a) + md.W2 * sc / 2}" y="${y(pl.K.wt / 2) + 4}" text-anchor="middle" font-size="10">K</text>`; });
     pl.mods.filter(md => md.wi === r.wi).forEach(md => {
@@ -3973,11 +3980,15 @@ function kitPreviewSVG(pl, plan) {
       if (W * sc > 14) s += `<text x="${x(x0) + W * sc / 2}" y="${y(y0 + h / 2) + 4}" text-anchor="middle" font-size="10" fill="#1c1917">${lab}</text>`;
       if (md.row !== 'up' && md.row !== 'ant' && W * sc > 22) s += `<text x="${x(x0) + W * sc / 2}" y="${hpx + 12}" text-anchor="middle" font-size="8" fill="#57534e">${fmt(md.W)}</text>`;
     });
+    // su, kanalizasiya, qaz, ventilyasiya, rozetka — modulların arxasında qalır: şaquli qırıq xətt ilə üstdən göstərilir
+    let lastX = -99, ly0 = 9;
+    plan.objs.filter(q => q.w === r.wi && KIT_PT.includes(q.t)).sort((a, b) => a.x - b.x).forEach(q => { const cx = q.x + q.W / 2; if (cx < r.r0 - 1 || cx > r.r1 + 1) return; const P0 = PT_STY[q.t]; ly0 = x(cx) - lastX < 22 && ly0 === 9 ? 18 : 9; lastX = x(cx);   // yaxın nöqtələrin yazısı üst-üstə düşməsin
+      s += `<line x1="${x(cx)}" y1="0" x2="${x(cx)}" y2="${hpx}" stroke="${P0.c}" stroke-width="1.2" stroke-dasharray="4 3"><title>${KIT_OBJ[q.t]} — soldan ${fmt(Math.round(cx))} mm, yerdən ${fmt(q.y)} mm</title></line><circle cx="${x(cx)}" cy="${y(q.y)}" r="3.2" fill="${P0.c}"/><text x="${x(cx) + 2}" y="${ly0}" font-size="8" font-weight="700" fill="${P0.c}">${P0.l}</text>`; });
     s += `<text x="0" y="-5" font-size="11" font-weight="700" fill="#1c1917">${PLAN_N(r.wi)} divarı · ${fmt(Math.round(L))} mm</text></svg>`;
     out.push(s);
   });
   return `<svg width="0" height="0" style="position:absolute"><defs><pattern id="kh" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#e7e5e4"/><line x1="0" y1="0" x2="0" y2="6" stroke="#a8a29e" stroke-width="2"/></pattern></defs></svg><div class="kitprev">${out.join('')}</div>
-    <div class="info kitleg">S — soyuducu · M — moyka · Q — qabyuyan · PY — paltaryuyan · P — plitə · A — aspirator (qırıq xətt — modulsuz) · MD — mikrodalğalı · K — künc · D — duxovka penalı · ştrix — kolon / riger / boru (modul kəsilir)</div>`;
+    <div class="info kitleg">S — soyuducu · M — moyka · Q — qabyuyan · PY — paltaryuyan · P — plitə · A — aspirator (qırıq xətt — modulsuz) · MD — mikrodalğalı · K — künc · D — duxovka penalı · ştrix — kolon / riger / boru (modul kəsilir) · qırıq şaquli xətt — su (Su), kanalizasiya (Kan), qaz (Qaz), ventilyasiya (Ven), rozetka (Roz) arxada</div>`;
 }
 const PLAN_N = i => 'ABCDEFGHIJKLMNOP'[i] || '?';
 function renderKit() {

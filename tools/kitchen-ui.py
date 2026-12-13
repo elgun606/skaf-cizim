@@ -58,6 +58,12 @@ with sync_playwright() as pw:
         pg.click('#kitBody [data-kit="o.hob.gas"][data-v=false]'); pg.wait_for_timeout(250)
         ok(pg.input_value('#kitBody [data-kit="o.hood.clr"]') == '600', tag + 'elektrik plitədə aspirator hündürlüyü 600 olmadı: ' + pg.input_value('#kitBody [data-kit="o.hood.clr"]'))
         ok(pg.locator('#kitBody .kittri').count() == 1, tag + 'iş üçbucağı göstərilmir')
+        # rənglər: fasad (alt / üst), korpus, səth, avadanlıq
+        for path, v in (('o.col.fac', 'ldsp-walnut'), ('o.col.facU', 'ldsp-grey'), ('o.col.body', 'ldsp-anthr'), ('o.col.wt', '#3a3b3d'), ('o.col.app', 'black')):
+            loc = pg.locator('#kitBody [data-kit="%s"][data-v="%s"]' % (path, v)); ok(loc.count() == 1, tag + 'rəng seçimi yoxdur: %s=%s' % (path, v))
+            if loc.count(): loc.scroll_into_view_if_needed(); loc.click(); pg.wait_for_timeout(200)
+        cl = pg.evaluate("__skaf.ui().kit.o.col"); ok(cl == {'fac': 'ldsp-walnut', 'facU': 'ldsp-grey', 'body': 'ldsp-anthr', 'wt': '#3a3b3d', 'app': 'black'}, tag + 'rənglər yazılmadı: %s' % cl)
+        ok(pg.get_attribute('#kitBody [data-kit="o.col.app"][data-v=black]', 'aria-pressed') == 'true', tag + 'avadanlıq rəngi seçilmiş görünmür')
         # yaddaş: vərəqəni bağlayıb açanda seçimlər qalır
         pg.evaluate("closeSheets()"); pg.evaluate("saveNow()"); pg.wait_for_timeout(200); pg.reload(); pg.wait_for_timeout(1500)
         pg.evaluate("(()=>{const p=__skaf.P();p.cabinets=[];p.plan=null;__skaf.renderAll();openKit()})()"); pg.wait_for_timeout(500)
@@ -71,6 +77,10 @@ with sync_playwright() as pw:
         ok(pg.evaluate("__skaf.P().cabinets.some(c=>(c.obst||[]).some(q=>q.type==='column'))"), tag + 'kolon qarşısındakı modul kəsilmədi')
         ok(pg.evaluate("__skaf.P().cabinets.some(c=>c.appl==='fridge'&&c.W===770&&c.H===1900)") and pg.evaluate("__skaf.P().cabinets.some(c=>c.appl==='dw'&&c.W===600)"), tag + 'soyuducu (700+40+30) / qabyuyan yeri yoxdur')
         ok(pg.evaluate("__skaf.P().cabinets.some(c=>/mikrodalğalı\\)/.test(c.name))") and pg.evaluate("__skaf.P().cabinets.some(c=>/^Duxovka penalı/.test(c.name))") and not pg.evaluate("__skaf.P().cabinets.some(c=>/^Aspirator modulu/.test(c.name))"), tag + 'mikrodalğalı modulu / duxovka penalı yoxdur və ya divar aspiratorunun üstünə modul qoyulub')
+        ok(pg.evaluate("(()=>{const cs=__skaf.P().cabinets.filter(c=>c.kis);return cs.filter(c=>!(c.elev>0)).every(c=>c.facade==='ldsp-walnut')&&cs.filter(c=>c.elev>0&&!/^Soyuducu/.test(c.name)).every(c=>c.facade==='ldsp-grey')&&cs.every(c=>c.body==='ldsp-anthr')&&cs.filter(c=>c.worktop&&c.worktop.on).every(c=>c.worktop.col==='#3a3b3d')})()"), tag + 'seçilən rənglər mətbəxə tətbiq olunmadı')
+        ok(pg.evaluate("['ldsp-walnut','ldsp-grey','ldsp-anthr'].every(id=>__skaf.S().materials.some(m=>m.id===id))"), tag + 'seçilən laminat materiallara düşmədi')
+        kt = pg.evaluate("__skaf.P().cabinets.flatMap(c=>(c.kapp||[]).map(q=>q.t+(q.col==='black'||q.t==='hob'||q.t==='sink'?'':'!')))")
+        ok(all(t in kt for t in ('fridge', 'dw', 'sink', 'hob', 'oven', 'mw')) and not any(t.endswith('!') for t in kt), tag + 'avadanlıq mebeldə görünmür / rəngi qara deyil: %s' % kt)
         ok(len(pg.evaluate("Engine.computeLayout(__skaf.P(),__skaf.S()).warn")) == 0, tag + 'planda toqquşma var: %s' % pg.evaluate("Engine.computeLayout(__skaf.P(),__skaf.S()).warn"))
         # plan var: divar seçimi, maneə planda dəyişir, ikinci dəfə — əvəz olunur
         pg.evaluate("openKit()"); pg.wait_for_timeout(500)

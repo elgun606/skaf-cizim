@@ -3667,6 +3667,14 @@ function renderKit() {
   ${o.hood.type !== 'none' ? `<div class="fld"><span>Eni</span>${seg('o.hood.W', o.hood.W, [[500, '500'], [600, '600'], [900, '900']])}</div>
   <div class="grid3">${num('o.hood.clr', o.hood.clr, 'Plitədən hündürlük', 400, 1000)}</div>
   <p class="info" style="margin:0">Tövsiyə: qazda 650–750, elektrik / induksiyada 550–650 mm. ${o.hood.type === 'built' ? 'Aspirator modulu bu hündürlükdən üst modulların xəttinə qədər, altı aspirator üçün kəsilir.' : 'Plitənin üstündə modul qoyulmur — aspiratorun yeri boş saxlanılır.'}</p>` : ''}
+  <h3 class="kith">Rənglər</h3>
+  ${(() => { const cl = o.col || {}, dec = (path, cur, list, def) => `<div class="decors" role="group">${def ? `<button type="button" class="decor" data-kit="${path}" data-v="" aria-pressed="${!cur}"><i style="background:repeating-linear-gradient(45deg,#fff 0 6px,#e7e5e4 6px 12px)"></i><span>${def}</span></button>` : ''}${list.map(d2 => `<button type="button" class="decor" data-kit="${path}" data-v="${d2.id}" aria-pressed="${cur === d2.id}" title="${esc(d2.name)}"><i style="${decorBg(d2)}"></i><span>${esc(d2.name.replace(/^LDSP |^MDF /, ''))}</span></button>`).join('')}</div>`;
+    const facs = E.LDSP_DECORS.concat(E.MDF_FACADES);
+    return `<div class="fld"><span>Fasad (alt modullar və penallar)</span>${dec('o.col.fac', cl.fac, facs, 'Standart')}</div>`
+      + (o.upper.on ? `<div class="fld"><span>Üst modulların fasadı</span>${dec('o.col.facU', cl.facU, facs, 'Alt ilə eyni')}</div>` : '')
+      + `<div class="fld"><span>Korpus (içi, yanlar)</span>${dec('o.col.body', cl.body, E.LDSP_DECORS, 'Standart')}</div>`
+      + `<div class="fld"><span>İş səthi (stoleşnitsa)</span><div class="decors" role="group">${E.KIT_WT.map(([v, l]) => `<button type="button" class="decor" data-kit="o.col.wt" data-v="${v}" aria-pressed="${(cl.wt || '#d9d4cb') === v}"><i style="background:${v}"></i><span>${l}</span></button>`).join('')}</div></div>`
+      + `<div class="fld"><span>Avadanlığın rəngi (soyuducu, duxovka, mikrodalğalı, aspirator)</span>${seg('o.col.app', cl.app || 'inox', Object.keys(E.KAPP_COL).map(k2 => [k2, E.KAPP_COL[k2].name]))}</div>`; })()}
   <h3 class="kith">Hündürlük</h3>
   <div class="grid3">${num('o.wt', o.wt, 'İş səthi (yerdən)', 760, 960)}${num('o.baseD', o.baseD, 'Alt modul dərinliyi', 450, 650)}${num('o.upper.gap', o.upper.gap, 'Səthdən üst modula', 400, 800)}</div>
   <div class="line"><span>Üst modullar</span><button type="button" class="sw" role="switch" aria-checked="${o.upper.on}" data-kit="o.upper.on" data-v="${!o.upper.on}" aria-label="Üst modullar"></button></div>
@@ -3717,6 +3725,7 @@ function kitApply() {
   if (!kitHasPlan()) p.plan = kitPlanObj();
   const walls = k.o.walls, n0 = p.cabinets.filter(c => walls.includes(c.pw) || (c.kis && c.pw < 0)).length;
   if (k.o.replace && n0 && !confirm(n0 + ' şkaf (bu divarlarda və köhnə adada) yeni mətbəxlə əvəz olunsun?')) return;
+  { const cl = k.o.col || {}; let ch = false; [cl.fac, cl.facU, cl.body].forEach(id => { if (id && E.ensureDecor(S, id)) ch = true; }); if (ch) touchS(); }   // seçilən laminat / MDF materiallar siyahısına düşür
   const r = E.kitchenApply(p, S, k.o);
   if (!r.ok) { toast(r.msg); return; }
   p.cabinets = r.project.cabinets; p.plan = r.project.plan;
@@ -4143,6 +4152,30 @@ function shapeMesh(p, mat) {
   ln.userData.own = true; mesh.userData.own = true; mesh.add(ln);
   return mesh;
 }
+// mətbəx avadanlığının sadə 3D görüntüsü: eyni olması vacib deyil — yeri boş qalmasın
+function kapp3D(g, q) {
+  const T = window.THREE, C0 = (E.KAPP_COL[q.col] || E.KAPP_COL.inox).c, mk = q.col === 'inox' ? 'metal' : 'plain', dk = '#1d1f22', st = '#9aa0a6';
+  const box = (w, h, d, x, y, z, c, k) => { const m = new T.Mesh(new T.BoxGeometry(Math.max(1, w), Math.max(1, h), Math.max(1, d)), matFor(c, k || 'plain')); m.position.set(x, y, z); m.userData.own = true; m.castShadow = true; g.add(m); return m; };
+  const cyl = (r, h, x, y, z, c, k) => { const m = new T.Mesh(new T.CylinderGeometry(r, r, h, 20), matFor(c, k || 'plain')); m.position.set(x, y, z); m.userData.own = true; g.add(m); return m; };
+  const { x, y, z, w, h, d } = q, cx = x + w / 2, fz = z + d;
+  if (q.t === 'fridge') { box(w, h, d, cx, y + h / 2, z + d / 2, C0, mk); if (q.doors === 2) box(w - 4, 6, 2, cx, y + h * 0.36, fz + 1, '#55585c');
+    box(14, h * 0.3, 20, x + w - 40, y + h * 0.6, fz + 12, st, 'metal'); if (q.doors === 2) box(14, h * 0.16, 20, x + w - 40, y + h * 0.2, fz + 12, st, 'metal'); }
+  else if (q.t === 'oven') { box(w, h, d, cx, y + h / 2, z + d / 2, C0, mk); box(w - 80, h * 0.56, 2, cx, y + h * 0.4, fz + 1, dk); box(w - 20, h * 0.14, 2, cx, y + h * 0.89, fz + 1, '#3a3c40'); box(w - 120, 12, 18, cx, y + h * 0.76, fz + 12, st, 'metal'); }
+  else if (q.t === 'mw') { box(w, h, d, cx, y + h / 2, z + d / 2, C0, mk); box(w * 0.62, h * 0.7, 2, x + w * 0.36, y + h / 2, fz + 1, dk); box(w * 0.22, h * 0.7, 2, x + w * 0.83, y + h / 2, fz + 1, '#3a3c40'); }
+  else if (q.t === 'dw') { box(w, h, d, cx, y + h / 2, z + d / 2, C0, mk); box(w - 20, 50, 2, cx, y + h - 35, fz + 1, '#3a3c40'); }
+  else if (q.t === 'hob') { box(w, 6, d, cx, y + 3, z + d / 2, '#111214');
+    [[0.27, 0.3], [0.73, 0.3], [0.27, 0.72], [0.73, 0.72]].forEach(([fx, fzz], i) => { const px = x + w * fx, pz = z + d * fzz;
+      if (q.gas) { cyl(i === 2 ? 48 : 38, 12, px, y + 12, pz, '#4a4d52', 'metal'); cyl(16, 6, px, y + 21, pz, '#1a1a1a'); } else cyl(i === 2 ? 90 : 70, 1, px, y + 6.6, pz, '#3b2c2c'); }); }
+  else if (q.t === 'sink') { box(w, 5, d, cx, y + 2.5, z + d / 2, C0, 'metal'); box(w * 0.5, 2, d - 90, x + w * 0.3, y + 5.5, z + d / 2, '#7f858c', 'metal');
+    const fx = x + w * 0.3, fzz = z + 35; cyl(14, 260, fx, y + 130, fzz, '#b9bec4', 'metal'); box(22, 22, 180, fx, y + 250, fzz + 90, '#b9bec4', 'metal'); }
+  else if (q.t === 'hood') {
+    if (q.k === 'built') { box(w, h, d, cx, y + h / 2, z + d / 2, C0, mk); box(w - 20, 4, d - 60, cx, y + 1, z + d / 2 - 10, '#55585c'); return; }
+    const ch = Math.min(160, h), cw = Math.min(280, w * 0.45);
+    box(cw, h - ch, 220, cx, y + ch + (h - ch) / 2, z + 110, C0, mk);
+    if (q.k === 'incline') { const m = box(w, 420, 50, cx, y + 210, z + d - 120, dk); m.rotation.x = -0.45; box(w, ch, 220, cx, y + ch / 2 + 300, z + 110, C0, mk); }
+    else { box(w, 40, d, cx, y + 20, z + d / 2, C0, mk); box(w * 0.7, ch - 40, d * 0.75, cx, y + 40 + (ch - 40) / 2, z + d * 0.375, C0, mk); }
+  }
+}
 function cabGroup(b, withDims) {
   const T = window.THREE, g = new T.Group(); g.userData.cabId = b.cab && b.cab.id;
   const lacq = /MDF|lak|boya|akril|glyanes/i.test(b.mats.facade.name), mB = surfMat(b.mats.body), mF = lacq ? matFor(b.mats.facade.color, 'lacq') : surfMat(b.mats.facade), mK = matFor(b.mats.back.color, 'back');
@@ -4241,6 +4274,7 @@ function cabGroup(b, withDims) {
     gr.position.set((r.a[0] + r.b[0]) / 2, r.a[1], (r.a[2] + r.b[2]) / 2); g.add(gr);
   });
   b.secs.forEach(sc => (sc.accs || []).forEach(q => accMesh(g, q)));
+  (b.appl || []).forEach(q => kapp3D(g, q));   // mətbəx avadanlığı (görüntü)
   (b.kombi || []).forEach(k => {   // kombi cihazı (ağ qutu) və tüstü borusu
     const T2 = window.THREE, box = new T2.Mesh(new T2.BoxGeometry(k.sx, k.sy, k.sz), matFor('#f4f4f2', 'plain')); box.position.set(k.x + k.sx / 2, k.y + k.sy / 2, k.z + k.sz / 2); g.add(box);
     const pnl = new T2.Mesh(new T2.BoxGeometry(k.sx * 0.6, 60, 4), matFor('#3d3f44', 'plain')); pnl.position.set(k.x + k.sx / 2, k.y + 70, k.z + k.sz + 2); g.add(pnl);

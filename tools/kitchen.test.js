@@ -4,6 +4,7 @@ let bad = 0, checks = 0;
 const ok = (c, m) => { checks++; if (!c) { bad++; if (bad < 25) console.log('■ mətbəx qurucusu:', m); } };
 const S = E.normSettings({});
 let seed = 99; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, pick = a => a[Math.floor(rnd() * a.length)];
+const inter = (a, b) => a.x < b.x + b.sx - 0.6 && a.x + a.sx > b.x + 0.6 && a.y < b.y + b.sy - 0.6 && a.y + a.sy > b.y + 0.6 && a.z < b.z + b.sz - 0.6 && a.z + a.sz > b.z + 0.6;
 const segX = (a0, a1, b0, b1) => Math.min(a1, b1) - Math.max(a0, b0);
 function check(proj, o, tag, expectClean) {
   const t0 = Date.now(), r = E.kitchenApply(proj, S, o), ms = Date.now() - t0;
@@ -51,6 +52,31 @@ function check(proj, o, tag, expectClean) {
   // 6) xüsusi modullar
   cabs.filter(c => c.appl === 'dw').forEach(c => { const b = E.build(c, S); ok(b.parts.length >= 1 && b.parts.every(q => q.group === 'door') && b.worktop, tag + ' qabyuyan yerində korpus kəsilir'); });
   cabs.filter(c => c.appl === 'fridge').forEach(c => ok(E.build(c, S).parts.length === 0, tag + ' sərbəst soyuducu yerində detal var'));
+  // 6b) seçilən avadanlıq mebeldə görünür (kapp) — şkafın içində, detallara dəymir; kəsimə düşmür
+  { const all = p.cabinets.filter(c => c.kis), K2 = c => (c.kapp || []).map(q => q.t), anyT = (t, f) => all.some(c => (c.kapp || []).some(q => q.t === t && (!f || f(q, c))));
+    if (sl.sink) ok(anyT('sink'), tag + ' moyka görünmür');
+    if (sl.hob) ok(anyT('hob', q => !!q.gas === !!P.o.hob.gas), tag + ' plitə görünmür');
+    if (sl.dw) ok(anyT('dw', q => q.hid), tag + ' qabyuyan görünmür');
+    if (all.some(c => /^Plitə \+ duxovka|^Duxovka/.test(c.name))) ok(anyT('oven'), tag + ' duxovka görünmür');
+    if (all.some(c => /mikrodalğalı/i.test(c.name))) ok(anyT('mw'), tag + ' mikrodalğalı görünmür');
+    if (all.some(c => /^Soyuducu (penalı|yeri|qutusu|üstü)/.test(c.name))) ok(anyT('fridge'), tag + ' soyuducu görünmür');
+    if (all.some(c => /^Aspirator modulu/.test(c.name))) ok(anyT('hood', q => q.k === 'built'), tag + ' daxili aspirator görünmür');
+    if (sl.hob && (P.o.hood.type === 'chimney' || P.o.hood.type === 'incline') && P.o.upper.on && P.mods.some(m => m.role === 'hoodFree')) ok(anyT('hood', (q, c) => q.k === P.o.hood.type && !(c.elev > 0) && q.y >= P.o.wt), tag + ' divar aspiratoru görünmür');
+    all.forEach(c => { const b = E.build(c, S); ok((b.appl || []).length === (c.kapp || []).length, tag + ' build avadanlığı itirdi');
+      (b.appl || []).forEach(q => { if (q.t === 'hood' && q.k !== 'built') return;
+        ok(q.x >= -1 && q.x + q.w <= b.Wtot + 1, tag + ' ' + c.name + ': ' + q.t + ' şkafın enindən çıxır ' + q.x + '+' + q.w);
+        if (q.t === 'sink' || q.t === 'hob') { ok(b.worktop && Math.abs(q.y - (b.H + b.worktop.t)) < 0.6, tag + ' ' + q.t + ' səthin üstündə deyil'); return; }
+        if (q.t === 'fridge' && !q.hid) return;   // sərbəst soyuducu qutudan çıxa bilər
+        if (q.t === 'hood') { ok(q.y + q.h <= 0.5 && q.y >= -80, tag + ' daxili aspirator modulun altında deyil'); return; }
+        ok(q.y >= -0.5 && q.y + q.h <= b.Htot + 0.5 && q.z >= -0.5 && q.z + q.d <= b.D + 0.5, tag + ' ' + c.name + ': ' + q.t + ' şkafdan çıxır');
+        const qb = { x: q.x, y: q.y, z: q.z, sx: q.w, sy: q.h, sz: q.d };
+        b.parts.forEach(pp => { if (inter(qb, pp.box)) ok(false, tag + ' ' + c.name + ': ' + q.t + ' detala dəyir — ' + pp.name); }); }); });
+    const C = P.o.col; if (C.fac || C.body || C.facU) all.forEach(c => { const up = c.elev > 0 && !/^Soyuducu üstü/.test(c.name);
+      if (C.fac && !up) ok(c.facade === C.fac, tag + ' fasad rəngi tətbiq olunmadı: ' + c.name);
+      if (up) ok(c.facade === (C.facU || C.fac || c.facade), tag + ' üst fasad rəngi: ' + c.name);
+      if (C.body) ok(c.body === C.body, tag + ' korpus rəngi: ' + c.name); });
+    all.forEach(c => { if (c.worktop && c.worktop.on) ok(c.worktop.col === C.wt, tag + ' səth rəngi: ' + c.name); (c.kapp || []).forEach(q => { if (q.t !== 'hob' && q.t !== 'sink') ok(q.col === C.app, tag + ' avadanlıq rəngi: ' + q.t); }); });
+  }
   // 7) kəsim və smeta qurulur
   const cut = E.cutList(p, S, false), co = E.costing(p, S, cut, E.nestAll(cut, S));
   ok(cut.total > 0 && co.final > 0, tag + ' kəsim / smeta boşdur');
@@ -144,6 +170,17 @@ for (const [ty, cab] of [['built', true], ['chimney', false], ['incline', false]
 // --- avadanlıq variantları
 for (const fr of ['built', 'free', 'none']) for (const ov of ['hob', 'tall', 'none']) for (const dw of [0, 450, 600]) for (const side of ['start', 'end'])
   check({ cabinets: [], plan: E.kitchenRoom(4200, 3000, 2700) }, { shape: 'L', walls: [0, 1], fridge: { type: fr, side }, oven: ov, dw }, 'L ' + fr + '/' + ov + '/' + dw + '/' + side);
+// --- rənglər və avadanlıq görüntüsü: bütün aspirator / duxovka / mikrodalğalı variantları
+['ldsp-walnut', 'ldsp-grey', 'ldsp-anthr', 'mdf-paint'].forEach(id => E.ensureDecor(S, id));
+for (const hood of ['built', 'chimney', 'incline', 'none']) for (const ov of ['hob', 'tall']) for (const mw of ['none', 'upper', 'tall']) for (const fb of ['open', 'top', 'side', 'built']) {
+  const col = { fac: 'ldsp-walnut', facU: hood === 'built' ? 'ldsp-grey' : '', body: mw === 'tall' ? 'ldsp-anthr' : '', wt: '#3a3b3d', app: pick(['inox', 'black', 'white']) };
+  check({ cabinets: [], plan: E.kitchenRoom(4200, 3200, 2700) }, { shape: 'L', walls: [0, 1], hood: { type: hood }, oven: { place: ov }, mw: { place: mw }, fridge: fb === 'built' ? { type: 'built' } : { type: 'free', box: fb }, col }, 'rəng ' + hood + '/' + ov + '/' + mw + '/' + fb);
+}
+{ const n = E.normKitchen({ col: { fac: 'BAD ID!', wt: 'red', app: 'gold' } }); ok(n.col.fac === '' && n.col.wt === '#d9d4cb' && n.col.app === 'inox', 'pis rəng qəbul olundu: ' + JSON.stringify(n.col));
+  const r = E.kitchenApply({ cabinets: [], plan: E.kitchenRoom(3600, 3000, 2700) }, S, { col: { fac: 'ldsp-yoxdur' } }); ok(r.ok && r.project.cabinets.every(c => c.facade !== 'ldsp-yoxdur'), 'olmayan material fasada yazıldı');
+  const c = r.project.cabinets.find(x => x.kapp), c2 = E.normCabinet(JSON.parse(JSON.stringify(c)), S); ok(JSON.stringify(c2.kapp) === JSON.stringify(c.kapp), 'saxlananda avadanlıq itdi');
+  const cut = E.cutList(r.project, S, false); ok(!JSON.stringify(cut).includes('Duxovka"') && cut.total > 0, 'avadanlıq kəsimə düşdü');
+  const fp = E.frontPrims(E.build(r.project.cabinets.find(x => (x.kapp || []).some(q => q.t === 'oven')), S), {}).prims; ok(fp.some(q => q.t === 'rect' && q.fill === '#26282b'), 'öndən duxovkanın şüşəsi çəkilmir'); }
 // --- təsadüfi otaqlar
 const T = ['column', 'beam', 'pipe', 'window', 'door', 'water', 'radiator', 'vent'];
 for (let k = 0; k < 120; k++) {

@@ -3798,8 +3798,11 @@ function kitchenPlan0(project, S, o0) {
     if (h2) { hob = addSlot(h2.a, h2.b, 'hob', 'low'); if (o.oven.place === 'hob' && !deepOK(h2.a, h2.b)) hob.noOven = true; } else warn.push('Plitə üçün yer tapılmadı');
     if (dwW) warn.push('Qabyuyan üçün yer tapılmadı');
   }
-  if (gasP !== null && hob && Math.abs((hob.a + hob.b) / 2 - gasP) > 300) info.push('Plitə qaz çıxışından ' + fmt(Math.round(Math.abs((hob.a + hob.b) / 2 - gasP))) + ' mm aralıdır — şlanq / boru uzadılmalıdır');
-  if (water !== null && sink && Math.abs((sink.a + sink.b) / 2 - water) > 300) info.push('Moyka su çıxışından ' + fmt(Math.round(Math.abs((sink.a + sink.b) / 2 - water))) + ' mm aralıdır — boru uzadılmalıdır');
+  if (gasP !== null && hob && hFix0 === null && Math.abs((hob.a + hob.b) / 2 - gasP) > 300) info.push('Plitə qaz çıxışından ' + fmt(Math.round(Math.abs((hob.a + hob.b) / 2 - gasP))) + ' mm aralıdır — şlanq / boru uzadılmalıdır');
+  // sabit yer ilə çıxış bir-birinə uyğun gəlmirsə — biri səhv yazılıb ola bilər
+  if (sink && sPt && sFix0 !== null && Math.abs((sink.a + sink.b) / 2 - sPt.u) > 300) warn.push('Moykanın sabit yeri ' + sPt.n + 'dan ' + fmt(Math.round(Math.abs((sink.a + sink.b) / 2 - sPt.u))) + ' mm aralıdır — ölçülərdən biri səhv ola bilər (sabit yer üstün tutuldu)');
+  else if (water !== null && sink && Math.abs((sink.a + sink.b) / 2 - water) > 300) info.push('Moyka ' + (sPt ? sPt.n : 'boru') + 'dan ' + fmt(Math.round(Math.abs((sink.a + sink.b) / 2 - water))) + ' mm aralıdır — boru uzadılmalıdır');
+  if (hob && hPt && hFix0 !== null && Math.abs((hob.a + hob.b) / 2 - hPt.u) > 300) warn.push('Plitənin sabit yeri ' + hPt.n + 'dan ' + fmt(Math.round(Math.abs((hob.a + hob.b) / 2 - hPt.u))) + ' mm aralıdır — ölçülərdən biri səhv ola bilər (sabit yer üstün tutuldu)');
   const wet = [sink, dw].filter(Boolean);
   // 4) boş yerlər — saxlama modulları (plitənin yanı siyirməli), dar yer — dar modul, 150-dən az — doldurucu
   const lowMods = [];

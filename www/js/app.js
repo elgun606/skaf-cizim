@@ -4053,16 +4053,26 @@ function renderKit() {
   const objs = kitObjList(), kw = new Set(o.walls);
   const ptOf = key => { if (!['sink', 'hob'].includes(key)) return null; const order = key === 'sink' ? [['drain'], ['water']] : [['vent']].concat(o.hob.gas ? [] : [['socket']], [['gasp']]); for (const ts of order) { const q = objs.find(z => ts.includes(z.t) && kw.has(z.w)); if (q) return q; } return null; };
   const kp = key => key === 'dwPin' || key === 'wmPin' ? 'o.' + key : 'o.' + key + '.pin';
+  const kOpen = key => { const st = ui.kitOpen || (ui.kitOpen = { room: 1, app: 1 }); return !!st[key]; };
+  const SH = { line: 'Düz', L: 'L-forma', U: 'U-forma' }, wl = o.walls.map(wi => PLAN_N(wi) + ' ' + fmt(plan.walls[wi] ? plan.walls[wi].L : 0)).join(', ');
+  const sumRoom = SH[o.shape] + ' · ' + wl + ' mm' + (o.island.on ? ' · ada' : '');
+  const sumApp = [o.fridge.type === 'none' ? '' : 'soyuducu ' + fmt(o.fridge.W), o.hob.gas ? 'qaz plitə' : 'elektrik plitə', o.dw ? 'qabyuyan ' + o.dw : '', o.wm.type !== 'none' ? 'paltaryuyan' : '', o.oven.place === 'tall' ? 'duxovka penalda' : o.oven.place === 'hob' ? 'duxovka plitə altında' : '', o.mw.place !== 'none' ? 'mikrodalğalı' : '', o.penal.n ? o.penal.n + ' penal' : ''].filter(Boolean).join(' · ');
+  const nPt = objs.filter(q => KIT_PT.includes(q.t)).length, nOb = objs.filter(q => KIT_OBJ[q.t] && !KIT_PT.includes(q.t)).length, nPin = ['sink', 'hob', 'fridge', 'oven', 'mw'].filter(x => o[x] && o[x].pin && o[x].pin.on).length + (o.dwPin && o.dwPin.on ? 1 : 0) + (o.wmPin && o.wmPin.on ? 1 : 0);
+  const sumPts = (nPt ? nPt + ' çıxış' : 'çıxış yazılmayıb') + (nOb ? ' · ' + nOb + ' maneə' : '') + (nPin ? ' · ' + nPin + ' sabit' : '');
+  const sumSize = 'səth ' + fmt(o.wt) + (o.upper.on ? ' · üst ' + fmt(o.upper.H) : ' · üst modul yox') + (o.ant.on ? ' · antresol' : '');
+  const sumLook = [o.extra && o.extra.sokl === false ? '' : 'sokol', o.extra && o.extra.panel === false ? '' : 'panel', o.extra && o.extra.fill === false ? '' : 'planka'].filter(Boolean).join(' · ');
   el.innerHTML = `
-  <p class="info" style="margin:0">Ölçünü və formanı seçin — modullar standart qaydalarla özü düzülür: iş üçbucağı, moykanın və plitənin yanında səth, qabyuyan moykanın yanında, aspirator plitənin üstündə. Kolon, riger və boru olan yerdə modullar avtomatik kəsilir, qapı / pəncərə / radiator / qaz sayğacı qarşısına modul qoyulmur.</p>
+  <p class="info" style="margin:0">Addım-addım doldurun — modullar standart qaydalarla özü düzülür. Nəticə və «Mətbəxi qur» ən aşağıdadır.</p>
+  <details class="box kstep" data-ks="room"${kOpen('room') ? ' open' : ''}><summary><span class="kno">1</span><span class="kst">Otaq və forma</span><span class="tag">${esc(sumRoom)}</span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="kbody">
   <div class="fld"><span>Forma</span>${seg('o.shape', o.shape, [['line', 'Düz'], ['L', 'L-forma'], ['U', 'U-forma']])}</div>
   <div class="line"><span>Ada / bar stolu</span><button type="button" class="sw" role="switch" aria-checked="${o.island.on}" data-kit="o.island.on" data-v="${!o.island.on}" aria-label="Ada"></button></div>
   ${o.island.on ? `<div class="grid3">${num('o.island.L', o.island.L, 'Ada uzunluğu', 600, 4000)}${num('o.island.D', o.island.D, 'Ada səthinin eni', 500, 1200)}${num('o.island.aisle', o.island.aisle, 'Keçid', 800, 2000)}</div>` : ''}
-  <h3 class="kith">Otaq</h3>
   ${hasPl ? `<div class="fld"><span>Mətbəx ${m > 1 ? 'divarları (künc aralarında)' : 'divarı'}</span><div class="seg" role="group" style="flex-wrap:wrap">${plan.walls.map((w, i) => `<button type="button" data-kit="o.walls.0" data-v="${i}" aria-pressed="${o.walls[0] === i}">${PLAN_N(i)}${m > 1 ? '→' + Array.from({ length: m - 1 }, (_, j) => PLAN_N((i + j + 1) % nW)).join('→') : ''} · ${fmt(w.L)}</button>`).join('')}</div></div>`
     : `<p class="info" style="margin:0">Otaq planı yoxdur — divar ölçülərini yazın, plan özü yaranacaq.${m > 1 ? ' Künc A divarının sonundadır.' : ''}</p><div class="grid3">${num('room.A', k.room.A, 'A divarı', 1000, 30000)}${num('room.B', k.room.B, 'B divarı', 1000, 30000)}${num('room.H', k.room.H, 'Tavan', 2000, 6000)}</div>`}
   <div class="grid3">${o.walls.map((wi, i) => num('o.runs.' + i, o.runs[i] || 0, PLAN_N(wi) + ' boyu mətbəx' + (o.runs[i] ? '' : ' (0 — bütün divar)'), 0, 30000)).join('')}</div>
-  <h3 class="kith">Soyuducu</h3>
+  </div></details>
+  <details class="box kstep" data-ks="app"${kOpen('app') ? ' open' : ''}><summary><span class="kno">2</span><span class="kst">Cihazlar</span><span class="tag">${esc(sumApp)}</span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="kbody">
+  <h4 class="kitsub">Soyuducu</h4>
   <div class="fld">${seg('o.fridge.type', o.fridge.type, [['built', 'Quraşdırılan (penalda)'], ['free', 'Sərbəst (yerdən oturur)'], ['none', 'Yoxdur']])}</div>
   ${o.fridge.type !== 'none' ? `
   <div class="grid3">${num('o.fridge.W', o.fridge.W, 'Soyuducunun eni', 400, 1200)}${num('o.fridge.H', o.fridge.H, 'Hündürlüyü', 800, 2400)}${num('o.fridge.D', o.fridge.D, 'Dərinliyi', 400, 900)}</div>
@@ -4072,7 +4082,7 @@ function renderKit() {
   ${o.fridge.type === 'built' || o.fridge.box !== 'open' ? `<div class="fld"><span>${o.fridge.type === 'built' ? 'Penal' : 'Üst qutu'} hara qədər</span>${seg('o.fridge.to', o.fridge.to, [['line', 'Üst modulların xəttinə'], ['ceil', 'Tavana qədər']])}</div>` : ''}
   ${o.fridge.type === 'built' ? `<div class="fld"><span>Soyuducu fasadı</span>${seg('o.fridge.doors', o.fridge.doors, [[1, '1 qapı'], [2, '2 qapı (dondurucu ayrı)']])}</div>` : ''}
   <div class="fld"><span>Harada</span>${seg('o.fridge.side', o.fridge.side, [['start', 'Xəttin başında'], ['end', 'Xəttin sonunda']])}</div>` : ''}
-  <h3 class="kith">Moyka, plitə, qabyuyan, paltaryuyan</h3>
+  <h4 class="kitsub">Moyka, plitə, qabyuyan, paltaryuyan</h4>
   <div class="grid3">${num('o.sink.W', o.sink.W, 'Moykanın eni', 300, 1200)}${num('o.hob.W', o.hob.W, 'Plitənin eni', 300, 1200)}</div>
   <p class="info" style="margin:0">Altındakı modul: moyka — ${fmt(kitStdU(Math.max(450, o.sink.W)))} mm, plitə — ${fmt(o.oven.place === 'hob' ? Math.max(600, kitStdU(Math.max(o.hob.W, o.oven.W + 5))) : kitStdU(Math.max(450, o.hob.W)))} mm</p>
   <div class="fld"><span>Plitə növü</span>${seg('o.hob.gas', o.hob.gas, [[true, 'Qaz'], [false, 'Elektrik / induksiya']])}</div>
@@ -4080,36 +4090,46 @@ function renderKit() {
   <div class="fld"><span>Paltaryuyan</span>${seg('o.wm.type', o.wm.type, [['none', 'Yoxdur'], ['built', 'Quraşdırılan (fasadlı)'], ['free', 'Sərbəst (səthin altında)']])}</div>
   ${o.wm.type !== 'none' ? `<div class="grid3"><div class="fld"><span>Eni</span>${seg('o.wm.W', o.wm.W, [[600, '600'], [450, '450 (dar)']])}</div>${num('o.wm.H', o.wm.H, 'Hündürlüyü', 600, 950)}</div>` : ''}
   <p class="info" style="margin:0">Qabyuyan və paltaryuyan su / kanalizasiya xəttinə yaxın — moykanın yanında qoyulur, paltaryuyan plitənin yanına qoyulmur.</p>
-  <h3 class="kith">Soba (duxovka) və mikrodalğalı</h3>
+  <h4 class="kitsub">Duxovka və mikrodalğalı</h4>
   <div class="fld"><span>Duxovka</span>${seg('o.oven.place', o.oven.place, [['hob', 'Plitənin altında'], ['tall', 'Penalda'], ['none', 'Yoxdur']])}</div>
   ${o.oven.place !== 'none' ? `<div class="grid3">${num('o.oven.W', o.oven.W, 'Duxovkanın eni', 450, 900)}${num('o.oven.H', o.oven.H, 'Hündürlüyü', 350, 900)}${num('o.oven.D', o.oven.D, 'Dərinliyi', 300, 650)}</div>` : ''}
   <div class="fld"><span>Mikrodalğalı</span>${seg('o.mw.place', o.mw.place, [['none', 'Yoxdur'], ['upper', 'Üst modulda'], ['tall', 'Penalda']])}</div>
   ${o.mw.place !== 'none' ? `<div class="grid3">${num('o.mw.W', o.mw.W, 'Mikrodalğalının eni', 400, 900)}${num('o.mw.H', o.mw.H, 'Hündürlüyü', 250, 600)}${num('o.mw.D', o.mw.D, 'Dərinliyi', 250, 600)}</div>` : ''}
-  <h3 class="kith">Əlavə penal</h3>
-  <div class="fld"><span>Sayı</span>${seg('o.penal.n', o.penal.n, [[0, 'Yoxdur'], [1, '1'], [2, '2'], [3, '3']])}</div>
-  ${o.penal.n ? `<div class="fld"><span>Eni</span>${seg('o.penal.W', o.penal.W, [[400, '400'], [450, '450'], [500, '500'], [600, '600']])}</div>${num('o.penal.W', o.penal.W, 'Başqa en', 300, 1000)}
-  <div class="fld"><span>Yeri</span>${seg('o.penal.at', o.penal.at, [['next', 'Soyuducu / duxovka penalının yanında'], ['other', 'Xəttin o biri başında']])}</div>
-  <p class="info" style="margin:0">Rəfli saxlama penalı (en 450-dən çoxdursa — iki qapı), hündürlüyü digər penallarla bir xətdə; antresol açıqdırsa üstündə antresol olur.</p>` : ''}
-  <h3 class="kith">Aspirator</h3>
+  <h4 class="kitsub">Aspirator</h4>
   <div class="fld"><span>Forması</span>${seg('o.hood.type', o.hood.type, [['built', 'Daxili (şkafda, teleskopik)'], ['chimney', 'Divar (günbəz / T)'], ['incline', 'Maili'], ['none', 'Yoxdur']])}</div>
   ${o.hood.type !== 'none' ? `<div class="fld"><span>Eni</span>${seg('o.hood.W', o.hood.W, [[500, '500'], [600, '600'], [900, '900']])}</div>
   <div class="grid3">${num('o.hood.clr', o.hood.clr, 'Plitədən hündürlük', 400, 1000)}</div>
   ${o.hood.type === 'built' ? `<div class="fld"><span>Aspirator modulunun altı</span>${seg('o.hood.align', o.hood.align, [['clr', 'Plitədən hündürlüyə görə'], ['line', 'Üst modullarla bir xətdə']])}</div>` : ''}
   <p class="info" style="margin:0">Tövsiyə: qazda 650–750, elektrik / induksiyada 550–650 mm. ${o.hood.type === 'built' ? 'Aspirator modulu bu hündürlükdən üst modulların xəttinə qədər, altı aspirator üçün kəsilir.' : 'Plitənin üstündə modul qoyulmur — aspiratorun yeri boş saxlanılır.'}</p>` : ''}
-  <h3 class="kith">Rənglər</h3>
-  ${(() => { const cl = o.col || {}, dec = (path, cur, list, def) => `<div class="decors" role="group">${def ? `<button type="button" class="decor" data-kit="${path}" data-v="" aria-pressed="${!cur}"><i style="background:repeating-linear-gradient(45deg,#fff 0 6px,#e7e5e4 6px 12px)"></i><span>${def}</span></button>` : ''}${list.map(d2 => `<button type="button" class="decor" data-kit="${path}" data-v="${d2.id}" aria-pressed="${cur === d2.id}" title="${esc(d2.name)}"><i style="${decorBg(d2)}"></i><span>${esc(d2.name.replace(/^LDSP |^MDF /, ''))}</span></button>`).join('')}</div>`;
-    const facs = E.LDSP_DECORS.concat(E.MDF_FACADES);
-    return `<div class="fld"><span>Fasad (alt modullar və penallar)</span>${dec('o.col.fac', cl.fac, facs, 'Standart')}</div>`
-      + (o.upper.on ? `<div class="fld"><span>Üst modulların fasadı</span>${dec('o.col.facU', cl.facU, facs, 'Alt ilə eyni')}</div>` : '')
-      + `<div class="fld"><span>Korpus (içi, yanlar)</span>${dec('o.col.body', cl.body, E.LDSP_DECORS, 'Standart')}</div>`
-      + `<div class="fld"><span>İş səthi (stoleşnitsa)</span><div class="decors" role="group">${E.KIT_WT.map(([v, l]) => `<button type="button" class="decor" data-kit="o.col.wt" data-v="${v}" aria-pressed="${(cl.wt || '#d9d4cb') === v}"><i style="background:${v}"></i><span>${l}</span></button>`).join('')}</div></div>`
-      + `<div class="fld"><span>Avadanlığın rəngi (soyuducu, duxovka, mikrodalğalı, aspirator)</span>${seg('o.col.app', cl.app || 'inox', Object.keys(E.KAPP_COL).map(k2 => [k2, E.KAPP_COL[k2].name]))}</div>`; })()}
-  <h3 class="kith">Sokol, yan panel, doldurucu</h3>
-  ${(() => { const x = o.extra || {}; return `<div class="line"><span>Sokol — divar boyu bir parça<br><span class="info">ayaqların önündə, künc birləşməsi ilə; kəsimə və hesaba düşür</span></span><button type="button" class="sw" role="switch" aria-checked="${x.sokl !== false}" data-kit="o.extra.sokl" data-v="${x.sokl === false}" aria-label="Sokol"></button></div>`
-    + (x.sokl !== false ? `<div class="grid3">${num('o.extra.sb', x.sb == null ? 50 : x.sb, 'Qapılardan içəri', 0, 150)}</div><div class="fld"><span>Sokolun materialı</span>${seg('o.extra.pmat', x.pmat || 'facade', [['facade', 'Fasad kimi'], ['body', 'Korpus kimi']])}</div>` : '')
-    + `<div class="line"><span>Açıq yanlara dekor panel<br><span class="info">sıranın divara söykənməyən ucunda (alt, üst və penal)</span></span><button type="button" class="sw" role="switch" aria-checked="${x.panel !== false}" data-kit="o.extra.panel" data-v="${x.panel === false}" aria-label="Dekor panel"></button></div>`
-    + `<div class="line"><span>Kiçik boşluqlara doldurucu planka<br><span class="info">divarla modul arasında qalan boşluq qonşu modulun yan plankası ilə bağlanır</span></span><button type="button" class="sw" role="switch" aria-checked="${x.fill !== false}" data-kit="o.extra.fill" data-v="${x.fill === false}" aria-label="Doldurucu"></button></div>`; })()}
-  <h3 class="kith">Hündürlük</h3>
+  <h4 class="kitsub">Əlavə penal</h4>
+  <div class="fld"><span>Sayı</span>${seg('o.penal.n', o.penal.n, [[0, 'Yoxdur'], [1, '1'], [2, '2'], [3, '3']])}</div>
+  ${o.penal.n ? `<div class="fld"><span>Eni</span>${seg('o.penal.W', o.penal.W, [[400, '400'], [450, '450'], [500, '500'], [600, '600']])}</div>${num('o.penal.W', o.penal.W, 'Başqa en', 300, 1000)}
+  <div class="fld"><span>Yeri</span>${seg('o.penal.at', o.penal.at, [['next', 'Soyuducu / duxovka penalının yanında'], ['other', 'Xəttin o biri başında']])}</div>
+  <p class="info" style="margin:0">Rəfli saxlama penalı (en 450-dən çoxdursa — iki qapı), hündürlüyü digər penallarla bir xətdə; antresol açıqdırsa üstündə antresol olur.</p>` : ''}
+  </div></details>
+  <details class="box kstep" data-ks="pts"${kOpen('pts') ? ' open' : ''}><summary><span class="kno">3</span><span class="kst">Çıxışlar və sabit yerlər</span><span class="tag">${esc(sumPts)}</span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="kbody">
+  <h4 class="kitsub">İdeal düzülüş</h4>
+  <p class="info" style="margin:0">Yalnız otağın ölçüsü və seçdiyiniz cihazlarla: su, kanalizasiya, qaz, ventilyasiya və rozetkalar nəzərə alınmadan ən yaxşı düzülüş və bu çıxışların əslində harada olmalı olduğu (usta üçün).</p>
+  <div class="row"><button type="button" class="btn${ui.kitIdeal ? ' pri' : ''}" data-kact="ideal">💡 ${ui.kitIdeal ? 'İdeal düzülüşü gizlət' : 'İdeal düzülüşü göstər'}</button></div>
+  ${ui.kitIdeal ? kitIdealHTML(k, plan) : ''}
+  <h4 class="kitsub">Çıxışlar və maneələr (kolon, riger, boru, pəncərə)</h4>
+  <p class="info" style="margin:0">${hasPl ? 'Otaq planındakı obyektlər — burada dəyişəndə planda da dəyişir.' : 'Mətbəx yaradılanda plana yazılır.'} «Soldan» — divarın sol küncündən, mm.</p>
+  <div class="kitobjs">${objs.map((q, i) => KIT_OBJ[q.t] ? `<div class="kitobj${kw.has(q.w) ? '' : ' off'}"${q.lab ? ` title="${esc(q.lab)}"` : ''}><select class="inp" data-kit="obj.${i}.t">${Object.keys(KIT_OBJ).map(t => `<option value="${t}"${t === q.t ? ' selected' : ''}>${KIT_OBJ[t]}</option>`).join('')}</select>
+    <select class="inp" data-kit="obj.${i}.w">${plan.walls.map((w, j) => `<option value="${j}"${j === q.w ? ' selected' : ''}>${PLAN_N(j)} divarı</option>`).join('')}</select>
+    ${(() => { const Lw = plan.walls[q.w] ? plan.walls[q.w].L : 3000, pt = KIT_PT.includes(q.t), xl = pt ? q.x + q.W / 2 : q.x, xr = pt ? Lw - q.x - q.W / 2 : Lw - q.x - q.W; return num('obj.' + i + '.xl', Math.round(xl), pt ? 'Soldan (mərkəzi)' : 'Soldan', 0, 30000) + num('obj.' + i + '.xr', Math.round(xr), pt ? 'Sağdan (mərkəzi)' : 'Sağdan', 0, 30000); })()}${KIT_PT.includes(q.t) ? '' : num('obj.' + i + '.W', q.W, 'En', 20, 30000)}${['water', 'vent', 'door'].includes(q.t) ? '' : num('obj.' + i + '.D', q.D, 'Çıxıntı', 0, 3000)}${['beam', 'window', 'water', 'vent', 'gas'].includes(q.t) ? num('obj.' + i + '.y', q.y, q.t === 'beam' ? 'Altı (yerdən)' : 'Yerdən', 0, 6000) : ''}${['beam', 'window', 'gas'].includes(q.t) ? num('obj.' + i + '.H', q.H, 'Hündürlük', 0, 6000) : ''}
+    <button type="button" class="iconbtn" data-kact="objDel" data-i="${i}" aria-label="Sil">×</button></div>` : '').join('')}</div>
+  <div class="row" style="flex-wrap:wrap">${[['water', '+ Su / kanalizasiya'], ['vent', '+ Ventilyasiya'], ['socket', '+ Rozetka (plitə)'], ['gasp', '+ Qaz çıxışı'], ['column', '+ Kolon'], ['beam', '+ Riger'], ['pipe', '+ Boru'], ['window', '+ Pəncərə']].map(([t, l]) => `<button type="button" class="btn ghost" data-kact="objAdd" data-v="${t}">${l}</button>`).join('')}</div>
+  <h4 class="kitsub">Sabit yerlər</h4>
+  <p class="info" style="margin:0">Moyka, plitə və ya soyuducu mütləq müəyyən yerdə olmalıdırsa (su, kanalizasiya, qaz, aspirator çıxışı), yerini yazın — modullar ona görə düzülür. Ölçü mətbəx xəttinin sol və ya sağ ucundan götürülür (düz mətbəxdə — divarın küncündən). Burada yer yazılmayıbsa: moyka su / kanalizasiya çıxışının, plitə qaz çıxışının (yoxdursa ventilyasiyanın) üstünə qoyulur — ən yaxşısı modulun ortası, alınmasa çıxış modulun kənarından ən azı ${fmt(E.kitRules(S).edge)} mm içəridə qalır (Ayarlar → Mətbəx qaydaları). Quranda bu modullar sabitlənir.</p>
+  ${[['sink', 'Moyka', o.sink.pin], ['hob', 'Plitə', o.hob.pin]].concat(o.fridge.type !== 'none' ? [['fridge', 'Soyuducu', o.fridge.pin]] : [], o.oven.place === 'tall' ? [['oven', o.mw.place === 'tall' ? 'Duxovka + mikrodalğalı penalı' : 'Duxovka penalı', o.oven.pin]] : [], o.mw.place === 'tall' && o.oven.place !== 'tall' ? [['mw', 'Mikrodalğalı penalı', o.mw.pin]] : [], o.mw.place === 'upper' ? [['mw', 'Mikrodalğalı (üst modul)', o.mw.pin]] : [], o.dw ? [['dwPin', 'Qabyuyan', o.dwPin]] : [], o.wm.type !== 'none' ? [['wmPin', 'Paltaryuyan', o.wmPin]] : []).map(([key, lab, q]) => { const pt = ptOf(key), usePt = !!pt && q.src !== 'man';   // moyka / plitə: yuxarıda yazılan çıxışın ölçüsü götürülür
+    return `<div class="kpin"><div class="line"><span><b>${lab}</b>${q.on ? (usePt ? ` — ${KIT_OBJ[pt.t].toLowerCase()} çıxışının üstündə (soldan ${fmt(Math.round(pt.x + pt.W / 2))} mm)` : ` — ${q.ref === 'L' ? 'soldan' : 'sağdan'} ${fmt(q.v)} mm, ${q.to === 'c' ? 'mərkəzinə' : 'yaxın kənarına'} qədər`) : pt ? ' — sabit deyil (çıxışa yaxın qoyulur)' : ' — özü seçilir'}</span><button type="button" class="sw" role="switch" aria-checked="${q.on}" data-kit="${kp(key)}.on" data-v="${!q.on}" aria-label="${lab} sabit yer"></button></div>
+    ${q.on ? pinRes(key, pl) : ''}
+    ${q.on && usePt ? `<div class="row"><button type="button" class="btn ghost" data-kit="${kp(key)}.src" data-v="man">Başqa ölçü yaz (çıxışdan fərqli yer)</button></div>` : ''}
+    ${q.on && !usePt && pt ? `<div class="row"><button type="button" class="btn ghost" data-kit="${kp(key)}.src" data-v="pt">Çıxışın ölçüsünü götür (soldan ${fmt(Math.round(pt.x + pt.W / 2))} mm)</button></div>` : ''}
+    ${q.on && !usePt && !pt && ['sink', 'hob'].includes(key) ? `<p class="info" style="margin:0">Yuxarıda ${key === 'sink' ? 'su / kanalizasiya' : 'ventilyasiya, rozetka və ya qaz'} çıxışı yazsanız, ölçü oradan götürüləcək — burada yazmaq lazım olmayacaq.</p>` : ''}
+    ${q.on && !usePt ? `<div class="grid3">${num(kp(key) + '.v', q.v, 'Məsafə', 0, 30000)}<div class="fld"><span>Haradan</span>${seg(kp(key) + '.ref', q.ref, [['L', 'Soldan'], ['R', 'Sağdan']])}</div><div class="fld"><span>Nəyə qədər</span>${seg(kp(key) + '.to', q.to, [['c', 'Mərkəzinə'], ['e', 'Kənarına']])}</div></div>` : ''}</div>`; }).join('')}
+  </div></details>
+  <details class="box kstep" data-ks="size"${kOpen('size') ? ' open' : ''}><summary><span class="kno">4</span><span class="kst">Hündürlük və antresol</span><span class="tag">${esc(sumSize)}</span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="kbody">
   <div class="grid3">${num('o.wt', o.wt, 'İş səthi (yerdən)', 760, 960)}${num('o.baseD', o.baseD, 'Alt modul dərinliyi', 450, 650)}${num('o.upper.gap', o.upper.gap, 'Səthdən üst modula', 400, 800)}</div>
   <div class="line"><span>Üst modullar</span><button type="button" class="sw" role="switch" aria-checked="${o.upper.on}" data-kit="o.upper.on" data-v="${!o.upper.on}" aria-label="Üst modullar"></button></div>
   <div class="line"><span>Antresol<br><span class="info">üst modulların və penalların üstündə, tavana doğru</span></span><button type="button" class="sw" role="switch" aria-checked="${o.ant.on}" data-kit="o.ant.on" data-v="${!o.ant.on}" aria-label="Antresol"></button></div>
@@ -4120,37 +4140,36 @@ function renderKit() {
     <div class="fld"><span>Üst modulların üstündəki antresolun dərinliyi</span>${seg('o.ant.depth', o.ant.depth, [['upper', 'Üst modullar kimi (' + fmt(o.upper.D) + ')'], ['tall', 'Penal kimi (' + fmt(o.baseD) + ')']])}<span class="info">Penalın üstündəki antresol həmişə penal dərinliyindədir (' + fmt(o.baseD) + ' mm).</span></div>
     <div class="fld"><span>Antresolun açılışı</span>${seg('o.ant.handle', o.ant.handle, [['same', 'Tutacaqlı (digərləri kimi)'], ['push', 'Bas-aç (tutacaqsız)']])}</div>`; })() : ''}
   ${o.upper.on ? `<div class="fld"><span>Üst modulun hündürlüyü</span>${seg('o.upper.H', o.upper.H, [[720, '720'], [920, '920'], [Math.max(300, Math.min(1000, plan.H - o.wt - o.upper.gap - 20)), 'Tavana qədər']])}</div>` : ''}
-  <h3 class="kith">Kolon, riger, boru və nöqtələr</h3>
-  <p class="info" style="margin:0">${hasPl ? 'Otaq planındakı obyektlər — burada dəyişəndə planda da dəyişir.' : 'Mətbəx yaradılanda plana yazılır.'} «Soldan» — divarın sol küncündən, mm.</p>
-  <div class="kitobjs">${objs.map((q, i) => KIT_OBJ[q.t] ? `<div class="kitobj${kw.has(q.w) ? '' : ' off'}"${q.lab ? ` title="${esc(q.lab)}"` : ''}><select class="inp" data-kit="obj.${i}.t">${Object.keys(KIT_OBJ).map(t => `<option value="${t}"${t === q.t ? ' selected' : ''}>${KIT_OBJ[t]}</option>`).join('')}</select>
-    <select class="inp" data-kit="obj.${i}.w">${plan.walls.map((w, j) => `<option value="${j}"${j === q.w ? ' selected' : ''}>${PLAN_N(j)} divarı</option>`).join('')}</select>
-    ${(() => { const Lw = plan.walls[q.w] ? plan.walls[q.w].L : 3000, pt = KIT_PT.includes(q.t), xl = pt ? q.x + q.W / 2 : q.x, xr = pt ? Lw - q.x - q.W / 2 : Lw - q.x - q.W; return num('obj.' + i + '.xl', Math.round(xl), pt ? 'Soldan (mərkəzi)' : 'Soldan', 0, 30000) + num('obj.' + i + '.xr', Math.round(xr), pt ? 'Sağdan (mərkəzi)' : 'Sağdan', 0, 30000); })()}${KIT_PT.includes(q.t) ? '' : num('obj.' + i + '.W', q.W, 'En', 20, 30000)}${['water', 'vent', 'door'].includes(q.t) ? '' : num('obj.' + i + '.D', q.D, 'Çıxıntı', 0, 3000)}${['beam', 'window', 'water', 'vent', 'gas'].includes(q.t) ? num('obj.' + i + '.y', q.y, q.t === 'beam' ? 'Altı (yerdən)' : 'Yerdən', 0, 6000) : ''}${['beam', 'window', 'gas'].includes(q.t) ? num('obj.' + i + '.H', q.H, 'Hündürlük', 0, 6000) : ''}
-    <button type="button" class="iconbtn" data-kact="objDel" data-i="${i}" aria-label="Sil">×</button></div>` : '').join('')}</div>
-  <div class="row" style="flex-wrap:wrap">${[['water', '+ Su / kanalizasiya'], ['vent', '+ Ventilyasiya'], ['socket', '+ Rozetka (plitə)'], ['gasp', '+ Qaz çıxışı'], ['column', '+ Kolon'], ['beam', '+ Riger'], ['pipe', '+ Boru'], ['window', '+ Pəncərə']].map(([t, l]) => `<button type="button" class="btn ghost" data-kact="objAdd" data-v="${t}">${l}</button>`).join('')}</div>
-  <h3 class="kith">İdeal düzülüş</h3>
-  <p class="info" style="margin:0">Yalnız otağın ölçüsü və seçdiyiniz cihazlarla: su, kanalizasiya, qaz, ventilyasiya və rozetkalar nəzərə alınmadan ən yaxşı düzülüş və bu çıxışların əslində harada olmalı olduğu (usta üçün).</p>
-  <div class="row"><button type="button" class="btn${ui.kitIdeal ? ' pri' : ''}" data-kact="ideal">💡 ${ui.kitIdeal ? 'İdeal düzülüşü gizlət' : 'İdeal düzülüşü göstər'}</button></div>
-  ${ui.kitIdeal ? kitIdealHTML(k, plan) : ''}
-  <h3 class="kith">Sabit yerlər</h3>
-  <p class="info" style="margin:0">Moyka, plitə və ya soyuducu mütləq müəyyən yerdə olmalıdırsa (su, kanalizasiya, qaz, aspirator çıxışı), yerini yazın — modullar ona görə düzülür. Ölçü mətbəx xəttinin sol və ya sağ ucundan götürülür (düz mətbəxdə — divarın küncündən). Burada yer yazılmayıbsa: moyka su / kanalizasiya çıxışının, plitə qaz çıxışının (yoxdursa ventilyasiyanın) üstünə qoyulur — ən yaxşısı modulun ortası, alınmasa çıxış modulun kənarından ən azı ${fmt(E.kitRules(S).edge)} mm içəridə qalır (Ayarlar → Mətbəx qaydaları). Quranda bu modullar sabitlənir.</p>
-  ${[['sink', 'Moyka', o.sink.pin], ['hob', 'Plitə', o.hob.pin]].concat(o.fridge.type !== 'none' ? [['fridge', 'Soyuducu', o.fridge.pin]] : [], o.oven.place === 'tall' ? [['oven', o.mw.place === 'tall' ? 'Duxovka + mikrodalğalı penalı' : 'Duxovka penalı', o.oven.pin]] : [], o.mw.place === 'tall' && o.oven.place !== 'tall' ? [['mw', 'Mikrodalğalı penalı', o.mw.pin]] : [], o.mw.place === 'upper' ? [['mw', 'Mikrodalğalı (üst modul)', o.mw.pin]] : [], o.dw ? [['dwPin', 'Qabyuyan', o.dwPin]] : [], o.wm.type !== 'none' ? [['wmPin', 'Paltaryuyan', o.wmPin]] : []).map(([key, lab, q]) => { const pt = ptOf(key), usePt = !!pt && q.src !== 'man';   // moyka / plitə: yuxarıda yazılan çıxışın ölçüsü götürülür
-    return `<div class="kpin"><div class="line"><span><b>${lab}</b>${q.on ? (usePt ? ` — ${KIT_OBJ[pt.t].toLowerCase()} çıxışının üstündə (soldan ${fmt(Math.round(pt.x + pt.W / 2))} mm)` : ` — ${q.ref === 'L' ? 'soldan' : 'sağdan'} ${fmt(q.v)} mm, ${q.to === 'c' ? 'mərkəzinə' : 'yaxın kənarına'} qədər`) : pt ? ' — sabit deyil (çıxışa yaxın qoyulur)' : ' — özü seçilir'}</span><button type="button" class="sw" role="switch" aria-checked="${q.on}" data-kit="${kp(key)}.on" data-v="${!q.on}" aria-label="${lab} sabit yer"></button></div>
-    ${q.on ? pinRes(key, pl) : ''}
-    ${q.on && usePt ? `<div class="row"><button type="button" class="btn ghost" data-kit="${kp(key)}.src" data-v="man">Başqa ölçü yaz (çıxışdan fərqli yer)</button></div>` : ''}
-    ${q.on && !usePt && pt ? `<div class="row"><button type="button" class="btn ghost" data-kit="${kp(key)}.src" data-v="pt">Çıxışın ölçüsünü götür (soldan ${fmt(Math.round(pt.x + pt.W / 2))} mm)</button></div>` : ''}
-    ${q.on && !usePt && !pt && ['sink', 'hob'].includes(key) ? `<p class="info" style="margin:0">Yuxarıda ${key === 'sink' ? 'su / kanalizasiya' : 'ventilyasiya, rozetka və ya qaz'} çıxışı yazsanız, ölçü oradan götürüləcək — burada yazmaq lazım olmayacaq.</p>` : ''}
-    ${q.on && !usePt ? `<div class="grid3">${num(kp(key) + '.v', q.v, 'Məsafə', 0, 30000)}<div class="fld"><span>Haradan</span>${seg(kp(key) + '.ref', q.ref, [['L', 'Soldan'], ['R', 'Sağdan']])}</div><div class="fld"><span>Nəyə qədər</span>${seg(kp(key) + '.to', q.to, [['c', 'Mərkəzinə'], ['e', 'Kənarına']])}</div></div>` : ''}</div>`; }).join('')}
-  <h3 class="kith">Variantlar</h3>
-  <p class="info" style="margin:0">Sabit yerlər və çıxışlar dəyişmədən, qalan modulların fərqli düzülüşləri. Birini seçin — aşağıdakı ilkin baxış və «Mətbəxi qur» onunla olacaq.</p>
-  <div class="kvars" id="kitVars"><span class="info">Hesablanır…</span></div>
-  <h3 class="kith">İlkin baxış</h3>
+  </div></details>
+  <details class="box kstep" data-ks="look"${kOpen('look') ? ' open' : ''}><summary><span class="kno">5</span><span class="kst">Rənglər və bitirmə</span><span class="tag">${esc(sumLook)}</span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="kbody">
+  <h4 class="kitsub">Rənglər</h4>
+  ${(() => { const cl = o.col || {}, dec = (path, cur, list, def) => `<div class="decors" role="group">${def ? `<button type="button" class="decor" data-kit="${path}" data-v="" aria-pressed="${!cur}"><i style="background:repeating-linear-gradient(45deg,#fff 0 6px,#e7e5e4 6px 12px)"></i><span>${def}</span></button>` : ''}${list.map(d2 => `<button type="button" class="decor" data-kit="${path}" data-v="${d2.id}" aria-pressed="${cur === d2.id}" title="${esc(d2.name)}"><i style="${decorBg(d2)}"></i><span>${esc(d2.name.replace(/^LDSP |^MDF /, ''))}</span></button>`).join('')}</div>`;
+    const facs = E.LDSP_DECORS.concat(E.MDF_FACADES);
+    return `<div class="fld"><span>Fasad (alt modullar və penallar)</span>${dec('o.col.fac', cl.fac, facs, 'Standart')}</div>`
+      + (o.upper.on ? `<div class="fld"><span>Üst modulların fasadı</span>${dec('o.col.facU', cl.facU, facs, 'Alt ilə eyni')}</div>` : '')
+      + `<div class="fld"><span>Korpus (içi, yanlar)</span>${dec('o.col.body', cl.body, E.LDSP_DECORS, 'Standart')}</div>`
+      + `<div class="fld"><span>İş səthi (stoleşnitsa)</span><div class="decors" role="group">${E.KIT_WT.map(([v, l]) => `<button type="button" class="decor" data-kit="o.col.wt" data-v="${v}" aria-pressed="${(cl.wt || '#d9d4cb') === v}"><i style="background:${v}"></i><span>${l}</span></button>`).join('')}</div></div>`
+      + `<div class="fld"><span>Avadanlığın rəngi (soyuducu, duxovka, mikrodalğalı, aspirator)</span>${seg('o.col.app', cl.app || 'inox', Object.keys(E.KAPP_COL).map(k2 => [k2, E.KAPP_COL[k2].name]))}</div>`; })()}
+  <h4 class="kitsub">Sokol, yan panel, doldurucu</h4>
+  ${(() => { const x = o.extra || {}; return `<div class="line"><span>Sokol — divar boyu bir parça<br><span class="info">ayaqların önündə, künc birləşməsi ilə; kəsimə və hesaba düşür</span></span><button type="button" class="sw" role="switch" aria-checked="${x.sokl !== false}" data-kit="o.extra.sokl" data-v="${x.sokl === false}" aria-label="Sokol"></button></div>`
+    + (x.sokl !== false ? `<div class="grid3">${num('o.extra.sb', x.sb == null ? 50 : x.sb, 'Qapılardan içəri', 0, 150)}</div><div class="fld"><span>Sokolun materialı</span>${seg('o.extra.pmat', x.pmat || 'facade', [['facade', 'Fasad kimi'], ['body', 'Korpus kimi']])}</div>` : '')
+    + `<div class="line"><span>Açıq yanlara dekor panel<br><span class="info">sıranın divara söykənməyən ucunda (alt, üst və penal)</span></span><button type="button" class="sw" role="switch" aria-checked="${x.panel !== false}" data-kit="o.extra.panel" data-v="${x.panel === false}" aria-label="Dekor panel"></button></div>`
+    + `<div class="line"><span>Kiçik boşluqlara doldurucu planka<br><span class="info">divarla modul arasında qalan boşluq qonşu modulun yan plankası ilə bağlanır</span></span><button type="button" class="sw" role="switch" aria-checked="${x.fill !== false}" data-kit="o.extra.fill" data-v="${x.fill === false}" aria-label="Doldurucu"></button></div>`; })()}
+  </div></details>
+  <h3 class="kith">Nəticə</h3>
   ${pl.ok ? kitPreviewSVG(pl, plan) + `
     ${pl.tri.sum ? `<div class="kittri">İş üçbucağı: soyuducu–moyka <b>${fmt(pl.tri.fs)}</b> · moyka–plitə <b>${fmt(pl.tri.sh)}</b> · plitə–soyuducu <b>${fmt(pl.tri.hf)}</b> · cəmi <b>${fmt(pl.tri.sum)}</b> mm</div>` : ''}
     <div class="kitsum">${pl.mods.length + pl.island.length} modul: ${pl.mods.filter(q => q.row !== 'up').length} alt${pl.mods.some(q => q.row === 'up') ? ', ' + pl.mods.filter(q => q.row === 'up').length + ' üst' : ''}${pl.island.length ? ', ' + pl.island.length + ' ada' : ''} · iş səthi ${fmt(pl.K.wt)} mm, alt modul ${fmt(pl.K.baseH)} mm</div>
     ${pl.warn.length ? `<div class="warn kitw"><div style="min-width:0;flex:1"><b>Diqqət (${pl.warn.length})</b><div class="info" style="color:var(--mut)">Xəbərdarlığa toxunun — həll təklif olunacaq</div><ul>${pl.warn.map((w, i) => `<li><button type="button" class="kwb" data-kact="kwfix" data-i="${i}">${esc(w)}</button><div class="kfix" id="kfix${i}" hidden></div></li>`).join('')}</ul></div></div>` : '<div class="kitok">✓ Bütün erqonomika qaydaları ödənir</div>'}
     ${pl.info.length ? `<ul class="info kiti">${pl.info.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}` : `<div class="warn">${esc(pl.msg)}</div>`}
-  <div class="line"><span>Bu divarlardakı köhnə şkafları əvəz et</span><button type="button" class="sw" role="switch" aria-checked="${o.replace}" data-kit="o.replace" data-v="${!o.replace}" aria-label="Əvəz et"></button></div>
-  <div class="row"><button type="button" class="btn pri" data-kact="apply"${pl.ok ? '' : ' disabled'}>🍳 Mətbəxi qur</button></div>`;
+  <details class="box kstep" data-ks="vars"${kOpen('vars') ? ' open' : ''}><summary><span class="kno">↺</span><span class="kst">Başqa variantlar</span><span class="tag">fərqli düzülüşlər</span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="kbody">
+  <p class="info" style="margin:0">Sabit yerlər və çıxışlar dəyişmədən, qalan modulların fərqli düzülüşləri. Birini seçin — aşağıdakı ilkin baxış və «Mətbəxi qur» onunla olacaq.</p>
+  <div class="kvars" id="kitVars"><span class="info">Hesablanır…</span></div>
+  </div></details>
+  <div class="kitbar">
+  <div class="line kbsw"><span>Köhnə şkafları əvəz et</span><button type="button" class="sw" role="switch" aria-checked="${o.replace}" data-kit="o.replace" data-v="${!o.replace}" aria-label="Əvəz et"></button></div>
+  <div class="row"><button type="button" class="btn pri" data-kact="apply"${pl.ok ? '' : ' disabled'}>🍳 Mətbəxi qur</button></div>
+  </div>`;
   clearTimeout(kitVarT); kitVarT = setTimeout(() => renderKitVars(o, plan), 30);
 }
 let kitVarT = 0;
@@ -4319,6 +4338,7 @@ function kitApply() {
 }
 function bindKit() {
   const el = $('#kitBody'); if (!el || el.dataset.b) return; el.dataset.b = '1';
+  el.addEventListener('toggle', e => { const d = e.target; if (d && d.dataset && d.dataset.ks) { ui.kitOpen = ui.kitOpen || { room: 1, app: 1 }; ui.kitOpen[d.dataset.ks] = d.open ? 1 : 0; } }, true);
   el.addEventListener('click', e => {
     const b = e.target.closest('[data-kit],[data-kact]'); if (!b || b.tagName === 'INPUT' || b.tagName === 'SELECT') return;
     if (b.dataset.kit) { kitSet(b.dataset.kit, b.dataset.v); return; }

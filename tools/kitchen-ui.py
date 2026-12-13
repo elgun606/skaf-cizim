@@ -20,6 +20,7 @@ with sync_playwright() as pw:
         pg.evaluate("openTpl()"); pg.wait_for_timeout(300)
         ok(pg.locator('#tplGrid [data-act=kitOpen]').count() == 1, tag + 'şablon vərəqəsində «Mətbəx qurucusu» yoxdur')
         pg.click('#tplGrid [data-act=kitOpen]'); pg.wait_for_timeout(500)
+        pg.evaluate("__skaf.ui().kitOpen = { room: 1, app: 1, pts: 1, size: 1, look: 1, vars: 1 }; renderKit()"); pg.wait_for_timeout(300)   # bütün addımlar açıq
         ok(pg.locator('#shKit:not([hidden])').count() == 1 and pg.locator('#shTpl:not([hidden])').count() == 0, tag + 'mətbəx vərəqəsi açılmadı')
         # plansız: otaq ölçüləri
         ok(pg.locator('#kitBody [data-kit="room.A"]').count() == 1, tag + 'plan yoxdursa otaq ölçüləri soruşulmur')
@@ -70,7 +71,7 @@ with sync_playwright() as pw:
         ok(pg.get_attribute('#kitBody [data-kit="o.col.app"][data-v=black]', 'aria-pressed') == 'true', tag + 'avadanlıq rəngi seçilmiş görünmür')
         # yaddaş: vərəqəni bağlayıb açanda seçimlər qalır
         pg.evaluate("closeSheets()"); pg.evaluate("saveNow()"); pg.wait_for_timeout(200); pg.reload(); pg.wait_for_timeout(1500)
-        pg.evaluate("(()=>{const p=__skaf.P();p.cabinets=[];p.plan=null;__skaf.renderAll();openKit()})()"); pg.wait_for_timeout(500)
+        pg.evaluate("(()=>{const p=__skaf.P();p.cabinets=[];p.plan=null;__skaf.renderAll();(__skaf.ui().kitOpen = { room: 1, app: 1, pts: 1, size: 1, look: 1, vars: 1 }, openKit())})()"); pg.wait_for_timeout(500)
         ok(pg.evaluate("__skaf.ui().kit.o.shape") == 'L' and pg.evaluate("__skaf.ui().kit.objs.length") == 2 and pg.input_value('#kitBody [data-kit="room.A"]') == '3600', tag + 'qurucunun seçimləri yadda qalmadı')
         # qur
         pg.click('#kitBody [data-kact=apply]'); pg.wait_for_timeout(1500)
@@ -101,7 +102,7 @@ with sync_playwright() as pw:
         pg.evaluate("setTab('3d')"); pg.wait_for_timeout(300)
         ok(len(pg.evaluate("Engine.computeLayout(__skaf.P(),__skaf.S()).warn")) == 0, tag + 'planda toqquşma var: %s' % pg.evaluate("Engine.computeLayout(__skaf.P(),__skaf.S()).warn"))
         # plan var: divar seçimi, maneə planda dəyişir, ikinci dəfə — əvəz olunur
-        pg.evaluate("openKit()"); pg.wait_for_timeout(500)
+        pg.evaluate("(__skaf.ui().kitOpen = { room: 1, app: 1, pts: 1, size: 1, look: 1, vars: 1 }, openKit())"); pg.wait_for_timeout(500)
         ok(pg.locator('#kitBody [data-kit="room.A"]').count() == 0 and pg.locator('#kitBody [data-kit="o.walls.0"]').count() == 4, tag + 'plan varkən divar seçimi göstərilmir')
         pg.fill('#kitBody [data-kit="obj.0.D"]', '150'); pg.locator('#kitBody [data-kit="obj.0.D"]').dispatch_event('change'); pg.wait_for_timeout(400)
         ok([q for q in P()['plan']['objs'] if q['t'] == 'column'][0]['D'] == 150, tag + 'maneə dəyişəndə plan yenilənmədi')
@@ -110,7 +111,7 @@ with sync_playwright() as pw:
         want = pg.evaluate("(()=>{const pl=Engine.kitchenPlan(__skaf.P(),__skaf.S(),__skaf.ui().kit.o);return pl.mods.filter(m=>m.role!=='hoodFree').length+pl.island.length})()")
         ok(P()['n'] == want and P()['kis'] == want, tag + 'ikinci dəfə quranda köhnələr qaldı / dublikat: %s şkaf, plan %s modul' % (P()['n'], want))
         # ada: böyük otaqda
-        pg.evaluate("(()=>{const p=__skaf.P();p.plan=Engine.kitchenRoom(4800,4400,2700);p.cabinets=[];__skaf.ui().kit.o.shape='line';__skaf.renderAll();openKit()})()"); pg.wait_for_timeout(500)
+        pg.evaluate("(()=>{const p=__skaf.P();p.plan=Engine.kitchenRoom(4800,4400,2700);p.cabinets=[];__skaf.ui().kit.o.shape='line';__skaf.renderAll();(__skaf.ui().kitOpen = { room: 1, app: 1, pts: 1, size: 1, look: 1, vars: 1 }, openKit())})()"); pg.wait_for_timeout(500)
         pg.click('#kitBody [data-kit="o.island.on"]'); pg.wait_for_timeout(400)
         ok(pg.locator('#kitBody [data-kit="o.island.L"]').count() == 1, tag + 'ada seçimləri çıxmadı')
         pg.click('#kitBody [data-kact=apply]'); pg.wait_for_timeout(1500)

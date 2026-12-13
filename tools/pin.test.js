@@ -46,5 +46,13 @@ ok(!E.normCabinet({ pin: 'x' }, S).pin && E.normCabinet({ pin: { wi: 1, c: 500 }
 { const p = base(); const r = E.kitchenApply(p, S, {}); const has = r.project.cabinets.some(c => c.krole === 'cargo' || c.krole === 'narrow'); 
   if (has) ok(r.project.cabinets.filter(c => c.krole === 'narrow' && c.W >= 150).length === 0, 'kargo ayarında dar modul qapılı qaldı');
   const S3 = E.normSettings({ kit: { narrowFill: 'door' } }), r3 = E.kitchenApply(p, S3, {}); ok(!r3.project.cabinets.some(c => c.krole === 'cargo'), 'qapılı ayarında kargo qoyuldu'); }
+
+// antresol: üst modulların və penalın üstündə, divara sığır; tavana qədər penalın üstündə yoxdur; bas-aç
+{ const p = base(), r = E.kitchenApply(p, S, { ant: { on: true, H: 350, depth: 'tall', handle: 'push' } }), L = E.computePlanLayout(r.project, S), A = r.project.cabinets.filter(c => c.krole === 'ant');
+  ok(A.length >= 4, 'antresol azdır: ' + A.length); ok(!L.warn.some(w => /sığmır|girir/.test(w)), 'antresol: ' + L.warn.join('; '));
+  ok(A.every(c => c.H === 350 && c.D === 580 && c.handle && c.handle.none), 'antresolun ölçüsü / bas-aç düz deyil');
+  const r2 = E.kitchenApply(p, S, { ant: { on: true }, fridge: { to: 'ceil' } }), L2 = E.computePlanLayout(r2.project, S), fr = L2.items.find(it => r2.project.cabinets[it.i].krole === 'fridge');
+  ok(!L2.items.some(it => r2.project.cabinets[it.i].krole === 'ant' && it.s < fr.s + fr.W - 1 && it.s + it.W > fr.s + 1), 'tavana qədər soyuducu penalının üstündə antresol var');
+  ok(!L2.warn.some(w => /sığmır|girir/.test(w)), 'antresol (tavana qədər penal): ' + L2.warn.join('; ')); }
 console.log(bad ? 'sabit yer: ' + bad + ' problem' : 'sabit yer: problem yoxdur');
 process.exit(bad ? 1 : 0);

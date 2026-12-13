@@ -492,7 +492,7 @@ function pinToggle() {
   touchP(); renderOlcu(); mark3D();
 }
 // Mətbəx modulu: qurucuda seçilən cihazın xüsusiyyətləri (soyuducu, duxovka, plitə …) — sonradan da dəyişir
-const KMOD_T = { fridge: 'Soyuducu', ovenTall: 'Duxovka penalı', mwTall: 'Mikrodalğalı penalı', mwUpper: 'Mikrodalğalı (üst modul)', sink: 'Moyka', dw: 'Qabyuyan', hob: 'Plitə', hood: 'Aspirator', base: 'Alt modul', drawers: 'Alt modul', narrow: 'Alt modul', cargo: 'Alt modul' };
+const KMOD_T = { fridge: 'Soyuducu', ovenTall: 'Duxovka penalı', mwTall: 'Mikrodalğalı penalı', mwUpper: 'Mikrodalğalı (üst modul)', sink: 'Moyka', dw: 'Qabyuyan', hob: 'Plitə', hood: 'Aspirator', ant: 'Antresol', base: 'Alt modul', drawers: 'Alt modul', narrow: 'Alt modul', cargo: 'Alt modul' };
 function kitModO(c) { return E.kitModOpts(P(), c, ui.kit && ui.kit.o); }
 function kitModHTML(c) {
   const role = E.kitRoleOf(c); if (!E.KMOD_ROLES.includes(role)) return '';
@@ -522,6 +522,7 @@ function kitModHTML(c) {
     if (!noOven && o.oven.place === 'hob') h += dims('oven', o.oven, [450, 900, 350, 900, 300, 650]);
   }
   if (E.KBASE_ROLES.includes(role)) h += fld('Növü', seg('role', role, [['base', 'Adi (qapılı)'], ['drawers', 'Siyirməli']].concat(c.W >= 150 && c.W <= 450 ? [['cargo', 'Kargo']] : [], c.W < 450 ? [['narrow', 'Dar, rəfli']] : [])));
+  if (role === 'ant') { h += row(num('ant.H', o.ant.H || c.H, 'Hündürlük', 150, 900)) + fld('Hündürlük', seg('ant.H', o.ant.H, [[300, '300'], [350, '350'], [400, '400'], [0, 'Tavana qədər']])) + fld('Dərinlik', seg('ant.depth', o.ant.depth, [['upper', 'Üst modullar kimi'], ['tall', 'Penal kimi']])) + fld('Açılış', seg('ant.handle', o.ant.handle, [['same', 'Tutacaqlı'], ['push', 'Bas-aç']])) + '<span class="info">Dəyişiklik bütün antresollara tətbiq olunur.</span>'; }
   if (role === 'sink') h += row(num('sink.W', o.sink.W, 'Moykanın eni', 300, 1200));
   if (role === 'dw') h += fld('Qabyuyanın eni', seg('dw', o.dw || 450, [[450, '450 mm'], [600, '600 mm']]));
   if (role === 'hood') h += row(num('hood.W', o.hood.W, 'Aspiratorun eni', 400, 1200), num('hood.clr', o.hood.clr, 'Plitədən hündürlük', 400, 1000));
@@ -558,8 +559,11 @@ function kitModSet(k, v) {
   else if (k === 'hob.gas') o.hob.gas = v === '1';
   else { const ks = k.split('.'); let t = o; for (let j = 0; j < ks.length - 1; j++) t = t[ks[j]]; const old = t[ks[ks.length - 1]]; t[ks[ks.length - 1]] = typeof old === 'number' ? (parseFloat(String(v).replace(',', '.')) || 0) : v; }
   if (k === 'fridge.type') { const d = v === 'built' ? { gL: 3, gR: 3, gT: 10, W: 560, H: 1780, D: 550 } : { gL: 30, gR: 30, gT: 50, W: 600, H: 1850, D: 650 }; Object.assign(o.fridge, d); }   // növə uyğun ilkin ölçülər
-  const W0 = c.W, r = E.kitchenModRebuild(p, S, ui.cab, o, opt);
+  if (k === 'ant.H') o.ant.H = Math.max(0, parseFloat(String(v).replace(',', '.')) || 0);
+  const W0 = c.W; let r = E.kitchenModRebuild(p, S, ui.cab, o, opt);
   if (!r.ok) { toast(r.msg); renderCabArea(); return; }
+  // antresol: bütün antresollar birlikdə dəyişir
+  if (E.kitRoleOf(c) === 'ant') { let pr = r.project; pr.cabinets.forEach((q, j) => { if (j !== ui.cab && E.kitRoleOf(q) === 'ant') { const r2 = E.kitchenModRebuild(pr, S, j, o, {}); if (r2.ok) pr = r2.project; } }); r = Object.assign({}, r, { project: pr, warn: (E.computePlanLayout(pr, S) || {}).warn || [] }); }
   p.cabinets = r.project.cabinets; p.kit = r.project.kit;
   ui.sec = 0; ui.part = null; ui.hl = null;
   touchP(); renderOlcu(); mark3D(); renderTop();
@@ -3849,9 +3853,9 @@ function kitPreviewSVG(pl, plan) {
     pl.mods.filter(md => md.role === 'corner' && pl.runs.some((r2, i) => r2.wi === md.wi && i > 0 && pl.runs[i - 1].wi === r.wi)).forEach(md => { const a = r.r1 - md.W2; s += `<rect x="${x(a)}" y="${y(pl.K.wt)}" width="${md.W2 * sc}" height="${pl.K.wt * sc}" fill="#e7e5e4" stroke="#57534e" stroke-width=".8" stroke-dasharray="3 2"><title>Künc modulu (qanad)</title></rect><text x="${x(a) + md.W2 * sc / 2}" y="${y(pl.K.wt / 2) + 4}" text-anchor="middle" font-size="10">K</text>`; });
     pl.mods.filter(md => md.wi === r.wi).forEach(md => {
       const tall = md.role === 'fridge' || md.role === 'ovenTall' || md.role === 'mwTall' || md.krow === 'tall', W = md.W, x0 = md.s, ko = pl.o, uTop = pl.K.uElev + pl.K.uH, hoodY = Math.min(uTop - 150, ko.wt + ko.hood.clr), F = ko.fridge;
-      let y0 = md.row === 'up' ? (md.role === 'hood' || md.role === 'hoodFree' ? hoodY : pl.K.uElev) : 0, h = md.row === 'up' ? (md.role === 'hood' || md.role === 'hoodFree' ? uTop - hoodY : pl.K.uH) : tall ? pl.K.tallH : pl.K.wt;
+      let y0 = md.row === 'ant' ? pl.K.antElev : md.row === 'up' ? (md.role === 'hood' || md.role === 'hoodFree' ? hoodY : pl.K.uElev) : 0, h = md.row === 'ant' ? pl.K.antH : md.row === 'up' ? (md.role === 'hood' || md.role === 'hoodFree' ? uTop - hoodY : pl.K.uH) : tall ? pl.K.tallH : pl.K.wt;
       if (md.role === 'fridge') { const top = F.to === 'ceil' ? pl.K.ceilH : pl.K.tallH; if (F.type === 'free' && F.box === 'open') h = F.H; else if (F.type === 'free' && F.box === 'top') { s += `<rect x="${x(x0 + F.gL)}" y="${y(F.H)}" width="${F.W * sc}" height="${F.H * sc}" fill="#d1fae5" stroke="#57534e" stroke-width=".8" stroke-dasharray="3 2"><title>Soyuducu ${fmt(F.W)}×${fmt(F.H)}</title></rect>`; y0 = F.H + F.gT; h = top - y0; } else h = top; }
-      const col = { sink: '#bfdbfe', dw: '#e0e7ff', hob: '#fecaca', fridge: '#d1fae5', ovenTall: '#fde68a', mwTall: '#fde68a', mwUpper: '#fef3c7', corner: '#e7e5e4', hood: '#fee2e2', hoodFree: 'none', drawers: '#f5f5f4', narrow: '#f5f5f4' }[md.role] || '#ffffff';
+      const col = { sink: '#bfdbfe', dw: '#e0e7ff', hob: '#fecaca', fridge: '#d1fae5', ovenTall: '#fde68a', mwTall: '#fde68a', mwUpper: '#fef3c7', corner: '#e7e5e4', hood: '#fee2e2', hoodFree: 'none', drawers: '#f5f5f4', narrow: '#f5f5f4', ant: '#f1f5f9' }[md.role] || '#ffffff';
       s += `<rect x="${x(x0)}" y="${y(y0 + h)}" width="${W * sc}" height="${h * sc}" fill="${col}" stroke="${md.kept ? '#1c1917' : '#57534e'}" stroke-width="${md.kept ? 2 : 0.8}"${md.role === 'hoodFree' ? ' stroke-dasharray="4 3"' : ''}><title>${esc(md.name)} · ${fmt(md.W)} mm</title></rect>`;
       const lab = { sink: 'M', dw: 'Q', hob: 'P', fridge: 'S', ovenTall: 'D', mwTall: 'MD', mwUpper: 'MD', corner: 'K', hood: 'A', hoodFree: ko.hood.type === 'none' ? '' : 'A' }[md.role] || '';
       if (W * sc > 14) s += `<text x="${x(x0) + W * sc / 2}" y="${y(y0 + h / 2) + 4}" text-anchor="middle" font-size="10" fill="#1c1917">${lab}</text>`;
@@ -3922,6 +3926,13 @@ function renderKit() {
   <h3 class="kith">Hündürlük</h3>
   <div class="grid3">${num('o.wt', o.wt, 'İş səthi (yerdən)', 760, 960)}${num('o.baseD', o.baseD, 'Alt modul dərinliyi', 450, 650)}${num('o.upper.gap', o.upper.gap, 'Səthdən üst modula', 400, 800)}</div>
   <div class="line"><span>Üst modullar</span><button type="button" class="sw" role="switch" aria-checked="${o.upper.on}" data-kit="o.upper.on" data-v="${!o.upper.on}" aria-label="Üst modullar"></button></div>
+  <div class="line"><span>Antresol<br><span class="info">üst modulların və penalların üstündə, tavana doğru</span></span><button type="button" class="sw" role="switch" aria-checked="${o.ant.on}" data-kit="o.ant.on" data-v="${!o.ant.on}" aria-label="Antresol"></button></div>
+  ${o.ant.on ? (() => { const top = o.upper.on ? o.wt + o.upper.gap + o.upper.H : 2170, room = Math.min(3000, plan.H - 20) - top, hh = o.ant.H > 0 ? Math.min(o.ant.H, room) : room;
+    return `<div class="fld"><span>Antresolun hündürlüyü</span>${seg('o.ant.H', o.ant.H, [[300, '300'], [350, '350'], [400, '400'], [0, 'Tavana qədər']])}</div>
+    <div class="grid3">${num('o.ant.H', o.ant.H || Math.max(0, room), 'Hündürlük (əl ilə)', 150, 900)}</div>
+    <p class="info" style="margin:0">${room < 150 ? 'Üst modullardan tavana cəmi ' + fmt(Math.max(0, room)) + ' mm qalır — antresol sığmır.' : 'Antresol: ' + fmt(hh) + ' mm hündürlük, altı yerdən ' + fmt(top) + ' mm' + (o.ant.H > room ? ' (tavana sığmadığı üçün azaldıldı)' : '') + '.'}</p>
+    <div class="fld"><span>Antresolun dərinliyi</span>${seg('o.ant.depth', o.ant.depth, [['upper', 'Üst modullar kimi (' + fmt(o.upper.D) + ')'], ['tall', 'Penal kimi (' + fmt(o.baseD) + ')']])}</div>
+    <div class="fld"><span>Antresolun açılışı</span>${seg('o.ant.handle', o.ant.handle, [['same', 'Tutacaqlı (digərləri kimi)'], ['push', 'Bas-aç (tutacaqsız)']])}</div>`; })() : ''}
   ${o.upper.on ? `<div class="fld"><span>Üst modulun hündürlüyü</span>${seg('o.upper.H', o.upper.H, [[720, '720'], [920, '920'], [Math.max(300, Math.min(1000, plan.H - o.wt - o.upper.gap - 20)), 'Tavana qədər']])}</div>` : ''}
   <h3 class="kith">Kolon, riger, boru və nöqtələr</h3>
   <p class="info" style="margin:0">${hasPl ? 'Otaq planındakı obyektlər — burada dəyişəndə planda da dəyişir.' : 'Mətbəx yaradılanda plana yazılır.'} «Soldan» — divarın sol küncündən, mm.</p>

@@ -2472,6 +2472,7 @@ function renderCons() {
     ${(c.trim.l || c.trim.r || c.trim.top) ? `<div class="line sub"><span>Planka materialı</span>${seg('c.trim.mat', c.trim.mat, [['facade', 'Fasad kimi'], ['body', 'Korpus kimi']])}</div>
     <div class="line sub"><span>Arxasına bərkitmə planka</span><button type="button" class="sw" role="switch" aria-checked="${c.trim.back}" data-toggle="c.trim.back" aria-label="Bərkitmə planka"></button></div>
     <div class="info sub" data-out="trimtot">${trimTot(c)}</div>` : ''}
+    ${E.isCornerKind(c.kind) ? '' : `<div class="fld"><span>Dekor yan panel<br><span class="info">açıq qalan yana fasad materialından — döşəmədən şkafın üstünə, qapıların önünə qədər (+${fmt(E.matById(S, c.facade).t)} mm en)</span></span>${seg('c.sidePanel', c.sidePanel || '', [['', 'Yoxdur'], ['l', 'Solda'], ['r', 'Sağda'], ['both', 'Hər iki yanda']])}</div>`}
     `)}
     ${c.worktop ? grp('wt', 'Mətbəx səthi (stoleşnitsa)', `
     ${c.worktop ? `<div class="fld"><div class="line"><span>Səth var</span><button type="button" class="sw" role="switch" aria-checked="${c.worktop.on}" data-toggle="c.worktop.on" aria-label="Səth var"></button></div>
@@ -3709,6 +3710,11 @@ function renderKit() {
       + `<div class="fld"><span>Korpus (içi, yanlar)</span>${dec('o.col.body', cl.body, E.LDSP_DECORS, 'Standart')}</div>`
       + `<div class="fld"><span>İş səthi (stoleşnitsa)</span><div class="decors" role="group">${E.KIT_WT.map(([v, l]) => `<button type="button" class="decor" data-kit="o.col.wt" data-v="${v}" aria-pressed="${(cl.wt || '#d9d4cb') === v}"><i style="background:${v}"></i><span>${l}</span></button>`).join('')}</div></div>`
       + `<div class="fld"><span>Avadanlığın rəngi (soyuducu, duxovka, mikrodalğalı, aspirator)</span>${seg('o.col.app', cl.app || 'inox', Object.keys(E.KAPP_COL).map(k2 => [k2, E.KAPP_COL[k2].name]))}</div>`; })()}
+  <h3 class="kith">Sokol, yan panel, doldurucu</h3>
+  ${(() => { const x = o.extra || {}; return `<div class="line"><span>Sokol — divar boyu bir parça<br><span class="info">ayaqların önündə, künc birləşməsi ilə; kəsimə və hesaba düşür</span></span><button type="button" class="sw" role="switch" aria-checked="${x.sokl !== false}" data-kit="o.extra.sokl" data-v="${x.sokl === false}" aria-label="Sokol"></button></div>`
+    + (x.sokl !== false ? `<div class="grid3">${num('o.extra.sb', x.sb == null ? 50 : x.sb, 'Qapılardan içəri', 0, 150)}</div><div class="fld"><span>Sokolun materialı</span>${seg('o.extra.pmat', x.pmat || 'facade', [['facade', 'Fasad kimi'], ['body', 'Korpus kimi']])}</div>` : '')
+    + `<div class="line"><span>Açıq yanlara dekor panel<br><span class="info">sıranın divara söykənməyən ucunda (alt, üst və penal)</span></span><button type="button" class="sw" role="switch" aria-checked="${x.panel !== false}" data-kit="o.extra.panel" data-v="${x.panel === false}" aria-label="Dekor panel"></button></div>`
+    + `<div class="line"><span>Kiçik boşluqlara doldurucu planka<br><span class="info">divarla modul arasında qalan boşluq qonşu modulun yan plankası ilə bağlanır</span></span><button type="button" class="sw" role="switch" aria-checked="${x.fill !== false}" data-kit="o.extra.fill" data-v="${x.fill === false}" aria-label="Doldurucu"></button></div>`; })()}
   <h3 class="kith">Hündürlük</h3>
   <div class="grid3">${num('o.wt', o.wt, 'İş səthi (yerdən)', 760, 960)}${num('o.baseD', o.baseD, 'Alt modul dərinliyi', 450, 650)}${num('o.upper.gap', o.upper.gap, 'Səthdən üst modula', 400, 800)}</div>
   <div class="line"><span>Üst modullar</span><button type="button" class="sw" role="switch" aria-checked="${o.upper.on}" data-kit="o.upper.on" data-v="${!o.upper.on}" aria-label="Üst modullar"></button></div>
@@ -3762,7 +3768,7 @@ function kitApply() {
   { const cl = k.o.col || {}; let ch = false; [cl.fac, cl.facU, cl.body].forEach(id => { if (id && E.ensureDecor(S, id)) ch = true; }); if (ch) touchS(); }   // seçilən laminat / MDF materiallar siyahısına düşür
   const r = E.kitchenApply(p, S, k.o);
   if (!r.ok) { toast(r.msg); return; }
-  p.cabinets = r.project.cabinets; p.plan = r.project.plan;
+  p.cabinets = r.project.cabinets; p.plan = r.project.plan; if (r.project.kplinth) p.kplinth = r.project.kplinth; else delete p.kplinth;
   const i0 = p.cabinets.findIndex(c => c.id === r.added[0]); ui.cab = Math.max(0, i0); ui.sec = 0; ui.sketch = false; ui.scope = 'all';
   touchP(); mark3D(); closeSheets(); renderAll(); setTab('3d');
   toast('Mətbəx quruldu: ' + r.added.length + ' modul' + (r.plan.warn.length ? ' · ' + r.plan.warn.length + ' xəbərdarlıq' : ''));
@@ -4433,6 +4439,9 @@ function rebuild3D(instant) {
     V.root.add(g);
   });
   if (multi && ui.dims && LY && !LY.plan) runDims3D(V.root, LY);
+  // mətbəx sokolu: divar boyu bir parça (şkafların altında, qapılardan içəri)
+  if (multi && planOn && p.kplinth) { try { const KP = E.kitchenPlinth(p, S); (KP ? KP.pieces : []).forEach(pc => { const c0 = p.cabinets[pc.ci], M = E.matById(S, KP.mat === 'body' ? c0.body : c0.facade);
+      const m = new T.Mesh(new T.BoxGeometry(pc.len, pc.h, pc.t), matFor(M.color, 'body')); m.position.set((pc.a[0] + pc.b[0]) / 2, pc.h / 2, (pc.a[1] + pc.b[1]) / 2); m.rotation.y = pc.rot; m.castShadow = true; m.userData.own = true; V.root.add(m); }); } catch (e) { console.warn(e); } }
   if (planOn) { try { const rg = buildPlanRoom(p.plan, p.room || {}); rg.userData.room = true; V.root.add(rg); } catch (e) { console.warn(e); } }
   V.scene.add(V.root);
   if (ui.hl || ui.part) { try { hl3D(); } catch (e) { /* yox */ } }

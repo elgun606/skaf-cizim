@@ -62,6 +62,10 @@ with sync_playwright() as pw:
         for path, v in (('o.col.fac', 'ldsp-walnut'), ('o.col.facU', 'ldsp-grey'), ('o.col.body', 'ldsp-anthr'), ('o.col.wt', '#3a3b3d'), ('o.col.app', 'black')):
             loc = pg.locator('#kitBody [data-kit="%s"][data-v="%s"]' % (path, v)); ok(loc.count() == 1, tag + 'rəng seçimi yoxdur: %s=%s' % (path, v))
             if loc.count(): loc.scroll_into_view_if_needed(); loc.click(); pg.wait_for_timeout(200)
+        # sokol / dekor panel / doldurucu: açarlar və sokolun girintisi
+        ok(pg.locator('#kitBody [data-kit="o.extra.sokl"]').count() == 1 and pg.locator('#kitBody [data-kit="o.extra.panel"]').count() == 1 and pg.locator('#kitBody [data-kit="o.extra.fill"]').count() == 1, tag + 'sokol / panel / doldurucu seçimləri yoxdur')
+        pg.fill('#kitBody [data-kit="o.extra.sb"]', '60'); pg.locator('#kitBody [data-kit="o.extra.sb"]').dispatch_event('change'); pg.wait_for_timeout(250)
+        ok(pg.evaluate("__skaf.ui().kit.o.extra.sb") == 60, tag + 'sokolun girintisi yazılmadı')
         cl = pg.evaluate("__skaf.ui().kit.o.col"); ok(cl == {'fac': 'ldsp-walnut', 'facU': 'ldsp-grey', 'body': 'ldsp-anthr', 'wt': '#3a3b3d', 'app': 'black'}, tag + 'rənglər yazılmadı: %s' % cl)
         ok(pg.get_attribute('#kitBody [data-kit="o.col.app"][data-v=black]', 'aria-pressed') == 'true', tag + 'avadanlıq rəngi seçilmiş görünmür')
         # yaddaş: vərəqəni bağlayıb açanda seçimlər qalır
@@ -81,6 +85,12 @@ with sync_playwright() as pw:
         ok(pg.evaluate("['ldsp-walnut','ldsp-grey','ldsp-anthr'].every(id=>__skaf.S().materials.some(m=>m.id===id))"), tag + 'seçilən laminat materiallara düşmədi')
         kt = pg.evaluate("__skaf.P().cabinets.flatMap(c=>(c.kapp||[]).map(q=>q.t+(q.col==='black'||q.t==='hob'||q.t==='sink'?'':'!')))")
         ok(all(t in kt for t in ('fridge', 'dw', 'sink', 'hob', 'oven', 'mw')) and not any(t.endswith('!') for t in kt), tag + 'avadanlıq mebeldə görünmür / rəngi qara deyil: %s' % kt)
+        ok(pg.evaluate("JSON.stringify(__skaf.P().kplinth)") == '{"sb":60,"mat":"facade"}', tag + 'layihəyə sokol yazılmadı: ' + str(pg.evaluate("JSON.stringify(__skaf.P().kplinth)")))
+        ok(pg.evaluate("Engine.cutList(__skaf.P(),__skaf.S(),false).groups.some(g=>g.rows.some(r=>r.name==='Sokol (mətbəx)'))"), tag + 'kəsimdə mətbəx sokolu yoxdur')
+        # Konstruksiyada dekor yan panel seçimi
+        pg.evaluate("(()=>{const p=__skaf.P(),u=__skaf.ui();u.cab=p.cabinets.findIndex(c=>c.kis&&!c.elev&&c.kind==='base');u.pane='cons';u.consOpen={wall:true,trim:true,base:true};u.sketch=false;setTab('olcu');__skaf.renderAll()})()"); pg.wait_for_timeout(500)
+        sp = pg.locator('#consForm [data-set="c.sidePanel"][data-v=both]'); ok(sp.count() == 1, tag + 'Konstruksiyada dekor yan panel seçimi yoxdur')
+        if sp.count(): sp.scroll_into_view_if_needed(); sp.click(); pg.wait_for_timeout(400); ok(pg.evaluate("__skaf.C().sidePanel") == 'both' and pg.evaluate("Engine.build(__skaf.C(),__skaf.S()).parts.filter(p=>/^Dekor yan panel/.test(p.name)).length") == 2, tag + 'yan panel seçilmədi')
         # kəsimdə mətbəx səthi: divar boyu bir parça, list planı; ayarlarda qiymətlər
         pg.evaluate("setTab('kesim')"); pg.wait_for_timeout(900)
         nr = pg.evaluate("(()=>{const w=Engine.worktopPlan(__skaf.P(),__skaf.S());return w?w.runs.length:0})()")

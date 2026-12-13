@@ -77,6 +77,31 @@ function check(proj, o, tag, expectClean) {
       if (C.body) ok(c.body === C.body, tag + ' korpus rəngi: ' + c.name); });
     all.forEach(c => { if (c.worktop && c.worktop.on) ok(c.worktop.col === C.wt, tag + ' səth rəngi: ' + c.name); (c.kapp || []).forEach(q => { if (q.t !== 'hob' && q.t !== 'sink') ok(q.col === C.app, tag + ' avadanlıq rəngi: ' + q.t); }); });
   }
+  // 6c) sokol, dekor yan panel, doldurucu planka
+  { const R0 = E.computePlanLayout(p, S), G0 = R0.geom, X = P.o.extra;
+    const wallS = (it) => { const g = G0.walls[it.wi]; const ts = it.world.map(Q => (Q[0] - g.p0[0]) * g.d[0] + (Q[1] - g.p0[1]) * g.d[1]); return [Math.min(...ts), Math.max(...ts)]; };
+    // panel yalnız açıq yanda: o tərəfdə divar və ya hündürlükcə kəsişən başqa şkaf yoxdur
+    R0.items.forEach(it => { const c = p.cabinets[it.i]; if (!c.sidePanel || it.wi < 0) return; ok(X.panel, tag + ' panel söndürülüb, amma qoyulub');
+      const [a, b] = wallS(it), L = G0.walls[it.wi].L;
+      ['l', 'r'].forEach(sd => { if (c.sidePanel !== sd && c.sidePanel !== 'both') return; const x = sd === 'l' ? a : b;
+        ok(x > 1 && x < L - 1, tag + ' ' + c.name + ': panel divara söykənir');
+        R0.items.forEach(o2 => { if (o2 === it || o2.wi !== it.wi || segX(it.y0, it.y1, o2.y0, o2.y1) <= 1) return; const [a2, b2] = wallS(o2); ok(!(sd === 'l' ? Math.abs(b2 - x) < 2 : Math.abs(a2 - x) < 2), tag + ' ' + c.name + ': panel qonşu şkafa söykənir (' + p.cabinets[o2.i].name + ')'); }); });
+      const b0 = E.build(c, S); ok(b0.parts.filter(q => /^Dekor yan panel/.test(q.name)).length === (c.sidePanel === 'both' ? 2 : 1) && Math.abs(b0.Wtot - c.W - c.trim.l - c.trim.r - (c.sidePanel === 'both' ? 2 : 1) * b0.mats.facade.t) < 0.6, tag + ' panel detalı / en'); });
+    if (!X.fill) ok(cabs.every(c => !c.trim.l && !c.trim.r), tag + ' doldurucu söndürülüb, amma planka var');
+    // sokol: ayaq üstündəki hər modulun önü örtülür; hissələr listdən qısadır; kəsimdə və hesabda
+    const KP = E.kitchenPlinth(p, S);
+    if (!X.sokl) ok(!p.kplinth && !KP, tag + ' sokol söndürülüb, amma var');
+    else { ok(p.kplinth && KP && KP.pieces.length, tag + ' sokol yoxdur');
+      if (KP) { KP.pieces.forEach(pc => ok(pc.len > 0 && pc.len <= 2750 && pc.h >= 50, tag + ' sokol hissəsi ' + pc.len + '×' + pc.h));
+        R0.items.forEach(it => { const c = p.cabinets[it.i], b0 = E.build(c, S); if (!c.kis || c.elev > 0 || it.wi < 0 || (c.appl && c.appl !== 'dw') || c.nicheFloor || b0.pt !== 'legs' || E.isCornerKind(c.kind)) return;
+          const g = G0.walls[it.wi], [a, b] = wallS(it), cov = KP.pieces.filter(pc => pc.kind === 'front' && pc.wi === it.wi).reduce((s0, pc) => { const ta = (pc.a[0] - g.p0[0]) * g.d[0] + (pc.a[1] - g.p0[1]) * g.d[1], tb = (pc.b[0] - g.p0[0]) * g.d[0] + (pc.b[1] - g.p0[1]) * g.d[1]; return s0 + Math.max(0, Math.min(b, Math.max(ta, tb)) - Math.max(a, Math.min(ta, tb))); }, 0);
+          ok(cov >= b - a - 2 * 20 - 1 - (c.sidePanel ? 36 : 0) - P.o.baseD * 0, tag + ' ' + c.name + ' önündə sokol yoxdur: ' + Math.round(cov) + ' / ' + Math.round(b - a));
+          const pn = KP.pieces.filter(pc => pc.kind === 'front' && pc.wi === it.wi).map(pc => ((pc.a[0] + pc.b[0]) / 2 - g.p0[0]) * g.n[0] + ((pc.a[1] + pc.b[1]) / 2 - g.p0[1]) * g.n[1]);
+          pn.forEach(d0 => ok(d0 < it.D - 20 && d0 > it.D - 200, tag + ' sokol qapılardan içəridə deyil: ' + Math.round(d0) + ' / ' + it.D)); });
+        const cut0 = E.cutList(p, S, false), rowsK = cut0.groups.flatMap(g => g.rows.filter(x => /^Sokol \(mətbəx/.test(x.name))).reduce((s0, x) => s0 + x.qty, 0);
+        ok(rowsK === KP.pieces.length, tag + ' kəsimdə sokol ' + rowsK + ' ≠ ' + KP.pieces.length);
+        ok(cut0.hw.plinthClips >= KP.pieces.length * 2 && cut0.hw.plinthCorner === KP.corners, tag + ' sokol furniturası'); } }
+  }
   // 7) kəsim və smeta qurulur
   const cut = E.cutList(p, S, false), co = E.costing(p, S, cut, E.nestAll(cut, S));
   ok(cut.total > 0 && co.final > 0, tag + ' kəsim / smeta boşdur');
@@ -181,6 +206,18 @@ for (const hood of ['built', 'chimney', 'incline', 'none']) for (const ov of ['h
   const c = r.project.cabinets.find(x => x.kapp), c2 = E.normCabinet(JSON.parse(JSON.stringify(c)), S); ok(JSON.stringify(c2.kapp) === JSON.stringify(c.kapp), 'saxlananda avadanlıq itdi');
   const cut = E.cutList(r.project, S, false); ok(!JSON.stringify(cut).includes('Duxovka"') && cut.total > 0, 'avadanlıq kəsimə düşdü');
   const fp = E.frontPrims(E.build(r.project.cabinets.find(x => (x.kapp || []).some(q => q.t === 'oven')), S), {}).prims; ok(fp.some(q => q.t === 'rect' && q.fill === '#26282b'), 'öndən duxovkanın şüşəsi çəkilmir'); }
+// --- sokol / panel / doldurucu söndürüləndə; yan panel və sol planka ilə şkaf otaqda düz yerdə
+for (const ex of [{ sokl: false }, { panel: false }, { fill: false }, { sokl: false, panel: false, fill: false }])
+  check({ cabinets: [], plan: E.kitchenRoom(3000, 3000, 2700) }, { shape: 'L', walls: [0, 1], runs: [0, 2400], extra: ex }, 'söndür ' + JSON.stringify(ex));
+{ const r = check({ cabinets: [], plan: E.kitchenRoom(3000, 3000, 2700) }, { shape: 'line', walls: [0], runs: [2400] }, 'açıq uc 2400');
+  ok(r.project.cabinets.filter(c => c.sidePanel === 'r').length >= 2, 'qısa sıranın açıq ucunda alt və üst panel yoxdur: ' + r.project.cabinets.map(c => c.sidePanel || '-').join(','));
+  ok(r.project.cabinets.some(c => c.trim.r > 0 || c.trim.l > 0), 'kiçik boşluqda doldurucu planka yoxdur'); }
+{ const c = E.normCabinet(Object.assign(E.newCabinet('base', S), { W: 600, pw: 0, pgap: 400, sidePanel: 'both', trim: { l: 40, r: 0, top: 0 } }), S), p = E.normProject({ cabinets: [c], plan: E.kitchenRoom(3000, 3000, 2700) }, S);
+  const R = E.computePlanLayout(p, S), it = R.items[0], b = E.build(c, S), cs = Math.cos(it.rot), sn = Math.sin(it.rot);
+  ok(Math.abs(b.Wtot - 676) < 0.6 && Math.abs(it.W - 676) < 0.6, 'yan panel + planka eni: ' + b.Wtot);
+  const xs = it.world.map(w => w[0]), zs = it.world.map(w => w[1]);
+  b.parts.forEach(q => [[q.box.x, q.box.z], [q.box.x + q.box.sx, q.box.z + q.box.sz]].forEach(([x, z]) => { const wx = it.x + x * cs + z * sn, wz = it.z - x * sn + z * cs; ok(wx >= Math.min(...xs) - 5 && wx <= Math.max(...xs) + 5 && wz >= Math.min(...zs) - 5 && wz <= Math.max(...zs) + 5, 'detal otaqda ayaq izindən çıxır: ' + q.name); }));
+  ok(E.normCabinet(Object.assign(E.newCabinet('cornerBase', S), { sidePanel: 'l' }), S).sidePanel === undefined && E.normCabinet(Object.assign(E.newCabinet('base', S), { sidePanel: 'x' }), S).sidePanel === undefined, 'yan panel normallaşdırılmır'); }
 // --- təsadüfi otaqlar
 const T = ['column', 'beam', 'pipe', 'window', 'door', 'water', 'radiator', 'vent'];
 for (let k = 0; k < 120; k++) {

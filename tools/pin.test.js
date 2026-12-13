@@ -64,5 +64,13 @@ ok(!E.normCabinet({ pin: 'x' }, S).pin && E.normCabinet({ pin: { wi: 1, c: 500 }
 // köhnə antresol (qeydsiz) penalın üstündədirsə — yenidən qurulanda penal dərinliyi
 { const r = E.kitchenApply(base(), S, { ant: { on: true } }), pr = r.project, i = pr.cabinets.findIndex(c => c.kantT); delete pr.cabinets[i].kantT; pr.cabinets[i].D = 320;
   const rr = E.kitchenModRebuild(pr, S, i, pr.kit, {}); ok(rr.ok && rr.cab.kantT && rr.cab.D === 580, 'köhnə antresol penal dərinliyinə gətirilmədi'); }
+
+// paltaryuyan: su xəttinə / moykaya yaxın (moyka-qabyuyan blokunun yanında), plitənin yanında deyil; quraşdırılan — yalnız fasad, sərbəst — heç nə kəsilmir, səth qalır
+for (const type of ['built', 'free']) { const p = E.normProject({ cabinets: [] }, S); p.plan = E.kitchenRoom(4200, 3000, 2700); p.plan.objs = [{ id: 'w', t: 'water', w: 0, x: 1470, W: 60, H: 60, D: 0, y: 500 }]; p.plan = E.normPlan(p.plan);
+  const r = E.kitchenApply(p, S, { wm: { type, H: 820 } }), L = E.computePlanLayout(r.project, S), by = k => L.items.find(it => r.project.cabinets[it.i].krole === k);
+  const wm = by('wm'), sk = by('sink'), hb = by('hob'); ok(wm, type + ': paltaryuyan yoxdur');
+  if (wm) { const near = Math.abs(wm.s + wm.W / 2 - 1500); ok(near < 1300, type + ': paltaryuyan su xəttindən uzaqdır: ' + near); ok(!(hb && wm.s < hb.s + hb.W + 49 && wm.s + wm.W > hb.s - 49), type + ': paltaryuyan plitənin yanındadır');
+    const c = r.project.cabinets[wm.i], b = E.build(c, S); ok(type === 'built' ? b.parts.every(q => q.group === 'door') && b.parts.length > 0 : b.parts.length === 0, type + ': kəsim detalları səhv'); ok(b.hw.worktop > 0, type + ': paltaryuyanın üstündə səth yoxdur'); }
+  ok(!L.warn.length, type + ': ' + L.warn.join('; ')); }
 console.log(bad ? 'sabit yer: ' + bad + ' problem' : 'sabit yer: problem yoxdur');
 process.exit(bad ? 1 : 0);

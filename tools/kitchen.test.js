@@ -25,7 +25,7 @@ function check(proj, o, tag, expectClean) {
   ok(r.layoutWarn.length === 0, tag + ' plan xəbərdarlığı: ' + r.layoutWarn.slice(0, 2).join(' | '));
   // 3) avadanlıq qaydaları
   const sl = P.slots, sink = sl.sink, hob = sl.hob, dw = sl.dw, fr = sl.fridge;
-  if (dw && sink) ok(Math.abs(dw.a - sink.b) < 1 || Math.abs(dw.b - sink.a) < 1, tag + ' qabyuyan moykanın yanında deyil');
+  if (dw && sink && !P.info.some(w => /^Qabyuyan moykanın yanına sığmadı/.test(w))) ok(Math.abs(dw.a - sink.b) < 1 || Math.abs(dw.b - sink.a) < 1, tag + ' qabyuyan moykanın yanında deyil');
   if (hob && fr) ok(hob.b <= fr.a - 150 + 0.5 || hob.a >= fr.b + 150 - 0.5, tag + ' plitə soyuducuya 150 mm-dən yaxındır');
   if (o.dw && sink && !dw) ok(P.warn.some(w => /Qabyuyan/.test(w)), tag + ' qabyuyan çıxarıldı, amma xəbərdarlıq yoxdur');
   // 4) kəsilən maneələr: duxovka / qabyuyan / penal onların qarşısında deyil; kəsiləcək hər şkafda maneə yazılıb

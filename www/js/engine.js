@@ -3666,6 +3666,8 @@ function kitchenVariants(project, S, o0, X) {
     r.keepMods = (fixed || []).map(f => { const q = r.runs.find(z => (f.a + f.b) / 2 >= z.u0 - 1e-6 && (f.a + f.b) / 2 <= z.u1 + 1e-6); return q ? { role: f.role || 'keep', name: 'Sabitlənib', wi: q.wi, s: q.r0 + f.a - q.u0, W: f.b - f.a, row: f.row === 'up' ? 'up' : 'low', krow: f.row, kept: true } : null; }).filter(Boolean);
     out.push({ v, plan: r });
   }
+  // sabit yerləri / çıxışları pozan variantlar göstərilmir (ən az «Alınmadı» olanlar qalır)
+  { const miss = x => x.plan.warn.filter(w => /^Alınmadı/.test(w)).length, mn = Math.min(...out.map(miss)); for (let k = out.length - 1; k >= 0; k--) if (miss(out[k]) > mn) out.splice(k, 1); }
   // birinci — seçilən (və ya 0), sonra xəbərdarlığı az olanlar
   const first = out.filter(x => x.v === (X.cur != null ? X.cur : o.variant)).concat(out.filter(x => x.v === 0));
   // hər iki tərəfdən (soyuducu başda / sonda) növbə ilə — müxtəliflik üçün
@@ -3779,6 +3781,10 @@ function kitchenPlan0(project, S, o0, X) {
     if (f.row === 'tall') { occ(low, f.a, f.b, 'keep'); occ(up, f.a, f.b, 'keep'); } else if (f.row === 'up') occ(up, f.a, f.b, f.role === 'hood' ? 'hood' : 'keep'); else occ(low, f.a, f.b, 'keepc');
   });
   // sabit hündür modullar (soyuducu, duxovka / mikrodalğalı penalı): istifadəçinin yazdığı yerə (sığmırsa — xəbərdarlıq, adi qaydada)
+  // istifadəçinin yazdığı moyka / plitə yeri penallardan önəmlidir: penallar o yerə qoyulmur (sonra yer yenə boşalır — moyka / plitə axtarışı üçün)
+  const resv = [];
+  if (!FX.some(f => f.role === 'sink' || f.role === 'hob')) { const sw0 = kitStd(Math.max(450, o.sink.W)), hw0 = o.oven.place === 'hob' ? Math.max(600, kitStd(Math.max(o.hob.W, o.oven.W + 5))) : kitStd(Math.max(450, o.hob.W));
+    [[o.sink.pin, sw0, 0], [o.hob.pin, hw0, 150]].forEach(([pn, w, m]) => { const a = kitPinA(pn, w, U); if (a !== null && a >= -0.5 && a + w <= U + 0.5) { const q = { a: a - m, b: a + w + m, what: 'pinres' }; low.push(q); resv.push(q); } }); }   // plitənin yanında penal / soyuducu ən azı 150 mm aralı
   const tallPin = { fridge: F.pin, ovenTall: o.oven.pin, mwTall: o.mw.pin }, tallName = { fridge: 'soyuducu', ovenTall: 'duxovka penalı', mwTall: 'mikrodalğalı penalı' };
   tallList.slice().forEach(t => {
     const pa = kitPinA(tallPin[t.role], t.W, U); if (pa === null) return;
@@ -3793,6 +3799,7 @@ function kitchenPlan0(project, S, o0, X) {
       const r = addSlot(sl.a, sl.b, t.role, 'tall'); if (t.role === 'fridge') fridge = r; else ovenT = r;
       edge = atStart ? sl.b : sl.a;
     }); }
+  resv.forEach(q => { const i = low.indexOf(q); if (i >= 0) low.splice(i, 1); });
   // su / kanalizasiya nöqtəsi — moyka onun yanında; ventilyasiya — aspirator onun yanında
   const pointU = types => { let best = null; plan.objs.forEach(ob => { if (!types.includes(ob.t)) return; runs.forEach(r => { if (ob.w !== r.wi) return; const x = ob.x + ob.W / 2; if (x < r.r0 || x > r.r1) return; const u = r.u0 + x - r.r0; if (!best) best = u; }); }); return best; };
   const drainP = pointU(['drain']), waterP = pointU(['water']), water = drainP !== null ? drainP : waterP !== null ? waterP : pointU(['pipe']), vent = pointU(['vent']), gasP = o.hob.gas ? pointU(['gasp']) : null;
@@ -3854,16 +3861,16 @@ function kitchenPlan0(project, S, o0, X) {
   const fridgeOK = (a, b) => !fridge || b <= fridge.a - 150 || a >= fridge.b + 150;
   const rng = W => { const a = []; for (let x = 0; x + W <= U + 1e-6; x += step) a.push(x); return a; };
   const wmNeed = wmOn && !wmSl;
-  const search = (SA, HA, all) => { let best = null, top = all ? [] : null;
+  const search = (SA, HA, all) => { let best = null, top = all ? [] : null; const tight = SA.length < 60 || HA.length < 60;
     SA.forEach(sa => {
       const sk = { a: sa, b: sa + sW }; if (sk.a < -0.5 || sk.b > U + 0.5 || !free(low, sk.a, sk.b) || !deepOK(sk.a, sk.b, true)) return;
       const dwOpts = dwW && !dwFix ? [{ a: sk.b, b: sk.b + dwW }, { a: sk.a - dwW, b: sk.a }].filter(d => d.a >= -0.5 && d.b <= U + 0.5 && free(low, d.a, d.b) && deepOK(d.a, d.b)) : [null];
-      if (!dwOpts.length) dwOpts.push(null);
+      if (!dwOpts.length || (tight && dwOpts[0] !== null)) dwOpts.push(null);   // yer darsa (sabit plitə / moyka) — qabyuyan yanında olmayan variant da (sonra ən yaxın yerə)
       // paltaryuyan: moyka / qabyuyan blokunun yanında (su xəttinə yaxın); sığmırsa — sonra ən yaxın boş yerə (cərimə ilə)
       const wetOpts = []; dwOpts.forEach(dwI => { if (!wmNeed) { wetOpts.push([dwI, null]); return; }
         const a0 = Math.min(sk.a, dwI ? dwI.a : sk.a), b0 = Math.max(sk.b, dwI ? dwI.b : sk.b);
         const ws = [{ a: b0, b: b0 + wmW }, { a: a0 - wmW, b: a0 }].filter(q => q.a >= -0.5 && q.b <= U + 0.5 && free(low, q.a, q.b) && deepOK(q.a, q.b));
-        if (ws.length) ws.forEach(q => wetOpts.push([dwI, q])); else wetOpts.push([dwI, null]); });
+        ws.forEach(q => wetOpts.push([dwI, q])); if (!ws.length || tight) wetOpts.push([dwI, null]); });   // paltaryuyan yanında olmasa da (sonra ən yaxın yerə, cərimə ilə)
       wetOpts.forEach(([dwI, wmI]) => {
         const busy = [sk].concat(dwI ? [dwI] : [], wmI ? [wmI] : []);
         HA.forEach(ha => {
@@ -3918,6 +3925,9 @@ function kitchenPlan0(project, S, o0, X) {
   if (sink && sPt && sFix0 !== null && Math.abs((sink.a + sink.b) / 2 - sPt.u) > 300) warn.push('Moykanın sabit yeri ' + sPt.n + 'dan ' + fmt(Math.round(Math.abs((sink.a + sink.b) / 2 - sPt.u))) + ' mm aralıdır — ölçülərdən biri səhv ola bilər (sabit yer üstün tutuldu)');
   else if (water !== null && sink && Math.abs((sink.a + sink.b) / 2 - water) > 300) info.push('Moyka ' + (sPt ? sPt.n : 'boru') + 'dan ' + fmt(Math.round(Math.abs((sink.a + sink.b) / 2 - water))) + ' mm aralıdır — boru uzadılmalıdır');
   if (hob && hPt && hFix0 !== null && Math.abs((hob.a + hob.b) / 2 - hPt.u) > 300) warn.push('Plitənin sabit yeri ' + hPt.n + 'dan ' + fmt(Math.round(Math.abs((hob.a + hob.b) / 2 - hPt.u))) + ' mm aralıdır — ölçülərdən biri səhv ola bilər (sabit yer üstün tutuldu)');
+  // qabyuyan moykanın yanına sığmadısa — su xəttinə ən yaxın boş yerə
+  if (dwW && !dw && sink) { const wp0 = sPt ? sPt.u : (sink.a + sink.b) / 2, d2 = place(dwW, wp0, (a, b) => deepOK(a, b) && !(hob && a < hob.b + 50 && b > hob.a - 50));
+    if (d2) { dw = addSlot(d2.a, d2.b, 'dw', 'low'); const k = warn.indexOf('Qabyuyan moykanın yanına sığmadı — çıxarıldı'); if (k >= 0) warn.splice(k, 1); info.push('Qabyuyan moykanın yanına sığmadı — ' + fmt(Math.round(Math.abs((d2.a + d2.b) / 2 - wp0))) + ' mm aralı qoyuldu'); } }
   // paltaryuyan: su / kanalizasiya xəttinə (yoxdursa moykaya) ən yaxın boş yer, tam dərinlik, plitədən aralı
   if (wmOn && !wmSl) {
     const wp = sPt ? sPt.u : sink ? (sink.a + sink.b) / 2 : fromF(0.4), w2 = place(wmW, wp, (a, b) => deepOK(a, b) && !(hob && a < hob.b + 50 && b > hob.a - 50));

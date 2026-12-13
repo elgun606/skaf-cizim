@@ -72,5 +72,11 @@ for (const type of ['built', 'free']) { const p = E.normProject({ cabinets: [] }
   if (wm) { const near = Math.abs(wm.s + wm.W / 2 - 1500); ok(near < 1300, type + ': paltaryuyan su xəttindən uzaqdır: ' + near); ok(!(hb && wm.s < hb.s + hb.W + 49 && wm.s + wm.W > hb.s - 49), type + ': paltaryuyan plitənin yanındadır');
     const c = r.project.cabinets[wm.i], b = E.build(c, S); ok(type === 'built' ? b.parts.every(q => q.group === 'door') && b.parts.length > 0 : b.parts.length === 0, type + ': kəsim detalları səhv'); ok(b.hw.worktop > 0, type + ': paltaryuyanın üstündə səth yoxdur'); }
   ok(!L.warn.length, type + ': ' + L.warn.join('; ')); }
+
+// sabit moyka / plitə penallardan önəmlidir: soyuducu + duxovka penalı onların yerinə qoyulmur, bütün variantlarda yerindədir
+{ const p = E.normProject({ cabinets: [] }, S); p.plan = E.kitchenRoom(5000, 3000, 2700);
+  const o = { sink: { pin: { on: true, ref: 'L', v: 1000, to: 'c' } }, hob: { pin: { on: true, ref: 'L', v: 2000, to: 'c' } }, oven: { place: 'tall' }, wm: { type: 'built' } };
+  const V = E.kitchenVariants(p, S, o); ok(V.length >= 2, 'sabit yerlərlə variant azdır');
+  V.forEach(x => { const m = k => x.plan.mods.find(q => q.role === k); ok(m('sink') && Math.abs(m('sink').u + m('sink').W / 2 - 1000) < 0.6 && m('hob') && Math.abs(m('hob').u + m('hob').W / 2 - 2000) < 0.6, 'variant ' + x.v + ': sabit moyka / plitə yerində deyil'); ok(m('dw'), 'variant ' + x.v + ': qabyuyan itdi'); ok(!x.plan.warn.some(w => /^Alınmadı/.test(w)), 'variant ' + x.v + ': ' + x.plan.warn.join('; ')); }); }
 console.log(bad ? 'sabit yer: ' + bad + ' problem' : 'sabit yer: problem yoxdur');
 process.exit(bad ? 1 : 0);

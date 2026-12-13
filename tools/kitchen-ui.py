@@ -84,7 +84,7 @@ with sync_playwright() as pw:
         ok(pg.evaluate("__skaf.P().cabinets.some(c=>/mikrodalğalı\\)/.test(c.name))") and pg.evaluate("__skaf.P().cabinets.some(c=>/^Duxovka penalı/.test(c.name))") and not pg.evaluate("__skaf.P().cabinets.some(c=>/^Aspirator modulu/.test(c.name))"), tag + 'mikrodalğalı modulu / duxovka penalı yoxdur və ya divar aspiratorunun üstünə modul qoyulub')
         ok(pg.evaluate("(()=>{const cs=__skaf.P().cabinets.filter(c=>c.kis);return cs.filter(c=>!(c.elev>0)).every(c=>c.facade==='ldsp-walnut')&&cs.filter(c=>c.elev>0&&!/^Soyuducu/.test(c.name)).every(c=>c.facade==='ldsp-grey')&&cs.every(c=>c.body==='ldsp-anthr')&&cs.filter(c=>c.worktop&&c.worktop.on).every(c=>c.worktop.col==='#3a3b3d')})()"), tag + 'seçilən rənglər mətbəxə tətbiq olunmadı')
         ok(pg.evaluate("['ldsp-walnut','ldsp-grey','ldsp-anthr'].every(id=>__skaf.S().materials.some(m=>m.id===id))"), tag + 'seçilən laminat materiallara düşmədi')
-        kt = pg.evaluate("__skaf.P().cabinets.flatMap(c=>(c.kapp||[]).map(q=>q.t+(q.col==='black'||q.t==='hob'||q.t==='sink'?'':'!')))")
+        kt = pg.evaluate("__skaf.P().cabinets.flatMap(c=>(c.kapp||[]).map(q=>q.t+(q.col==='black'||q.t==='hob'||q.t==='sink'||q.t==='led'?'':'!')))")
         ok(all(t in kt for t in ('fridge', 'dw', 'sink', 'hob', 'oven', 'mw')) and not any(t.endswith('!') for t in kt), tag + 'avadanlıq mebeldə görünmür / rəngi qara deyil: %s' % kt)
         ok(pg.evaluate("JSON.stringify(__skaf.P().kplinth)") == '{"sb":60,"mat":"facade"}', tag + 'layihəyə sokol yazılmadı: ' + str(pg.evaluate("JSON.stringify(__skaf.P().kplinth)")))
         ok(pg.evaluate("Engine.cutList(__skaf.P(),__skaf.S(),false).groups.some(g=>g.rows.some(r=>r.name==='Sokol (mətbəx)'))"), tag + 'kəsimdə mətbəx sokolu yoxdur')

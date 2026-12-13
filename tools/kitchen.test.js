@@ -68,14 +68,14 @@ function check(proj, o, tag, expectClean) {
         if (q.t === 'sink' || q.t === 'hob') { ok(b.worktop && Math.abs(q.y - (b.H + b.worktop.t)) < 0.6, tag + ' ' + q.t + ' səthin üstündə deyil'); return; }
         if (q.t === 'fridge' && !q.hid) return;   // sərbəst soyuducu qutudan çıxa bilər
         if (q.t === 'hood') { ok(q.y + q.h <= 0.5 && q.y >= -80, tag + ' daxili aspirator modulun altında deyil'); return; }
-        ok(q.y >= -0.5 && q.y + q.h <= b.Htot + 0.5 && q.z >= -0.5 && q.z + q.d <= b.D + 0.5, tag + ' ' + c.name + ': ' + q.t + ' şkafdan çıxır');
+        ok(q.t === 'led' || q.y >= -0.5 && q.y + q.h <= b.Htot + 0.5 && q.z >= -0.5 && q.z + q.d <= b.D + 0.5, tag + ' ' + c.name + ': ' + q.t + ' şkafdan çıxır');
         const qb = { x: q.x, y: q.y, z: q.z, sx: q.w, sy: q.h, sz: q.d };
         b.parts.forEach(pp => { if (inter(qb, pp.box)) ok(false, tag + ' ' + c.name + ': ' + q.t + ' detala dəyir — ' + pp.name); }); }); });
     const C = P.o.col; if (C.fac || C.body || C.facU) all.forEach(c => { const up = c.elev > 0 && !/^Soyuducu üstü/.test(c.name);
       if (C.fac && !up) ok(c.facade === C.fac, tag + ' fasad rəngi tətbiq olunmadı: ' + c.name);
       if (up) ok(c.facade === (C.facU || C.fac || c.facade), tag + ' üst fasad rəngi: ' + c.name);
       if (C.body) ok(c.body === C.body, tag + ' korpus rəngi: ' + c.name); });
-    all.forEach(c => { if (c.worktop && c.worktop.on) ok(c.worktop.col === C.wt, tag + ' səth rəngi: ' + c.name); (c.kapp || []).forEach(q => { if (q.t !== 'hob' && q.t !== 'sink') ok(q.col === C.app, tag + ' avadanlıq rəngi: ' + q.t); }); });
+    all.forEach(c => { if (c.worktop && c.worktop.on) ok(c.worktop.col === C.wt, tag + ' səth rəngi: ' + c.name); (c.kapp || []).forEach(q => { if (q.t !== 'hob' && q.t !== 'sink' && q.t !== 'led') ok(q.col === C.app, tag + ' avadanlıq rəngi: ' + q.t); }); });
   }
   // 6c) sokol, dekor yan panel, doldurucu planka
   { const R0 = E.computePlanLayout(p, S), G0 = R0.geom, X = P.o.extra;

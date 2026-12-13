@@ -127,3 +127,16 @@ process.exit(bad ? 1 : 0);
   const lw = r.project.cabinets.filter(c => c.gola); ok(lw.length > 0 && lw.every(c => !E.build(c, S).warn.some(w => /Gola|uzundur/.test(w))), 'gola modullarında xəbərdarlıq var');
   ok(co.hwl.some(l => /^Gola profil L/.test(l.name) && l.q > 0), 'gola L profili hesabda yoxdur');
   ok(r.project.cabinets.filter(c => c.elev > 0 && c.krole === 'wall').every(c => c.handle && c.handle.none), 'gola mətbəxində üst modullar bas-aç deyil'); }
+// künc modulları: L / U-da üst künc modulu (L və diaqonal), antresol açıqdırsa künc antresolu; kor künc seçilə bilir
+for (const cu of ['L', 'diag', 'blind']) { const p = base(); const r = E.kitchenApply(p, S, { shape: 'L', walls: [0, 1], cornerUp: cu, cornerT: cu === 'diag' ? 'diag' : 'L', ant: { on: true } });
+  const cs = r.project.cabinets; ok(r.ok && !E.computePlanLayout(r.project, S).warn.length, 'künc ' + cu + ': xəbərdarlıq var');
+  ok(cu === 'blind' ? !cs.some(c => c.krole === 'cornerUp') : cs.some(c => c.krole === 'cornerUp' && c.elev > 0) && cs.some(c => c.krole === 'cornerAnt'), 'künc ' + cu + ': üst künc modulu / antresolu yoxdur');
+  if (cu === 'diag') ok(cs.some(c => c.krole === 'corner' && c.corner.type === 'diag'), 'diaqonal alt künc qoyulmadı'); }
+// iş səthinin növü: qalınlıq alt modulun hündürlüyünə təsir edir (səth yerdən eyni), qiymət növə görə
+{ const a = E.kitchenApply(base(), S, { wtType: 'compact' }), b = E.kitchenApply(base(), S, { wtType: 'lam38' }), ha = a.project.cabinets.find(c => c.krole === 'base').H, hb = b.project.cabinets.find(c => c.krole === 'base').H;
+  ok(Math.abs((ha - hb) - (38 - 12)) < 0.6, 'kompakt səthdə alt modulun hündürlüyü dəyişmədi');
+  const cut = E.cutList(a.project, S, false), co = E.costing(a.project, S, cut, E.nestAll(cut, S)); ok(co.hwl.some(l => /Kompakt/.test(l.name) && l.unit === E.wtPrice(S, 'compact')), 'səthin növü hesabda yoxdur'); }
+// işıqlandırma: zonalar metrlə, qida bloku və sensor açar hesabda
+{ const r = E.kitchenApply(base(), S, { light: { inside: true, plinth: true, top: true } }), cut = E.cutList(r.project, S, false), co = E.costing(r.project, S, cut, E.nestAll(cut, S));
+  ['altı', 'içində', 'sokolda', 'üstündə', 'qida bloku', 'açarı'].forEach(k => ok(co.hwl.some(l => l.name.includes(k)), 'işıqlandırma hesabında yoxdur: ' + k));
+  ok(E.kitIdeal(base(), S, { light: { plinth: true } }).objs.some(q => /qida bloku/.test(q.lab)), 'ideal düzülüşdə LED qida blokunun rozetkası yoxdur'); }

@@ -388,6 +388,7 @@ function normCabinet(c, S) {
   // sabitlənmiş yer: divar (wi) və şkafın mərkəzi (c) divarın düzülmə başlanğıcından, mm — şkaflar dəyişsə də yerində qalır
   if (isObj(o.pin) && Number.isFinite(+o.pin.c)) o.pin = { wi: clamp(int(o.pin.wi, 0), 0, 15), c: clamp(num(o.pin.c), 0, 30000) }; else delete o.pin;
   if (o.knoOven) o.knoOven = true; else delete o.knoOven;
+  if (o.kantT) o.kantT = true; else delete o.kantT;   // penalın üstündəki antresol
   // dekor yan panel (mətbəxdə açıq qalan yan): fasad materialından, döşəmədən şkafın üstünə qədər, qapıların önünə qədər
   if (['l', 'r', 'both'].includes(o.sidePanel) && !isCornerKind(o.kind) && !isFreeKind(o.kind)) { /* saxlanır */ } else delete o.sidePanel;
   // mətbəx avadanlığının görüntüsü (soyuducu, duxovka, plitə …): yalnız göstərmək üçün — kəsimə / hesaba düşmür; şkafın öz koordinatında
@@ -3938,7 +3939,7 @@ function kitchenPlan0(project, S, o0, X) {
     else {
       const fxA = FX.filter(f => f.row === 'ant'), freeA = (a, b) => !fxA.some(f => a < f.b - 1e-6 && b > f.a + 1e-6);
       upMods.filter(q => ['wall', 'mwUpper', 'hood'].includes(q.role)).forEach(q => { if (freeA(q.a, q.b)) antMods.push({ a: q.a, b: q.b, role: 'ant', row: 'ant' }); });
-      slots.filter(sl => sl.row === 'tall' && !sl.keep && (sl.role !== 'fridge' || (F.type === 'built' && F.to !== 'ceil'))).forEach(sl => { if (freeA(sl.a, sl.b)) antMods.push({ a: sl.a, b: sl.b, role: 'ant', row: 'ant' }); });
+      slots.filter(sl => sl.row === 'tall' && !sl.keep && (sl.role !== 'fridge' || (F.type === 'built' && F.to !== 'ceil'))).forEach(sl => { if (freeA(sl.a, sl.b)) antMods.push({ a: sl.a, b: sl.b, role: 'ant', row: 'ant', over: 'tall' }); });   // penalın üstündə — həmişə penal dərinliyi
     }
   }
   fillers.forEach(f => info.push('Doldurucu planka ' + fmt(Math.round(f.b - f.a)) + ' mm — ' + PLAN_NAMES[toWall(f.a).wi] + ' divarı, soldan ' + fmt(Math.round(toWall(f.a).s)) + ' mm (' + (f.row === 'up' ? 'üst' : 'alt') + ' sıra)'));
@@ -3947,7 +3948,7 @@ function kitchenPlan0(project, S, o0, X) {
   const mods = lowMods.filter(md => !md.keep).concat(upMods, antMods).sort((x, y) => x.a - y.a || (x.row === 'up') - (y.row === 'up')).map(md => {
     if (md.role === 'corner') return { role: 'corner', wi: md.corner.wi, s: 0, W: md.corner.W, W2: md.corner.W2, row: 'low', name: NAME.corner, u: md.a, ub: md.b };
     const w0 = toWall(md.a + 0.5), W = Math.round((md.b - md.a) * 2) / 2;
-    return { role: md.role, wi: w0.wi, s: Math.round((w0.run.r0 + md.a - w0.run.u0) * 2) / 2, W, row: md.row, name: md.noOven ? 'Plitə altı' : md.role === 'ant' ? 'Antresol' : NAME[md.role], u: md.a, ub: md.b, noOven: md.noOven || undefined, pin: md.pin || undefined };
+    return { role: md.role, wi: w0.wi, s: Math.round((w0.run.r0 + md.a - w0.run.u0) * 2) / 2, W, row: md.row, name: md.noOven ? 'Plitə altı' : md.role === 'ant' ? 'Antresol' : NAME[md.role], u: md.a, ub: md.b, noOven: md.noOven || undefined, pin: md.pin || undefined, over: md.over || undefined };
   });
   // 7) ada
   const island = [];
@@ -4044,7 +4045,7 @@ function kitchenCabs0(md, K, o, S) {
   if (!kind) return [];   // divar / maili aspirator yeri — modul yoxdur
   const F = o.fridge, t = K.tB || 18;
   if (md.row === 'ant') {
-    const a = newCabinet('wallAnt', S); a.name = 'Antresol'; a.W = md.W; a.D = o.ant.depth === 'tall' ? o.baseD : o.upper.D; a.elev = K.antElev; a.H = K.antH;
+    const a = newCabinet('wallAnt', S); a.name = 'Antresol'; a.W = md.W; a.D = md.over === 'tall' || o.ant.depth === 'tall' ? o.baseD : o.upper.D; a.elev = K.antElev; a.H = K.antH; if (md.over === 'tall') a.kantT = true;
     a.sections = [sec({ shelves: K.antH > 500 ? 1 : 0 })]; if (o.ant.handle === 'push') a.handle = { none: true };   // bas-aç: tutacaqsız, push-to-open
     return [{ c: a, dx: 0 }];
   }
@@ -4282,7 +4283,7 @@ function kitchenModRebuild(project, S, i, o0, opt) {
   const K = { wt: o.wt, baseH: o.wt - 38, uElev, uH: uTop - uElev, tallH: tallH0, ceilH: ceilH0, tB, antElev, antH: Math.max(150, o.ant.H > 0 ? Math.min(o.ant.H, ceilH0 - antElev) : ceilH0 - antElev) };
   // en: cihazın ölçüsü dəyişibsə yenidən hesablanır, yoxsa əl ilə verilmiş en qalır
   const w0 = kitModW(role, prev, noOven0, S), w1 = kitModW(role, o, noOven, S), W = w1 && w1 !== w0 ? w1 : c0.W;
-  const r = kitchenCabs({ role, W, row: role === 'ant' ? 'ant' : c0.elev > 0 && role !== 'fridge' ? 'up' : 'low', name: role !== role0 ? KBASE_NAME[role] : c0.name, noOven }, K, o, S);
+  const r = kitchenCabs({ role, W, over: role === 'ant' && c0.kantT ? 'tall' : undefined, row: role === 'ant' ? 'ant' : c0.elev > 0 && role !== 'fridge' ? 'up' : 'low', name: role !== role0 ? KBASE_NAME[role] : c0.name, noOven }, K, o, S);
   if (!r.length) return { ok: false, msg: 'Bu seçimlə modul qalmır — lazım deyilsə × ilə silin' };
   let c = r[0].c;
   ['id', 'pw', 'pgap', 'px', 'pz', 'prot', 'body', 'facade', 'back', 'handle', 'obst', 'pin'].forEach(k => { if (c0[k] !== undefined && !(k === 'handle' && role === 'ant')) c[k] = clone(c0[k]); });   // antresolun açılışı ayardan (bas-aç / tutacaq)

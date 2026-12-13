@@ -3970,6 +3970,24 @@ function kitPlanObj() { const k = kitState(); if (kitHasPlan()) return P().plan;
 function kitProject() { const p = P(); return kitHasPlan() ? p : Object.assign({}, p, { cabinets: [], plan: kitPlanObj() }); }
 function kitObjList() { return kitHasPlan() ? P().plan.objs : kitState().objs; }
 function openKit() { kitState(); openSheet('#shKit'); renderKit(); }
+// variant şəkillərində cihaz işarələri (hərf əvəzinə): [en, hündürlük, SVG]
+const KIC_S = 'fill="none" stroke="#1c1917" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"';
+const KICON = {
+  fridge: [32, 140, `<g ${KIC_S}><rect x="1" y="2" width="30" height="136" rx="3"/><line x1="1" y1="50" x2="31" y2="50"/><line x1="26" y1="20" x2="26" y2="38"/><line x1="26" y1="62" x2="26" y2="90"/></g>`],
+  wm: [32, 44, `<g ${KIC_S}><rect x="0" y="0" width="32" height="44" rx="3"/><circle cx="16" cy="24" r="11"/><circle cx="16" cy="24" r="6"/><line x1="4" y1="5" x2="10" y2="5"/></g>`],
+  hood: [30, 26, `<g ${KIC_S}><path d="M0 26 L7 8 L23 8 L30 26 Z"/><line x1="12" y1="8" x2="12" y2="0"/><line x1="18" y1="8" x2="18" y2="0"/></g>`],
+  sink: [76, 62, `<g transform="translate(-22 -5)"><g ${KIC_S}><path d="M22 30 H98"/><path d="M28 30 V58 Q28 66 36 66 H84 Q92 66 92 58 V30"/><path d="M60 30 V12 Q60 6 68 6 H74 V16"/><circle cx="60" cy="60" r="3"/></g></g>`],
+  hob: [84, 40, `<g transform="translate(-18 -13)"><g ${KIC_S}><path d="M18 22 H102"/><path d="M34 22 V14 H56 V22"/><path d="M68 22 V16 H88 V22"/></g><g fill="#ea580c"><path d="M40 52 q-6 -10 2 -18 q0 8 6 6 q4 6 -2 12 q-2 -6 -6 0Z"/><path d="M62 52 q-6 -10 2 -18 q0 8 6 6 q4 6 -2 12 q-2 -6 -6 0Z"/><path d="M80 52 q-6 -10 2 -18 q0 8 6 6 q4 6 -2 12 q-2 -6 -6 0Z"/></g></g>`],
+  oven: [76, 70, `<g transform="translate(-22 -10)"><g ${KIC_S}><rect x="22" y="10" width="76" height="70" rx="3"/><path d="M22 24 H98"/><circle cx="34" cy="17" r="3"/><circle cx="86" cy="17" r="3"/><path d="M40 30 H80"/><rect x="32" y="38" width="56" height="34" rx="3"/></g><g fill="#ea580c"><path d="M50 68 q-4 -6 1 -11 q0 5 4 4 q3 4 -1 7Z"/><path d="M68 68 q-4 -6 1 -11 q0 5 4 4 q3 4 -1 7Z"/></g></g>`],
+  mw: [92, 50, `<g transform="translate(-14 -20)"><g ${KIC_S}><rect x="14" y="20" width="92" height="50" rx="3"/><rect x="22" y="28" width="58" height="34" rx="2"/><path d="M90 30 v28"/><path d="M32 52 q6 -6 12 0 q6 6 12 0 q6 -6 12 0"/><path d="M32 42 q6 -6 12 0 q6 6 12 0 q6 -6 12 0"/></g></g>`]
+};
+// işarəni düzbucaqlının (px) içinə yerləşdirir; sığmasa '' qaytarır (onda hərf yazılır)
+function kIcon(k, bx, by, bw, bh, max) {
+  const I = KICON[k]; if (!I) return ''; const [iw, ih, g] = I, z = Math.min(bw * 0.78 / iw, bh * 0.78 / ih, max || 0.5);
+  if (iw * z < 11 || ih * z < 9) return '';
+  return `<g transform="translate(${(bx + (bw - iw * z) / 2).toFixed(1)} ${(by + (bh - ih * z) / 2).toFixed(1)}) scale(${z.toFixed(3)})">${g}</g>`;
+}
+const PT_PILL = { socket: '220' };
 // ön görünüş (hər divar): alt sıra, üst sıra, penallar, maneələr
 function kitPreviewSVG(pl, plan) {
   const H = plan.H, out = [];
@@ -3989,19 +4007,29 @@ function kitPreviewSVG(pl, plan) {
       const lab = { sink: 'M', dw: 'Q', wm: 'PY', hob: 'P', fridge: 'S', ovenTall: 'D', mwTall: 'MD', mwUpper: 'MD', corner: 'K', hood: 'A', hoodFree: ko.hood.type === 'none' ? '' : 'A' }[md.role] || '';
       if (md.role === 'fridge' && F.type !== 'none' && !(F.type === 'free' && F.box === 'top')) { const pt = F.type === 'built' || F.box === 'side' ? (pl.K.tB || 18) : 0, fx = x0 + pt + F.gL, fw = Math.min(F.W, W - 2 * pt), fh = Math.min(F.H, h - F.gT);   // soyuducunun özü (xalis ölçü), ətrafında boşluqlar
         s += `<rect x="${x(fx)}" y="${y(fh)}" width="${fw * sc}" height="${fh * sc}" fill="none" stroke="#0f766e" stroke-width=".8" stroke-dasharray="3 2"><title>Soyuducu ${fmt(F.W)} × ${fmt(F.H)} — yanlardan ${fmt(F.gL)} / ${fmt(F.gR)}, üstdən ${fmt(F.gT)} mm boşluq</title></rect>`;
-        if (W * sc > 26) s += `<text x="${x(x0) + W * sc / 2}" y="${y(h * 0.3) + 4}" text-anchor="middle" font-size="8" fill="#0f766e">${fmt(F.W)}</text>`; }
-      if (W * sc > 14) s += `<text x="${x(x0) + W * sc / 2}" y="${y(y0 + h / 2) + 4}" text-anchor="middle" font-size="10" fill="#1c1917">${lab}</text>`;
+        if (W * sc > 26) s += `<text x="${x(x0) + W * sc / 2}" y="${y(Math.min(F.H, h) * 0.07) + 3}" text-anchor="middle" font-size="8" fill="#0f766e">${fmt(F.W)}</text>`; }
+      { const bx = x(x0), by = y(y0 + h), bw = W * sc, bh = h * sc; let ic = '';
+        if (md.role === 'fridge' && F.type !== 'none') { const fb = F.type === 'free' && F.box === 'top'; ic = fb ? kIcon('fridge', x(x0 + F.gL), y(F.H), F.W * sc, F.H * sc, 9) : kIcon('fridge', bx, y(Math.min(F.H, h)), bw, Math.min(F.H, h) * sc * 0.84, 9); }
+        else if (md.role === 'wm') ic = kIcon('wm', bx, by, bw, bh, 1);
+        else if (md.role === 'hood' || (md.role === 'hoodFree' && ko.hood.type !== 'none')) ic = kIcon('hood', bx, by, bw, bh, 1);
+        else if (md.role === 'sink') ic = kIcon('sink', bx, by, bw, bh, 0.5);
+        else if (md.role === 'hob') ic = kIcon('hob', bx, by, bw, bh, 0.5);
+        else if (md.role === 'ovenTall') ic = kIcon('oven', bx, by + bh * 0.3, bw, bh * 0.4, 0.5);
+        else if (md.role === 'mwTall') { const a = kIcon('mw', bx, by + bh * 0.12, bw, bh * 0.26, 0.45), b = kIcon('oven', bx, by + bh * 0.42, bw, bh * 0.3, 0.45); ic = a && b ? a + b : ''; }
+        else if (md.role === 'mwUpper') ic = kIcon('mw', bx, by, bw, bh, 0.45);
+        if (ic) s += `<g class="kic">${ic}</g>`;
+        else if (W * sc > 14 && lab && !(md.role === 'fridge' && F.type === 'free' && F.box === 'top')) s += `<text x="${bx + bw / 2}" y="${y(y0 + h / 2) + 4}" text-anchor="middle" font-size="10" fill="#1c1917">${lab}</text>`; }
       if (md.row !== 'up' && md.row !== 'ant' && W * sc > 22) s += `<text x="${x(x0) + W * sc / 2}" y="${hpx + 12}" text-anchor="middle" font-size="8" fill="#57534e">${fmt(md.W)}</text>`;
     });
     // su, kanalizasiya, qaz, ventilyasiya, rozetka — modulların arxasında qalır: şaquli qırıq xətt ilə üstdən göstərilir
-    let lastX = -99, ly0 = 9;
-    plan.objs.filter(q => q.w === r.wi && KIT_PT.includes(q.t)).sort((a, b) => a.x - b.x).forEach(q => { const cx = q.x + q.W / 2; if (cx < r.r0 - 1 || cx > r.r1 + 1) return; const P0 = PT_STY[q.t]; ly0 = x(cx) - lastX < 22 && ly0 === 9 ? 18 : 9; lastX = x(cx);   // yaxın nöqtələrin yazısı üst-üstə düşməsin
-      s += `<line x1="${x(cx)}" y1="0" x2="${x(cx)}" y2="${hpx}" stroke="${P0.c}" stroke-width="1.2" stroke-dasharray="4 3"><title>${KIT_OBJ[q.t]} — soldan ${fmt(Math.round(cx))} mm, yerdən ${fmt(q.y)} mm</title></line><circle cx="${x(cx)}" cy="${y(q.y)}" r="3.2" fill="${P0.c}"/><text x="${x(cx) + 2}" y="${ly0}" font-size="8" font-weight="700" fill="${P0.c}">${P0.l}</text>`; });
+    let lastX = -99, ly0 = 10;
+    plan.objs.filter(q => q.w === r.wi && KIT_PT.includes(q.t)).sort((a, b) => a.x - b.x).forEach(q => { const cx = q.x + q.W / 2; if (cx < r.r0 - 1 || cx > r.r1 + 1) return; const P0 = PT_STY[q.t]; ly0 = x(cx) - lastX < 24 && ly0 === 10 ? 23 : 10; lastX = x(cx);   // yaxın nöqtələrin yazısı üst-üstə düşməsin
+      s += `<line x1="${x(cx)}" y1="0" x2="${x(cx)}" y2="${hpx}" stroke="${P0.c}" stroke-width="1.2" stroke-dasharray="4 3"><title>${KIT_OBJ[q.t]} — soldan ${fmt(Math.round(cx))} mm, yerdən ${fmt(q.y)} mm</title></line><circle cx="${x(cx)}" cy="${y(q.y)}" r="3.2" fill="${P0.c}"/><g class="kpill"><rect x="${x(cx) - 11}" y="${ly0 - 8}" width="22" height="11" rx="5.5" fill="${P0.c}"/><text x="${x(cx)}" y="${ly0}" text-anchor="middle" font-size="8" font-weight="700" fill="#fff">${PT_PILL[q.t] || P0.l}</text></g>`; });
     s += `<text x="0" y="-5" font-size="11" font-weight="700" fill="#1c1917">${PLAN_N(r.wi)} divarı · ${fmt(Math.round(L))} mm</text></svg>`;
     out.push(s);
   });
   return `<svg width="0" height="0" style="position:absolute"><defs><pattern id="kh" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#e7e5e4"/><line x1="0" y1="0" x2="0" y2="6" stroke="#a8a29e" stroke-width="2"/></pattern></defs></svg><div class="kitprev">${out.join('')}</div>
-    <div class="info kitleg">S — soyuducu · M — moyka · Q — qabyuyan · PY — paltaryuyan · P — plitə · A — aspirator (qırıq xətt — modulsuz) · MD — mikrodalğalı · K — künc · D — duxovka penalı · ştrix — kolon / riger / boru (modul kəsilir) · qırıq şaquli xətt — su (Su), kanalizasiya (Kan), qaz (Qaz), ventilyasiya (Ven), rozetka (Roz) arxada</div>`;
+    <div class="info kitleg">${['fridge', 'sink', 'hob', 'hood', 'oven', 'mw', 'wm'].map((k, i) => `<span class="kleg"><svg viewBox="0 0 ${KICON[k][0]} ${KICON[k][1]}" width="${Math.round(KICON[k][0] * 18 / Math.max(KICON[k][0], KICON[k][1]))}" height="${Math.round(KICON[k][1] * 18 / Math.max(KICON[k][0], KICON[k][1]))}" aria-hidden="true">${KICON[k][2]}</svg> ${['soyuducu', 'moyka', 'plitə', 'aspirator', 'duxovka', 'mikrodalğalı', 'paltaryuyan'][i]}</span>`).join(' ')} · Q — qabyuyan · K — künc · qırıq çərçivəli aspirator — modulsuz · ştrix — kolon / riger / boru (modul kəsilir) · qırıq şaquli xətt — su, kanalizasiya, qaz, ventilyasiya, rozetka (220) arxada</div>`;
 }
 const PLAN_N = i => 'ABCDEFGHIJKLMNOP'[i] || '?';
 function renderKit() {

@@ -4033,9 +4033,9 @@ function kitPreviewSVG(pl, plan) {
       if (md.row !== 'up' && md.row !== 'ant' && W * sc > 22) s += `<text x="${x(x0) + W * sc / 2}" y="${hpx + 12}" text-anchor="middle" font-size="8" fill="#57534e">${fmt(md.W)}</text>`;
     });
     // su, kanalizasiya, qaz, ventilyasiya, rozetka — modulların arxasında qalır: şaquli qırıq xətt ilə üstdən göstərilir
-    let lastX = -99, ly0 = 10;
-    plan.objs.filter(q => q.w === r.wi && KIT_PT.includes(q.t)).sort((a, b) => a.x - b.x).forEach(q => { const cx = q.x + q.W / 2; if (cx < r.r0 - 1 || cx > r.r1 + 1) return; const P0 = PT_STY[q.t]; ly0 = x(cx) - lastX < 24 && ly0 === 10 ? 23 : 10; lastX = x(cx);   // yaxın nöqtələrin yazısı üst-üstə düşməsin
-      s += `<line x1="${x(cx)}" y1="0" x2="${x(cx)}" y2="${hpx}" stroke="${P0.c}" stroke-width="1.2" stroke-dasharray="4 3"><title>${KIT_OBJ[q.t]} — soldan ${fmt(Math.round(cx))} mm, yerdən ${fmt(q.y)} mm</title></line><circle cx="${x(cx)}" cy="${y(q.y)}" r="3.2" fill="${P0.c}"/><g class="kpill"><rect x="${x(cx) - 11}" y="${ly0 - 8}" width="22" height="11" rx="5.5" fill="${P0.c}"/><text x="${x(cx)}" y="${ly0}" text-anchor="middle" font-size="8" font-weight="700" fill="#fff">${PT_PILL[q.t] || P0.l}</text></g>`; });
+    const lanes = [];   // düymələr üst-üstə düşməsin: hər biri boş ilk cərgəyə
+    plan.objs.filter(q => q.w === r.wi && KIT_PT.includes(q.t)).sort((a, b) => a.x - b.x).forEach(q => { const cx = q.x + q.W / 2; if (cx < r.r0 - 1 || cx > r.r1 + 1) return; const P0 = PT_STY[q.t]; let li = lanes.findIndex(v => x(cx) - v >= 24); if (li < 0) { li = lanes.length < 4 ? lanes.length : 0; } lanes[li] = x(cx); const ly0 = 10 + li * 13;
+      s += `<line x1="${x(cx)}" y1="0" x2="${x(cx)}" y2="${hpx}" stroke="${P0.c}" stroke-width="1.2" stroke-dasharray="4 3"><title>${KIT_OBJ[q.t]} — soldan ${fmt(Math.round(cx))} mm, yerdən ${fmt(q.y)} mm</title></line><circle cx="${x(cx)}" cy="${y(q.y)}" r="3.2" fill="${P0.c}"/><g class="kpill"><rect x="${x(cx) - 11}" y="${ly0 - 8}" width="22" height="11" rx="5.5" fill="${P0.c}"/><text x="${x(cx)}" y="${ly0}" text-anchor="middle" font-size="8" font-weight="700" fill="#fff">${q.num ? q.num : PT_PILL[q.t] || P0.l}</text></g>`; });
     s += `<text x="0" y="-5" font-size="11" font-weight="700" fill="#1c1917">${PLAN_N(r.wi)} divarı · ${fmt(Math.round(L))} mm</text></svg>`;
     out.push(s);
   });
@@ -4122,11 +4122,15 @@ function renderKit() {
   ${o.upper.on ? `<div class="fld"><span>Üst modulun hündürlüyü</span>${seg('o.upper.H', o.upper.H, [[720, '720'], [920, '920'], [Math.max(300, Math.min(1000, plan.H - o.wt - o.upper.gap - 20)), 'Tavana qədər']])}</div>` : ''}
   <h3 class="kith">Kolon, riger, boru və nöqtələr</h3>
   <p class="info" style="margin:0">${hasPl ? 'Otaq planındakı obyektlər — burada dəyişəndə planda da dəyişir.' : 'Mətbəx yaradılanda plana yazılır.'} «Soldan» — divarın sol küncündən, mm.</p>
-  <div class="kitobjs">${objs.map((q, i) => KIT_OBJ[q.t] ? `<div class="kitobj${kw.has(q.w) ? '' : ' off'}"><select class="inp" data-kit="obj.${i}.t">${Object.keys(KIT_OBJ).map(t => `<option value="${t}"${t === q.t ? ' selected' : ''}>${KIT_OBJ[t]}</option>`).join('')}</select>
+  <div class="kitobjs">${objs.map((q, i) => KIT_OBJ[q.t] ? `<div class="kitobj${kw.has(q.w) ? '' : ' off'}"${q.lab ? ` title="${esc(q.lab)}"` : ''}><select class="inp" data-kit="obj.${i}.t">${Object.keys(KIT_OBJ).map(t => `<option value="${t}"${t === q.t ? ' selected' : ''}>${KIT_OBJ[t]}</option>`).join('')}</select>
     <select class="inp" data-kit="obj.${i}.w">${plan.walls.map((w, j) => `<option value="${j}"${j === q.w ? ' selected' : ''}>${PLAN_N(j)} divarı</option>`).join('')}</select>
     ${(() => { const Lw = plan.walls[q.w] ? plan.walls[q.w].L : 3000, pt = KIT_PT.includes(q.t), xl = pt ? q.x + q.W / 2 : q.x, xr = pt ? Lw - q.x - q.W / 2 : Lw - q.x - q.W; return num('obj.' + i + '.xl', Math.round(xl), pt ? 'Soldan (mərkəzi)' : 'Soldan', 0, 30000) + num('obj.' + i + '.xr', Math.round(xr), pt ? 'Sağdan (mərkəzi)' : 'Sağdan', 0, 30000); })()}${KIT_PT.includes(q.t) ? '' : num('obj.' + i + '.W', q.W, 'En', 20, 30000)}${['water', 'vent', 'door'].includes(q.t) ? '' : num('obj.' + i + '.D', q.D, 'Çıxıntı', 0, 3000)}${['beam', 'window', 'water', 'vent', 'gas'].includes(q.t) ? num('obj.' + i + '.y', q.y, q.t === 'beam' ? 'Altı (yerdən)' : 'Yerdən', 0, 6000) : ''}${['beam', 'window', 'gas'].includes(q.t) ? num('obj.' + i + '.H', q.H, 'Hündürlük', 0, 6000) : ''}
     <button type="button" class="iconbtn" data-kact="objDel" data-i="${i}" aria-label="Sil">×</button></div>` : '').join('')}</div>
   <div class="row" style="flex-wrap:wrap">${[['water', '+ Su / kanalizasiya'], ['vent', '+ Ventilyasiya'], ['socket', '+ Rozetka (plitə)'], ['gasp', '+ Qaz çıxışı'], ['column', '+ Kolon'], ['beam', '+ Riger'], ['pipe', '+ Boru'], ['window', '+ Pəncərə']].map(([t, l]) => `<button type="button" class="btn ghost" data-kact="objAdd" data-v="${t}">${l}</button>`).join('')}</div>
+  <h3 class="kith">İdeal düzülüş</h3>
+  <p class="info" style="margin:0">Yalnız otağın ölçüsü və seçdiyiniz cihazlarla: su, kanalizasiya, qaz, ventilyasiya və rozetkalar nəzərə alınmadan ən yaxşı düzülüş və bu çıxışların əslində harada olmalı olduğu (usta üçün).</p>
+  <div class="row"><button type="button" class="btn${ui.kitIdeal ? ' pri' : ''}" data-kact="ideal">💡 ${ui.kitIdeal ? 'İdeal düzülüşü gizlət' : 'İdeal düzülüşü göstər'}</button></div>
+  ${ui.kitIdeal ? kitIdealHTML(k, plan) : ''}
   <h3 class="kith">Sabit yerlər</h3>
   <p class="info" style="margin:0">Moyka, plitə və ya soyuducu mütləq müəyyən yerdə olmalıdırsa (su, kanalizasiya, qaz, aspirator çıxışı), yerini yazın — modullar ona görə düzülür. Ölçü mətbəx xəttinin sol və ya sağ ucundan götürülür (düz mətbəxdə — divarın küncündən). Burada yer yazılmayıbsa: moyka su / kanalizasiya çıxışının, plitə qaz çıxışının (yoxdursa ventilyasiyanın) üstünə qoyulur — ən yaxşısı modulun ortası, alınmasa çıxış modulun kənarından ən azı ${fmt(E.kitRules(S).edge)} mm içəridə qalır (Ayarlar → Mətbəx qaydaları). Quranda bu modullar sabitlənir.</p>
   ${[['sink', 'Moyka', o.sink.pin], ['hob', 'Plitə', o.hob.pin]].concat(o.fridge.type !== 'none' ? [['fridge', 'Soyuducu', o.fridge.pin]] : [], o.oven.place === 'tall' ? [['oven', o.mw.place === 'tall' ? 'Duxovka + mikrodalğalı penalı' : 'Duxovka penalı', o.oven.pin]] : [], o.mw.place === 'tall' && o.oven.place !== 'tall' ? [['mw', 'Mikrodalğalı penalı', o.mw.pin]] : [], o.mw.place === 'upper' ? [['mw', 'Mikrodalğalı (üst modul)', o.mw.pin]] : [], o.dw ? [['dwPin', 'Qabyuyan', o.dwPin]] : [], o.wm.type !== 'none' ? [['wmPin', 'Paltaryuyan', o.wmPin]] : []).map(([key, lab, q]) => { const pt = ptOf(key), usePt = !!pt && q.src !== 'man';   // moyka / plitə: yuxarıda yazılan çıxışın ölçüsü götürülür
@@ -4264,6 +4268,42 @@ function kitObjAdd(t) {
   if (kitHasPlan()) { P().plan.objs.push(q); P().plan = E.normPlan(P().plan); touchP(); } else { k.objs.push(q); }
   saveLocal(); renderKit();
 }
+// ideal düzülüş: çıxışlarsız ən yaxşı yerləşmə və çıxışların tövsiyə olunan yerləri
+function kitIdealHTML(k, plan) {
+  let r; try { r = E.kitIdeal(kitProject(), S, k.o); } catch (e) { console.warn(e); r = { ok: false, msg: 'Hesablanmadı' }; }
+  if (!r.ok) return `<p class="info">${esc(r.msg)}</p>`;
+  ui.kitIdealR = r;
+  const pv = Object.assign({}, plan, { objs: (plan.objs || []).filter(q => !KIT_PT.includes(q.t)).concat(r.objs.map((q, i) => Object.assign({}, q, { num: i + 1 }))) });
+  const rows = r.objs.map((q, i) => `<li><span class="kino" style="background:${PT_STY[q.t].c}">${i + 1}</span><span><b>${esc(q.lab || KIT_OBJ[q.t] || q.t)}</b><br><span class="info">${PLAN_N(q.w)} divarı · soldan ${fmt(Math.round(q.x + q.W / 2))} mm · yerdən ${fmt(q.y)} mm</span></span></li>`).join('');
+  return `<div class="kideal">${kitPreviewSVG(r.plan, pv)}
+    ${r.plan.warn.length ? `<details class="box flat"><summary>Bu ölçüdə qaçılmaz qeydlər (${r.plan.warn.length})</summary><ul class="info">${r.plan.warn.map(w => `<li>${esc(w)}</li>`).join('')}</ul></details>` : '<p class="info" style="margin:0">✓ Bütün qaydalar ödənir.</p>'}
+    <ol class="kilist">${rows}</ol>
+    <p class="info" style="margin:0">Hündürlüklər ümumi tövsiyədir: su 500–600, kanalizasiya 300–450, cihaz rozetkaları qonşu modulda 100–300, səth üstü rozetkalar səthdən 150–200 mm yuxarı, aspirator rozetkası 2000–2100 və ya üst modulların üstü. Plitə, duxovka üçün ayrıca güc xətti. Rozetka moykanın altında və plitənin düz üstündə olmur. Cihazın təlimatı ilə yoxlayın.</p>
+    <div class="row" style="flex-wrap:wrap"><button type="button" class="btn" data-kact="idealPts">Çıxışları plana yaz</button><button type="button" class="btn pri" data-kact="idealBuild">Bu düzülüşlə mətbəxi qur</button></div></div>`;
+}
+function kitIdealUse(build) {
+  const r = ui.kitIdealR; if (!r || !r.ok) return;
+  const L = kitObjList(), oldN = L.filter(q => KIT_PT.includes(q.t)).length;
+  if (oldN && !confirm('Yazılmış ' + oldN + ' çıxış (su, kanalizasiya, qaz, ventilyasiya, rozetka) silinib ideal yerlərlə əvəz olunsun?')) return;
+  const keep = L.filter(q => !KIT_PT.includes(q.t)), pts = r.objs.map(q => Object.assign({ id: E.uid(), H: E.PLAN_OBJ[q.t].H, D: 0 }, q));
+  L.length = 0; keep.concat(pts).forEach(q => L.push(q));
+  const k = kitState(); ['sink', 'hob', 'fridge', 'oven', 'mw'].forEach(key => { if (k.o[key] && k.o[key].pin) k.o[key].pin.on = false; });   // sabit yerlər — artıq çıxışlardan
+  if (kitHasPlan()) { P().plan = E.normPlan(P().plan); touchP(); }
+  saveLocal();
+  if (!build) { ui.kitIdeal = false; renderKit(); toast(pts.length + ' çıxış plana yazıldı'); return; }
+  // ideal düzülüş dəqiq onun kimi qurulur (çıxışlar plana yazılır)
+  const p = P(); if (!kitHasPlan()) p.plan = kitPlanObj();
+  const n0 = p.cabinets.filter(c => k.o.walls.includes(c.pw) || (c.kis && c.pw < 0)).length;
+  if (k.o.replace && n0 && !confirm(n0 + ' şkaf (bu divarlarda və köhnə adada) yeni mətbəxlə əvəz olunsun?')) return;
+  const pr = Object.assign({}, p, { plan: E.normPlan(Object.assign({}, p.plan, { objs: p.plan.objs.filter(q => !KIT_PT.includes(q.t)) })) });
+  const res = E.kitchenApply(pr, S, Object.assign({}, r.o, { variant: r.variant }));
+  if (!res.ok) { toast(res.msg); return; }
+  const objs = p.plan.objs; p.cabinets = res.project.cabinets; p.plan = E.normPlan(Object.assign({}, res.project.plan, { objs })); p.kit = Object.assign({}, res.project.kit, { variant: r.variant }); k.o.variant = r.variant;
+  if (res.project.kplinth) p.kplinth = res.project.kplinth; else delete p.kplinth;
+  ui.cab = Math.max(0, p.cabinets.findIndex(c => c.id === res.added[0])); ui.all = false; ui.sec = 0; ui.kitIdeal = false;
+  touchP(); mark3D(); closeSheets(); renderAll(); setTab('3d');
+  toast('İdeal mətbəx quruldu: ' + res.added.length + ' modul, ' + pts.length + ' çıxış plana yazıldı');
+}
 function kitApply() {
   const k = kitState(), p = P();
   if (!kitHasPlan()) p.plan = kitPlanObj();
@@ -4286,6 +4326,9 @@ function bindKit() {
     if (a === 'objAdd') kitObjAdd(b.dataset.v);
     else if (a === 'objDel') { const L = kitObjList(); L.splice(+b.dataset.i, 1); if (kitHasPlan()) touchP(); saveLocal(); renderKit(); }
     else if (a === 'apply') kitApply();
+    else if (a === 'ideal') { ui.kitIdeal = !ui.kitIdeal; renderKit(); }
+    else if (a === 'idealPts') kitIdealUse(false);
+    else if (a === 'idealBuild') kitIdealUse(true);
     else if (a === 'kwfix') kitWarnFix(+b.dataset.i);
   });
   el.addEventListener('change', e => { const t = e.target; if (!t.dataset || !t.dataset.kit) return; let v = t.value; if (t.tagName === 'INPUT') { const n = parseFloat(String(v).replace(',', '.')) || 0, mn = +t.dataset.min, mx = +t.dataset.max; v = String(Math.max(isFinite(mn) ? mn : -1e9, Math.min(isFinite(mx) ? mx : 1e9, n))); } kitSet(t.dataset.kit, v, t.tagName === 'INPUT'); });

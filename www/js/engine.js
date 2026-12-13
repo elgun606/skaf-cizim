@@ -3345,6 +3345,7 @@ function normPlan(PL) {
     if (w < 0) { o.px = clamp(Math.round(num(o0.px, 1000)), -30000, 30000); o.pz = clamp(Math.round(num(o0.pz, 1000)), -30000, 30000); }
     if (o.t === 'door') { o.hinge = o0.hinge === 'R' ? 'R' : 'L'; o.open = o0.open === 'out' ? 'out' : 'in'; }
     if (o.t === 'socket') o.n = clamp(int(o0.n, 1), 1, 6);
+    if (typeof o0.lab === 'string' && o0.lab) o.lab = o0.lab.slice(0, 60);
     if (o.t === 'pipe') o.dir = o0.dir === 'h' ? 'h' : 'v';
     return o;
   });
@@ -3662,6 +3663,51 @@ function kitchenPlan(project, S, o0, X) {
   }
   if (r.ok) r.variant = v;
   return r;
+}
+// İdeal düzülüş: yalnız otaq ölçüləri və cihazlar — su, kanalizasiya, qaz, ventilyasiya, rozetka nəzərə alınmadan (sabit yerlər də yox)
+// ən yaxşı düzülüş seçilir və hər cihaz üçün çıxışların tövsiyə olunan yeri yazılır (ustaya vermək üçün)
+// hündürlüklər: su 500–600, kanalizasiya 300–450, alt rozetkalar 100–300 (qonşu modulda), səth üstü — səthdən 150–200, aspirator — 2000–2100 və ya üst modulların üstü
+const KIDEAL_PT = ['water', 'drain', 'gasp', 'vent', 'socket'];
+function kitIdeal(project, S, o0) {
+  const P0 = clone(project); if (!P0.plan || !P0.plan.on) return { ok: false, msg: 'Otaq planı yoxdur' };
+  P0.plan = normPlan(Object.assign({}, P0.plan, { objs: (P0.plan.objs || []).filter(q => !KIDEAL_PT.includes(q.t)) }));
+  const off = q => Object.assign({}, q || {}, { pin: Object.assign({}, (q || {}).pin || {}, { on: false }) });
+  const o1 = normKitchen(Object.assign({}, KIT_DEF, o0)); ['sink', 'hob', 'fridge', 'oven', 'mw'].forEach(k => { o1[k] = off(o1[k]); }); o1.dwPin = off(o1.dwPin); o1.wmPin = off(o1.wmPin);
+  let best = null;
+  for (let v = 0; v < 2 * KV_SIDE; v++) { const r = kitchenPlan(P0, S, Object.assign({}, o1, { variant: v }), { variant: v }); if (!r.ok) continue; const sc = r.warn.length * 10 + (r.tri && r.tri.sum ? r.tri.sum / 10000 : 0); if (!best || sc < best.sc - 1e-9) best = { r, sc, v }; }
+  if (!best) return { ok: false, msg: 'Bu ölçülərə mətbəx sığmır' };
+  const pl = best.r, o = pl.o, K = pl.K, H = P0.plan.H, pts = [];
+  const low = pl.mods.filter(m => m.row !== 'up' && m.row !== 'ant'), byW = wi => low.filter(m => m.wi === wi).sort((a, b) => a.s - b.s);
+  const add = (t, md, dx, y, lab) => { const c = Math.round(md.s + md.W / 2 + dx); pts.push({ t, w: md.wi, c, y: Math.round(y), lab }); };
+  // qonşu modul (cihazın rozetkası arxasında deyil, yanındakı şkafda olur): moyka, qabyuyan, paltaryuyan, plitə olmayan tərəf üstün
+  const nb = md => { const L = byW(md.wi), i = L.indexOf(md), bad = ['sink', 'dw', 'wm', 'hob', 'corner', 'fridge'], c = [L[i - 1], L[i + 1]].filter(Boolean); return c.find(q => !bad.includes(q.role)) || c.find(q => q.role !== 'sink') || null; };
+  const lowY = 200, wtY = o.wt + 180, sink = pl.mods.find(m => m.role === 'sink'), hob = pl.mods.find(m => m.role === 'hob');
+  if (sink) { add('drain', sink, 0, 400, 'Moyka — kanalizasiya'); add('water', sink, -100, 550, 'Moyka — isti və soyuq su (150 mm aralı)'); }
+  if (hob) {
+    if (o.hood.type !== 'none') add('vent', hob, 0, Math.min(H - 150, K.uElev + K.uH + 150), 'Aspirator — ventilyasiya (hava kanalı)');
+    if (o.hob.gas) { const n = nb(hob); if (n) add('gasp', n, (n.s < hob.s ? 1 : -1) * Math.max(0, n.W / 2 - 100), 600, 'Plitə — qaz kranı (qonşu modulda, əl çatan yerdə)'); else add('gasp', hob, 0, 600, 'Plitə — qaz kranı'); }
+    else { const n = nb(hob); add('socket', n || hob, 0, lowY, 'Elektrik plitə — güc xətti 32 A (ayrıca xətt)'); }
+    if (o.hood.type !== 'none') add('socket', hob, 150, Math.min(H - 150, Math.max(2000, K.uElev + K.uH + 50)), 'Aspirator rozetkası');
+  }
+  pl.mods.forEach(md => {
+    if (md.role === 'dw') { const n = nb(md); add('socket', n || md, 0, lowY, n ? 'Qabyuyan rozetkası (qonşu modulda)' : 'Qabyuyan rozetkası'); }
+    if (md.role === 'wm') { const n = nb(md); add('water', md, -(md.W / 2 - 80), 600, 'Paltaryuyan — su krantı'); add('drain', md, md.W / 2 - 80, 500, 'Paltaryuyan — kanalizasiya'); add('socket', n || md, n ? 0 : 150, lowY, n ? 'Paltaryuyan rozetkası (qonşu modulda)' : 'Paltaryuyan rozetkası'); }
+    if (md.role === 'fridge' && o.fridge.type !== 'none') add('socket', md, 0, o.fridge.type === 'built' || o.fridge.box !== 'open' ? o.fridge.H + o.fridge.gT + 120 : lowY, 'Soyuducu rozetkası' + (o.fridge.type === 'built' || o.fridge.box !== 'open' ? ' (üst qutuda)' : ''));
+    if (md.role === 'ovenTall') add('socket', md, 0, lowY, 'Duxovka rozetkası (penalın altında, ayrıca xətt)');
+    if (md.role === 'mwTall' || md.role === 'mwUpper') add('socket', md, 0, md.role === 'mwUpper' ? K.uElev + K.uH - 100 : 1650, 'Mikrodalğalı rozetkası');
+  });
+  if (hob && o.oven.place === 'hob' && !hob.noOven) { const n = nb(hob); add('socket', n || hob, n ? 0 : 150, lowY + 100, 'Duxovka rozetkası (qonşu modulda, ayrıca xətt)'); }
+  if (o.oven.place === 'tall' && o.mw.place === 'tall') { const t = pl.mods.find(m => m.role === 'ovenTall'); if (t) add('socket', t, 0, 1650, 'Mikrodalğalı rozetkası'); }
+  // səth üstü rozetkalar: moyka ilə plitə arasındakı iş zonasında və boş səthlərdə (moyka / plitənin kənarından ≥ 200 mm)
+  pl.runs.forEach(r => { const L = byW(r.wi); let seg = null; const segs = [];
+    L.forEach(m => { const ok = ['base', 'drawers', 'narrow', 'cargo', 'dw', 'wm'].includes(m.role), a = m.s, b = m.s + m.W;
+      if (ok) { if (seg && Math.abs(seg.b - a) < 2) seg.b = b; else { seg = { a, b }; segs.push(seg); } } else seg = null; });
+    segs.forEach(g => { const a = g.a + 150, b = g.b - 150; if (b - a < 0) return; const n = Math.max(1, Math.min(3, Math.round((b - a) / 1200))); for (let k = 0; k < n; k++) pts.push({ t: 'socket', w: r.wi, c: Math.round(a + (b - a) * (k + 0.5) / n), y: Math.round(wtY), lab: 'Səth üstü rozetka (ikili)' }); }); });
+  const objs = pts.map(p => { const W = PLAN_OBJ[p.t].W; return { t: p.t, w: p.w, x: Math.max(0, p.c - Math.round(W / 2)), W, y: p.y, lab: p.lab }; });
+  // sıra vacibdir: planlayıcı moyka üçün ilk kanalizasiyanı / suyu, plitə üçün ilk ventilyasiyanı / rozetkanı götürür
+  const ord = q => /^Moyka/.test(q.lab) ? 0 : /^(Aspirator — |Plitə|Elektrik plitə)/.test(q.lab) ? 1 : 2;
+  objs.sort((a, b) => ord(a) - ord(b));
+  return { ok: true, plan: pl, variant: best.v, objs, o: o1 };
 }
 // bütün fərqli variantlar (eyni düzülüşlər bir dəfə), ən çox 10; əvvəl az xəbərdarlıqlılar, sabitlər hamısında yerindədir
 function kitchenVariants(project, S, o0, X) {
@@ -5617,7 +5663,7 @@ function erpHesabat(project, S) {
   Object.keys(out.board).forEach(k => { out.board[k] = out.board[k].slice(0, 2); });
   return out;
 }
-const api = { kitRules, kitchenVariants, kitFixed, KBASE_ROLES, kitRoleOf, kitModOpts, kitModNoOven, kitchenModRebuild, KMOD_ROLES, kitchenPlinth, kitchenExt, worktopPlan, computePlanLayout, KAPP, KAPP_COL, KIT_WT, LOFT_SHAPE, loftShape, loftSketchAuto, loftCell, loftCellAt: (c, x, y) => loftSketchOK(c) ? loftCell(loftSk(c), x, y) : null, KIT_DEF, normKitchen, kitchenRoom, kitchenPlan, kitchenApply, loftSketchOK, loftSketchBlank, loftSketchApply, loftSketchHit, loftSketchEdit, freeFrontOff, sketchMove, doorRect, sketchDoorCut, sketchDoorMerge, sketchDoorRemove, skComp, skBoards, extendPart, secToManual, sortSecItems, sketchLine, sketchApply, sketchCell, sketchCellAt, sketchPart, sketchBlank, erpHesabat, KOMBI_DEF, normKombi, SHELF_KINDS, planFreeSegs, shelfFit, planShelfPlan, planShelfFill, ASM_STEPS, assemblyPlan, asmStepOf, ACC, SEC_PRESETS, secPreset, cabCombos, drawerZone, HINGE_ZONE, PLAN_OBJ, PLAN_NAMES, normPlan, planGeom, planClose, planFromPoints, polyHit, MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
+const api = { kitIdeal, kitRules, kitchenVariants, kitFixed, KBASE_ROLES, kitRoleOf, kitModOpts, kitModNoOven, kitchenModRebuild, KMOD_ROLES, kitchenPlinth, kitchenExt, worktopPlan, computePlanLayout, KAPP, KAPP_COL, KIT_WT, LOFT_SHAPE, loftShape, loftSketchAuto, loftCell, loftCellAt: (c, x, y) => loftSketchOK(c) ? loftCell(loftSk(c), x, y) : null, KIT_DEF, normKitchen, kitchenRoom, kitchenPlan, kitchenApply, loftSketchOK, loftSketchBlank, loftSketchApply, loftSketchHit, loftSketchEdit, freeFrontOff, sketchMove, doorRect, sketchDoorCut, sketchDoorMerge, sketchDoorRemove, skComp, skBoards, extendPart, secToManual, sortSecItems, sketchLine, sketchApply, sketchCell, sketchCellAt, sketchPart, sketchBlank, erpHesabat, KOMBI_DEF, normKombi, SHELF_KINDS, planFreeSegs, shelfFit, planShelfPlan, planShelfFill, ASM_STEPS, assemblyPlan, asmStepOf, ACC, SEC_PRESETS, secPreset, cabCombos, drawerZone, HINGE_ZONE, PLAN_OBJ, PLAN_NAMES, normPlan, planGeom, planClose, planFromPoints, polyHit, MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
   build, cutList, edgeCode, packMaterial, nestAll, costing, frontPrims, sheetPrims, sampleProject, matById, CAT };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -97,3 +97,12 @@ for (const w of [3600, 4000, 4500]) for (const v of [0, 15]) { const p = E.normP
   const r2 = E.kitchenPlan(p, S, { sink: { pin: { on: true, src: 'man', ref: 'L', v: 2000, to: 'c' } }, fridge: { type: 'none' } }), s2 = r2.mods.find(q => q.role === 'sink'); ok(Math.abs(s2.u + s2.W / 2 - 2000) < 0.6, 'əl ilə yazılan ölçü götürülmədi'); }
 console.log(bad ? 'sabit yer: ' + bad + ' problem' : 'sabit yer: problem yoxdur');
 process.exit(bad ? 1 : 0);
+// ideal düzülüş: çıxışlarsız — moyka üstündə su və kanalizasiya, plitə üstündə ventilyasiya, plan xəbərdarlığı yoxdur
+{ const p = base(); p.plan.objs = [{ t: 'water', w: 0, x: 300, W: 60, y: 500 }]; p.plan = E.normPlan(p.plan);
+  const r = E.kitIdeal(p, S, { oven: { place: 'tall' }, wm: { type: 'built' } }); ok(r.ok, 'ideal düzülüş qurulmadı');
+  const sk = r.plan.mods.find(m => m.role === 'sink'), hb = r.plan.mods.find(m => m.role === 'hob'), c = q => q.x + q.W / 2;
+  ok(r.objs.some(q => q.t === 'drain' && c(q) > sk.s && c(q) < sk.s + sk.W) && r.objs.some(q => q.t === 'water' && c(q) > sk.s && c(q) < sk.s + sk.W), 'ideal: su / kanalizasiya moykanın altında deyil');
+  ok(r.objs.some(q => q.t === 'vent' && c(q) > hb.s && c(q) < hb.s + hb.W), 'ideal: ventilyasiya plitənin üstündə deyil');
+  ok(!r.objs.some(q => q.t === 'socket' && q.y > 900 && q.y < 1300 && ((c(q) > sk.s && c(q) < sk.s + sk.W) || (c(q) > hb.s && c(q) < hb.s + hb.W))), 'ideal: səth rozetkası moyka / plitənin üstündədir');
+  const p2 = E.clone(p); p2.plan = E.normPlan(Object.assign({}, p2.plan, { objs: r.objs })); const a = E.kitchenApply(p2, S, Object.assign({}, r.o, { variant: r.variant }));
+  ok(a.ok && !E.computePlanLayout(a.project, S).warn.length, 'ideal çıxışlarla qurulanda xəbərdarlıq var'); }

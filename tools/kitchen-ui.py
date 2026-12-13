@@ -81,6 +81,14 @@ with sync_playwright() as pw:
         ok(pg.evaluate("['ldsp-walnut','ldsp-grey','ldsp-anthr'].every(id=>__skaf.S().materials.some(m=>m.id===id))"), tag + 'seçilən laminat materiallara düşmədi')
         kt = pg.evaluate("__skaf.P().cabinets.flatMap(c=>(c.kapp||[]).map(q=>q.t+(q.col==='black'||q.t==='hob'||q.t==='sink'?'':'!')))")
         ok(all(t in kt for t in ('fridge', 'dw', 'sink', 'hob', 'oven', 'mw')) and not any(t.endswith('!') for t in kt), tag + 'avadanlıq mebeldə görünmür / rəngi qara deyil: %s' % kt)
+        # kəsimdə mətbəx səthi: divar boyu bir parça, list planı; ayarlarda qiymətlər
+        pg.evaluate("setTab('kesim')"); pg.wait_for_timeout(900)
+        nr = pg.evaluate("(()=>{const w=Engine.worktopPlan(__skaf.P(),__skaf.S());return w?w.runs.length:0})()")
+        ok(nr >= 2 and pg.locator('#kesimWrap .wthead').count() == 1 and pg.locator('#kesimWrap .wtrun svg').count() == nr and pg.locator('#kesimWrap .wthead ~ .mbars .mbar').count() >= 1, tag + 'kəsimdə mətbəx səthi göstərilmir (sıra %s)' % nr)
+        ok('Mətbəx səthi (list)' in pg.evaluate("JSON.stringify(Engine.costing(__skaf.P(),__skaf.S(),Engine.cutList(__skaf.P(),__skaf.S(),false),Engine.nestAll(Engine.cutList(__skaf.P(),__skaf.S(),false),__skaf.S())).hwl)"), tag + 'hesabda səth listləri yoxdur')
+        pg.evaluate("renderSettings()"); pg.wait_for_timeout(300)
+        ok(pg.locator('[data-set="set.worktop.bill"]').count() == 2 and pg.locator('#in-set-worktop-cut').count() == 1 and pg.locator('#in-set-worktop-stock-1').count() == 1, tag + 'ayarlarda səth qiymətləri yoxdur')
+        pg.evaluate("setTab('3d')"); pg.wait_for_timeout(300)
         ok(len(pg.evaluate("Engine.computeLayout(__skaf.P(),__skaf.S()).warn")) == 0, tag + 'planda toqquşma var: %s' % pg.evaluate("Engine.computeLayout(__skaf.P(),__skaf.S()).warn"))
         # plan var: divar seçimi, maneə planda dəyişir, ikinci dəfə — əvəz olunur
         pg.evaluate("openKit()"); pg.wait_for_timeout(500)

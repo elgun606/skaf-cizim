@@ -3045,6 +3045,29 @@ function metalTableHTML(cut) {
     ${metalBarsHTML(cut)}
     <p class="info" style="margin:0">Uzunluqlar 90° kəsimlə, qaynaq üçün ehtiyatsızdır. Dirəklər yerə tənzimlənən ayaqla oturur; rəflər çərçivənin üstünə şurupla bərkidilir.</p>`;
 }
+// mətbəx səthi: hər divarın səthi bir parça (künc birləşməsi, uzun sıra hissələrə), kəsiklər və listlər
+const WT_END = { wall: 'divar', tall: 'penal', corner: 'künc birləşməsi', free: 'açıq uc' };
+function worktopHTML(w) {
+  if (!w || !w.pieces.length) return '';
+  const mx = Math.max(...w.runs.map(r => r.len)), sc = 320 / Math.max(mx, 1500);
+  const runSvg = r => { const L = r.len * sc, D = r.D * sc, H = D + 34; let g = '';
+    r.pieces.forEach(pc => { const x = pc.x0 * sc; g += `<rect x="${x}" y="14" width="${pc.len * sc}" height="${D}" fill="${esc(r.col)}" fill-opacity=".55" stroke="#57534e" stroke-width=".8"/>`;
+      if (pc.len * sc > 40) g += `<text x="${x + pc.len * sc / 2}" y="${14 + D + 13}" text-anchor="middle" font-size="9" fill="#1c1917">${r.pieces.length > 1 ? pc.k + ': ' : ''}${fmt(pc.len)}</text>`; });
+    r.joints.filter(j => j.t === 'straight').forEach(j => { g += `<line x1="${j.at * sc}" y1="10" x2="${j.at * sc}" y2="${18 + D}" stroke="#c42b1c" stroke-width="1.4" stroke-dasharray="4 2"/>`; });
+    r.cuts.forEach(q => { const x = (q.at - q.w / 2) * sc, y = 14 + (r.D - q.front - q.d) * sc; g += `<rect x="${x}" y="${y}" width="${q.w * sc}" height="${q.d * sc}" rx="${q.t === 'sink' ? 3 : 1}" fill="${q.t === 'sink' ? '#bfdbfe' : '#1f2937'}" fill-opacity="${q.t === 'sink' ? 1 : .85}" stroke="#334155" stroke-width=".7"/>`; });
+    g += `<line x1="0" y1="13" x2="${L}" y2="13" stroke="#78716c" stroke-width="3"/>`;   // divar tərəfi
+    if (r.island) g = g.replace('stroke="#78716c" stroke-width="3"', 'stroke="none"');
+    ['endA', 'endB'].forEach((e, i) => { if (r[e] === 'corner') g += `<text x="${i ? L - 2 : 2}" y="${14 + D / 2 + 3}" text-anchor="${i ? 'end' : 'start'}" font-size="8" fill="#c42b1c">⟂ künc</text>`; });
+    return `<svg viewBox="-2 0 ${Math.round(L + 4)} ${Math.round(H)}" width="${Math.round(L + 4)}" height="${Math.round(H)}" role="img" aria-label="${esc(r.wall)} səthi">${g}</svg>`; };
+  const runs = w.runs.map(r => `<div class="wtrun"><div class="mbh"><b>${r.island ? esc(r.wall) : esc(r.wall) + ' divarı'} · ${fmt(r.len)} × ${fmt(r.D)} mm</b><span>${r.pieces.length} hissə · ${WT_END[r.endA]} — ${WT_END[r.endB]}</span></div>${runSvg(r)}
+    ${r.cuts.length || r.joints.length ? `<ul class="info wtl">${r.cuts.map(q => `<li>${q.t === 'sink' ? 'Moyka' : 'Plitə'} kəsiyi ${fmt(q.w)} × ${fmt(q.d)} mm — mərkəzi sıranın başından ${fmt(q.at)} mm, ön kənardan ${fmt(q.front)} mm</li>`).join('')}${r.joints.map(j => `<li>${j.t === 'corner' ? 'Künc birləşməsi — ' + esc(j.with) + ' divarının səthinə söykənir (düz, 90°)' : 'Düz birləşmə — başdan ' + fmt(j.at) + ' mm (şkafların sərhədində)'}</li>`).join('')}</ul>` : ''}</div>`).join('');
+  const shs = w.sheets.map((q, i) => `<div class="mbar"><span class="mbn">${i + 1}</span><div class="mbt">${q.pieces.map(pc => `<i style="width:${(pc.len / q.L * 100).toFixed(2)}%" title="${esc(pc.run)} ${pc.k} · ${fmt(pc.len)} mm"><em>${fmt(pc.len)}</em><small>${esc(pc.run)}${pc.of > 1 ? '-' + pc.k : ''}</small></i>`).join('')}${q.waste > 0 ? `<b style="width:${(q.waste / q.L * 100).toFixed(2)}%" title="qalıq ${fmt(q.waste)} mm"></b>` : ''}</div><span class="info">${fmt(q.L)}×${fmt(q.D)}</span></div>`).join('');
+  return `<div class="mhead wthead"><h2><i class="sw8" style="background:${esc(w.pieces[0].col)}"></i>Mətbəx səthi (stoleşnitsa)<span>divar boyu bir parça</span></h2><span>${w.pieces.length} hissə · ${w.sheets.length} list · ${w.cuts} kəsik · ${w.joints} birləşmə · plintus ${dec(w.plinth / 1000, 1)} m · fartuk ~${dec(w.apron, 2)} m²</span></div>
+    <div class="wtruns">${runs}</div>
+    <div class="mbars"><h3>List planı <span class="info">${S.worktop.stock.map(fmt).join(' / ')} mm-lik listlər, mişar ${fmt(S.worktop.kerf)} mm</span></h3><div class="mbg">${shs}</div></div>
+    ${w.warn.length ? `<div class="warn"><ul>${w.warn.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+    <p class="info" style="margin:0">Boz qalın xətt — divar tərəfi. Kəsik ölçüləri təxminidir: moyka və plitənin öz şablonu ilə dəqiqləşdirin. Künc birləşməsində uzun səth küncə qədər gedir, qısası ona söykənir.</p>`;
+}
 function renderKesim() {
   const p = P(), el = $('#kesimWrap');
   if (!p.cabinets.length) { el.innerHTML = '<h1 class="h">Kəsim siyahısı</h1>' + emptyHTML(); return; }
@@ -3107,6 +3130,7 @@ function renderKesim() {
     <div class="row" style="justify-content:space-between"><div class="seg" role="group" aria-label="Siyahının görünüşü"><button type="button" data-act="byCab" data-v="0" aria-pressed="${!ui.byCab}">Birləşdirilmiş</button><button type="button" data-act="byCab" data-v="1" aria-pressed="${ui.byCab}">Şkaflar üzrə</button></div><span class="info">Uzunluq × en, mm${S.edge.sub === 'all' ? ' · bütün kromka çıxılıb' : S.edge.sub === 'thick' ? ' · 1 mm+ kromka çıxılıb' : ' · hazır ölçü'}</span></div>
     ${tables}
     ${metalTableHTML(A.cut)}
+    ${worktopHTML(A.cost.wtp)}
     <div class="two">
       <div><h2 class="h2">Kromka</h2><table><tbody>${edgeRows || '<tr><td>—</td></tr>'}</tbody></table></div>
       <div><h2 class="h2">Furnitura</h2><table><tbody>${hwRows.join('') || '<tr><td>—</td></tr>'}</tbody></table></div>
@@ -3509,6 +3533,16 @@ function renderSettings() {
       ${setNum('set.hw.rod', 'Asılqan borusu, 1 m', H.rod, '₼', 0, 1000)}${setNum('set.hw.rodHolder', 'Boru tutucu', H.rodHolder, '₼', 0, 1000)}
       ${setNum('set.hw.support', 'Rəf tutucu', H.support, '₼', 0, 100)}${setNum('set.hw.confirmat', 'Konfirmat', H.confirmat, '₼', 0, 100)}${E.METAL.map(m => setNum('set.metalPrices.' + m.id.replace('x', '_'), E.metalName(m.id) + (m.rod || m.strip ? '' : ' (standart qalınlıq; başqa qalınlıq çəkiyə görə hesablanır)') + ', 1 m', E.metalPrice(S, m.id), '₼', 0, 500)).join('')}<div class="fld" style="grid-column:1/-1"><span>Metal hesabı<br><span class="info">metr ilə (+ tullantı %) və ya bütöv boru ilə (alınan boru sayı × boru qiyməti)</span></span><div class="seg" role="group"><button type="button" data-set="set.metal.bill" data-v="m" aria-pressed="${S.metal.bill !== 'bar'}">Metr ilə</button><button type="button" data-set="set.metal.bill" data-v="bar" aria-pressed="${S.metal.bill === 'bar'}">Bütöv boru ilə</button></div></div>${setNum('set.metal.stock', 'Borunun uzunluğu', S.metal.stock, 'mm', 1000, 12000)}${setNum('set.metal.kerf', 'Mişar kəsimi (metal)', S.metal.kerf, 'mm', 0, 10)}${setNum('set.metal.waste', 'Metal tullantısı (metr ilə)', S.metal.waste, '%', 0, 50)}${setNum('set.hw.paintM2', 'Toz boya, 1 m²', H.paintM2, '₼', 0, 500)}${setNum('set.hw.weld', 'Qaynaq, 1 birləşmə', H.weld, '₼', 0, 100)}${setNum('set.hw.metalFoot', 'Metal ayaq tənzimləyicisi', H.metalFoot, '₼', 0, 100)}${setNum('set.hw.metalScrew', 'Şurup (rəf → metal)', H.metalScrew, '₼', 0, 10)}${E.LEGS.filter(l => l.id !== 'std').map(l => setNum('set.legPrices.' + l.id, 'Ayaq: ' + l.name, (S.legPrices || {})[l.id] !== undefined ? S.legPrices[l.id] : l.price, '₼', 0, 1000)).join('')}${setNum('set.hw.backNail', 'DVP mismarı', H.backNail, '₼', 0, 100)}${setNum('set.hw.grooveM', 'Kanal frezi, 1 m', H.grooveM, '₼', 0, 100)}${setNum('set.hw.hProfileM', 'H-profil, 1 m', H.hProfileM, '₼', 0, 100)}${setNum('set.hw.minifix', 'Minifiks', H.minifix, '₼', 0, 100)}${setNum('set.hw.dowel', 'Şkant', H.dowel, '₼', 0, 100)}${setNum('set.hw.corner', 'Uqolnik', H.corner, '₼', 0, 100)}${setNum('set.hw.cornerScrew', 'Uqolnik şurupu', H.cornerScrew, '₼', 0, 100)}
       ${setNum('set.hw.kupeSet', 'Kupe qapı dəsti', H.kupeSet, '₼', 0, 10000)}${setNum('set.hw.kupeRail', 'Kupe relsi, 1 m', H.kupeRail, '₼', 0, 1000)}
+    </div>
+    <h3>Mətbəx səthi (stoleşnitsa)</h3>
+    <p class="info" style="margin:0">Otaq planı olan mətbəxdə səth divar boyu bir parça hesablanır: listlər, moyka / plitə kəsikləri, birləşmələr, plintus. Planı yoxdursa — şkafların eni ilə metr.</p>
+    <div class="grid2">
+      <div class="fld" style="grid-column:1/-1"><span>Səth hesabı</span><div class="seg" role="group"><button type="button" data-set="set.worktop.bill" data-v="sheet" aria-pressed="${S.worktop.bill !== 'm'}">Bütöv list ilə</button><button type="button" data-set="set.worktop.bill" data-v="m" aria-pressed="${S.worktop.bill === 'm'}">İşlənən metr ilə</button></div></div>
+      ${setNum('set.hw.worktopM', 'Səth, 1 m (600 mm en)', H.worktopM, '₼', 0, 10000)}${S.worktop.stock.map((v, i) => setNum('set.worktop.stock.' + i, 'List uzunluğu ' + (i + 1), v, 'mm', 1000, 6000)).join('')}
+      ${setNum('set.worktop.wideD', 'Enli list (ada üçün)', S.worktop.wideD, 'mm', 700, 1500)}${setNum('set.worktop.kerf', 'Mişar kəsimi (səth)', S.worktop.kerf, 'mm', 0, 10)}
+      ${setNum('set.worktop.cut', 'Moyka / plitə kəsiyi', S.worktop.cut, '₼', 0, 1000)}${setNum('set.worktop.joint', 'Birləşmə (bolt + germetik)', S.worktop.joint, '₼', 0, 1000)}
+      ${setNum('set.worktop.plinthM', 'Plintus, 1 m', S.worktop.plinthM, '₼', 0, 1000)}${setNum('set.worktop.endCap', 'Uc qapağı / kromka', S.worktop.endCap, '₼', 0, 1000)}
+      ${setNum('set.worktop.apronM2', 'Fartuk, 1 m² (0 — hesaba düşmür)', S.worktop.apronM2, '₼', 0, 10000)}${setNum('set.worktop.apronH', 'Fartukun hündürlüyü (0 — üst modula qədər)', S.worktop.apronH, 'mm', 0, 1200)}
     </div>
     <details class="box" style="margin-top:12px"><summary>Tutacaq qiymətləri (${E.HANDLES.length} model)<svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
       <p class="info">Xrom üçün qiymət. Qızılı və bürünc +30%, şampan +20%, qara və qrafit +5% hesablanır.</p>
@@ -4258,7 +4292,7 @@ function cabGroup(b, withDims) {
       g.add(mesh);
     }
   });
-  if (b.worktop) { const wt = b.worktop, m = new T.Mesh(new T.BoxGeometry(wt.W, wt.t, wt.D), matFor(wt.col || '#d9d4cb', 'body')); m.userData.own = true; m.castShadow = true; m.receiveShadow = true; m.position.set(wt.W / 2, b.H + wt.t / 2, wt.D / 2 - (b.extB || 0)); g.add(m); }
+  if (b.worktop) { const wt = b.worktop, m = new T.Mesh(new T.BoxGeometry(wt.W, wt.t, wt.D), matFor(wt.col || '#d9d4cb', 'body')); m.userData.own = true; m.castShadow = true; m.receiveShadow = true; m.position.set(wt.W / 2, b.H + wt.t / 2, wt.D / 2 - (b.extB || 0) - (wt.back || 0)); g.add(m); }
   (b.obst || []).forEach(o => {
     if (o.type === 'beam') { const hh = Math.max(200, b.H + 200 - o.y), mesh = new T.Mesh(new T.BoxGeometry(o.w, hh, o.d), matFor('#cfc9bf', 'body')); mesh.userData.own = true; mesh.castShadow = true; mesh.position.set(o.x + o.w / 2, o.y + hh / 2, o.z0 + o.d / 2); g.add(mesh); return; }
     const m = matFor(o.type === 'column' ? '#cfc9bf' : '#b9bec4', o.type === 'column' ? 'body' : 'metal'), hh = b.H + 300;
@@ -5307,6 +5341,15 @@ async function buildShopPdf() {
       A.cut.metal.map(m => { const pr = E.METAL_BY[m.prof] || {}; return [m.no, E.metalName(m.prof, m.ws), m.names.join(', ') + (m.brace ? ' (bərkitmə)' : ''), fmt(m.len), m.qty, (E.LEG_FIN[m.fin] || {}).name || '']; }));
     pBars(doc, E.metalNest(A.cut, S));
   }
+  // mətbəx səthi: hər divarın hissələri, kəsiklər və birləşmələr (sexdə kəsmək üçün)
+  { const w = A.cost.wtp; if (w && w.pieces.length) {
+    pH2(doc, 'Mətbəx səthi (stoleşnitsa)', w.pieces.length + ' hissə · ' + w.sheets.length + ' list · plintus ' + dec(w.plinth / 1000, 1) + ' m');
+    pTable(doc, [{ h: 'Sıra', w: 0.14, b: true }, { h: 'Hissə', w: 0.1 }, { h: 'Uzunluq', w: 0.13, a: 'r', b: true }, { h: 'En', w: 0.1, a: 'r' }, { h: 'Kəsiklər və birləşmə', w: 0.53 }],
+      w.runs.flatMap(r => r.pieces.map(pc => [r.island ? r.wall : r.wall + ' divarı', pc.k + ' / ' + pc.of, fmt(pc.len), fmt(pc.D),
+        pc.cuts.map(q => (q.t === 'sink' ? 'moyka ' : 'plitə ') + fmt(q.w) + '×' + fmt(q.d) + ' — başdan ' + fmt(q.at) + ', öndən ' + fmt(q.front)).concat(pc.corner ? ['künc birləşməsi (söykənən tərəf)'] : []).join('; ') || '—'])));
+    pText(doc, 'Listlər: ' + w.sheets.map((q, i) => (i + 1) + ') ' + fmt(q.L) + '×' + fmt(q.D) + ' — ' + q.pieces.map(pc => pc.run + (pc.of > 1 ? '-' + pc.k : '') + ' ' + fmt(pc.len)).join(', ') + (q.waste ? ', qalıq ' + fmt(q.waste) : '')).join('; '), { size: 21, color: '#66686d' });
+    pText(doc, 'Kəsik ölçüləri təxminidir — moyka və plitənin öz şablonu ilə dəqiqləşdirin.', { size: 20, color: '#66686d' });
+  } }
   pH2(doc, 'Kromka və furnitura');
   const ed = A.cut.edges, hw = A.cut.hw, rows = [];
   Object.keys(ed).sort((a, b) => b - a).forEach(k => rows.push(['Kromka ' + k.replace('.', ',') + ' mm', dec(ed[k], 1) + ' m']));

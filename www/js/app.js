@@ -1318,6 +1318,19 @@ function planSketchAngle(i, T) {
 }
 function planSketchDone(closed) { const D = ui.pdraw; ui.pdraw = null; if (ui.pfsAuto) { ui.pfs = false; ui.pfsAuto = false; } if (!D || D.pts.length < 2) { toast('Çəkmə ləğv edildi'); reRoom(); return; } planApplyPts(D.pts, closed); toast(closed ? 'Otaq çəkildi — ölçüləri dəqiq yaza bilərsiniz' : 'Divarlar çəkildi (açıq otaq)'); }
 // 3D: ölçülmüş otağın divarları (pəncərə/qapı yerləri boş), döşəmə və divardakı obyektlər
+// 3D: çıxış nöqtələri (su, kanalizasiya, qaz, ventilyasiya, rozetka) — divarda şaquli qırıq xətt, şkafların üstündən görünür (dərinlik testi yox)
+function ptLines3D(pl) {
+  const T = window.THREE, g = new T.Group(), G = E.planGeom(pl), Hh = pl.H;
+  const label = (txt, col) => { const cv = document.createElement('canvas'); cv.width = 128; cv.height = 64; const x = cv.getContext('2d'); x.fillStyle = col; x.beginPath(); x.roundRect ? x.roundRect(4, 8, 120, 48, 12) : x.rect(4, 8, 120, 48); x.fill(); x.fillStyle = '#fff'; x.font = 'bold 34px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, 64, 33);
+    const sp = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(cv), depthTest: false, transparent: true, toneMapped: false })); sp.scale.set(300, 150, 1); sp.renderOrder = 1001; sp.userData.own = true; return sp; };
+  pl.objs.forEach(q => { const P0 = PT_STY[q.t], w = G.walls[q.w]; if (!P0 || !w) return;
+    const sx = q.x + q.W / 2, bx = w.p0[0] + w.d[0] * sx + w.n[0] * 4, bz = w.p0[1] + w.d[1] * sx + w.n[1] * 4, col = new T.Color(P0.c);
+    const geo = new T.BufferGeometry().setFromPoints([new T.Vector3(bx, 0, bz), new T.Vector3(bx, Hh, bz)]);
+    const ln = new T.Line(geo, new T.LineDashedMaterial({ color: col, dashSize: 70, gapSize: 45, depthTest: false, transparent: true, opacity: 1, toneMapped: false })); ln.computeLineDistances(); ln.renderOrder = 1000; ln.userData.own = true; g.add(ln);
+    const dot = new T.Mesh(new T.SphereGeometry(22, 14, 10), new T.MeshBasicMaterial({ color: col, depthTest: false, transparent: true, toneMapped: false })); dot.position.set(bx, q.y, bz); dot.renderOrder = 1000; dot.userData.own = true; g.add(dot);
+    const lb = label(P0.l, P0.c); lb.position.set(bx, Hh - 90, bz); g.add(lb); });
+  g.userData.ptl = true; return g;
+}
 function buildPlanRoom(pl, RM) {
   const T = window.THREE, g = new T.Group(), G = E.planGeom(pl), Hh = pl.H, on = !!RM.on;
   const std = (hex, rough, metal, extra) => { const m = Object.assign(new T.MeshStandardMaterial({ color: new T.Color(hex).convertSRGBToLinear(), roughness: rough === undefined ? 0.8 : rough, metalness: metal || 0 }), extra || {}); m.userData.own = true; return m; };
@@ -4872,6 +4885,7 @@ function rebuild3D(instant) {
   if (multi && planOn && p.kplinth) { try { const KP = E.kitchenPlinth(p, S); (KP ? KP.pieces : []).forEach(pc => { const c0 = p.cabinets[pc.ci], M = E.matById(S, KP.mat === 'body' ? c0.body : c0.facade);
       const m = new T.Mesh(new T.BoxGeometry(pc.len, pc.h, pc.t), matFor(M.color, 'body')); m.position.set((pc.a[0] + pc.b[0]) / 2, pc.h / 2, (pc.a[1] + pc.b[1]) / 2); m.rotation.y = pc.rot; m.castShadow = true; m.userData.own = true; V.root.add(m); }); } catch (e) { console.warn(e); } }
   if (planOn) { try { const rg = buildPlanRoom(p.plan, p.room || {}); rg.userData.room = true; V.root.add(rg); } catch (e) { console.warn(e); } }
+  if (planOn && ui.dims !== false) { try { V.root.add(ptLines3D(p.plan)); } catch (e) { console.warn(e); } }   // su / qaz / ventilyasiya xətləri — şkafların arxasında qalsa da görünür
   V.scene.add(V.root);
   if (ui.hl || ui.part) { try { hl3D(); } catch (e) { /* yox */ } }
   const box = new T.Box3().setFromObject(V.root), ctr = box.getCenter(new T.Vector3()), size = box.getSize(new T.Vector3());

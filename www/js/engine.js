@@ -3970,7 +3970,10 @@ function kitchenPlan0(project, S, o0, X) {
       if (o.hood.type === 'none') warn.push('Plitənin üstündə aspirator yoxdur — buxar və yağ üst modulları korlayır');
       if (o.hood.type === 'built' && o.hood.align === 'line' && K.uElev - o.wt < o.hood.clr - 50) info.push('Aspirator modulu üst modullarla bir xətdədir: altı plitədən ' + fmt(K.uElev - o.wt) + ' mm (tövsiyə ' + fmt(o.hood.clr) + ' mm) — aspiratorun təlimatına baxın');
     }
-    runs.forEach(r => gaps(up, r.u0, r.u1).forEach(([a, b]) => { const len = b - a; if (len < 250) { if (len >= 1) fillers.push({ a, b, row: 'up' }); return; } let t = a; const FU = KV_MODS[X.fill || 0]; split(len, FU[0], 250, FU[2]).forEach(w => { upMods.push({ a: t, b: t + w, role: 'wall', row: 'up' }); t += w; }); }));
+    runs.forEach(r => gaps(up, r.u0, r.u1).forEach(([a, b]) => { const len = b - a; if (len < 250) { if (len < 1) return;
+      // dar yer daxili aspirator modulunun yanındadırsa — modul enlənir (planka və antresolda boşluq qalmasın)
+      const hm = upMods.find(q => q.role === 'hood' && (Math.abs(q.b - a) < 1 || Math.abs(q.a - b) < 1)); if (hm && hm.b - hm.a + len <= 1200) { if (Math.abs(hm.b - a) < 1) hm.b = b; else hm.a = a; occ(up, a, b, 'hood'); return; }
+      fillers.push({ a, b, row: 'up' }); return; } let t = a; const FU = KV_MODS[X.fill || 0]; split(len, FU[0], 250, FU[2]).forEach(w => { upMods.push({ a: t, b: t + w, role: 'wall', row: 'up' }); t += w; }); }));
     // mikrodalğalı üst modulda: eni çatan modul (plitəyə yaxın, aspiratorun yanında yox)
     if (o.mw.place === 'upper' && !FX.some(f => f.role === 'mwUpper')) {
       const mwp = kitPinA(o.mw.pin, 0, U), need = Math.max(400, o.mw.W - 35 + 2 * tB), hc =   // quraşdırılan cihazın nişi çərçivədən ~35 mm dardır; sabit yer yazılıbsa — ona ən yaxın
@@ -3988,6 +3991,10 @@ function kitchenPlan0(project, S, o0, X) {
       const fxA = FX.filter(f => f.row === 'ant'), freeA = (a, b) => !fxA.some(f => a < f.b - 1e-6 && b > f.a + 1e-6);
       upMods.filter(q => ['wall', 'mwUpper', 'hood'].includes(q.role)).forEach(q => { if (freeA(q.a, q.b)) antMods.push({ a: q.a, b: q.b, role: 'ant', row: 'ant' }); });
       slots.filter(sl => sl.row === 'tall' && !sl.keep && (sl.role !== 'fridge' || (F.type === 'built' && F.to !== 'ceil'))).forEach(sl => { if (freeA(sl.a, sl.b)) antMods.push({ a: sl.a, b: sl.b, role: 'ant', row: 'ant', over: 'tall' }); });   // penalın üstündə — həmişə penal dərinliyi
+      // üst sırada doldurucu planka olan dar yer antresolda boş qalmasın: yanındakı (penal üstü olmayan) antresol uzanır
+      antMods.sort((x, y) => x.a - y.a);
+      fillers.filter(f => f.row === 'up').forEach(f => { const L0 = antMods.find(q => Math.abs(q.b - f.a) < 1 && q.over !== 'tall' && runOf(q.a) === runOf(f.a)), R0 = antMods.find(q => Math.abs(q.a - f.b) < 1 && q.over !== 'tall' && runOf(q.a) === runOf(f.a));
+        if (L0) L0.b = f.b; else if (R0) R0.a = f.a; });
     }
   }
   fillers.forEach(f => info.push('Doldurucu planka ' + fmt(Math.round(f.b - f.a)) + ' mm — ' + PLAN_NAMES[toWall(f.a).wi] + ' divarı, soldan ' + fmt(Math.round(toWall(f.a).s)) + ' mm (' + (f.row === 'up' ? 'üst' : 'alt') + ' sıra)'));

@@ -82,5 +82,11 @@ for (const type of ['built', 'free']) { const p = E.normProject({ cabinets: [] }
 { const p = base(); const r = E.kitchenPlan(p, S, { sink: { pin: { on: true, ref: 'L', v: 1500, to: 'c' } }, fridge: { type: 'none' } }), m = r.mods.find(q => q.role === 'sink'); ok(m && Math.abs(m.u + m.W / 2 - 1500) < 0.6, 'mane yoxdur, amma moyka ortada deyil: ' + (m && m.u + m.W / 2));
   const p2 = base(); p2.plan.objs = [{ id: 'v', t: 'vent', w: 0, x: 2900, W: 200, H: 200, D: 0, y: 2300 }, { id: 'g', t: 'gasp', w: 0, x: 970, W: 60, H: 60, D: 0, y: 600 }]; p2.plan = E.normPlan(p2.plan);
   const r2 = E.kitchenPlan(p2, S, {}), h = r2.mods.find(q => q.role === 'hob'); ok(h && Math.abs(h.u + h.W / 2 - 3000) <= h.W / 2 - 100 + 0.6, 'plitə ventilyasiyaya görə deyil (qaz önə keçdi): ' + (h && h.u + h.W / 2)); }
+
+// üst sıra və antresol: penalın yanında dar boşluq qalmır (aspirator modulu enlənir / antresol uzanır)
+for (const w of [3600, 4000, 4500]) for (const v of [0, 15]) { const p = E.normProject({ cabinets: [] }, S); p.plan = E.kitchenRoom(w, 3000, 2700);
+  const r = E.kitchenApply(p, S, { fridge: { type: 'free', box: 'top' }, oven: { place: 'tall' }, mw: { place: 'tall' }, ant: { on: true }, hob: { pin: { on: true, ref: 'L', v: 2000, to: 'c' } }, variant: v }), L = E.computePlanLayout(r.project, S);
+  for (const k of ['up', 'ant']) { const a = L.items.filter(it => it.lv === k || it.lv === 'both' || (k === 'ant' && it.lv === 'all')).map(it => [it.s, it.s + it.W]).sort((x, y) => x[0] - y[0]);
+    for (let i = 1; i < a.length; i++) ok(a[i][0] - a[i - 1][1] < 2, w + ' v' + v + ' ' + k + ' sırasında boşluq: ' + Math.round(a[i][0] - a[i - 1][1]) + ' mm'); } }
 console.log(bad ? 'sabit yer: ' + bad + ' problem' : 'sabit yer: problem yoxdur');
 process.exit(bad ? 1 : 0);

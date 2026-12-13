@@ -33,7 +33,7 @@ with sync_playwright() as pw:
         ok(pg.locator('#kitBody .kitobj').count() == 1, tag + 'kolon əlavə olunmadı')
         ok('künc modulu qoyulmadı' in pg.inner_text('#kitBody'), tag + 'küncdəki kolon üçün kor künc məlumatı yoxdur')
         # kolonu divarın ortasına çək → modullar kəsilir
-        pg.fill('#kitBody [data-kit="obj.0.x"]', '1500'); pg.locator('#kitBody [data-kit="obj.0.x"]').dispatch_event('change'); pg.wait_for_timeout(400)
+        pg.fill('#kitBody [data-kit="obj.0.xl"]', '1500'); pg.locator('#kitBody [data-kit="obj.0.xl"]').dispatch_event('change'); pg.wait_for_timeout(400)
         ok('ətrafında kəsilir' in pg.inner_text('#kitBody') and 'künc modulu qoyulmadı' not in pg.inner_text('#kitBody'), tag + 'kolon yeri dəyişəndə ilkin baxış yenilənmədi')
         pg.click('#kitBody [data-kact=objAdd][data-v=beam]'); pg.wait_for_timeout(300)
         ok(pg.locator('#kitBody .kitobj').count() == 2 and pg.locator('#kitBody [data-kit="obj.1.y"]').count() == 1, tag + 'riger əlavə olunmadı (hündürlük sahəsi ilə)')

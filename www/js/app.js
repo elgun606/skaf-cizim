@@ -462,8 +462,34 @@ function renderCust() {
 }
 function renderChips() {
   const p = P();
-  $('#cabChips').innerHTML = p.cabinets.map((c, i) => `<span class="chipw"><button type="button" class="chip" data-act="cab" data-i="${i}" aria-pressed="${i === ui.cab}" title="Sürüşdürüb yerini dəyişin (Alt + ← / →)"><b>${esc(c.name)}</b><span>${fmt(c.W)}×${fmt(c.H)}×${fmt(c.D)}</span></button><button type="button" class="chipx" data-act="delCabI" data-i="${i}" aria-label="${esc(c.name)} — sil" title="Sil">×</button></span>`).join('')
+  $('#cabChips').innerHTML = p.cabinets.map((c, i) => `<span class="chipw"><button type="button" class="chip" data-act="cab" data-i="${i}" aria-pressed="${i === ui.cab}" title="${c.pin ? 'Sabitlənib' : 'Sürüşdürüb yerini dəyişin (Alt + ← / →)'}"><b>${c.pin ? PIN_SVG : ''}${esc(c.name)}</b><span>${fmt(c.W)}×${fmt(c.H)}×${fmt(c.D)}</span></button><button type="button" class="chipx" data-act="delCabI" data-i="${i}" aria-label="${esc(c.name)} — sil" title="Sil">×</button></span>`).join('')
     + `<button type="button" class="chip add" data-act="addCabSheet">${ICO.plus} Şkaf</button>`;
+}
+// Sabitlənmiş modul: divarda yeri dəyişmir (qonşular dəyişsə də); dəyişmək istəyəndə xəbərdarlıq
+const PIN_SVG = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" style="vertical-align:-1px;margin-right:4px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"><path d="M9 3h6l-1 6 4 4H6l4-4z"/><path d="M12 13v8"/></svg>';
+function pinItem(i) { const p = P(); if (!(p.plan && p.plan.on)) return null; try { const L = E.computePlanLayout(p, S); return L.items.find(x => x.i === i) || null; } catch (e) { return null; } }
+function pinWhere(i) { const it = pinItem(i); if (!it || it.wi < 0) return 'yeri sabitdir'; return it.wall + ' divarında soldan ' + fmt(Math.round(it.s)) + ', sağdan ' + fmt(Math.round(it.L - it.s - it.W)) + ' mm'; }
+function pinOK() {
+  const c = C(); if (!c || !c.pin || ui.pinAsk === c.id) return true;
+  if (Date.now() - (ui.pinNoT || 0) < 1500) return false;   // indicə «yox» deyildi — yenidən soruşma
+  if (!confirm('«' + c.name + '» sabitlənib (' + pinWhere(ui.cab) + ').\nDəyişsəniz də mərkəzi yerində qalacaq, qonşulara girə bilər. Davam edək?')) { ui.pinNoT = Date.now(); return false; }
+  ui.pinAsk = c.id; return true;
+}
+function pinHTML(c) {
+  const p = P(); if (!(p.plan && p.plan.on) || !(c.pw >= 0)) return '';
+  const it = pinItem(ui.cab); if (!it || it.wi < 0) return '';
+  const l = Math.round(it.s), r = Math.round(it.L - it.s - it.W);
+  return `<div class="kpin card" style="margin-bottom:12px"><div class="line"><span>${PIN_SVG}<b>${c.pin ? 'Yeri sabitlənib' : 'Yerini sabitlə'}</b><br><span class="info">${it.wall} divarında: soldan ${fmt(l)} mm · sağdan ${fmt(r)} mm${c.pin ? ' — başqa şkaflar dəyişsə də burada qalır' : ''}</span></span><button type="button" class="sw" role="switch" aria-checked="${!!c.pin}" data-pin="1" aria-label="Yerini sabitlə"></button></div></div>`;
+}
+function pinToggle() {
+  const p = P(), c = C(); if (!c) return;
+  const it = pinItem(ui.cab); if (!it || it.wi < 0) return;
+  if (c.pin) {
+    if (!confirm('«' + c.name + '» üçün sabitləmə götürülsün?\nBundan sonra qabağındakı şkaflar dəyişəndə yeri də dəyişəcək.')) { renderCabArea(); return; }
+    c.pgap = Math.max(0, Math.round((it.off - it.flow) * 2) / 2); delete c.pin; ui.pinAsk = null;   // götürüləndə də indiki yerində qalır
+    toast('Sabitləmə götürüldü');
+  } else { c.pin = { wi: it.wi, c: Math.round((it.off + it.W / 2) * 2) / 2 }; toast('«' + c.name + '» sabitləndi: soldan ' + fmt(Math.round(it.s)) + ' mm'); }
+  touchP(); renderOlcu(); mark3D();
 }
 // Mətbəx modulu: qurucuda seçilən cihazın xüsusiyyətləri (soyuducu, duxovka, plitə …) — sonradan da dəyişir
 const KMOD_T = { fridge: 'Soyuducu', ovenTall: 'Duxovka penalı', mwTall: 'Mikrodalğalı penalı', mwUpper: 'Mikrodalğalı (üst modul)', sink: 'Moyka', dw: 'Qabyuyan', hob: 'Plitə', hood: 'Aspirator' };
@@ -502,6 +528,7 @@ function kitModHTML(c) {
 }
 function kitModSet(k, v) {
   const p = P(), c = C(); if (!c) return;
+  if (!pinOK()) { renderCabArea(); return; }
   const o = JSON.parse(JSON.stringify(kitModO(c))), opt = { base: ui.kit && ui.kit.o };
   if (k === 'noOven') { opt.noOven = v === '0'; if (!opt.noOven) o.oven.place = 'hob'; }
   else if (k === 'dw') o.dw = parseInt(v, 10);
@@ -516,6 +543,7 @@ function kitModSet(k, v) {
   toast('«' + r.cab.name + '» yeniləndi' + (r.W !== W0 ? ' · en ' + fmt(W0) + ' → ' + fmt(r.W) + ' mm' : '') + (r.warn.length ? ' · ' + r.warn[0] : ''));
 }
 function kitModBind() {
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-pin]'); if (b) pinToggle(); });
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button[data-kmod][data-v]'); if (b && b.getAttribute('aria-pressed') !== 'true') kitModSet(b.dataset.kmod, b.dataset.v); });
   document.addEventListener('change', e => { const t = e.target; if (!t || t.tagName !== 'INPUT' || !t.dataset || !t.dataset.kmod) return;
     const n = parseFloat(String(t.value).replace(',', '.')), mn = +t.dataset.min, mx = +t.dataset.max; if (!Number.isFinite(n)) { renderCabArea(); return; }
@@ -526,6 +554,8 @@ function kitModBind() {
 function moveCab(from, to) {
   const p = P(), n = p.cabinets.length;
   if (!(from >= 0 && from < n) || !(to >= 0 && to < n) || from === to) return false;
+  const cp = p.cabinets[from];
+  if (cp.pin) { if (!confirm('«' + cp.name + '» sabitlənib — ' + pinWhere(from) + '.\nSırasını dəyişmək üçün sabitləmə götürülməlidir. Götürüb köçürək?')) return false; delete cp.pin; }
   const [c] = p.cabinets.splice(from, 1); p.cabinets.splice(to, 0, c);
   ui.cab = to; ui.sec = 0; ui.part = null; ui.hl = null;
   touchP(); ensureCur(); renderOlcu(); mark3D(); renderTop(); placeViewer();
@@ -633,7 +663,7 @@ function renderCabArea() {
   }
   if (E.isCornerKind(c.kind)) {
     el.innerHTML = `
-    <div class="dims" id="dimsBox">${stepFld('c.W', 'A divarı boyu', c.W, 10, 150, 6000)}${stepFld('c.corner.W2', 'B divarı boyu', c.corner.W2, 10, 300, 4000)}${stepFld('c.H', 'Hündürlük', c.H, 10, 150, 3500)}</div>
+    ${pinHTML(c)}<div class="dims" id="dimsBox">${stepFld('c.W', 'A divarı boyu', c.W, 10, 150, 6000)}${stepFld('c.corner.W2', 'B divarı boyu', c.corner.W2, 10, 300, 4000)}${stepFld('c.H', 'Hündürlük', c.H, 10, 150, 3500)}</div>
     <div class="info" style="margin-top:6px">Ölçülər küncdən götürülür: A — arxa divar boyunca, B — yan divar boyunca. Dərinlik korpusundur, qapı ${fmt(E.matById(S, c.facade).t)} mm əlavə olunur.</div>
     <div class="figbox" style="margin-top:12px"><div id="front" role="img" aria-label="Künc şkafının üstdən görünüşü"></div></div>
     ${panesNav(true)}
@@ -647,7 +677,7 @@ function renderCabArea() {
     return;
   }
   el.innerHTML = `
-    ${kitModHTML(c)}
+    ${pinHTML(c)}${kitModHTML(c)}
     <div class="dims" id="dimsBox">${stepFld('c.W', 'En', c.W, 10, 150, 6000)}${stepFld('c.H', 'Hündürlük', c.H, 10, 150, 3500)}${stepFld('c.D', 'Dərinlik', c.D, 10, 100, 1200)}</div>
     ${kitchenChips(c)}
     <div class="info" data-out="depthinfo" style="margin-top:6px">${depthInfo(c)}</div>
@@ -753,7 +783,7 @@ function reRoom(src) {
   if (rb && src !== 'input') { const o = rb.open; const ae = document.activeElement, aid = ae && ae.id; rb.outerHTML = roomBoxHTML(); $('#roomBox').open = o; if (aid && $('#' + aid) && ae.tagName === 'INPUT') { /* fokus itməsin */ } }
   drawRoom();
 }
-const PLAN_ICON = { window: '▭', door: '⌒', opening: '▯', column: '■', beam: '▬', radiator: '≋', pipe: '●', gas: 'G', socket: '⏻', switch: '◐', light: '☀', water: '💧', drain: '⊚', vent: '▦' };
+const PLAN_ICON = { window: '▭', door: '⌒', opening: '▯', column: '■', beam: '▬', radiator: '≋', pipe: '●', gas: 'G', socket: '⏻', switch: '◐', light: '☀', water: '💧', drain: '⊚', gasp: '⊕', vent: '▦' };
 // Mağaza rəfləri: seçilmiş divarı avtomatik doldur (önizləmə + bir düymə)
 function shelfOpts() { if (!ui.shelf) ui.shelf = { kind: 'loft', modW: 1000, H: 2000, D: 400, n: 5, equal: true, gapA: 0, gapB: 0, replace: true }; return ui.shelf; }
 function shelfFillHTML(sw) {
@@ -880,7 +910,7 @@ function drawPlan() {
       else if (o.t === 'column' || o.t === 'radiator' || o.t === 'gas') g2 = `<polygon points="${quad(0, Math.max(o.D, 30))}" fill="${o.t === 'column' ? '#9a958d' : o.t === 'gas' ? '#e8c547' : '#f0b089'}" stroke="${st}" stroke-width="${sel ? 3 : 1}"/>`;
       else if (o.t === 'beam') g2 = `<polygon points="${quad(0, Math.max(o.D, 30))}" fill="none" stroke="${st}" stroke-width="${sel ? 3 : 1.5}" stroke-dasharray="8 4"/>`;
       else if (o.t === 'pipe') { const c0 = at(g, o.x + o.W / 2, o.D + o.W / 2); g2 = `<circle cx="${f1(X(c0[0]))}" cy="${f1(Z(c0[1]))}" r="${f1(Math.max(4, o.W / 2 * k))}" fill="#8aa0b0" stroke="${st}" stroke-width="${sel ? 3 : 1}"/>`; }
-      else { const c0 = at(g, o.x + o.W / 2, 90), col = { socket: '#d9534f', switch: '#e08a2e', light: '#e6c200', water: '#2f8fd8', drain: '#555', vent: '#888' }[o.t];
+      else { const c0 = at(g, o.x + o.W / 2, 90), col = { socket: '#d9534f', switch: '#e08a2e', light: '#e6c200', water: '#2f8fd8', drain: '#555', gasp: '#e0a400', vent: '#888' }[o.t];
         g2 = `<circle cx="${f1(X(c0[0]))}" cy="${f1(Z(c0[1]))}" r="${sel ? 8 : 6}" fill="${col}" stroke="${sel ? 'var(--acc)' : '#fff'}" stroke-width="2"/>`; }
     }
     svg += `<g data-act="planObj" data-v="${o.id}" style="cursor:move;touch-action:none">${g2}<title>${esc(T[o.t].name)} — sürüşdürmək olar</title></g>`;
@@ -1202,7 +1232,7 @@ function buildPlanRoom(pl, RM) {
       else cyl.position.set(r, oh / 2, o.D + r);
       grp.add(cyl); onWall(w, o, o.x, o.y, 0, grp);
     } else {
-      const col = { socket: '#ffffff', switch: '#ffffff', light: '#fff4c8', water: '#c8d8e8', drain: '#6b6b6b', vent: '#e6e6e6' }[o.t];
+      const col = { socket: '#ffffff', switch: '#ffffff', light: '#fff4c8', water: '#c8d8e8', drain: '#6b6b6b', gasp: '#f2c94c', vent: '#e6e6e6' }[o.t];
       const n = o.t === 'socket' ? o.n || 1 : 1, plate = std(col, 0.45, 0, o.t === 'light' ? { emissive: new T.Color('#ffe9a8'), emissiveIntensity: 0.8 } : undefined);
       for (let k2 = 0; k2 < n; k2++) { grp.add(box(o.W, o.H || o.W, 12, plate, o.W / 2 + k2 * (o.W + 4), (o.H || o.W) / 2, 6)); if (o.t === 'socket') grp.add(box(o.W * 0.5, o.W * 0.5, 4, std('#d0d0d0', 0.6), o.W / 2 + k2 * (o.W + 4), o.W / 2, 13)); }
       onWall(w, o, o.x, o.y, 0, grp);
@@ -3752,7 +3782,8 @@ function openTpl() {
 
 /* ================= Vərəqələr, dialoq, bildiriş ================= */
 /* ================= Mətbəx qurucusu (vərəqə) ================= */
-const KIT_OBJ = { column: 'Kolon', beam: 'Riger', pipe: 'Boru (stoyak)', water: 'Su çıxışı', vent: 'Ventilyasiya', window: 'Pəncərə', door: 'Qapı', gas: 'Qaz sayğacı' };
+const KIT_OBJ = { column: 'Kolon', beam: 'Riger', pipe: 'Boru (stoyak)', water: 'Su çıxışı (kran)', drain: 'Kanalizasiya', gasp: 'Qaz çıxışı (kran)', vent: 'Ventilyasiya (aspirator)', window: 'Pəncərə', door: 'Qapı', gas: 'Qaz sayğacı' };
+const KIT_PT = ['water', 'drain', 'gasp', 'vent'];
 function kitState() {
   const k = ui.kit = Object.assign({ room: { A: 3600, B: 3000, H: 2700 }, objs: [] }, isObjU(ui.kit) ? ui.kit : {});
   k.room = Object.assign({ A: 3600, B: 3000, H: 2700 }, k.room || {});
@@ -3858,9 +3889,13 @@ function renderKit() {
   <p class="info" style="margin:0">${hasPl ? 'Otaq planındakı obyektlər — burada dəyişəndə planda da dəyişir.' : 'Mətbəx yaradılanda plana yazılır.'} «Soldan» — divarın sol küncündən, mm.</p>
   <div class="kitobjs">${objs.map((q, i) => KIT_OBJ[q.t] ? `<div class="kitobj${kw.has(q.w) ? '' : ' off'}"><select class="inp" data-kit="obj.${i}.t">${Object.keys(KIT_OBJ).map(t => `<option value="${t}"${t === q.t ? ' selected' : ''}>${KIT_OBJ[t]}</option>`).join('')}</select>
     <select class="inp" data-kit="obj.${i}.w">${plan.walls.map((w, j) => `<option value="${j}"${j === q.w ? ' selected' : ''}>${PLAN_N(j)} divarı</option>`).join('')}</select>
-    ${num('obj.' + i + '.x', q.x, 'Soldan', 0, 30000)}${num('obj.' + i + '.W', q.W, 'En', 20, 30000)}${['water', 'vent', 'door'].includes(q.t) ? '' : num('obj.' + i + '.D', q.D, 'Çıxıntı', 0, 3000)}${['beam', 'window', 'water', 'vent', 'gas'].includes(q.t) ? num('obj.' + i + '.y', q.y, q.t === 'beam' ? 'Altı (yerdən)' : 'Yerdən', 0, 6000) : ''}${['beam', 'window', 'gas'].includes(q.t) ? num('obj.' + i + '.H', q.H, 'Hündürlük', 0, 6000) : ''}
+    ${(() => { const Lw = plan.walls[q.w] ? plan.walls[q.w].L : 3000, pt = KIT_PT.includes(q.t), xl = pt ? q.x + q.W / 2 : q.x, xr = pt ? Lw - q.x - q.W / 2 : Lw - q.x - q.W; return num('obj.' + i + '.xl', Math.round(xl), pt ? 'Soldan (mərkəzi)' : 'Soldan', 0, 30000) + num('obj.' + i + '.xr', Math.round(xr), pt ? 'Sağdan (mərkəzi)' : 'Sağdan', 0, 30000); })()}${KIT_PT.includes(q.t) ? '' : num('obj.' + i + '.W', q.W, 'En', 20, 30000)}${['water', 'vent', 'door'].includes(q.t) ? '' : num('obj.' + i + '.D', q.D, 'Çıxıntı', 0, 3000)}${['beam', 'window', 'water', 'vent', 'gas'].includes(q.t) ? num('obj.' + i + '.y', q.y, q.t === 'beam' ? 'Altı (yerdən)' : 'Yerdən', 0, 6000) : ''}${['beam', 'window', 'gas'].includes(q.t) ? num('obj.' + i + '.H', q.H, 'Hündürlük', 0, 6000) : ''}
     <button type="button" class="iconbtn" data-kact="objDel" data-i="${i}" aria-label="Sil">×</button></div>` : '').join('')}</div>
-  <div class="row" style="flex-wrap:wrap">${[['column', '+ Kolon'], ['beam', '+ Riger'], ['pipe', '+ Boru'], ['water', '+ Su çıxışı'], ['window', '+ Pəncərə']].map(([t, l]) => `<button type="button" class="btn ghost" data-kact="objAdd" data-v="${t}">${l}</button>`).join('')}</div>
+  <div class="row" style="flex-wrap:wrap">${[['water', '+ Su çıxışı'], ['drain', '+ Kanalizasiya'], ['gasp', '+ Qaz çıxışı'], ['vent', '+ Ventilyasiya'], ['column', '+ Kolon'], ['beam', '+ Riger'], ['pipe', '+ Boru'], ['window', '+ Pəncərə']].map(([t, l]) => `<button type="button" class="btn ghost" data-kact="objAdd" data-v="${t}">${l}</button>`).join('')}</div>
+  <h3 class="kith">Sabit yerlər</h3>
+  <p class="info" style="margin:0">Moyka, plitə və ya soyuducu mütləq müəyyən yerdə olmalıdırsa (su, kanalizasiya, qaz, aspirator çıxışı), yerini yazın — modullar ona görə düzülür. Ölçü mətbəx xəttinin sol və ya sağ ucundan götürülür (düz mətbəxdə — divarın küncündən). Quranda bu modullar sabitlənir.</p>
+  ${[['sink', 'Moyka', o.sink.pin], ['hob', 'Plitə', o.hob.pin]].concat(o.fridge.type !== 'none' ? [['fridge', 'Soyuducu', o.fridge.pin]] : []).map(([key, lab, q]) => `<div class="kpin"><div class="line"><span><b>${lab}</b>${q.on ? ` — ${q.ref === 'L' ? 'soldan' : 'sağdan'} ${fmt(q.v)} mm, ${q.to === 'c' ? 'mərkəzinə' : 'yaxın kənarına'} qədər` : ' — özü seçilir'}</span><button type="button" class="sw" role="switch" aria-checked="${q.on}" data-kit="o.${key}.pin.on" data-v="${!q.on}" aria-label="${lab} sabit yer"></button></div>
+    ${q.on ? `<div class="grid3">${num('o.' + key + '.pin.v', q.v, 'Məsafə', 0, 30000)}<div class="fld"><span>Haradan</span>${seg('o.' + key + '.pin.ref', q.ref, [['L', 'Soldan'], ['R', 'Sağdan']])}</div><div class="fld"><span>Nəyə qədər</span>${seg('o.' + key + '.pin.to', q.to, [['c', 'Mərkəzinə'], ['e', 'Kənarına']])}</div></div>` : ''}</div>`).join('')}
   <h3 class="kith">İlkin baxış</h3>
   ${pl.ok ? kitPreviewSVG(pl, plan) + `
     ${pl.tri.sum ? `<div class="kittri">İş üçbucağı: soyuducu–moyka <b>${fmt(pl.tri.fs)}</b> · moyka–plitə <b>${fmt(pl.tri.sh)}</b> · plitə–soyuducu <b>${fmt(pl.tri.hf)}</b> · cəmi <b>${fmt(pl.tri.sum)}</b> mm</div>` : ''}
@@ -3877,7 +3912,10 @@ function kitSet(path, raw, isNum) {
   if (isNum || (typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v))) v = parseFloat(String(v).replace(',', '.')) || 0;
   if (parts[0] === 'obj') {
     const L = kitObjList(), q = L[+parts[1]]; if (!q) return;
-    q[parts[2]] = parts[2] === 't' ? raw : v;
+    if (parts[2] === 'xl' || parts[2] === 'xr') {   // soldan / sağdan (nöqtələrdə — mərkəzinə qədər)
+      const pl0 = kitPlanObj(), Lw = pl0.walls[q.w] ? pl0.walls[q.w].L : 3000, pt = KIT_PT.includes(q.t);
+      q.x = Math.max(0, parts[2] === 'xl' ? (pt ? v - q.W / 2 : v) : (pt ? Lw - v - q.W / 2 : Lw - v - q.W));
+    } else q[parts[2]] = parts[2] === 't' ? raw : v;
     if (kitHasPlan()) { P().plan = E.normPlan(P().plan); touchP(); } else k.objs = E.normPlan(Object.assign(E.kitchenRoom(k.room.A, k.room.B, k.room.H), { objs: k.objs })).objs;
     saveLocal(); renderKit(); return;
   }
@@ -5943,7 +5981,7 @@ function target(pre) {
   return null;
 }
 function getPath(k) { const a = k.split('.'); let o = target(a[0]); for (let i = 1; i < a.length && o != null; i++) o = o[a[i]]; return o; }
-function setPath(k, v) { const a = k.split('.'); let o = target(a[0]); if (!o) return; for (let i = 1; i < a.length - 1; i++) { if (o[a[i]] == null) o[a[i]] = {}; o = o[a[i]]; } o[a[a.length - 1]] = v; }
+function setPath(k, v) { if (k === 'c.W' && !pinOK()) { setTimeout(renderCabArea, 0); return; } const a = k.split('.'); let o = target(a[0]); if (!o) return; for (let i = 1; i < a.length - 1; i++) { if (o[a[i]] == null) o[a[i]] = {}; o = o[a[i]]; } o[a[a.length - 1]] = v; }
 function parseVal(t, final) {
   const ty = t.dataset.type || 'text';
   if (ty === 'text') return t.value;
@@ -6097,10 +6135,10 @@ async function act(a, t) {
       touchP(); mark3D(); closeSheets(); setTab('olcu'); toast(pr.label + ' əlavə edildi' + (p.plan && p.plan.on ? ' — ' + E.PLAN_NAMES[c.pw] + ' divarına' : ''));
       break;
     }
-    case 'dupCab': { const c = cloneCab(C()); c.name = uniqueName(C().name); p.cabinets.splice(ui.cab + 1, 0, c); ui.cab++; touchP(); renderOlcu(); mark3D(); toast('Şkaf kopyalandı'); break; }
+    case 'dupCab': { const c = cloneCab(C()); delete c.pin; c.name = uniqueName(C().name); p.cabinets.splice(ui.cab + 1, 0, c); ui.cab++; touchP(); renderOlcu(); mark3D(); toast('Şkaf kopyalandı'); break; }
     case 'delCabI': {
       const i = +t.dataset.i, cb = p.cabinets[i]; if (!cb) break;
-      const ok = await dialog(`<p><b>${esc(cb.name)}</b> (${fmt(cb.W)}×${fmt(cb.H)}×${fmt(cb.D)}) silinsin?</p><p class="info" style="margin:0">Bu şkafın bütün detalları kəsim siyahısından çıxacaq.</p>`, [{ label: 'Ləğv et', v: false }, { label: 'OK', v: true, cls: 'pri' }]);
+      const ok = await dialog(`<p><b>${esc(cb.name)}</b> (${fmt(cb.W)}×${fmt(cb.H)}×${fmt(cb.D)}) silinsin?</p><p class="info" style="margin:0">Bu şkafın bütün detalları kəsim siyahısından çıxacaq.</p>${cb.pin ? `<p class="warn" style="margin:8px 0 0">Diqqət: bu modul sabitlənib — ${esc(pinWhere(i))}.</p>` : ''}`, [{ label: 'Ləğv et', v: false }, { label: 'OK', v: true, cls: 'pri' }]);
       if (!ok) break;
       p.cabinets.splice(i, 1);
       if (ui.cab > i || ui.cab >= p.cabinets.length) ui.cab = Math.max(0, ui.cab - 1);

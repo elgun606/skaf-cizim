@@ -23,10 +23,10 @@ with sync_playwright() as pw:
         ok(pg.locator('#shKit:not([hidden])').count() == 1 and pg.locator('#shTpl:not([hidden])').count() == 0, tag + 'mətbəx vərəqəsi açılmadı')
         # plansız: otaq ölçüləri
         ok(pg.locator('#kitBody [data-kit="room.A"]').count() == 1, tag + 'plan yoxdursa otaq ölçüləri soruşulmur')
-        ok(pg.locator('#kitBody .kitsvg').count() == 1 and pg.locator('#kitBody [data-kact=apply]:not([disabled])').count() == 1, tag + 'düz mətbəxin ilkin baxışı yoxdur')
+        ok(pg.locator('#kitBody .kitsvg:not(.kvar .kitsvg)').count() == 1 and pg.locator('#kitBody [data-kact=apply]:not([disabled])').count() == 1, tag + 'düz mətbəxin ilkin baxışı yoxdur')
         pg.fill('#kitBody [data-kit="room.A"]', '3600'); pg.locator('#kitBody [data-kit="room.A"]').dispatch_event('change'); pg.wait_for_timeout(300)
         pg.click('#kitBody [data-kit="o.shape"][data-v=L]'); pg.wait_for_timeout(400)
-        ok(pg.locator('#kitBody .kitsvg').count() == 2, tag + 'L-də iki divarın baxışı olmalıdır: %s' % pg.locator('#kitBody .kitsvg').count())
+        ok(pg.locator('#kitBody .kitsvg:not(.kvar .kitsvg)').count() == 2, tag + 'L-də iki divarın baxışı olmalıdır: %s' % pg.locator('#kitBody .kitsvg:not(.kvar .kitsvg)').count())
         ok('K' in pg.inner_text('#kitBody .kitprev'), tag + 'ilkin baxışda künc modulu yoxdur')
         # maneə: kolon küncdə → künc modulu qoyulmur
         pg.click('#kitBody [data-kact=objAdd][data-v=column]'); pg.wait_for_timeout(400)

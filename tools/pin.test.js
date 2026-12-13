@@ -28,5 +28,23 @@ ok(r.ok && r.plan.warn.some(w => /Alınmadı/.test(w)), 'xəttdən çıxan sabit
 ok(!r.project.cabinets.some(c => c.pin), 'alınmayan sabit yer sabitlənməməlidir');
 // normCabinet: zibil pin atılır
 ok(!E.normCabinet({ pin: 'x' }, S).pin && E.normCabinet({ pin: { wi: 1, c: 500 } }, S).pin.c === 500, 'pin normallaşdırılmır');
+
+// çıxış qaydası: moyka çıxışın üstündə, çıxış modulun kənarından ən azı edge mm içəridə (kolon mərkəzi tutursa da)
+{ const S2 = E.normSettings({ kit: { edge: 100 } });
+  const p = base(); p.plan.objs = [{ id: 'w', t: 'water', w: 0, x: 1320, W: 60, H: 60, D: 0, y: 500 }]; p.plan = E.normPlan(p.plan);
+  const r = E.kitchenApply(p, S2, {}), L = E.computePlanLayout(r.project, S2), sk = L.items.find(it => r.project.cabinets[it.i].krole === 'sink');
+  ok(sk && 1350 - sk.s >= 99.5 && sk.s + sk.W - 1350 >= 99.5, 'çıxış moyka modulunun içində (kənardan ≥ 100) deyil: ' + (sk && [sk.s, sk.s + sk.W]));
+  // variantlar: bir neçə fərqli düzülüş, hamısında çıxış qaydası qorunur
+  const V = E.kitchenVariants(p, S2, {}); ok(V.length >= 2, 'variant azdır: ' + V.length);
+  V.forEach(x => { const m = x.plan.mods.find(q => q.role === 'sink'); ok(m && 1350 - m.s >= 99.5 && m.s + m.W - 1350 >= 99.5, 'variant ' + x.v + ': çıxış moykanın içində deyil'); });
+  // görünüşü dəyiş: sabitlənmiş şkaflar yerində qalır
+  const pr = r.project, L0 = E.computePlanLayout(pr, S2), bi = pr.cabinets.findIndex(c => ['base', 'cargo', 'drawers'].includes(c.krole)), it0 = L0.items.find(x => x.i === bi);
+  pr.cabinets[bi].pin = { wi: it0.wi, c: it0.off + it0.W / 2 };
+  E.kitchenVariants(pr, S2, pr.kit, { keep: true }).forEach(x => { const r2 = E.kitchenApply(pr, S2, Object.assign({}, pr.kit, { variant: x.v }), { keep: true }), L2 = E.computePlanLayout(r2.project, S2);
+    const it2 = L2.items.find(q => r2.project.cabinets[q.i].id === pr.cabinets[bi].id); ok(it2 && Math.abs(it2.s - it0.s) < 0.6, 'görünüş ' + x.v + ': sabit şkaf yerindən oynadı'); ok(!L2.warn.some(w => /girir|sığmır/.test(w)), 'görünüş ' + x.v + ': ' + L2.warn.join('; ')); }); }
+// dar modul — kargo; ayarda «qapılı» — dar rəfli
+{ const p = base(); const r = E.kitchenApply(p, S, {}); const has = r.project.cabinets.some(c => c.krole === 'cargo' || c.krole === 'narrow'); 
+  if (has) ok(r.project.cabinets.filter(c => c.krole === 'narrow' && c.W >= 150).length === 0, 'kargo ayarında dar modul qapılı qaldı');
+  const S3 = E.normSettings({ kit: { narrowFill: 'door' } }), r3 = E.kitchenApply(p, S3, {}); ok(!r3.project.cabinets.some(c => c.krole === 'cargo'), 'qapılı ayarında kargo qoyuldu'); }
 console.log(bad ? 'sabit yer: ' + bad + ' problem' : 'sabit yer: problem yoxdur');
 process.exit(bad ? 1 : 0);

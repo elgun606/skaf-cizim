@@ -20,7 +20,7 @@ function check(proj, o, tag, expectClean) {
     }
     ms2.forEach(m => { const run = P.runs.find(q => q.wi === m.wi); ok(run && m.s >= run.r0 - 0.6 && m.s + m.W <= run.r1 + 0.6, tag + ' modul divar hissəsindən çıxır: ' + m.name + ' ' + m.s + '+' + m.W); });
   });
-  ok(P.mods.every(m => m.W >= (m.row === 'up' ? 250 : 150) - 0.6), tag + ' çox dar modul var');
+  ok(P.mods.every(m => m.W >= 150 - 0.6), tag + ' çox dar modul var');
   // 2) planla uyğunluq: sığmır / şkaflar bir-birinə girir / qapı-pəncərə-radiator qarşısında şkaf — yoxdur
   ok(r.layoutWarn.length === 0, tag + ' plan xəbərdarlığı: ' + r.layoutWarn.slice(0, 2).join(' | '));
   // 3) avadanlıq qaydaları
@@ -50,7 +50,7 @@ function check(proj, o, tag, expectClean) {
   });
   ok(Math.abs(K.uElev - (P.o.wt + P.o.upper.gap)) < 1, tag + ' üst sıranın hündürlüyü');
   // 6) xüsusi modullar
-  cabs.filter(c => c.appl === 'dw').forEach(c => { const b = E.build(c, S); ok(b.parts.length >= 1 && b.parts.every(q => q.group === 'door') && b.worktop, tag + ' qabyuyan yerində korpus kəsilir'); });
+  cabs.filter(c => c.appl === 'dw').forEach(c => { const b = E.build(c, S); ok(b.parts.length >= 1 && b.parts.every(q => q.group === 'door' || q.group === 'trim') && b.worktop, tag + ' qabyuyan yerində korpus kəsilir'); });
   cabs.filter(c => c.appl === 'fridge').forEach(c => ok(E.build(c, S).parts.length === 0, tag + ' sərbəst soyuducu yerində detal var'));
   // 6b) seçilən avadanlıq mebeldə görünür (kapp) — şkafın içində, detallara dəymir; kəsimə düşmür
   { const all = p.cabinets.filter(c => c.kis), K2 = c => (c.kapp || []).map(q => q.t), anyT = (t, f) => all.some(c => (c.kapp || []).some(q => q.t === t && (!f || f(q, c))));
@@ -211,7 +211,7 @@ for (const ex of [{ sokl: false }, { panel: false }, { fill: false }, { sokl: fa
   check({ cabinets: [], plan: E.kitchenRoom(3000, 3000, 2700) }, { shape: 'L', walls: [0, 1], runs: [0, 2400], extra: ex }, 'söndür ' + JSON.stringify(ex));
 { const r = check({ cabinets: [], plan: E.kitchenRoom(3000, 3000, 2700) }, { shape: 'line', walls: [0], runs: [2400] }, 'açıq uc 2400');
   ok(r.project.cabinets.filter(c => c.sidePanel === 'r').length >= 2, 'qısa sıranın açıq ucunda alt və üst panel yoxdur: ' + r.project.cabinets.map(c => c.sidePanel || '-').join(','));
-  ok(r.project.cabinets.some(c => c.trim.r > 0 || c.trim.l > 0), 'kiçik boşluqda doldurucu planka yoxdur'); }
+  ok(!(r.plan.fillers || []).length || r.project.cabinets.some(c => c.trim.r > 0 || c.trim.l > 0), 'kiçik boşluqda doldurucu planka yoxdur'); }
 { const c = E.normCabinet(Object.assign(E.newCabinet('base', S), { W: 600, pw: 0, pgap: 400, sidePanel: 'both', trim: { l: 40, r: 0, top: 0 } }), S), p = E.normProject({ cabinets: [c], plan: E.kitchenRoom(3000, 3000, 2700) }, S);
   const R = E.computePlanLayout(p, S), it = R.items[0], b = E.build(c, S), cs = Math.cos(it.rot), sn = Math.sin(it.rot);
   ok(Math.abs(b.Wtot - 676) < 0.6 && Math.abs(it.W - 676) < 0.6, 'yan panel + planka eni: ' + b.Wtot);

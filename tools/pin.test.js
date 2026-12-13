@@ -8,7 +8,7 @@ const items = (p) => { const L = E.computePlanLayout(p, S); return { L, by: role
 let r = E.kitchenApply(base(), S, { sink: { W: 780, pin: { on: true, ref: 'R', v: 1340, to: 'c' } }, hob: { pin: { on: true, ref: 'L', v: 1300, to: 'c' } }, fridge: { pin: { on: true, ref: 'L', v: 0, to: 'e' } } });
 ok(r.ok, 'mətbəx qurulmadı');
 let { L, by } = items(r.project), sk = by('sink'), hb = by('hob'), fr = by('fridge');
-ok(sk && Math.abs(sk.L - sk.s - sk.W / 2 - 1340) < 0.6, 'moyka sağdan 1340-da deyil: ' + (sk && sk.L - sk.s - sk.W / 2));
+ok(sk && Math.abs(sk.L - sk.s - sk.W / 2 - 1340) <= sk.W / 2 - 100 + 0.6, 'moyka sağdan 1340 ± tolerans içində deyil: ' + (sk && sk.L - sk.s - sk.W / 2));
 ok(hb && Math.abs(hb.s + hb.W / 2 - 1300) <= hb.W / 2 - 100 + 0.6, 'plitə soldan 1300 ± tolerans içində deyil');   // sabit yer — ideal yer ± (en/2 − 100)
 ok(fr && Math.abs(fr.s) < 0.6, 'soyuducu soldan 0-da deyil');
 ok(r.project.cabinets.filter(c => c.pin).length === 3, 'üç modul sabitlənməlidir');
@@ -36,7 +36,7 @@ ok(!E.normCabinet({ pin: 'x' }, S).pin && E.normCabinet({ pin: { wi: 1, c: 500 }
   ok(sk && 1350 - sk.s >= 99.5 && sk.s + sk.W - 1350 >= 99.5, 'çıxış moyka modulunun içində (kənardan ≥ 100) deyil: ' + (sk && [sk.s, sk.s + sk.W]));
   // variantlar: bir neçə fərqli düzülüş, hamısında çıxış qaydası qorunur
   const V = E.kitchenVariants(p, S2, {}); ok(V.length >= 2, 'variant azdır: ' + V.length);
-  V.forEach(x => { const m = x.plan.mods.find(q => q.role === 'sink'); ok(m && 1350 - m.s >= 99.5 && m.s + m.W - 1350 >= 99.5, 'variant ' + x.v + ': çıxış moykanın içində deyil'); });
+  V.filter(x => x.plan.cat !== 'forced').forEach(x => { const m = x.plan.mods.find(q => q.role === 'sink'); ok(m && 1350 - m.s >= 99.5 && m.s + m.W - 1350 >= 99.5, 'variant ' + x.v + ': çıxış moykanın içində deyil'); });
   // görünüşü dəyiş: sabitlənmiş şkaflar yerində qalır
   const pr = r.project, L0 = E.computePlanLayout(pr, S2), bi = pr.cabinets.findIndex(c => ['base', 'cargo', 'drawers'].includes(c.krole)), it0 = L0.items.find(x => x.i === bi);
   pr.cabinets[bi].pin = { wi: it0.wi, c: it0.off + it0.W / 2 };
@@ -77,7 +77,8 @@ for (const type of ['built', 'free']) { const p = E.normProject({ cabinets: [] }
 { const p = E.normProject({ cabinets: [] }, S); p.plan = E.kitchenRoom(5000, 3000, 2700);
   const o = { sink: { pin: { on: true, ref: 'L', v: 1000, to: 'c' } }, hob: { pin: { on: true, ref: 'L', v: 2000, to: 'c' } }, oven: { place: 'tall' }, wm: { type: 'built' } };
   const V = E.kitchenVariants(p, S, o); ok(V.length >= 2, 'sabit yerlərlə variant azdır');
-  V.forEach(x => { const m = k => x.plan.mods.find(q => q.role === k); ok(m('sink') && Math.abs(m('sink').u + m('sink').W / 2 - 1000) <= m('sink').W / 2 - 100 + 0.6 && m('hob') && Math.abs(m('hob').u + m('hob').W / 2 - 2000) <= m('hob').W / 2 - 100 + 0.6, 'variant ' + x.v + ': sabit moyka / plitə tolerans içində deyil'); ok(m('dw'), 'variant ' + x.v + ': qabyuyan itdi'); ok(!x.plan.warn.some(w => /^Alınmadı/.test(w)), 'variant ' + x.v + ': ' + x.plan.warn.join('; ')); }); }
+  ok(V.some(x => x.plan.cat === 'ideal'), 'ideal variant yoxdur'); ok(V.some(x => x.plan.cat === 'forced'), 'məcburi variant yoxdur');
+  V.filter(x => x.plan.cat !== 'forced').forEach(x => { const m = k => x.plan.mods.find(q => q.role === k); ok(m('sink') && Math.abs(m('sink').u + m('sink').W / 2 - 1000) <= m('sink').W / 2 - 100 + 0.6 && m('hob') && Math.abs(m('hob').u + m('hob').W / 2 - 2000) <= m('hob').W / 2 - 100 + 0.6, 'variant ' + x.v + ': sabit moyka / plitə tolerans içində deyil'); ok(m('dw'), 'variant ' + x.v + ': qabyuyan itdi'); ok(!x.plan.warn.some(w => /^Alınmadı/.test(w)), 'variant ' + x.v + ': ' + x.plan.warn.join('; ')); }); }
 // mane yoxdursa — sabit yer dəqiq ortada; plitə ventilyasiyaya görə, qaz yalnız yumşaq
 { const p = base(); const r = E.kitchenPlan(p, S, { sink: { pin: { on: true, ref: 'L', v: 1500, to: 'c' } }, fridge: { type: 'none' } }), m = r.mods.find(q => q.role === 'sink'); ok(m && Math.abs(m.u + m.W / 2 - 1500) < 0.6, 'mane yoxdur, amma moyka ortada deyil: ' + (m && m.u + m.W / 2));
   const p2 = base(); p2.plan.objs = [{ id: 'v', t: 'vent', w: 0, x: 2900, W: 200, H: 200, D: 0, y: 2300 }, { id: 'g', t: 'gasp', w: 0, x: 970, W: 60, H: 60, D: 0, y: 600 }]; p2.plan = E.normPlan(p2.plan);

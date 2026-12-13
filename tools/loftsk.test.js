@@ -104,6 +104,64 @@ for (let k = 0; k < 60; k++) {
   r = E.loftSketchEdit(q, S, 'seg', 0, 'del'); ok(r.ok && r.cab.gen.segs.length === q.gen.segs.length - 1 && !r.cab.gen.segs.some(x => x.t === 'v'), 'ara metal silinmədi');
   const q2 = E.normCabinet(JSON.parse(JSON.stringify(q)), S); ok(JSON.stringify(q2.gen.segs) === JSON.stringify(q.gen.segs), 'saxlananda əlavə metal itdi');
   ok(q.panels.length === E.genPanels(q.gen).length, 'panellər yenidən qurulmayıb'); }
+// forma: tağ (yuxarısı qövs), kapsul (yanları yumru) + barmaqlıq, sokl; eskizdə dekor çərçivə
+{ const mk = (W, H, D, shape, ex) => { let c = E.loftSketchBlank(S, W, H, D); Object.assign(c.gen, { shape, ys: [300, 700, 1100] }, ex || {}); c.panels = E.genPanels(c.gen); return E.normCabinet(c, S); };
+  for (const [W, H, D] of [[1800, 2000, 400], [900, 1800, 300], [2400, 2400, 500], [1200, 1500, 350]]) for (const cols of [[], [W / 2], [W / 3, 2 * W / 3]]) {
+    const tag = W + '×' + H + '×' + D + ' ara ' + cols.length, nb = cols.length + 1, xs = [12.5].concat(cols, [W - 12.5]);
+    // tağ
+    { const c = mk(W, H, D, 'arch', { cols }), g = c.gen, b = E.build(c, S), SH = E.loftShape(g), arcs = b.parts.filter(p => /^Tağ /.test(p.name)), posts = b.parts.filter(p => /^Dirək \d+$/.test(p.name)), sh = b.parts.filter(p => /^(Rəf|Üst səth)$/.test(p.name));
+      ok(g.shape === 'arch' && SH.ah >= 50 && SH.ah <= H * 0.45, tag + ' tağ hündürlüyü ' + SH.ah);
+      ok(arcs.length === 2 * nb && arcs.every(p => p.metal && p.metal.bent && p.metal.qty === 1 && p.metal.pat === 'arch'), tag + ' tağ sayı / əyilmiş parça: ' + arcs.length);
+      ok(arcs.every(p => Math.abs(p.box.y + p.box.sy - H) < 30 && p.box.y >= H - SH.ah - 30), tag + ' tağ stelajın yuxarısında deyil');
+      ok(posts.length === 2 * (nb + 1) && posts.every(p => Math.abs(p.box.y + p.box.sy - (H - SH.ah)) < 1), tag + ' dirəklər tağın altına qədər deyil');
+      ok(sh.every(p => p.box.y + p.box.sy <= H - SH.ah + 0.5), tag + ' rəf tağın içinə düşür');
+      arcs.forEach(p => { const w = p.box.sx, el = Math.PI * Math.sqrt((w * w / 4 + SH.ah * SH.ah) / 2); ok(Math.abs(p.metal.len - el) < el * 0.03, tag + ' tağın uzunluğu ' + p.metal.len + ' ≈ ' + Math.round(el)); });
+      const fp = E.frontPrims(b, {}).prims; ok(fp.filter(q => q.t === 'poly' && q.stroke === 'none').length >= arcs.length * 16, tag + ' tağ öndən qalın çəkilmir'); }
+    // kapsul + barmaqlıq
+    for (const grill of ['none', 'mid', 'ends', 'all']) {
+      const c = mk(W, H, D, 'cap', { cols, grill, gn: 4 }), g = c.gen, b = E.build(c, S), SH = E.loftShape(g), caps = b.parts.filter(p => /^Kapsul çərçivə/.test(p.name)), gr = b.parts.filter(p => /^Barmaqlıq/.test(p.name));
+      const lv = E.loftLevels(g, 18, 25).lv, sh = b.parts.filter(p => /^(Rəf|Üst səth)$/.test(p.name));
+      ok(!b.parts.some(p => /^Dirək/.test(p.name)) && caps.length === nb + 1, tag + ' kapsul: dirək qalıb və ya çərçivə sayı ' + caps.length);
+      ok(caps.every(p => p.metal.bent && p.metal.qty === 1 && Math.abs(p.box.y) < 15 && Math.abs(p.box.y + p.box.sy - H) < 15), tag + ' kapsul tam hündürlükdə deyil');
+      caps.forEach(p => { const R = (D - 25) / 2, L = 2 * (H - 2 * R) + 2 * Math.PI * R; ok(Math.abs(p.metal.len - L) < L * 0.01, tag + ' kapsul uzunluğu ' + p.metal.len + ' ≈ ' + Math.round(L)); });
+      ok(lv[0] - 25 >= SH.R - 0.5 && lv[lv.length - 1] <= H - SH.R + 0.5, tag + ' rəflər kapsulun yumru hissəsinə düşür: ' + lv.map(Math.round));
+      ok(sh.length === lv.length * nb, tag + ' kapsulda rəf sayı ' + sh.length);
+      const want = grill === 'none' ? 0 : grill === 'all' ? nb + 1 : grill === 'ends' ? 2 : nb - 1;
+      ok(gr.length === want && gr.every(p => p.metal.qty === 4 && p.metal.prof === g.bmat), tag + ' barmaqlıq (' + grill + ') sayı ' + gr.length + ' ≠ ' + want);
+      gr.forEach(p => (p.free.bars || []).forEach(q => { const R = (D - 25) / 2, H2 = H / 2, du = Math.abs(q[0]); ok(Math.abs(Math.abs(q[1]) - (H2 - (R - Math.sqrt(Math.max(0, R * R - du * du))))) < 1, tag + ' barmaqlıq çubuğu kapsulun içində deyil'); }));
+      ok(!b.parts.some(p => /^Sokl/.test(p.name)), tag + ' kapsulda sokl olmamalıdır'); }
+    // düz + sokl
+    { const c = mk(W, H, D, 'rect', { cols, base: 'front' }), b = E.build(c, S), so = b.parts.filter(p => /^Sokl/.test(p.name)), lv = E.loftLevels(c.gen, 18, 25).lv;
+      check(c, tag + ' düz+sokl');
+      ok(so.length === nb && so.every(p => Math.abs(p.box.sy - (lv[0] - 25)) < 1 && p.box.y < 1 && p.box.z + p.box.sz <= D + 0.5), tag + ' sokl: ' + so.length);
+      ok(Math.abs(so.reduce((q, p) => q + p.box.sx, 0) - (W - 25 * (cols.length + 2))) < 2, tag + ' sokl bütün eni tutmur');
+      const posts = b.parts.filter(p => /^Dirək \d+$/.test(p.name)); so.forEach(s => posts.forEach(p => { if (inter(s.box, p.box)) ok(false, tag + ' sokl dirəyə dəyir'); })); }
+  }
+  // rəf sayı ilə (eskizsiz) kapsulda da alt rəf yumru hissədən yuxarıda
+  for (const n of [2, 4, 7]) { const c = mk(1500, 1900, 450, 'cap', { n }); delete c.gen.ys; c.panels = E.genPanels(c.gen); const lv = E.loftLevels(c.gen, 18, 25).lv, R = E.loftShape(c.gen).R;
+    ok(lv[0] - 25 >= R - 0.5 && lv[lv.length - 1] <= 1900 - R + 0.5 && lv.length === n, 'kapsul n=' + n + ' səviyyələr: ' + lv.map(Math.round)); }
+  // normallaşdırma: yalnız sadə stelajda; saxlananda qalır
+  { const c = mk(1800, 2000, 400, 'cap', { grill: 'mid', gn: 7, base: 'front' }), c2 = E.normCabinet(JSON.parse(JSON.stringify(c)), S); ok(c2.gen.shape === 'cap' && c2.gen.grill === 'mid' && c2.gen.gn === 7 && c2.gen.base === 'front', 'forma saxlananda itdi');
+    const k = JSON.parse(JSON.stringify(c)); k.gen.v = 'book'; ok(E.normCabinet(k, S).gen.shape === 'rect', 'kitab rəfində kapsul qaldı');
+    const k2 = JSON.parse(JSON.stringify(c)); k2.gen.shape = 'xyz'; k2.gen.grill = 'bad'; ok(E.normCabinet(k2, S).gen.shape === 'rect' && E.normCabinet(k2, S).gen.grill === 'none', 'naməlum forma qəbul olundu');
+    const k3 = mk(1800, 2000, 400, 'arch', { ah: 300 }); ok(E.loftShape(k3.gen).ah === 300 && E.build(k3, S).parts.filter(p => /^Tağ/.test(p.name)).every(p => Math.abs(p.box.sy - 300) < 5), 'tağın hündürlüyü əl ilə işləmir'); }
+  // eskiz: kapsulda yumru hissəyə rəf qoyulmur; üst səth = forma ilə
+  { const c = mk(1800, 2000, 400, 'cap'), R = E.loftShape(c.gen).R;
+    let r = E.loftSketchApply(c, S, { o: 'h', x1: 100, x2: 1700, y: R - 40 }); ok(!r.ok && /Kapsul/.test(r.msg), 'kapsulun yumru hissəsinə rəf qoyuldu');
+    r = E.loftSketchApply(c, S, { o: 'h', x1: 100, x2: 1700, y: 1500 }); ok(r.ok, 'kapsulda rəf qoyulmadı: ' + (r.msg || ''));
+    r = E.loftSketchApply(c, S, { o: 'h', x1: 100, x2: 1700, y: 2000 - R - 30 }); ok(!r.ok, 'kapsulda üst səthə çox yaxın rəf qoyuldu');
+    const a = mk(1800, 2000, 400, 'arch'), Hb = 2000 - E.loftShape(a.gen).ah; r = E.loftSketchApply(a, S, { o: 'h', x1: 100, x2: 1700, y: Hb - 40 }); ok(!r.ok, 'tağın altındakı üst səthə yapışıq rəf qoyuldu'); }
+  // dekor çərçivə: əl ilə (düzbucaqlı) və avtomatik, xanaya sığır; toxunuş və silmək; hesab — profil
+  { const c = mk(1800, 2000, 400, 'rect', { ys: [300, 700, 1100, 1500] }), cell = E.loftCellAt(c, 400, 1700);
+    let r = E.loftSketchApply(c, S, { o: 'r', x0: cell.x0 - 200, x1: cell.x1 + 200, y0: cell.y0 + 40, y1: cell.y1 + 300 }); ok(r.ok, 'əl ilə çərçivə qoyulmadı: ' + (r.msg || ''));
+    const q = r.ok && r.cab.gen.segs[0]; ok(q && q.t === 'r' && q.x0 >= cell.x0 + 9 && q.x1 <= cell.x1 - 9 && q.y1 <= cell.y1 - 9 && q.y0 >= cell.y0 + 39, 'çərçivə xanaya sığmadı: ' + JSON.stringify(q));
+    const b = E.build(r.cab, S), fr = b.parts.find(p => /^Metal çərçivə/.test(p.name)); ok(fr && fr.metal.qty === 4 && fr.metal.prof === r.cab.gen.fprof && !fr.metal.bent, 'çərçivə metalı (4 profil) yoxdur');
+    const h = E.loftSketchHit(r.cab, q.x0, (q.y0 + q.y1) / 2, 10); ok(h && h.kind === 'seg' && h.t === 'r', 'çərçivəyə toxunuş tanınmadı: ' + JSON.stringify(h));
+    ok(E.loftSketchEdit(r.cab, S, 'seg', 0, 'del').cab.gen.segs.length === 0, 'çərçivə silinmədi');
+    r = E.loftSketchAuto(c, S, 400, 1700, 'frame'); ok(r.ok && r.cab.gen.segs[0].t === 'r' && r.cab.gen.segs[0].x0 > cell.x0 + 25 && r.cab.gen.segs[0].y1 < cell.y1 - 25, 'avtomatik çərçivə: ' + (r.msg || JSON.stringify(r.cab && r.cab.gen.segs)));
+    ok(!E.loftSketchApply(c, S, { o: 'r', x0: 1000, x1: 1040, y0: 1600, y1: 1630 }).ok, 'çox kiçik çərçivə qəbul olundu');
+    ok(!E.loftSketchApply(c, S, { o: 'r', x0: -500, x1: -300, y0: 1600, y1: 1800 }).ok, 'stelajdan kənar çərçivə qəbul olundu'); }
+}
 // adi loft şablonları: ys/cols yoxdur, rəf sayı n ilə
 for (const v of ['rack', 'rackX', 'book', 'cabinet', 'hanger']) {
   const k = E.normCabinet(Object.assign(E.newCabinet('loft', S), {}), S); k.gen.v = v; k.gen.n = 4; delete k.gen.ys; k.panels = E.genPanels(k.gen);

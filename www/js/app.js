@@ -1695,7 +1695,13 @@ function skBarHTML(c) {
 function loftSkBarHTML() {
   const on = !!ui.sketch, n = (ui.skUndo || []).length;
   return `<div class="skbar${on ? ' on' : ''}"><button type="button" class="btn${on ? ' pri' : ''}" data-act="skToggle" aria-pressed="${on}">✏️ Eskiz${on ? ' — açıq' : ''}</button>`
-    + (on ? `<button type="button" class="btn" data-act="skUndo"${n ? '' : ' disabled'}>↶ Geri</button><button type="button" class="btn" data-tab="3d">🧊 3D</button><span class="info">Barmaqla çəkin: <b>üfüqi</b> — rəf; <b>şaquli</b> yuxarıdan aşağı — ara dirək, iki rəf arasında — ara metal; <b>çəp</b> — metal xətt (istənilən iki nöqtə); <b>dairə</b> çəkin — dairə / oval. <b>Boş xanaya toxunun</b> — avtomatik dairə / oval; rəfə, dirəyə, metala toxunun — ölçü yazın və ya silin.</span>` : `<span class="info">Rəf və dirəkləri barmaqla çəkmək üçün eskizi açın</span>`) + `</div>`;
+    + (on ? `<button type="button" class="btn" data-act="skUndo"${n ? '' : ' disabled'}>↶ Geri</button><button type="button" class="btn" data-tab="3d">🧊 3D</button><span class="info">Barmaqla çəkin: <b>üfüqi</b> — rəf; <b>şaquli</b> yuxarıdan aşağı — ara dirək, iki rəf arasında — ara metal; <b>çəp</b> — metal xətt (istənilən iki nöqtə); <b>dairə</b> çəkin — dairə / oval, <b>düzbucaqlı</b> çəkin — dekor çərçivə. <b>Boş xanaya toxunun</b> — avtomatik dairə / oval / çərçivə; rəfə, dirəyə, metala toxunun — ölçü yazın və ya silin.</span>` : `<span class="info">Rəf və dirəkləri barmaqla çəkmək üçün eskizi açın</span>`) + `</div>` + loftShapeHTML();
+}
+// stelajın forması: düz, tağ (yuxarısı qövs), kapsul (yanları yumru) — eskizin yanında tez seçmək üçün
+function loftShapeHTML() {
+  const c = C(), g = c && c.gen; if (!g || !E.loftSketchOK(c)) return '';
+  const cur = g.shape || 'rect', ic = { rect: '▯', arch: '⌒', cap: '⬮' };
+  return `<div class="skbar lsshape"><span class="info" style="flex:0 0 auto">Forma:</span><div class="seg" role="group">${Object.keys(E.LOFT_SHAPE).map(k => `<button type="button" data-set="c.gen.shape" data-v="${k}" aria-pressed="${cur === k}">${ic[k]} ${E.LOFT_SHAPE[k].split(' (')[0]}</button>`).join('')}</div></div>`;
 }
 // metal stelaj: eskiz nöqtəsi (öndən görünüş üst görünüşün üstündədir)
 function skMMl(px, py) { const [x, y] = skMM(px, py), b = E.build(C(), S); return [x, y - E.freeFrontOff(b)]; }
@@ -1703,10 +1709,13 @@ function skMMl(px, py) { const [x, y] = skMM(px, py), b = E.build(C(), S); retur
 function skLoop(mm) {
   if (mm.length < 8) return null;
   const xs = mm.map(q => q[0]), ys = mm.map(q => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), w = x1 - x0, h = y1 - y0, mx = Math.max(w, h);
-  if (Math.min(w, h) < 80 || Math.min(w, h) < mx * 0.25) return null;
+  if (Math.min(w, h) < 80 || Math.min(w, h) < mx * 0.15) return null;   // dekor çərçivə enli-alçaq ola bilər
   let L = 0; for (let i = 1; i < mm.length; i++) L += Math.hypot(mm[i][0] - mm[i - 1][0], mm[i][1] - mm[i - 1][1]);
   const close = Math.hypot(mm[0][0] - mm[mm.length - 1][0], mm[0][1] - mm[mm.length - 1][1]);
-  return close <= mx * 0.35 && L >= 2.2 * mx ? { o: 'o', x0, x1, y0, y1 } : null;
+  if (!(close <= mx * 0.35 && L >= 2.2 * mx)) return null;
+  // düzbucaqlı yoxsa dairə: çəkilən fiqurun sahəsi çərçivənin sahəsinin ~78%-i olur (ellips), düzbucaqlıda 87%-dən çox
+  let A = 0; for (let i = 0; i < mm.length; i++) { const p = mm[i], q = mm[(i + 1) % mm.length]; A += p[0] * q[1] - q[0] * p[1]; }
+  return { o: Math.abs(A) / 2 / (w * h) > 0.87 ? 'r' : 'o', x0, x1, y0, y1 };
 }
 function skPush() { const c = C(); if (!c) return; ui.skUndo = (ui.skUndo || []).slice(-29); ui.skUndo.push({ p: P().id, i: ui.cab, cab: JSON.stringify(c) }); }
 function skDone(msg) { touchP(); mark3D(); renderChips(); renderCabArea(); renderTop(); if (msg) toast(msg); }
@@ -1767,11 +1776,11 @@ function skTap(cx, cy, px, py) {
     if (!h) {
       const cell = E.loftCellAt(c, x, y); if (!cell) { toast('Üfüqi xətt — rəf, şaquli — dirək / ara metal, çəp — metal xətt, dairə çəkin — dairə'); return; }
       ui.skAt = { cell: { x, y } };
-      skPop(`<div class="skh"><b>Boş xana · ${fmt(Math.round(cell.x1 - cell.x0))} × ${fmt(Math.round(cell.y1 - cell.y0))} mm</b>${X}</div><div class="skr"><span>Avtomatik</span><button type="button" class="btn" data-act="lsAuto" data-v="circle">⭕ Dairə</button><button type="button" class="btn" data-act="lsAuto" data-v="oval">⬭ Oval</button></div><div class="info">Əl ilə: xanada barmaqla dairə çəkin — çəkdiyiniz ölçüdə olur.</div>`, cx, cy);
+      skPop(`<div class="skh"><b>Boş xana · ${fmt(Math.round(cell.x1 - cell.x0))} × ${fmt(Math.round(cell.y1 - cell.y0))} mm</b>${X}</div><div class="skr"><span>Avtomatik</span><button type="button" class="btn" data-act="lsAuto" data-v="circle">⭕ Dairə</button><button type="button" class="btn" data-act="lsAuto" data-v="oval">⬭ Oval</button><button type="button" class="btn" data-act="lsAuto" data-v="frame">▭ Çərçivə</button></div><div class="info">Əl ilə: xanada barmaqla dairə və ya düzbucaqlı çəkin — çəkdiyiniz ölçüdə olur.</div>`, cx, cy);
       return;
     }
     ui.skAt = { loft: h.kind, i: h.i };
-    if (h.kind === 'seg') { skPop(`<div class="skh"><b>${{ v: 'Ara metal (iki rəf arasında)', d: 'Metal xətt', o: 'Dairə / oval' }[h.t]}</b>${X}</div><div class="skr"><button type="button" class="btn danger" data-act="lsDel">🗑 Sil</button></div>`, cx, cy); return; }
+    if (h.kind === 'seg') { skPop(`<div class="skh"><b>${{ v: 'Ara metal (iki rəf arasında)', d: 'Metal xətt', o: 'Dairə / oval', r: 'Metal çərçivə' }[h.t]}</b>${X}</div><div class="skr"><button type="button" class="btn danger" data-act="lsDel">🗑 Sil</button></div>`, cx, cy); return; }
     if (h.kind === 'shelf' && h.top) { skPop(`<div class="skh"><b>Üst səth · yerdən ${fmt(Math.round(h.y))} mm</b>${X}</div><div class="info">Üst səth stelajın hündürlüyü ilə dəyişir (yuxarıda «Hündürlük»).</div>`, cx, cy); return; }
     const v0 = Math.round(h.kind === 'shelf' ? h.y : h.x);
     skPop(`<div class="skh"><b>${h.kind === 'shelf' ? 'Rəf' : 'Ara dirək'}</b>${X}</div><div class="skr"><span>${h.kind === 'shelf' ? 'Yerdən' : 'Soldan (ortasına)'}</span><input class="inp num" id="lsVal" type="number" inputmode="numeric" value="${v0}" style="width:100px"> mm<button type="button" class="btn pri" data-act="lsSet">Yaz</button></div><div class="skr"><button type="button" class="btn danger" data-act="lsDel">🗑 Sil</button></div>`, cx, cy);
@@ -2698,7 +2707,13 @@ function genHTML(c) {
         const cbRow = (q, i) => { if (q.u1 !== undefined) return `<div class="cbrow"><b>${i + 1}</b><span class="cbtxt">${FN[q.f]}: ${fmt(q.y1)} → ${fmt(q.y2)} mm hündürlükdə${Math.abs(q.u1 - q.u2) >= 20 ? ', en ' + fmt(Math.abs(q.u1 - q.u2)) + ' mm' : ''}</span><select class="inp" data-k="c.gen.cb.${i}.p">${[['half', 'Tək xətt'], ['x', 'X']].map(([v, l]) => `<option value="${v}"${q.p === v ? ' selected' : ''}>${l}</option>`).join('')}</select><button type="button" class="iconbtn" data-act="loftCbFlip" data-v="${i}" aria-label="Güzgü kimi çevir" title="Güzgü kimi çevir">⇄</button><button type="button" class="iconbtn" data-act="loftCbDel" data-v="${i}" aria-label="Sil">${ICO.trash}</button></div>`;
           const sel = (f, items) => `<select class="inp" data-k="c.gen.cb.${i}.${f}"${f === 'a' || f === 'b' ? ' data-type="int"' : ''}>${items.map(([v, l]) => `<option value="${v}"${String(q[f]) === String(v) ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
           return `<div class="cbrow"><b>${i + 1}</b>${sel('f', [['back', 'Arxa'], ['front', 'Ön'], ['left', 'Sol yan'], ['right', 'Sağ yan']])}${sel('a', nodes)}<span>→</span>${sel('b', nodes)}${sel('p', [['half', 'Tək xətt'], ['x', 'X']])}${q.p === 'half' ? `<button type="button" class="iconbtn" data-act="loftCbFlip" data-v="${i}" aria-label="İstiqaməti çevir" title="İstiqaməti çevir">${(q.a <= q.b ? q.ua : q.ub) ? '╲' : '╱'}</button>` : ''}<button type="button" class="iconbtn" data-act="loftCbDel" data-v="${i}" aria-label="Sil">${ICO.trash}</button></div>`; };
-        return box('Dirəklər (şaquli profil)', '', sg('prof', profs, g.prof))
+        const rk = g.v === 'rack' || g.v === 'rackX', shp = rk ? g.shape || 'rect' : 'rect', SH = E.loftShape(g);
+        const shapeH = (rk ? box('Forma', shp === 'arch' ? 'yuxarıda hər aralığın üstündə ön və arxada qövs — dirəklərin profilindən əyilir' : shp === 'cap' ? 'yan çərçivələr dar tərəfi yumru, əyilmiş tək boru; rəflər yumru hissələrin arasındadır' : '', sg('shape', Object.keys(E.LOFT_SHAPE).map(k => [k, E.LOFT_SHAPE[k]]), shp))
+            + (shp === 'arch' ? `<div class="dims">${stepFld('c.gen.ah', 'Tağın hündürlüyü (0 — avtomatik: ' + fmt(SH.ah) + ')', g.ah || 0, 10, 0, 1300)}</div>` : '')
+            + (shp === 'cap' ? box('Barmaqlıq (kapsulun içində şaquli çubuqlar)', 'material — «Bərkitmənin materialı»', sg('grill', [['none', 'Yoxdur'], ['mid', 'Ortadakı çərçivələrdə'], ['ends', 'Kənar çərçivələrdə'], ['all', 'Hamısında']], g.grill || 'none'))
+              + (g.grill && g.grill !== 'none' ? `<div class="dims">${stepFld('c.gen.gn', 'Çubuq sayı', g.gn || 5, 1, 1, 12).replace('>mm<', '>əd.<')}</div>` + (g.bpat !== 'none' || g.spat !== 'none' || (g.cb || []).length ? '' : box('Bərkitmənin materialı', '', sg('bmat', E.METAL.filter(m => m.rod || m.strip || ['10x10', '15x15', '20x20'].includes(m.id)).map(m => [m.id, m.rod ? 'Katanka ' + m.id : m.strip ? 'Zolaq ' + m.id : 'Profil ' + m.id]), g.bmat))) : '') : '') : '')
+          + (shp !== 'cap' && g.v !== 'hanger' ? box('Sokl (alt rəfin altı)', g.base === 'front' ? 'öndən lövhə ilə bağlanır — korpus materialından' : '', sg('base', [['none', 'Açıq'], ['front', 'Ön panel ilə bağlı']], g.base || 'none')) : '');
+        return shapeH + box('Dirəklər (şaquli profil)', '', sg('prof', profs, g.prof))
           + box('Rəf necə oturur', g.sfit === 'notch' ? 'rəf tam ölçüdə, 4 küncü dirək qalınlığında kəsilir' : 'rəf dirəklərin arasına girir — kəsik yoxdur, uzunluq metaldan metala', sg('sfit', [['inside', 'Dirəklərin arasında (kəsiksiz)'], ['notch', 'Tam ölçü, künclər kəsilir']], g.sfit || 'inside'))
           + box('Rəf metala necə bərkidilir', g.fix === 'direct' ? 'ucuz variant: profil yoxdur — laminat birbaşa 4 dirəyə şurupla vurulur (hər küncdə 2 şurup); yüngül yük üçün' : 'rəf profilin (çərçivənin) üstünə oturur və şurupla bərkidilir', sg('fix', [['frame', 'Profil (çərçivə) üstündə'], ['direct', 'Birbaşa 4 dirəyə — ucuz']], g.fix || 'frame'))
           + (g.fix !== 'direct' && g.sfit !== 'notch' ? box('Rəfin yan kənarı', g.cover ? 'yan profil rəflə eyni səviyyədədir — rəfin sağ və sol kənarı görünmür; altında da dayaq profili var' : 'rəfin yan kənarı açıq görünür', sg('cover', [[0, 'Açıq'], [1, 'Metalla örtülü (rəflə eyni səviyyədə)']], g.cover ? 1 : 0).replace(/data-set="c\.gen\.cover"/g, 'data-set="c.gen.cover" data-vt="int"'))

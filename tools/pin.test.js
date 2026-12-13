@@ -24,7 +24,7 @@ ok(Math.abs(sk.s - skI.s) < 0.6, 'qonşu böyüyəndə sabit moyka yerindən oyn
 ok(L.warn.some(w => /Sabitlənmiş/.test(w)), 'sabitlənmişə girəndə xəbərdarlıq yoxdur');
 // mümkün olmayan yer: xəbərdarlıq + adi qaydada
 r = E.kitchenApply(base(), S, { sink: { pin: { on: true, ref: 'R', v: 50, to: 'c' } } });
-ok(r.ok && r.plan.warn.some(w => /Sabit yer alınmadı/.test(w)), 'xəttdən çıxan sabit yer üçün xəbərdarlıq yoxdur');
+ok(r.ok && r.plan.warn.some(w => /Alınmadı/.test(w)), 'xəttdən çıxan sabit yer üçün xəbərdarlıq yoxdur');
 ok(!r.project.cabinets.some(c => c.pin), 'alınmayan sabit yer sabitlənməməlidir');
 // normCabinet: zibil pin atılır
 ok(!E.normCabinet({ pin: 'x' }, S).pin && E.normCabinet({ pin: { wi: 1, c: 500 } }, S).pin.c === 500, 'pin normallaşdırılmır');

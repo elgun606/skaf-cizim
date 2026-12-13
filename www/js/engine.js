@@ -3609,7 +3609,16 @@ function kitObjEffect(ob, T0, row, K, plan) {
   // kolon / boru: modulun dərinliyinin çox hissəsini tutursa — o yerə modul qoyulmur, yoxsa kəsilir
   return ob.D >= dep - 150 ? 'block' : 'cut';
 }
+// çıxışa / sabit yerə qoyula bilməyən modul varsa və soyuducu sabit deyilsə — soyuducunu xəttin o biri ucuna keçirib yoxlayır
 function kitchenPlan(project, S, o0) {
+  const r = kitchenPlan0(project, S, o0), miss = q => q.ok ? q.warn.filter(w => /^Alınmadı/.test(w)).length : 99;
+  const o = r.ok ? r.o : null;
+  if (!r.ok || !miss(r) || o.fridge.type === 'none' || o.fridge.pin.on) return r;
+  const o2 = Object.assign({}, o0 || {}, { fridge: Object.assign({}, o.fridge, { side: o.fridge.side === 'end' ? 'start' : 'end' }) }), r2 = kitchenPlan0(project, S, o2);
+  if (miss(r2) < miss(r)) { r2.info.push('Soyuducu xəttin ' + (o2.fridge.side === 'end' ? 'sonuna' : 'başına') + ' keçirildi — çıxışlar (su, kanalizasiya, qaz) o biri tərəfdədir'); return r2; }
+  return r;
+}
+function kitchenPlan0(project, S, o0) {
   const o = normKitchen(Object.assign({}, KIT_DEF, o0)), warn = [], info = [];
   const plan = project.plan; if (!plan || !plan.on) return { ok: false, msg: 'Əvvəlcə otaq planı lazımdır' };
   const G = planGeom(plan), nW = G.walls.length, m = o.shape === 'U' ? 3 : o.shape === 'L' ? 2 : 1;
@@ -3701,7 +3710,7 @@ function kitchenPlan(project, S, o0) {
     }); }
   // su / kanalizasiya nöqtəsi — moyka onun yanında; ventilyasiya — aspirator onun yanında
   const pointU = types => { let best = null; plan.objs.forEach(ob => { if (!types.includes(ob.t)) return; runs.forEach(r => { if (ob.w !== r.wi) return; const x = ob.x + ob.W / 2; if (x < r.r0 || x > r.r1) return; const u = r.u0 + x - r.r0; if (!best) best = u; }); }); return best; };
-  const water = pointU(['water', 'drain']) !== null ? pointU(['water', 'drain']) : pointU(['pipe']), vent = pointU(['vent']), gasP = o.hob.gas ? pointU(['gasp']) : null;
+  const drainP = pointU(['drain']), waterP = pointU(['water']), water = drainP !== null ? drainP : waterP !== null ? waterP : pointU(['pipe']), vent = pointU(['vent']), gasP = o.hob.gas ? pointU(['gasp']) : null;
   const fromF = f => atStart ? f * U : (1 - f) * U;
   // dayanacaq: hündür modul, blok (qapı, kolon …), moyka/plitə və xəttin ucu; künc, qabyuyan və adi modul səth sayılır
   const stoppers = () => low.filter(q => q.what !== 'corner' && q.what !== 'dw' && q.what !== 'ucorner');
@@ -3763,14 +3772,22 @@ function kitchenPlan(project, S, o0) {
       });
     });
     return best; };
-  // sabit moyka / plitə: yalnız istifadəçinin yazdığı yer yoxlanılır
-  const sFix = kitPinA(o.sink.pin, sW, U), hFix = kitPinA(o.hob.pin, hW, U), pinTxt = (n, q) => n + ' (' + (q.ref === 'L' ? 'soldan ' : 'sağdan ') + fmt(q.v) + ' mm)';
-  let best = search(sFix !== null ? [sFix] : rng(sW), hFix !== null ? [hFix] : rng(hW)), pinS = sFix !== null && !!best, pinH = hFix !== null && !!best;
-  if (!best && (sFix !== null || hFix !== null)) {
-    // ikisi birlikdə alınmadısa — biri sabit qalsın
-    if (sFix !== null && hFix !== null) { best = search([sFix], rng(hW)); if (best) { pinS = true; warn.push('Plitə sabit yerə qoyula bilmədi — ' + pinTxt('plitə', o.hob.pin) + ' moyka, qabyuyan, soyuducu və ya maneə ilə toqquşur'); }
-      else { best = search(rng(sW), [hFix]); if (best) { pinH = true; warn.push('Moyka sabit yerə qoyula bilmədi — ' + pinTxt('moyka', o.sink.pin) + ' başqa modul və ya maneə ilə toqquşur'); } } }
-    if (!best) { best = search(rng(sW), rng(hW)); warn.push('Sabit yer alınmadı: ' + [sFix !== null ? pinTxt('moyka', o.sink.pin) : '', hFix !== null ? pinTxt('plitə', o.hob.pin) : ''].filter(Boolean).join(', ') + ' — xəttdən çıxır və ya maneə, soyuducu, başqa modul var; adi qaydada qoyuldu'); }
+  // sabit moyka / plitə: istifadəçinin yazdığı yer dəqiq; yazılmayıbsa — çıxışın (kanalizasiya / su, qaz / ventilyasiya) üstü, ±100 mm
+  const near = (c, W) => { const a0 = Math.round((c - W / 2) * 2) / 2, out = [a0]; for (let d = 10; d <= 100; d += 10) out.push(a0 - d, a0 + d); return out; };
+  const sPt = drainP !== null ? { u: drainP, n: 'kanalizasiya' } : waterP !== null ? { u: waterP, n: 'su çıxışı' } : null;
+  const hPt = gasP !== null ? { u: gasP, n: 'qaz çıxışı' } : vent !== null ? { u: vent, n: 'ventilyasiya' } : null;
+  const sFix0 = kitPinA(o.sink.pin, sW, U), hFix0 = kitPinA(o.hob.pin, hW, U);
+  const SA = sFix0 !== null ? [sFix0] : sPt ? near(sPt.u, sW) : null, HA = hFix0 !== null ? [hFix0] : hPt ? near(hPt.u, hW) : null;
+  const sFix = SA, hFix = HA, pinTxt = (n, q) => n + ' (' + (q.ref === 'L' ? 'soldan ' : 'sağdan ') + fmt(q.v) + ' mm)';
+  const sWhy = sFix0 !== null ? pinTxt('moyka', o.sink.pin) : sPt ? 'moyka ' + sPt.n + 'nın üstünə' : '', hWhy = hFix0 !== null ? pinTxt('plitə', o.hob.pin) : hPt ? 'plitə ' + hPt.n + 'nın qarşısına' : '';
+  let best = search(SA || rng(sW), HA || rng(hW)), pinS = !!SA && !!best, pinH = !!HA && !!best;
+  if (!best && (SA || HA)) {
+    // ikisi birlikdə alınmadısa — biri yerində qalsın (istifadəçinin yazdığı sabit yer çıxışdan önəmlidir)
+    if (SA && HA) { const sFirst = sFix0 !== null || hFix0 === null;
+      const tryS = () => { const b = search(SA, rng(hW)); if (b) { pinS = true; warn.push('Alınmadı: ' + hWhy + ' — moyka, qabyuyan, soyuducu və ya maneə ilə toqquşur'); } return b; };
+      const tryH = () => { const b = search(rng(sW), HA); if (b) { pinH = true; warn.push('Alınmadı: ' + sWhy + ' — başqa modul və ya maneə ilə toqquşur'); } return b; };
+      best = sFirst ? (tryS() || tryH()) : (tryH() || tryS()); }
+    if (!best) { best = search(rng(sW), rng(hW)); warn.push('Alınmadı: ' + [SA ? sWhy : '', HA ? hWhy : ''].filter(Boolean).join(', ') + ' — xəttdən çıxır və ya maneə, soyuducu, başqa modul var; adi qaydada qoyuldu'); }
   }
   let sink = null, dw = null, hob = null;
   if (best) { sink = addSlot(best.sk.a, best.sk.b, 'sink', 'low'); if (pinS) sink.pin = true; if (best.dwI) dw = addSlot(best.dwI.a, best.dwI.b, 'dw', 'low'); else if (dwW) warn.push('Qabyuyan moykanın yanına sığmadı — çıxarıldı'); hob = addSlot(best.hb.a, best.hb.b, 'hob', 'low'); if (pinH) hob.pin = true; }
@@ -3781,7 +3798,8 @@ function kitchenPlan(project, S, o0) {
     if (h2) { hob = addSlot(h2.a, h2.b, 'hob', 'low'); if (o.oven.place === 'hob' && !deepOK(h2.a, h2.b)) hob.noOven = true; } else warn.push('Plitə üçün yer tapılmadı');
     if (dwW) warn.push('Qabyuyan üçün yer tapılmadı');
   }
-  if (water !== null && sink && Math.abs((sink.a + sink.b) / 2 - water) > 600) info.push('Moyka su çıxışından ' + fmt(Math.round(Math.abs((sink.a + sink.b) / 2 - water))) + ' mm aralıdır — boru uzadılmalıdır');
+  if (gasP !== null && hob && Math.abs((hob.a + hob.b) / 2 - gasP) > 300) info.push('Plitə qaz çıxışından ' + fmt(Math.round(Math.abs((hob.a + hob.b) / 2 - gasP))) + ' mm aralıdır — şlanq / boru uzadılmalıdır');
+  if (water !== null && sink && Math.abs((sink.a + sink.b) / 2 - water) > 300) info.push('Moyka su çıxışından ' + fmt(Math.round(Math.abs((sink.a + sink.b) / 2 - water))) + ' mm aralıdır — boru uzadılmalıdır');
   const wet = [sink, dw].filter(Boolean);
   // 4) boş yerlər — saxlama modulları (plitənin yanı siyirməli), dar yer — dar modul, 150-dən az — doldurucu
   const lowMods = [];

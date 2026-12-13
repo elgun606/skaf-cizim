@@ -9,7 +9,7 @@ let r = E.kitchenApply(base(), S, { sink: { W: 780, pin: { on: true, ref: 'R', v
 ok(r.ok, 'mətbəx qurulmadı');
 let { L, by } = items(r.project), sk = by('sink'), hb = by('hob'), fr = by('fridge');
 ok(sk && Math.abs(sk.L - sk.s - sk.W / 2 - 1340) < 0.6, 'moyka sağdan 1340-da deyil: ' + (sk && sk.L - sk.s - sk.W / 2));
-ok(hb && Math.abs(hb.s + hb.W / 2 - 1300) < 0.6, 'plitə soldan 1300-də deyil');
+ok(hb && Math.abs(hb.s + hb.W / 2 - 1300) <= hb.W / 2 - 100 + 0.6, 'plitə soldan 1300 ± tolerans içində deyil');   // sabit yer — ideal yer ± (en/2 − 100)
 ok(fr && Math.abs(fr.s) < 0.6, 'soyuducu soldan 0-da deyil');
 ok(r.project.cabinets.filter(c => c.pin).length === 3, 'üç modul sabitlənməlidir');
 // kənar modul: kənarına qədər sağdan 500
@@ -77,6 +77,10 @@ for (const type of ['built', 'free']) { const p = E.normProject({ cabinets: [] }
 { const p = E.normProject({ cabinets: [] }, S); p.plan = E.kitchenRoom(5000, 3000, 2700);
   const o = { sink: { pin: { on: true, ref: 'L', v: 1000, to: 'c' } }, hob: { pin: { on: true, ref: 'L', v: 2000, to: 'c' } }, oven: { place: 'tall' }, wm: { type: 'built' } };
   const V = E.kitchenVariants(p, S, o); ok(V.length >= 2, 'sabit yerlərlə variant azdır');
-  V.forEach(x => { const m = k => x.plan.mods.find(q => q.role === k); ok(m('sink') && Math.abs(m('sink').u + m('sink').W / 2 - 1000) < 0.6 && m('hob') && Math.abs(m('hob').u + m('hob').W / 2 - 2000) < 0.6, 'variant ' + x.v + ': sabit moyka / plitə yerində deyil'); ok(m('dw'), 'variant ' + x.v + ': qabyuyan itdi'); ok(!x.plan.warn.some(w => /^Alınmadı/.test(w)), 'variant ' + x.v + ': ' + x.plan.warn.join('; ')); }); }
+  V.forEach(x => { const m = k => x.plan.mods.find(q => q.role === k); ok(m('sink') && Math.abs(m('sink').u + m('sink').W / 2 - 1000) <= m('sink').W / 2 - 100 + 0.6 && m('hob') && Math.abs(m('hob').u + m('hob').W / 2 - 2000) <= m('hob').W / 2 - 100 + 0.6, 'variant ' + x.v + ': sabit moyka / plitə tolerans içində deyil'); ok(m('dw'), 'variant ' + x.v + ': qabyuyan itdi'); ok(!x.plan.warn.some(w => /^Alınmadı/.test(w)), 'variant ' + x.v + ': ' + x.plan.warn.join('; ')); }); }
+// mane yoxdursa — sabit yer dəqiq ortada; plitə ventilyasiyaya görə, qaz yalnız yumşaq
+{ const p = base(); const r = E.kitchenPlan(p, S, { sink: { pin: { on: true, ref: 'L', v: 1500, to: 'c' } }, fridge: { type: 'none' } }), m = r.mods.find(q => q.role === 'sink'); ok(m && Math.abs(m.u + m.W / 2 - 1500) < 0.6, 'mane yoxdur, amma moyka ortada deyil: ' + (m && m.u + m.W / 2));
+  const p2 = base(); p2.plan.objs = [{ id: 'v', t: 'vent', w: 0, x: 2900, W: 200, H: 200, D: 0, y: 2300 }, { id: 'g', t: 'gasp', w: 0, x: 970, W: 60, H: 60, D: 0, y: 600 }]; p2.plan = E.normPlan(p2.plan);
+  const r2 = E.kitchenPlan(p2, S, {}), h = r2.mods.find(q => q.role === 'hob'); ok(h && Math.abs(h.u + h.W / 2 - 3000) <= h.W / 2 - 100 + 0.6, 'plitə ventilyasiyaya görə deyil (qaz önə keçdi): ' + (h && h.u + h.W / 2)); }
 console.log(bad ? 'sabit yer: ' + bad + ' problem' : 'sabit yer: problem yoxdur');
 process.exit(bad ? 1 : 0);

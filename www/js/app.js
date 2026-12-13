@@ -3932,8 +3932,8 @@ function openTpl() {
 
 /* ================= Vərəqələr, dialoq, bildiriş ================= */
 /* ================= Mətbəx qurucusu (vərəqə) ================= */
-const KIT_OBJ = { column: 'Kolon', beam: 'Riger', pipe: 'Boru (stoyak)', water: 'Su / kanalizasiya', drain: 'Kanalizasiya', gasp: 'Qaz çıxışı (kran)', vent: 'Ventilyasiya (aspirator)', window: 'Pəncərə', door: 'Qapı', gas: 'Qaz sayğacı' };
-const KIT_PT = ['water', 'drain', 'gasp', 'vent'];
+const KIT_OBJ = { column: 'Kolon', beam: 'Riger', pipe: 'Boru (stoyak)', water: 'Su / kanalizasiya', drain: 'Kanalizasiya', socket: 'Rozetka (plitə)', gasp: 'Qaz çıxışı (kran)', vent: 'Ventilyasiya (aspirator)', window: 'Pəncərə', door: 'Qapı', gas: 'Qaz sayğacı' };
+const KIT_PT = ['water', 'drain', 'gasp', 'vent', 'socket'];
 function kitState() {
   const k = ui.kit = Object.assign({ room: { A: 3600, B: 3000, H: 2700 }, objs: [] }, isObjU(ui.kit) ? ui.kit : {});
   k.room = Object.assign({ A: 3600, B: 3000, H: 2700 }, k.room || {});
@@ -4052,10 +4052,11 @@ function renderKit() {
     <select class="inp" data-kit="obj.${i}.w">${plan.walls.map((w, j) => `<option value="${j}"${j === q.w ? ' selected' : ''}>${PLAN_N(j)} divarı</option>`).join('')}</select>
     ${(() => { const Lw = plan.walls[q.w] ? plan.walls[q.w].L : 3000, pt = KIT_PT.includes(q.t), xl = pt ? q.x + q.W / 2 : q.x, xr = pt ? Lw - q.x - q.W / 2 : Lw - q.x - q.W; return num('obj.' + i + '.xl', Math.round(xl), pt ? 'Soldan (mərkəzi)' : 'Soldan', 0, 30000) + num('obj.' + i + '.xr', Math.round(xr), pt ? 'Sağdan (mərkəzi)' : 'Sağdan', 0, 30000); })()}${KIT_PT.includes(q.t) ? '' : num('obj.' + i + '.W', q.W, 'En', 20, 30000)}${['water', 'vent', 'door'].includes(q.t) ? '' : num('obj.' + i + '.D', q.D, 'Çıxıntı', 0, 3000)}${['beam', 'window', 'water', 'vent', 'gas'].includes(q.t) ? num('obj.' + i + '.y', q.y, q.t === 'beam' ? 'Altı (yerdən)' : 'Yerdən', 0, 6000) : ''}${['beam', 'window', 'gas'].includes(q.t) ? num('obj.' + i + '.H', q.H, 'Hündürlük', 0, 6000) : ''}
     <button type="button" class="iconbtn" data-kact="objDel" data-i="${i}" aria-label="Sil">×</button></div>` : '').join('')}</div>
-  <div class="row" style="flex-wrap:wrap">${[['water', '+ Su / kanalizasiya'], ['gasp', '+ Qaz çıxışı'], ['vent', '+ Ventilyasiya'], ['column', '+ Kolon'], ['beam', '+ Riger'], ['pipe', '+ Boru'], ['window', '+ Pəncərə']].map(([t, l]) => `<button type="button" class="btn ghost" data-kact="objAdd" data-v="${t}">${l}</button>`).join('')}</div>
+  <div class="row" style="flex-wrap:wrap">${[['water', '+ Su / kanalizasiya'], ['vent', '+ Ventilyasiya'], ['socket', '+ Rozetka (plitə)'], ['gasp', '+ Qaz çıxışı'], ['column', '+ Kolon'], ['beam', '+ Riger'], ['pipe', '+ Boru'], ['window', '+ Pəncərə']].map(([t, l]) => `<button type="button" class="btn ghost" data-kact="objAdd" data-v="${t}">${l}</button>`).join('')}</div>
   <h3 class="kith">Sabit yerlər</h3>
   <p class="info" style="margin:0">Moyka, plitə və ya soyuducu mütləq müəyyən yerdə olmalıdırsa (su, kanalizasiya, qaz, aspirator çıxışı), yerini yazın — modullar ona görə düzülür. Ölçü mətbəx xəttinin sol və ya sağ ucundan götürülür (düz mətbəxdə — divarın küncündən). Burada yer yazılmayıbsa: moyka su / kanalizasiya çıxışının, plitə qaz çıxışının (yoxdursa ventilyasiyanın) üstünə qoyulur — ən yaxşısı modulun ortası, alınmasa çıxış modulun kənarından ən azı ${fmt(E.kitRules(S).edge)} mm içəridə qalır (Ayarlar → Mətbəx qaydaları). Quranda bu modullar sabitlənir.</p>
   ${[['sink', 'Moyka', o.sink.pin], ['hob', 'Plitə', o.hob.pin]].concat(o.fridge.type !== 'none' ? [['fridge', 'Soyuducu', o.fridge.pin]] : [], o.oven.place === 'tall' ? [['oven', o.mw.place === 'tall' ? 'Duxovka + mikrodalğalı penalı' : 'Duxovka penalı', o.oven.pin]] : [], o.mw.place === 'tall' && o.oven.place !== 'tall' ? [['mw', 'Mikrodalğalı penalı', o.mw.pin]] : [], o.mw.place === 'upper' ? [['mw', 'Mikrodalğalı (üst modul)', o.mw.pin]] : [], o.dw ? [['dwPin', 'Qabyuyan', o.dwPin]] : [], o.wm.type !== 'none' ? [['wmPin', 'Paltaryuyan', o.wmPin]] : []).map(([key, lab, q]) => `<div class="kpin"><div class="line"><span><b>${lab}</b>${q.on ? ` — ${q.ref === 'L' ? 'soldan' : 'sağdan'} ${fmt(q.v)} mm, ${q.to === 'c' ? 'mərkəzinə' : 'yaxın kənarına'} qədər` : ' — özü seçilir'}</span><button type="button" class="sw" role="switch" aria-checked="${q.on}" data-kit="${kp(key)}.on" data-v="${!q.on}" aria-label="${lab} sabit yer"></button></div>
+    ${q.on ? pinRes(key, pl) : ''}
     ${q.on ? `<div class="grid3">${num(kp(key) + '.v', q.v, 'Məsafə', 0, 30000)}<div class="fld"><span>Haradan</span>${seg(kp(key) + '.ref', q.ref, [['L', 'Soldan'], ['R', 'Sağdan']])}</div><div class="fld"><span>Nəyə qədər</span>${seg(kp(key) + '.to', q.to, [['c', 'Mərkəzinə'], ['e', 'Kənarına']])}</div></div>` : ''}</div>`).join('')}
   <h3 class="kith">Variantlar</h3>
   <p class="info" style="margin:0">Sabit yerlər və çıxışlar dəyişmədən, qalan modulların fərqli düzülüşləri. Birini seçin — aşağıdakı ilkin baxış və «Mətbəxi qur» onunla olacaq.</p>
@@ -4064,7 +4065,7 @@ function renderKit() {
   ${pl.ok ? kitPreviewSVG(pl, plan) + `
     ${pl.tri.sum ? `<div class="kittri">İş üçbucağı: soyuducu–moyka <b>${fmt(pl.tri.fs)}</b> · moyka–plitə <b>${fmt(pl.tri.sh)}</b> · plitə–soyuducu <b>${fmt(pl.tri.hf)}</b> · cəmi <b>${fmt(pl.tri.sum)}</b> mm</div>` : ''}
     <div class="kitsum">${pl.mods.length + pl.island.length} modul: ${pl.mods.filter(q => q.row !== 'up').length} alt${pl.mods.some(q => q.row === 'up') ? ', ' + pl.mods.filter(q => q.row === 'up').length + ' üst' : ''}${pl.island.length ? ', ' + pl.island.length + ' ada' : ''} · iş səthi ${fmt(pl.K.wt)} mm, alt modul ${fmt(pl.K.baseH)} mm</div>
-    ${pl.warn.length ? `<div class="warn kitw"><b>Diqqət (${pl.warn.length})</b><ul>${pl.warn.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div>` : '<div class="kitok">✓ Bütün erqonomika qaydaları ödənir</div>'}
+    ${pl.warn.length ? `<div class="warn kitw"><div style="min-width:0;flex:1"><b>Diqqət (${pl.warn.length})</b><div class="info" style="color:var(--mut)">Xəbərdarlığa toxunun — həll təklif olunacaq</div><ul>${pl.warn.map((w, i) => `<li><button type="button" class="kwb" data-kact="kwfix" data-i="${i}">${esc(w)}</button><div class="kfix" id="kfix${i}" hidden></div></li>`).join('')}</ul></div></div>` : '<div class="kitok">✓ Bütün erqonomika qaydaları ödənir</div>'}
     ${pl.info.length ? `<ul class="info kiti">${pl.info.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}` : `<div class="warn">${esc(pl.msg)}</div>`}
   <div class="line"><span>Bu divarlardakı köhnə şkafları əvəz et</span><button type="button" class="sw" role="switch" aria-checked="${o.replace}" data-kit="o.replace" data-v="${!o.replace}" aria-label="Əvəz et"></button></div>
   <div class="row"><button type="button" class="btn pri" data-kact="apply"${pl.ok ? '' : ' disabled'}>🍳 Mətbəxi qur</button></div>`;
@@ -4076,6 +4077,54 @@ function kitVarsHTML(V, plan, cur, attr) {
   if (!V.length) return '<span class="info">Variant tapılmadı</span>';
   if (V.length === 1) return '<span class="info">Bu şərtlərlə bir variant var — sabit yerlər və çıxışlar düzülüşü tam müəyyən edir.</span>';
   return V.map((x, k) => { const w = x.plan.warn.length, pl = x.plan.keepMods && x.plan.keepMods.length ? Object.assign({}, x.plan, { mods: x.plan.mods.concat(x.plan.keepMods) }) : x.plan; return `<button type="button" class="kvar" ${attr}="${x.v}" aria-pressed="${x.v === cur}"><span class="kvh"><b>Variant ${k + 1}</b><span class="${w ? 'kvw' : 'kvok'}">${w ? w + ' xəbərdarlıq' : '✓ qaydalar ödənir'}</span></span>${kitPreviewSVG(pl, plan)}</button>`; }).join('') + (V.some(x => x.plan.keepMods && x.plan.keepMods.length) ? '<span class="info" style="grid-column:1/-1">Qalın çərçivə — sabitlənmiş modul (yerində qalır).</span>' : '');
+}
+// sabit yerin nəticəsi: ilkin baxışda harada qoyuldu (moyka / plitə — ideal yer ± tolerans, penallar — dəqiq)
+function pinRes(key, pl) {
+  if (!pl || !pl.ok) return '';
+  const role = { sink: 'sink', hob: 'hob', fridge: 'fridge', oven: 'ovenTall', mw: pl.o.mw.place === 'upper' ? 'mwUpper' : 'mwTall', dwPin: 'dw', wmPin: 'wm' }[key], m = pl.mods.find(q => q.role === role); if (!m) return '';
+  const L = (kitPlanObj().walls[m.wi] || {}).L || 0, tol = ['sink', 'hob'].includes(key), e = E.kitRules(S).edge;
+  return `<p class="info" style="margin:0">${tol ? 'İdeal yer — mərkəzi yazılan nöqtədə; mane olan varsa modul sürüşə bilər, nöqtə onun kənarından ən azı ' + fmt(e) + ' mm içəridə qalır. ' : 'Dəqiq yer. '}İlkin baxışda: <b>soldan ${fmt(m.s)}–${fmt(m.s + m.W)} mm</b>${L ? ' (sağdan ' + fmt(Math.round(L - m.s - m.W)) + '–' + fmt(Math.round(L - m.s)) + ')' : ''}</p>`;
+}
+// xəbərdarlığa toxunanda: onu aradan qaldıran variant və ya ayar dəyişikliyi təklif olunur
+function kitWarnFix(i) {
+  const box = $('#kfix' + i); if (!box) return;
+  if (!box.hidden) { box.hidden = true; return; }
+  const k = kitState(), o = k.o, pl = E.kitchenPlan(kitProject(), S, o); if (!pl.ok || !pl.warn[i]) return;
+  const w = pl.warn[i], dg = w.search(/\d/), key = (dg > 8 ? w.slice(0, dg) : w.slice(0, 30)).trim();
+  const out = [], btn = (path, v, label) => out.push(`<button type="button" class="btn ghost" data-kit="${path}" data-v="${esc(String(v))}">${esc(label)}</button>`);
+  // 1) eyni şərtlərlə bu xəbərdarlığı olmayan variantlar
+  let V = []; try { V = E.kitchenVariants(kitProject(), S, o); } catch (e) { V = []; }
+  V.filter(x => x.v !== pl.variant && !x.plan.warn.some(q => q.startsWith(key))).sort((a, b) => a.plan.warn.length - b.plan.warn.length).slice(0, 2)
+    .forEach(x => btn('o.variant', x.v, 'Variant ' + (V.indexOf(x) + 1) + '-ə keç — bu xəbərdarlıq yoxdur (cəmi ' + x.plan.warn.length + ')'));
+  // 2) ayar dəyişiklikləri
+  const PIN = { moyka: 'o.sink.pin.on', plitə: 'o.hob.pin.on', soyuducu: 'o.fridge.pin.on', duxovka: 'o.oven.pin.on', mikrodalğalı: 'o.mw.pin.on', qabyuyan: 'o.dwPin.on', paltaryuyan: 'o.wmPin.on' };
+  const am = /^Alınmadı: (\S+)/.exec(w); if (am && PIN[am[1]]) btn(PIN[am[1]], false, '«' + am[1] + '» sabit yerini söndür — proqram özü yer seçsin');
+  if (/soyuducu/i.test(w) && /üçbucağı/.test(w) && o.fridge.type !== 'none' && !o.fridge.pin.on) btn('o.fridge.side', o.fridge.side === 'end' ? 'start' : 'end', 'Soyuducunu xəttin o biri ucuna keçir');
+  if (/Moykanın yanında səth|iş zonası/.test(w) && o.dw === 600) btn('o.dw', 450, 'Qabyuyanı 450 mm et (yer açılır)');
+  if (/Moykanın yanında səth|iş zonası|moyka–plitə/.test(w) && o.hob.pin.on) btn('o.hob.pin.on', false, 'Plitənin sabit yerini söndür — moykadan uzağa çəkilsin');
+  // sabit moyka / plitə ilə yaranan erqonomika problemləri: konkret yeni ölçü təklif olunur
+  const md = r0 => pl.mods.find(q => q.role === r0), S0 = md('sink'), H0 = md('hob'), F0 = md('fridge'), U = pl.U;
+  const pinV = (key, cU, W) => { const q = o[key].pin, a = cU - W / 2; return Math.round(q.ref === 'L' ? (q.to === 'c' ? cU : a) : (q.to === 'c' ? U - cU : U - a - W)); };
+  const fromL = cU => ' (mərkəzi soldan ' + fmt(Math.round(cU)) + ' mm)';
+  if (S0 && H0 && o.hob.pin.on && /moyka–plitə|iş zonası|Plitənin yanında səth/.test(w)) [[600, 'iş zonası 600 mm — ən az'], [900, 'iş zonası 900 mm — ideal']].forEach(([g, lab]) => {
+    const right = H0.u >= S0.u, cU = right ? S0.u + S0.W + g + H0.W / 2 : S0.u - g - H0.W / 2;
+    if (cU - H0.W / 2 >= 0 && cU + H0.W / 2 <= U) btn('o.hob.pin.v', pinV('hob', cU, H0.W), 'Plitəni ' + (right ? 'sağa' : 'sola') + ' çək — ' + lab + fromL(cU)); });
+  if (S0 && o.sink.pin.on && /Moykanın yanında səth azdır/.test(w)) {
+    const tall = pl.mods.filter(q => ['fridge', 'ovenTall', 'mwTall'].includes(q.role)), lt = tall.find(q => Math.abs(q.u + q.W - S0.u) < 60), rt = tall.find(q => Math.abs(S0.u + S0.W - q.u) < 60);
+    if (lt) { const cU = lt.u + lt.W + 450 + S0.W / 2; btn('o.sink.pin.v', pinV('sink', cU, S0.W), 'Moykanı sağa çək — penalla arasında 450 mm səth' + fromL(cU) + ' (su xəttindən uzaqlaşa bilər)'); }
+    if (rt) { const cU = rt.u - 450 - S0.W / 2; if (cU > S0.W / 2) btn('o.sink.pin.v', pinV('sink', cU, S0.W), 'Moykanı sola çək — penalla arasında 450 mm səth' + fromL(cU) + ' (su xəttindən uzaqlaşa bilər)'); }
+  }
+  // xəbərdarlıqda adı çəkilən sabit yerləri söndürmək
+  [['moyka', 'sink', 'o.sink.pin.on'], ['plitə', 'hob', 'o.hob.pin.on'], ['soyuducu', 'fridge', 'o.fridge.pin.on']].forEach(([word, key, path]) => {
+    if (o[key].pin.on && new RegExp(word, 'i').test(w) && !(am && am[1] === word) && !out.some(x => x.includes('data-kit="' + path + '"'))) btn(path, false, '«' + word[0].toUpperCase() + word.slice(1) + '» sabit yerini söndür — proqram özü yer seçsin'); });
+  if (/Paltaryuyan .*hündürdür/.test(w)) btn('o.wm.H', 820, 'Paltaryuyanın hündürlüyünü 820 mm et');
+  if (/Mikrodalğalı üçün üst modul tapılmadı|Mikrodalğalı üst modula sığmır/.test(w)) btn('o.mw.place', 'tall', 'Mikrodalğalını penala keçir');
+  if (/aspirator yoxdur/.test(w)) btn('o.hood.type', 'built', 'Daxili aspirator qoy');
+  if (/Antresol üçün yer yoxdur/.test(w)) btn('o.ant.on', false, 'Antresolu söndür');
+  if (/Qabyuyan üçün yer tapılmadı/.test(w)) btn('o.dw', 0, 'Qabyuyanı çıxar');
+  if (/Paltaryuyan üçün yer tapılmadı/.test(w)) btn('o.wm.type', 'none', 'Paltaryuyanı çıxar');
+  box.innerHTML = out.length ? `<span class="info">Həll:</span>${out.join('')}` : '<span class="info">Bu xəbərdarlıq üçün hazır həll tapılmadı — ölçüləri əl ilə dəyişin və ya başqa variant seçin.</span>';
+  box.hidden = false;
 }
 function renderKitVars(o, plan) {
   const el = $('#kitVars'); if (!el) return;
@@ -4132,6 +4181,7 @@ function bindKit() {
     if (a === 'objAdd') kitObjAdd(b.dataset.v);
     else if (a === 'objDel') { const L = kitObjList(); L.splice(+b.dataset.i, 1); if (kitHasPlan()) touchP(); saveLocal(); renderKit(); }
     else if (a === 'apply') kitApply();
+    else if (a === 'kwfix') kitWarnFix(+b.dataset.i);
   });
   el.addEventListener('change', e => { const t = e.target; if (!t.dataset || !t.dataset.kit) return; let v = t.value; if (t.tagName === 'INPUT') { const n = parseFloat(String(v).replace(',', '.')) || 0, mn = +t.dataset.min, mx = +t.dataset.max; v = String(Math.max(isFinite(mn) ? mn : -1e9, Math.min(isFinite(mx) ? mx : 1e9, n))); } kitSet(t.dataset.kit, v, t.tagName === 'INPUT'); });
 }

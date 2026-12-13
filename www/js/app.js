@@ -475,18 +475,40 @@ function antFixOnce(p) {
     try { const r = E.kitchenModRebuild(p, S, i, kitModO(c), {}); if (r.ok && r.cab.kantT) { p.cabinets[i] = r.cab; ch++; } else c.kantChk = true; } catch (e) { c.kantChk = true; } });
   if (ch) { touchP(p); mark3D(); setTimeout(() => toast('Penalın üstündəki ' + ch + ' antresol penal dərinliyinə gətirildi'), 300); }
 }
-// penal (soyuducu, duxovka …) eni dəyişəndə üstündəki antresol da onunla eyni endə olsun
+// penalın üstündəki antresol penalla birlikdə: eni və yeri eyni; penal tavana qədər olanda üstündəki antresol silinir,
+// tavandan aşağı salınanda (antresol rejimində) üstünə antresol qoyulur — antresol sırası sürüşüb divardan çıxmasın
 function antSync(p) {
   if (!p || !(p.plan && p.plan.on)) return;
   const key = p.id + ':' + REV; if (ui.antRev === key) return; ui.antRev = key;
   if (!p.cabinets.some(c => E.kitRoleOf(c) === 'ant')) return;
-  let L; try { L = E.computePlanLayout(p, S); } catch (e) { return; }
   let ch = 0;
-  L.items.filter(t => (t.lv === 'both') && t.wi >= 0).forEach(t => {
-    const A = L.items.filter(a => a.lv === 'ant' && a.wi === t.wi && Math.min(a.s + a.W, t.s + t.W) - Math.max(a.s, t.s) > a.W * 0.5);
-    if (A.length !== 1) return; const a = A[0], c = p.cabinets[a.i];
-    if (Math.abs(a.W - t.W) > 0.5 || Math.abs(a.s - t.s) > 0.5) { c.W = Math.round((c.W + (t.W - a.W)) * 2) / 2; if (Math.abs(a.off - t.off) > 0.5) c.pgap = Math.max(0, Math.round(((c.pgap || 0) + (t.off - a.off)) * 2) / 2); c.kantT = true; ch++; }
-  });
+  for (let pass = 0; pass < 4; pass++) {
+    let L; try { L = E.computePlanLayout(p, S); } catch (e) { return; }
+    const ov = (a, t) => Math.min(a.s + a.W, t.s + t.W) - Math.max(a.s, t.s);
+    const talls = L.items.filter(t => t.lv === 'both' && t.wi >= 0), ants = L.items.filter(a => a.lv === 'ant');
+    const isT = a => !!p.cabinets[a.i].kantT;
+    let did = false;
+    // 1) penalın üstündə olmayan «penal antresolu» — artıqdır (penal tavana qədər olub və ya yox olub)
+    const orphan = ants.filter(a => isT(a) && !talls.some(t => t.wi === a.wi && ov(a, t) > a.W * 0.5));
+    if (orphan.length) { const ids = new Set(orphan.map(a => p.cabinets[a.i].id)); p.cabinets = p.cabinets.filter(c => !ids.has(c.id)); ch += orphan.length; continue; }
+    for (const t of talls) {
+      const A = ants.filter(a => a.wi === t.wi && isT(a) && ov(a, t) > a.W * 0.5);
+      if (!A.length) {
+        // 2) penalın üstündə antresol yoxdur (antresol rejimində) — qoyulur
+        if (!(p.kit && p.kit.ant && p.kit.ant.on)) continue;
+        const tc = p.cabinets[t.i], top = t.y1;
+        const tpl = p.cabinets.find(c => E.kitRoleOf(c) === 'ant'); if (!tpl || Math.abs((tpl.elev || 0) - top) > 60) continue;
+        const nc = JSON.parse(JSON.stringify(tpl)); nc.id = E.uid(); nc.W = t.W; nc.kantT = true; nc.D = (p.kit && p.kit.baseD) || tc.D; nc.pgap = 0; delete nc.pin; delete nc.kantChk;
+        p.cabinets.splice(t.i + 1, 0, E.normCabinet(nc, S)); ch++; did = true; break;
+      }
+      // 3) eni və yeri penalla eyni olsun
+      const a = A[0], c = p.cabinets[a.i];
+      if (Math.abs(a.W - t.W) > 0.5) { c.W = Math.round((c.W + (t.W - a.W)) * 2) / 2; ch++; did = true; }
+      if (a.off < t.off - 0.5) { c.pgap = Math.round(((c.pgap || 0) + (t.off - a.off)) * 2) / 2; ch++; did = true; }
+      if (did) break;
+    }
+    if (!did) break;
+  }
   if (ch) { touchP(p); ui.antRev = p.id + ':' + REV; mark3D(); }
 }
 // Heç bir şkaf seçilməyəndə (boş yerə toxunanda): bütün şkaflara aid ayarlar; şkaf seçiləndə — onun öz ayarları

@@ -54,7 +54,7 @@ with sync_playwright() as pw:
         pg.click('#kitBody [data-kit="o.mw.place"][data-v=upper]'); pg.wait_for_timeout(250)
         pg.click('#kitBody [data-kit="o.oven.place"][data-v=tall]'); pg.wait_for_timeout(250)
         ok(pg.locator('#kitBody [data-kit="o.mw.H"]').count() == 1 and pg.locator('#kitBody [data-kit="o.oven.H"]').count() == 1, tag + 'duxovka / mikrodalğalı ölçü sahələri yoxdur')
-        ok('MD' in pg.inner_text('#kitBody .kitprev') and 'D' in pg.inner_text('#kitBody .kitprev'), tag + 'ilkin baxışda mikrodalğalı / duxovka penalı yoxdur')
+        ok(pg.locator('#kitBody .kitprev .kic[data-r=mwUpper]').count() > 0 and pg.locator('#kitBody .kitprev .kic[data-r=ovenTall]').count() > 0, tag + 'ilkin baxışda mikrodalğalı / duxovka penalı yoxdur')
         pg.click('#kitBody [data-kit="o.hob.gas"][data-v=false]'); pg.wait_for_timeout(250)
         ok(pg.input_value('#kitBody [data-kit="o.hood.clr"]') == '600', tag + 'elektrik plitədə aspirator hündürlüyü 600 olmadı: ' + pg.input_value('#kitBody [data-kit="o.hood.clr"]'))
         ok(pg.locator('#kitBody .kittri').count() == 1, tag + 'iş üçbucağı göstərilmir')

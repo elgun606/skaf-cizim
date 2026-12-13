@@ -4017,7 +4017,7 @@ function kitPreviewSVG(pl, plan) {
         else if (md.role === 'ovenTall') ic = kIcon('oven', bx, by + bh * 0.3, bw, bh * 0.4, 0.5);
         else if (md.role === 'mwTall') { const a = kIcon('mw', bx, by + bh * 0.12, bw, bh * 0.26, 0.45), b = kIcon('oven', bx, by + bh * 0.42, bw, bh * 0.3, 0.45); ic = a && b ? a + b : ''; }
         else if (md.role === 'mwUpper') ic = kIcon('mw', bx, by, bw, bh, 0.45);
-        if (ic) s += `<g class="kic">${ic}</g>`;
+        if (ic) s += `<g class="kic" data-r="${md.role}">${ic}</g>`;
         else if (W * sc > 14 && lab && !(md.role === 'fridge' && F.type === 'free' && F.box === 'top')) s += `<text x="${bx + bw / 2}" y="${y(y0 + h / 2) + 4}" text-anchor="middle" font-size="10" fill="#1c1917">${lab}</text>`; }
       if (md.row !== 'up' && md.row !== 'ant' && W * sc > 22) s += `<text x="${x(x0) + W * sc / 2}" y="${hpx + 12}" text-anchor="middle" font-size="8" fill="#57534e">${fmt(md.W)}</text>`;
     });

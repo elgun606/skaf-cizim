@@ -41,7 +41,22 @@ with sync_playwright() as pw:
         pg.click('#kitBody [data-kit="o.dw"][data-v="600"]'); pg.wait_for_timeout(300)
         ok(pg.evaluate("__skaf.ui().kit.o.dw") == 600 and 'Q' in pg.inner_text('#kitBody .kitprev'), tag + 'qabyuyan seçimi işləmədi')
         pg.click('#kitBody [data-kit="o.fridge.type"][data-v=free]'); pg.wait_for_timeout(300)
-        ok(pg.evaluate("__skaf.ui().kit.o.fridge.type") == 'free', tag + 'soyuducu seçimi işləmədi')
+        ok(pg.evaluate("__skaf.ui().kit.o.fridge.type") == 'free' and pg.input_value('#kitBody [data-kit="o.fridge.W"]') == '600' and pg.input_value('#kitBody [data-kit="o.fridge.gL"]') == '30', tag + 'sərbəst soyuducunun standart ölçü/boşluqları gəlmədi')
+        # soyuducu ölçüləri və boşluqlar əl ilə; kənarları — açıq
+        for k, v in (('W', '700'), ('H', '1900'), ('gL', '40'), ('gT', '80')):
+            pg.fill('#kitBody [data-kit="o.fridge.%s"]' % k, v); pg.locator('#kitBody [data-kit="o.fridge.%s"]' % k).dispatch_event('change'); pg.wait_for_timeout(250)
+        f = pg.evaluate("__skaf.ui().kit.o.fridge"); ok(f['W'] == 700 and f['H'] == 1900 and f['gL'] == 40 and f['gT'] == 80, tag + 'soyuducu ölçüləri yazılmadı: %s' % f)
+        pg.click('#kitBody [data-kit="o.fridge.box"][data-v=open]'); pg.wait_for_timeout(300)
+        ok(pg.locator('#kitBody [data-kit="o.fridge.to"]').count() == 0, tag + 'açıq soyuducuda «hara qədər» seçimi görünür')
+        # aspirator divar, mikrodalğalı üst modulda, duxovka penalda
+        pg.click('#kitBody [data-kit="o.hood.type"][data-v=chimney]'); pg.wait_for_timeout(250)
+        pg.click('#kitBody [data-kit="o.hood.W"][data-v="900"]'); pg.wait_for_timeout(250)
+        pg.click('#kitBody [data-kit="o.mw.place"][data-v=upper]'); pg.wait_for_timeout(250)
+        pg.click('#kitBody [data-kit="o.oven.place"][data-v=tall]'); pg.wait_for_timeout(250)
+        ok(pg.locator('#kitBody [data-kit="o.mw.H"]').count() == 1 and pg.locator('#kitBody [data-kit="o.oven.H"]').count() == 1, tag + 'duxovka / mikrodalğalı ölçü sahələri yoxdur')
+        ok('MD' in pg.inner_text('#kitBody .kitprev') and 'D' in pg.inner_text('#kitBody .kitprev'), tag + 'ilkin baxışda mikrodalğalı / duxovka penalı yoxdur')
+        pg.click('#kitBody [data-kit="o.hob.gas"][data-v=false]'); pg.wait_for_timeout(250)
+        ok(pg.input_value('#kitBody [data-kit="o.hood.clr"]') == '600', tag + 'elektrik plitədə aspirator hündürlüyü 600 olmadı: ' + pg.input_value('#kitBody [data-kit="o.hood.clr"]'))
         ok(pg.locator('#kitBody .kittri').count() == 1, tag + 'iş üçbucağı göstərilmir')
         # yaddaş: vərəqəni bağlayıb açanda seçimlər qalır
         pg.evaluate("closeSheets()"); pg.evaluate("saveNow()"); pg.wait_for_timeout(200); pg.reload(); pg.wait_for_timeout(1500)
@@ -54,7 +69,8 @@ with sync_playwright() as pw:
         ok(st['plan'] and len([q for q in st['plan']['objs'] if q['t'] in ('column', 'beam')]) == 2, tag + 'kolon/riger plana yazılmadı')
         ok(pg.evaluate("__skaf.ui().tab") == '3d' and pg.evaluate("__skaf.ui().scope") == 'all' and pg.locator('#shKit:not([hidden])').count() == 0, tag + 'qurandan sonra 3D-də bütün mətbəx açılmadı')
         ok(pg.evaluate("__skaf.P().cabinets.some(c=>(c.obst||[]).some(q=>q.type==='column'))"), tag + 'kolon qarşısındakı modul kəsilmədi')
-        ok(pg.evaluate("__skaf.P().cabinets.some(c=>c.appl==='fridge')") and pg.evaluate("__skaf.P().cabinets.some(c=>c.appl==='dw'&&c.W===600)"), tag + 'soyuducu / qabyuyan yeri yoxdur')
+        ok(pg.evaluate("__skaf.P().cabinets.some(c=>c.appl==='fridge'&&c.W===770&&c.H===1900)") and pg.evaluate("__skaf.P().cabinets.some(c=>c.appl==='dw'&&c.W===600)"), tag + 'soyuducu (700+40+30) / qabyuyan yeri yoxdur')
+        ok(pg.evaluate("__skaf.P().cabinets.some(c=>/mikrodalğalı\\)/.test(c.name))") and pg.evaluate("__skaf.P().cabinets.some(c=>/^Duxovka penalı/.test(c.name))") and not pg.evaluate("__skaf.P().cabinets.some(c=>/^Aspirator modulu/.test(c.name))"), tag + 'mikrodalğalı modulu / duxovka penalı yoxdur və ya divar aspiratorunun üstünə modul qoyulub')
         ok(len(pg.evaluate("Engine.computeLayout(__skaf.P(),__skaf.S()).warn")) == 0, tag + 'planda toqquşma var: %s' % pg.evaluate("Engine.computeLayout(__skaf.P(),__skaf.S()).warn"))
         # plan var: divar seçimi, maneə planda dəyişir, ikinci dəfə — əvəz olunur
         pg.evaluate("openKit()"); pg.wait_for_timeout(500)
@@ -63,7 +79,7 @@ with sync_playwright() as pw:
         ok([q for q in P()['plan']['objs'] if q['t'] == 'column'][0]['D'] == 150, tag + 'maneə dəyişəndə plan yenilənmədi')
         n1 = P()['n']
         pg.click('#kitBody [data-kact=apply]'); pg.wait_for_timeout(1500)
-        want = pg.evaluate("(()=>{const pl=Engine.kitchenPlan(__skaf.P(),__skaf.S(),__skaf.ui().kit.o);return pl.mods.length+pl.island.length})()")
+        want = pg.evaluate("(()=>{const pl=Engine.kitchenPlan(__skaf.P(),__skaf.S(),__skaf.ui().kit.o);return pl.mods.filter(m=>m.role!=='hoodFree').length+pl.island.length})()")
         ok(P()['n'] == want and P()['kis'] == want, tag + 'ikinci dəfə quranda köhnələr qaldı / dublikat: %s şkaf, plan %s modul' % (P()['n'], want))
         # ada: böyük otaqda
         pg.evaluate("(()=>{const p=__skaf.P();p.plan=Engine.kitchenRoom(4800,4400,2700);p.cabinets=[];__skaf.ui().kit.o.shape='line';__skaf.renderAll();openKit()})()"); pg.wait_for_timeout(500)

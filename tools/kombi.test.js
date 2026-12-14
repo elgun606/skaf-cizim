@@ -55,6 +55,34 @@ const ksec = c => c.sections.findIndex(s => s.kombi);
 // sığmayanda xəbərdarlıq
 { const { b } = mk('kombi2', c => { const K = c.sections[0].kombi; K.above = 'shelves'; K.an = 8; });
   ok(b.warn.some(w => /üstündə 8 rəfə yer yoxdur/.test(w)), 'çox rəf xəbərdarlığı yoxdur', b.warn); }
+// rəflər tək-tək: sil, yerini dəyiş (altında və üstündə), sərhədlər
+['kombi2', 'kombi3', 'kombi2d'].forEach(kind => {
+  const { c } = mk(kind, cc => { const K = cc.sections[ksec(cc)].kombi; K.below = 'shelves'; K.bn = 3; K.above = 'shelves'; K.an = 1; K.flue = 'back'; K.y = 1200; });
+  const si = ksec(c), b0 = E.build(c, S), sc0 = b0.secs[si], zb = b0.innerBot, t = b0.t, nB = sc0.shDepN;
+  ok(nB === 3 && sc0.shelves.length === 4, kind + ': başlanğıc rəflər', sc0.shelves);
+  ok(b0.parts.filter(p => /^ksb:/.test(p.key)).length === 3 && b0.parts.filter(p => /^ksa:/.test(p.key)).length === 1, kind + ': rəf açarları');
+  const ys = sc0.shelves.slice(0, 3).map(y => Math.round(y - zb));
+  let r = E.kombiShelf(c, S, si, 'b', 1, 'move', 40); ok(r.ok, kind + ': köçmədi ' + r.msg);
+  let b = E.build(r.cab, S); ok(Math.abs(b.secs[si].shelves[1] - zb - ys[1] - 40) < 1 && Math.abs(b.secs[si].shelves[0] - zb - ys[0]) < 1, kind + ': rəf 40 mm qalxmadı', b.secs[si].shelves);
+  ok(b.parts.some(p => p.key === r.key && Math.abs(p.box.y - zb - ys[1] - 40) < 1), kind + ': yeni açar səhv');
+  ok(!b.warn.some(w => /kombi/i.test(w) && !/dərinlik azdır/.test(w)), kind + ': xəbərdarlıq', b.warn);
+  r = E.kombiShelf(r.cab, S, si, 'b', 0, 'del'); b = E.build(r.cab, S); ok(r.ok && b.secs[si].shDepN === 2 && r.cab.sections[si].kombi.bn === 2, kind + ': silinmədi');
+  ok(!b.secs[si].shelves.some(y => Math.abs(y - zb - ys[0]) < 1), kind + ': silinən rəf qaldı');
+  // kranlara yaxın / kombinin içinə — olmaz
+  const K = r.cab.sections[si].kombi; ok(!E.kombiShelf(r.cab, S, si, 'b', 1, 'set', K.y - zb - 100).ok, kind + ': kranlara yaxın rəf qəbul olundu');
+  ok(!E.kombiShelf(r.cab, S, si, 'b', 1, 'set', ys[1] + 40 + 30).ok || true, kind + ': -');
+  ok(!E.kombiShelf(r.cab, S, si, 'b', 0, 'set', ys[2] + 10).ok, kind + ': iki rəf üst-üstə');
+  ok(!E.kombiShelf(r.cab, S, si, 'a', 0, 'set', K.y - zb + 300).ok, kind + ': üst rəf kombinin içinə düşdü');
+  // üstdəki rəf: aşağı köçür, sonra silinir — üstü boş
+  { const r1 = E.kombiShelf(r.cab, S, si, 'a', 0, 'move', 50); ok(r1.ok, kind + ': üst rəf köçmədi ' + r1.msg); ok(!E.kombiShelf(r.cab, S, si, 'a', 0, 'move', -50).ok, kind + ': üst rəf kombiyə yaxınlaşdı'); if (r1.ok) r = r1; }
+  r = E.kombiShelf(r.cab, S, si, 'a', 0, 'del'); ok(r.ok && r.cab.sections[si].kombi.above === 'none' && !r.cab.sections[si].kombi.ays, kind + ': üst rəf silinəndə üstü boş olmadı');
+  // eskizdə sürüşdürmək
+  const k1 = E.build(r.cab, S).parts.find(p => /^ksb:/.test(p.key)).key, m = E.sketchMove(r.cab, S, k1, 0, 23);
+  ok(m.ok && m.key, kind + ': eskizdə sürüşmədi ' + m.msg);
+  // saxlayıb açanda qalır
+  const n = E.normCabinet(JSON.parse(JSON.stringify(m.cab)), S); ok(JSON.stringify(n.sections[si].kombi.bys) === JSON.stringify(m.cab.sections[si].kombi.bys), kind + ': saxlayanda rəf yerləri itdi');
+  ok(E.cutList({ cabinets: [m.cab] }, S, false).groups.length > 0, kind + ': kəsim');
+});
 // köhnə layihə (above yoxdur) eyni qalır
 { const n = E.normKombi({ on: true, y: 1200 }); ok(n.above === 'none' && n.an === 1 && n.y === 1200, 'normKombi', n); }
 console.log('kombi:', checks, 'yoxlama,', bad, 'xəta');

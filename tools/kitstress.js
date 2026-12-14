@@ -69,7 +69,7 @@ for (let n = +(process.env.FROM || 0); n < N; n++) {
     hob: { gas: rnd() < 0.6, W: pick([450, 600, 600, 900]), pin: rnd() < 0.25 ? { on: true, src: pick(['pt', 'man']), ref: 'L', v: rin(800, A - 800), to: 'c' } : undefined },
     sink: { W: pick([500, 600, 780]), pin: rnd() < 0.25 ? { on: true, src: pick(['pt', 'man']), ref: 'L', v: rin(800, A - 800), to: 'c' } : undefined },
     penal: { n: rnd() < 0.35 ? rin(1, 3) : 0, W: pick([400, 450, 500, 600]), at: pick(['next', 'other']) },
-    cornerT: pick(['L', 'diag']), cornerUp: pick(['L', 'diag', 'blind']), gola: { on: rnd() < 0.3 }, acc: { lift: pick(['HK', 'none']) },
+    cornerT: pick(['L', 'diag']), cornerUp: pick(['L', 'diag', 'blind']), gola: { on: rnd() < 0.3 }, acc: { lift: pick(['HK', 'none']) }, sinkCorner: rnd() < 0.25, drN: pick([2, 3, 4]), vitr: { glass: pick(['none', 'ends']), open: pick(['none', 'ends']) },
   };
   const tag0 = `#${n} ${shape} ${A}×${B}`;
   if (process.env.ONLY && +process.env.ONLY !== n) continue;

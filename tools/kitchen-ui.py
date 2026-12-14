@@ -95,7 +95,7 @@ with sync_playwright() as pw:
         # kəsimdə mətbəx səthi: divar boyu bir parça, list planı; ayarlarda qiymətlər
         pg.evaluate("setTab('kesim')"); pg.wait_for_timeout(900)
         nr = pg.evaluate("(()=>{const w=Engine.worktopPlan(__skaf.P(),__skaf.S());return w?w.runs.length:0})()")
-        ok(nr >= 2 and pg.locator('#kesimWrap .wthead').count() == 1 and pg.locator('#kesimWrap .wtrun svg').count() == nr and pg.locator('#kesimWrap .wthead ~ .mbars .mbar').count() >= 1, tag + 'kəsimdə mətbəx səthi göstərilmir (sıra %s)' % nr)
+        ok(nr >= 2 and pg.locator('#kesimWrap .wthead').count() == 1 and pg.locator('#kesimWrap .wtrun > svg').count() == nr and pg.locator('#kesimWrap .wthead ~ .mbars .mbar').count() >= 1, tag + 'kəsimdə mətbəx səthi göstərilmir (sıra %s)' % nr)
         ok('Mətbəx səthi (list)' in pg.evaluate("JSON.stringify(Engine.costing(__skaf.P(),__skaf.S(),Engine.cutList(__skaf.P(),__skaf.S(),false),Engine.nestAll(Engine.cutList(__skaf.P(),__skaf.S(),false),__skaf.S())).hwl)"), tag + 'hesabda səth listləri yoxdur')
         pg.evaluate("renderSettings()"); pg.wait_for_timeout(300)
         ok(pg.locator('[data-set="set.worktop.bill"]').count() == 2 and pg.locator('#in-set-worktop-cut').count() == 1 and pg.locator('#in-set-worktop-stock-1').count() == 1, tag + 'ayarlarda səth qiymətləri yoxdur')

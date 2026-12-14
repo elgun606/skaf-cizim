@@ -154,3 +154,8 @@ for (const cu of ['L', 'diag', 'blind']) { const p = base(); const r = E.kitchen
 { const p = base(); p.plan.objs = [{ t: 'door', w: 0, x: 3000, W: 800, H: 2100, y: 0 }]; p.plan = E.normPlan(p.plan);
   const r = E.kitchenApply(p, S, { fridge: { type: 'none' }, vitr: { glass: 'ends', open: 'ends' } }), cs = r.project.cabinets.filter(c => c.elev > 0);
   ok(cs.some(c => c.kglass === 'alu'), 'vitrin: şüşə qapı yoxdur'); ok(E.cutList(r.project, S, false).orders.length > 0, 'vitrin: şüşə sifarişi yoxdur'); }
+// künc moyka: moyka künc modulunda, ayrıca moyka modulu yoxdur, səthdə moyka kəsiyi, ideal düzülüşdə su küncdə
+{ const r = E.kitchenApply(base(), S, { shape: 'L', walls: [0, 1], sinkCorner: true }), cs = r.project.cabinets;
+  ok(cs.some(c => c.ksink && c.krole === 'corner') && !cs.some(c => c.krole === 'sink'), 'künc moyka: modul yoxdur və ya ayrıca moyka qaldı');
+  ok(E.worktopPlan(r.project, S).runs.some(q => q.cuts.some(c => c.t === 'sink')), 'künc moyka: səthdə moyka kəsiyi yoxdur');
+  ok(!E.computePlanLayout(r.project, S).warn.length, 'künc moyka: xəbərdarlıq var'); }

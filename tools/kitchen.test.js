@@ -147,7 +147,7 @@ ok(!E.kitchenApply({ cabinets: [], plan: null }, S, { shape: 'line' }).ok, 'plan
 // --- avadanlıq ölçüləri: nişlər cihaza görə, nişlərdə qapı yoxdur (yalnız quraşdırılan soyuducuda fasad)
 const room = () => ({ cabinets: [], plan: E.kitchenRoom(4600, 3000, 2700) });
 const cabOf = (r, re) => r.project.cabinets.filter(c => re.test(c.name));
-const geo = c => { const b = E.build(c, S), sides = b.parts.filter(p => /Yan/.test(p.name)), sh = b.parts.filter(p => /Rəf/.test(p.name)).map(p => p.box.y).sort((x, y) => x - y);
+const geo = c => { const b = E.build(c, S), sides = b.parts.filter(p => /Yan/.test(p.name) && p.group !== 'trim'), sh = b.parts.filter(p => /Rəf/.test(p.name)).map(p => p.box.y).sort((x, y) => x - y);
   return { b, inner: sides.length >= 2 ? Math.max(...sides.map(p => p.box.x)) - Math.min(...sides.map(p => p.box.x + p.box.sx)) : null, sh, bot: b.parts.find(p => p.key === 'bottom'), doors: b.doorsInfo, t: b.t }; };
 { const r = check(room(), { shape: 'line', walls: [0], fridge: { type: 'built', W: 560, H: 1780, gL: 4, gR: 6, gT: 12, doors: 2 } }, 'quraşdırılan soyuducu'); const c = cabOf(r, /^Soyuducu penalı/)[0], g = c && geo(c);
   ok(c && Math.abs(g.inner - 570) < 0.6, 'penalın daxili eni soyuducu + boşluqlar deyil: ' + (g && g.inner));
@@ -226,6 +226,26 @@ for (let k = 0; k < 120; k++) {
   pl.objs = Array.from({ length: n }, () => { const t = pick(T), w = Math.floor(rnd() * m), L = w % 2 ? B : A, T0 = E.PLAN_OBJ[t]; return { t, w, x: Math.round(rnd() * (L - 200)), W: t === 'beam' ? Math.round(300 + rnd() * L) : T0.W, D: t === 'column' ? pick([150, 300, 450]) : T0.D, y: t === 'beam' ? H - pick([250, 400]) : T0.y, H: t === 'beam' ? 400 : T0.H }; });
   const o = { shape, walls: Array.from({ length: m }, (_, i) => i), sink: { W: pick([600, 800]) }, dw: pick([0, 450, 600]), hob: { W: pick([450, 600, 900]), gas: rnd() < 0.5 }, oven: pick(['hob', 'tall', 'none']), fridge: { type: pick(['built', 'free', 'none']), side: pick(['start', 'end']) }, island: { on: rnd() < 0.2 }, wt: pick([850, 870, 900]), upper: { on: rnd() < 0.85, H: pick([720, 920]), gap: pick([500, 550, 600]) } };
   check({ cabinets: [], plan: E.normPlan(pl) }, o, '#' + k + ' ' + shape + ' ' + A + '×' + B);
+}
+// --- montaj boşluğu: divar tam ölçüdür (5120) — modullar divara dirənmir, uclarda wallGap mm qalır və planka ilə bağlanır
+{ const span = (r, wi) => { const L = E.computePlanLayout(r.project, S).items.filter(it => it.wi === wi); return L.length ? [Math.min(...L.map(it => it.s)), Math.max(...L.map(it => it.s + it.W))] : null; };
+  const bare = (r, wi) => { const L = E.computePlanLayout(r.project, S).items.filter(it => it.wi === wi), xs = []; L.forEach(it => { const c = r.project.cabinets[it.i], t = c.trim || {}; xs.push([it.s + (t.l || 0), it.s + it.W - (t.r || 0)]); }); return [Math.min(...xs.map(q => q[0])), Math.max(...xs.map(q => q[1]))]; };
+  [[undefined, 20], [35, 35], [0, 0]].forEach(([g, want]) => [['start', 'built'], ['end', 'built'], ['start', 'none']].forEach(([side, ft]) => {
+    const tag = 'montaj boşluğu ' + want + ' ' + side + ' ' + ft, o = { shape: 'line', walls: [0], fridge: { type: ft, side } }; if (g !== undefined) o.wallGap = g;
+    const r = check({ cabinets: [], plan: E.kitchenRoom(5120, 3000, 2700) }, o, tag); if (!r) { ok(false, tag + ' qurulmadı'); return; }
+    const sp = span(r, 0), bs = bare(r, 0);
+    ok(sp && Math.abs(sp[0]) < 0.6 && Math.abs(sp[1] - 5120) < 0.6, tag + ': planka ilə birlikdə divardan divara deyil ' + sp);
+    ok(Math.abs(bs[0] - want) < 0.6 && Math.abs(5120 - bs[1] - want) < 0.6, tag + ': korpuslar divardan ' + want + ' mm aralı deyil ' + bs);
+    ok(want ? r.plan.info.some(w => /^Montaj boşluğu/.test(w)) : !r.plan.info.some(w => /^Montaj boşluğu/.test(w)), tag + ': montaj boşluğu qeydi');
+  }));
+  // L: hər iki sərbəst ucda boşluq, küncdə yox; U: ortadakı divarın hər iki ucu küncdür — boşluq yalnız A-nın başında və C-nin sonunda
+  { const r = check({ cabinets: [], plan: E.kitchenRoom(5120, 3000, 2700) }, { shape: 'L', walls: [0, 1] }, 'montaj boşluğu L'); const a = bare(r, 0), b = bare(r, 1);
+    ok(Math.abs(a[0] - 20) < 0.6 && Math.abs(3000 - b[1] - 20) < 0.6, 'L: sərbəst uclarda 20 mm yoxdur ' + a + ' / ' + b); }
+  { const r = check({ cabinets: [], plan: E.kitchenRoom(3000, 3600, 2700) }, { shape: 'U', walls: [0, 1, 2] }, 'montaj boşluğu U'); const a = bare(r, 0), c = bare(r, 2);
+    ok(Math.abs(a[0] - 20) < 0.6 && Math.abs(3000 - c[1] - 20) < 0.6, 'U: sərbəst uclarda 20 mm yoxdur ' + a + ' / ' + c); }
+  // xətt divara çatmırsa (uzunluğu yazılıb) — o ucda boşluq saxlanılmır
+  { const r = check({ cabinets: [], plan: E.kitchenRoom(5120, 3000, 2700) }, { shape: 'line', walls: [0], runs: [4000] }, 'montaj boşluğu qısa xətt'); const sp = bare(r, 0);
+    ok(Math.abs(sp[0] - 20) < 0.6 && sp[1] >= 4000 - 0.6, 'qısa xətt: sonda boşluq olmamalıdır ' + sp); }
 }
 if (bad) { console.log('mətbəx qurucusu: ' + bad + ' problem (' + checks + ' yoxlama)'); process.exit(1); }
 console.log('mətbəx qurucusu: problem yoxdur (' + checks + ' yoxlama)');

@@ -3687,6 +3687,8 @@ function normKitchen(o) {
     // rənglər: fasad (alt), üst modulların fasadı ('' — alt ilə eyni), korpus ('' — şablonun), səth, avadanlıq
     col: (() => { const c0 = isObj(o.col) ? o.col : {}, id = v => typeof v === 'string' && /^[a-z0-9-]{2,40}$/.test(v) ? v : ''; return { fac: id(c0.fac), facU: id(c0.facU), body: id(c0.body), wt: typeof c0.wt === 'string' && /^#[0-9a-f]{6}$/i.test(c0.wt) ? c0.wt.toLowerCase() : '#d9d4cb', app: KAPP_COL[c0.app] ? c0.app : 'inox' }; })(),
     // sokol (divar boyu bir parça), açıq yanlara dekor panel, kiçik boşluqlara doldurucu planka
+    // divara söykənən sərbəst ucda montaj boşluğu (mm): divar əyri / ölçü dəqiq ola bilər — modullar divara qədər deyil, boşluq planka ilə bağlanır
+    wallGap: clamp(num(o.wallGap, 20), 0, 100),
     extra: (() => { const x = isObj(o.extra) ? o.extra : {}; return { sokl: x.sokl !== false, sb: clamp(num(x.sb, 50), 0, 150), pmat: x.pmat === 'body' ? 'body' : 'facade', panel: x.panel !== false, fill: x.fill !== false }; })(),
     replace: o.replace !== false };
 }
@@ -3950,6 +3952,17 @@ function kitchenPlan0(project, S, o0, X) {
       });
     });
   });
+  // montaj boşluğu: xəttin divara söykənən sərbəst ucunda (künc yox) o.wallGap mm boş saxlanılır — sonra doldurucu planka ilə bağlanır (yerində divara uyğun kəsilir)
+  const wallGaps = [];
+  if (o.wallGap >= 1) {
+    const wallAt = (wi, end) => { const ang = end ? plan.walls[wi].ang : plan.walls[(wi - 1 + nW) % nW].ang; return Math.abs(ang - 180) > 5; };   // 180° — divar düz davam edir (künc yoxdur)
+    const r0 = runs[0], r1 = runs[runs.length - 1], g = o.wallGap;
+    const kept = (a, b) => FX.some(f => f.a < b - 1e-6 && f.b > a + 1e-6);   // əvvəlki quruluşdan sabitlənmiş şkaf divara söykənir — o uc toxunulmur
+    if (r0.r0 <= 1 && wallAt(r0.wi, false) && r0.u1 - r0.u0 > 2 * g + 150 && !kept(r0.u0, r0.u0 + g)) wallGaps.push({ a: r0.u0, b: r0.u0 + g });
+    if (r1.r1 >= G.walls[r1.wi].L - 1 && wallAt(r1.wi, true) && r1.u1 - r1.u0 > 2 * g + 150 && !kept(r1.u1 - g, r1.u1)) wallGaps.push({ a: r1.u1 - g, b: r1.u1 });
+    wallGaps.forEach(q => { occ(low, q.a, q.b, 'wallgap'); occ(up, q.a, q.b, 'wallgap'); });
+  }
+  const uS = wallGaps.some(q => q.a < 1e-6) ? o.wallGap : 0, uE = wallGaps.some(q => q.b > U - 1e-6) ? U - o.wallGap : U;   // montaj boşluğundan sonrakı uclar
   // kəsilən maneələr (aşağı sıra): duxovka, qabyuyan, penal tam dərinlik istəyir; moyka boru (stoyak) üstünə düşə bilər
   const cutLow = () => cutObs.filter(q => q.row === 'low');
   const deepOK = (a, b, pipeOK) => !cutLow().some(q => a < q.b + 20 && b > q.a - 20 && !(pipeOK && q.ob.t === 'pipe') && !(pipeOK && q.ob.t === 'column' && q.ob.D <= 100) && q.ob.t !== 'beam');
@@ -4008,13 +4021,14 @@ function kitchenPlan0(project, S, o0, X) {
     [['sink', sw0, 0], ['hob', hw0, 150]].forEach(([key, w, m]) => { const c = pinC(key, w); if (c === null) return; const e = Math.min(R.edge, w / 2), q = { a: c - e - m, b: c + e + m, what: 'pinres' }; if (q.a >= -0.5 && q.b <= U + 0.5) { low.push(q); resv.push(q); } resvFull.push({ a: Math.max(0, c - w + e - m), b: Math.min(U, c + w - e + m), what: 'pinres' }); }); }   // plitənin yanında penal / soyuducu ən azı 150 mm aralı
   const tallPin = { fridge: F.pin, ovenTall: o.oven.pin, mwTall: o.mw.pin }, tallName = { fridge: 'soyuducu', ovenTall: 'duxovka penalı', mwTall: 'mikrodalğalı penalı' };
   tallList.slice().forEach(t => {
-    const pa = kitPinA(tallPin[t.role], t.W, U); if (pa === null) return;
+    let pa = kitPinA(tallPin[t.role], t.W, U); if (pa === null) return;
+    if (pa >= -0.5 && pa < uS) pa = uS; else if (pa + t.W <= U + 0.5 && pa + t.W > uE) pa = uE - t.W;   // divara qədər yazılıb — montaj boşluğundan sonra
     if (pa >= -0.5 && pa + t.W <= U + 0.5 && free(low, pa, pa + t.W) && free(up, pa, pa + t.W) && deepOK(pa, pa + t.W)) { const r = addSlot(pa, pa + t.W, t.role, 'tall'); r.pin = true; if (t.role === 'fridge') fridge = r; else ovenT = r; tallList.splice(tallList.indexOf(t), 1); }
     else warn.push('Alınmadı: ' + pinTxt(tallName[t.role], tallPin[t.role]) + ' — ' + (pa < 0 || pa + t.W > U ? 'xəttin kənarından çıxır' : 'həmin yeri maneə və ya başqa modul tutur') + ', adi qaydada qoyuldu');
   });
   // qalan (sabit olmayan) penallar sabit moykanın / plitənin bütün tolerans zonasına da qoyulmur
   resvFull.forEach(q => { low.push(q); resv.push(q); });
-  { let edge = atStart ? 0 : U;
+  { let edge = atStart ? uS : uE;
     tallList.forEach(t => {
       let a = atStart ? edge : edge - t.W;
       // qonşu modulla arada 1–150 mm qalırsa — penal ona söykənir, kiçik boşluq divar tərəfdə qalır (orada planka penala qoyulur)
@@ -4026,7 +4040,7 @@ function kitchenPlan0(project, S, o0, X) {
       const r = addSlot(sl.a, sl.b, t.role, 'tall'); if (t.role === 'fridge') fridge = r; else if (t.role !== 'penal') ovenT = r;
       edge = atStart ? sl.b : sl.a;
     }); }
-  { let edge = atStart ? U : 0;   // əlavə penallar — o biri başda
+  { let edge = atStart ? uE : uS;   // əlavə penallar — o biri başda
     tallOther.forEach(t => {
       let a = atStart ? edge - t.W : edge;
       { const nx = !atStart ? Math.min(...low.filter(q => q.a >= a + t.W - 1e-6).map(q => q.a)) - (a + t.W) : a - Math.max(...low.filter(q => q.b <= a + 1e-6).map(q => q.b)), sh = !atStart ? nx : -nx;
@@ -4218,6 +4232,7 @@ function kitchenPlan0(project, S, o0, X) {
     const FM = KV_MODS[X.fill || 0];
     let t = a; split(len, FM[0], FM[1], FM[2]).forEach(w => { const nearHob = hob && (Math.abs(t - hob.b) < 1 || Math.abs(t + w - hob.a) < 1); lowMods.push({ a: t, b: t + w, role: w < R.narrowW ? nar(w) : nearHob && R.hobSide === 'drawers' ? 'drawers' : 'base', row: 'low' }); t += w; });
   }));
+  wallGaps.forEach(q => fillers.push({ a: q.a, b: q.b, row: 'low', wall: true }));
   corners.forEach(c => { if (FX.some(f => f.role === 'corner' && f.a < c.b && f.b > c.a)) return; lowMods.push({ a: c.a, b: c.b, role: 'corner', row: 'low', corner: c }); });
   // 5) üst sıra: aspirator üstü plitənin üstündə, qalanı üst modullar
   const upMods = [];
@@ -4240,6 +4255,7 @@ function kitchenPlan0(project, S, o0, X) {
       { const TQ = ['fridge', 'ovenTall', 'mwTall', 'penal', 'keep'], lq = up.find(q => Math.abs(q.b - a) < 1), rq = up.find(q => Math.abs(q.a - b) < 1), isT = q => q && TQ.includes(q.what);
         if (len >= 150 && (isT(lq) || isT(rq)) && (isT(lq) || !lq) && (isT(rq) || !rq)) { upMods.push({ a, b, role: 'wall', row: 'up' }); return; } }
       fillers.push({ a, b, row: 'up' }); return; } let t = a; const FU = KV_MODS[X.fill || 0]; split(len, FU[0], 250, FU[2]).forEach(w => { upMods.push({ a: t, b: t + w, role: 'wall', row: 'up' }); t += w; }); }));
+    wallGaps.forEach(q => fillers.push({ a: q.a, b: q.b, row: 'up', wall: true }));
     // mikrodalğalı üst modulda: eni çatan modul (plitəyə yaxın, aspiratorun yanında yox)
     if (o.mw.place === 'upper' && !FX.some(f => f.role === 'mwUpper')) {
       const mwp = kitPinA(o.mw.pin, 0, U), need = Math.max(400, o.mw.W - 35 + 2 * tB), hc =   // quraşdırılan cihazın nişi çərçivədən ~35 mm dardır; sabit yer yazılıbsa — ona ən yaxın
@@ -4269,11 +4285,12 @@ function kitchenPlan0(project, S, o0, X) {
       slots.filter(sl => sl.row === 'tall' && (sl.role !== 'fridge' || ((F.type === 'built' || (F.type === 'free' && F.box !== 'open')) && F.to !== 'ceil'))).forEach(sl => { if (freeA(sl.a, sl.b)) antMods.push({ a: sl.a, b: sl.b, role: 'ant', row: 'ant', over: 'tall', overD: sl.role === 'fridge' && F.type === 'free' && F.box === 'side' ? Math.max(o.baseD, Math.min(650, F.D + 20)) : o.baseD }); });   // penalın üstündə — penalın dərinliyi
       // üst sırada doldurucu planka olan dar yer antresolda boş qalmasın: yanındakı (penal üstü olmayan) antresol uzanır
       antMods.sort((x, y) => x.a - y.a);
-      fillers.filter(f => f.row === 'up').forEach(f => { const L0 = antMods.find(q => Math.abs(q.b - f.a) < 1 && q.over !== 'tall' && runOf(q.a) === runOf(f.a)), R0 = antMods.find(q => Math.abs(q.a - f.b) < 1 && q.over !== 'tall' && runOf(q.a) === runOf(f.a));
+      fillers.filter(f => f.row === 'up' && !f.wall).forEach(f => { const L0 = antMods.find(q => Math.abs(q.b - f.a) < 1 && q.over !== 'tall' && runOf(q.a) === runOf(f.a)), R0 = antMods.find(q => Math.abs(q.a - f.b) < 1 && q.over !== 'tall' && runOf(q.a) === runOf(f.a));
         if (L0) L0.b = f.b; else if (R0) R0.a = f.a; });
     }
   }
-  fillers.forEach(f => info.push('Doldurucu planka ' + fmt(Math.round(f.b - f.a)) + ' mm — ' + PLAN_NAMES[toWall(f.a).wi] + ' divarı, soldan ' + fmt(Math.round(toWall(f.a).s)) + ' mm (' + (f.row === 'up' ? 'üst' : 'alt') + ' sıra)'));
+  if (wallGaps.length) info.push('Montaj boşluğu: ' + wallGaps.map(q => PLAN_NAMES[toWall(q.a).wi] + ' divarının ' + (q.a < 1e-6 ? 'başında' : 'sonunda')).join(', ') + ' ' + fmt(o.wallGap) + ' mm boş saxlanıldı — modullar divara söykənmir, boşluq planka ilə bağlanır (planka yerində divara uyğun kəsilir)');
+  fillers.filter(f => !f.wall).forEach(f => info.push('Doldurucu planka ' + fmt(Math.round(f.b - f.a)) + ' mm — ' + PLAN_NAMES[toWall(f.a).wi] + ' divarı, soldan ' + fmt(Math.round(toWall(f.a).s)) + ' mm (' + (f.row === 'up' ? 'üst' : 'alt') + ' sıra)'));
   // 6) modullar → şkaf təsviri
   const NAME = { penal: 'Penal ' + fmt(o.penal.W) + ' (rəfli)', fridge: F.type === 'built' ? 'Soyuducu penalı' : F.box === 'side' ? 'Soyuducu qutusu' : F.box === 'top' ? 'Soyuducu üstü qutu' : 'Soyuducu yeri', ovenTall: o.mw.place === 'tall' ? 'Duxovka + mikrodalğalı penalı' : 'Duxovka penalı', mwTall: 'Mikrodalğalı penalı', mwUpper: 'Üst modul (mikrodalğalı)', sink: 'Moyka altı', dw: 'Qabyuyan yeri', wm: o.wm.type === 'free' ? 'Paltaryuyan yeri (sərbəst)' : 'Paltaryuyan yeri', hob: o.oven.place === 'hob' ? 'Plitə altı (duxovka)' : 'Plitə altı', drawers: 'Siyirməli modul', base: 'Alt modul', narrow: 'Dar modul', cargo: 'Kargo modulu', corner: 'Künc modulu', hood: 'Aspirator modulu', hoodFree: o.hood.type === 'none' ? 'Plitə üstü (boş)' : 'Aspirator yeri (' + (o.hood.type === 'chimney' ? 'divar' : 'maili') + ')', wall: 'Üst modul' };
   const mods = lowMods.filter(md => !md.keep).concat(upMods, antMods).sort((x, y) => x.a - y.a || (x.row === 'up') - (y.row === 'up')).map(md => {

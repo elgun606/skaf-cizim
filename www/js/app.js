@@ -34,11 +34,16 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* yaddaş yoxdur */ } },
 };
 // canlı baxış linki (?live=otaq#qoşulma): müştərinin cihazında öz yaddaşı oxunmur və yazılmır
-const LIVE_Q = (() => { try { const r = new URLSearchParams(location.search).get('live'); return r && /^[a-z0-9]{10,20}$/.test(r) ? { room: r, cfg: location.hash.slice(1) } : null; } catch (e) { return null; } })();
+// eskiz baxışı (?bax=sifariş&k=açar&v=variant#e=ERP): müştəri ERP-də saxlanmış variantlara yalnız baxır (fırladır, yaxınlaşdırır), heç nə dəyişmir
+const VIEW_Q = (() => { try { const q = new URLSearchParams(location.search), id = +q.get('bax'), k = q.get('k') || '', m = /(?:^|[#&])e=([A-Za-z0-9_-]{8,400})/.exec(location.hash || '');
+  if (!(id > 0 && /^[a-f0-9]{8,64}$/.test(k) && m)) return null; const erp = decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))));
+  return /^(https:\/\/[A-Za-z0-9.:-]+|http:\/\/(127\.0\.0\.1|localhost)(:\d+)?)(\/[\w.~%/-]*)?$/.test(erp) ? { view: true, id, k, v: Math.max(0, +q.get('v') || 0), erp: erp.replace(/\/+$/, '') } : null; } catch (e) { return null; } })();
+const LIVE_Q0 = (() => { try { const r = new URLSearchParams(location.search).get('live'); return r && /^[a-z0-9]{10,20}$/.test(r) ? { room: r, cfg: location.hash.slice(1) } : null; } catch (e) { return null; } })();
+const LIVE_Q = LIVE_Q0 || VIEW_Q;   // müştəri cihazı (canlı və ya eskiz baxışı): öz yaddaşı oxunmur və yazılmır
 let S = E.normSettings(LIVE_Q ? null : LS.get(K.s));
 const projects = new Map();
 if (!LIVE_Q) (LS.get(K.p) || []).forEach(p => { try { const n = E.normProject(p, S); projects.set(n.id, n); } catch (e) { /* korlanmış qeyd */ } });
-const ui = Object.assign({ tab: 'olcu', cur: null, cab: 0, sec: 0, byCab: false, door: 'closed', scope: 'one', dims: true, filter: 'all', q: '', openCust: false, openCons: false, openNiche: false, openRoom: false }, LIVE_Q ? { tab: '3d' } : LS.get(K.u) || {});
+const ui = Object.assign({ tab: 'olcu', cur: null, cab: 0, sec: 0, byCab: false, door: 'closed', scope: 'one', dims: true, filter: 'all', q: '', openCust: false, openCons: false, openNiche: false, openRoom: false }, LIVE_Q ? { tab: '3d', scope: VIEW_Q ? 'all' : 'one' } : LS.get(K.u) || {});
 ui.q = '';
 let REV = 1;
 
@@ -6369,10 +6374,69 @@ async function erpFetch(q, opt) {
 }
 const erpPill = st => { const s2 = ERP_ST[st] || [st, '#6b7280']; return `<span class="erpst" style="background:${s2[1]}">${esc(s2[0])}</span>`; };
 const erpDT = v => { if (!v) return ''; const d = new Date(String(v).replace(' ', 'T')); return isNaN(d) ? esc(v) : d.toLocaleDateString('az-AZ', { day: '2-digit', month: '2-digit' }) + ' ' + d.toTimeString().slice(0, 5); };
+/* ===== Eskiz variantları (ERP): «Variant 1», «Variant 2» … saxlanır, hər biri sonra açılır; müştəriyə yalnız baxış linki ===== */
+const VARS = { id: 0, list: null, link: '', busy: false, err: '' };
+const varDT = v => v ? String(v).slice(8, 10) + '.' + String(v).slice(5, 7) + ' ' + String(v).slice(11, 16) : '';
+function erpVarsHTML(p) {
+  if (VARS.id !== p.erp.id) { VARS.id = p.erp.id; VARS.list = null; VARS.link = ''; VARS.err = ''; setTimeout(() => erpVarsLoad(), 0); }
+  const L = VARS.list;
+  return `<div class="erpvars"><b>Eskiz variantları</b>
+    <span class="info" style="color:#3d3f44">Müştəri ilə danışarkən hər dəyişikliyi ayrıca variant kimi saxlayın. Müştəri linklə yalnız baxır — fırladır, yaxınlaşdırır, qiymət görmür.</span>
+    ${VARS.err ? `<span class="warn-t">${esc(VARS.err)}</span>` : ''}
+    ${L === null ? `<span class="info">${VARS.busy ? 'Yüklənir…' : ''}</span>` : L.length ? L.map(v => `<div class="erpvar"><span><b>${esc(v.ad)}</b><br><span class="info">${esc(varDT(v.at))}</span></span>
+      <span class="acts"><button type="button" class="btn" data-act="varOpen" data-v="${v.no}">Aç</button><button type="button" class="btn" data-act="varSend" data-v="${v.no}">Göndər</button><button type="button" class="btn ghost" data-act="varDel" data-v="${v.no}" aria-label="${esc(v.ad)} — sil">🗑</button></span></div>`).join('') : '<span class="info">Hələ variant yoxdur.</span>'}
+    <div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn pri" data-act="varSave"${VARS.busy ? ' disabled' : ''}>💾 Yeni variant kimi saxla</button>${L && L.length ? '<button type="button" class="btn" data-act="varSend" data-v="0">🔗 Bütün variantların linki</button>' : ''}</div></div>`;
+}
+function erpVarsRefresh() { const p = P(); if (p && p.erp && typeof renderCust === 'function') try { renderCust(); } catch (e) { /* panel bağlıdır */ } }
+async function erpVarsLoad() {
+  const p = P(); if (!p || !p.erp) return;
+  VARS.busy = true; VARS.err = ''; erpVarsRefresh();
+  try { const j = await erpFetch('?a=variants&id=' + p.erp.id); if (VARS.id === p.erp.id) { VARS.list = j.variants || []; VARS.link = j.link || ''; } }
+  catch (e) { VARS.err = e.message; VARS.list = VARS.list || []; }
+  VARS.busy = false; erpVarsRefresh();
+}
+async function erpVarSave() {
+  const p = P(); if (!p || !p.erp || VARS.busy) return;
+  if (!p.cabinets.length) { alert('Eskizdə şkaf yoxdur.'); return; }
+  const n = (VARS.list || []).reduce((a, v) => Math.max(a, v.no), 0) + 1, ad = prompt('Variantın adı', 'Variant ' + n);
+  if (ad === null) return;
+  VARS.busy = true; erpVarsRefresh();
+  try {
+    const proj = JSON.parse(JSON.stringify(p)); delete proj.summary;
+    const j = await erpFetch('?a=variant', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: p.erp.id, project: proj, settings: liveSanS(), ad: ad.trim() || 'Variant ' + n, by: 'variant' }) });
+    VARS.list = j.variants || VARS.list; toast(j.msg || 'Saxlanıldı');
+  } catch (e) { alert('Variant saxlanmadı: ' + e.message); }
+  VARS.busy = false; erpVarsRefresh();
+}
+async function erpVarOpen(no) {
+  const p = P(), v = (VARS.list || []).find(x => x.no === no); if (!p || !p.erp || !v) return;
+  if (!confirm(v.ad + ' açılsın? Ekrandakı eskiz onunla əvəz olunacaq — saxlanmayan dəyişiklik varsa, əvvəl «Yeni variant kimi saxla» basın.')) return;
+  try {
+    const j = await erpFetch('?a=variant&id=' + p.erp.id + '&no=' + no);
+    const np = E.normProject(Object.assign({}, j.project, { id: p.id, deleted: false, sample: false }), S); np.erp = p.erp; if (p.price) np.price = p.price;
+    projects.set(np.id, np); ui.cab = 0; ui.sec = 0; touchP(np); renderAll(); toast(v.ad + ' açıldı');
+  } catch (e) { alert('Variant açılmadı: ' + e.message); }
+}
+function erpVarLink(no) { const L = VARS.link; if (!L) return ''; return no ? L.replace('#', '&v=' + no + '#') : L; }
+async function erpVarSend(no) {
+  if (!VARS.link) await erpVarsLoad();
+  const p = P(), link = erpVarLink(no); if (!link) { alert('Link alınmadı: ' + (VARS.err || 'ERP cavab vermədi')); return; }
+  const v = (VARS.list || []).find(x => x.no === no), txt = 'Mebelinizin eskizi' + (v ? ' (' + v.ad + ')' : '') + ' — linki açıb 3D-də fırladaraq baxa bilərsiniz: ' + link;
+  try { if (navigator.clipboard) await navigator.clipboard.writeText(link); } catch (e) { /* icazə yoxdur */ }
+  let ph = String((p.customer && p.customer.phone) || '').replace(/\D/g, ''); if (ph.startsWith('0')) ph = '994' + ph.slice(1); else if (ph.length === 9) ph = '994' + ph;
+  window.open('https://wa.me/' + (ph.length >= 11 ? ph : '') + '?text=' + encodeURIComponent(txt), '_blank'); toast('Link kopyalandı');
+}
+async function erpVarDel(no) {
+  const p = P(), v = (VARS.list || []).find(x => x.no === no); if (!p || !p.erp || !v) return;
+  if (!confirm(v.ad + ' silinsin? Müştəridəki link bu variantı artıq göstərməyəcək.')) return;
+  try { const j = await erpFetch('?a=variant', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: p.erp.id, do: 'del', no }) }); VARS.list = j.variants || []; }
+  catch (e) { alert('Silinmədi: ' + e.message); }
+  erpVarsRefresh();
+}
 function erpLinkHTML(p) {
   if (!p.erp) return `<div class="erplink"><b>ERP sifarişi</b><span class="info" style="color:#3d3f44">Bu layihə ERP sifarişinə bağlı deyil.</span><button type="button" class="btn" data-act="erpOpen">📋 ERP sifarişləri</button></div>`;
   return `<div class="erplink"><b>ERP sifarişi: ${esc(p.erp.code || p.erp.id)}</b><span style="font-size:13px">${p.erp.sent ? 'Son göndərmə: ' + esc(p.erp.sent) : 'Hələ göndərilməyib'}</span>
-    <div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn pri" data-act="dealOpen">🤝 Razılaşma və müqavilə</button><button type="button" class="btn" data-act="erpSend">📤 ERP-yə göndər</button><button type="button" class="btn" data-act="erpHes">✂️ Kəsimə göndər</button><button type="button" class="btn ghost" data-act="erpUnlink">Bağlantını sil</button></div></div>`;
+    <div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn pri" data-act="dealOpen">🤝 Razılaşma və müqavilə</button><button type="button" class="btn" data-act="erpSend">📤 ERP-yə göndər</button><button type="button" class="btn" data-act="erpHes">✂️ Kəsimə göndər</button><button type="button" class="btn ghost" data-act="erpUnlink">Bağlantını sil</button></div>${erpVarsHTML(p)}</div>`;
 }
 function renderErp() {
   const c = erpCfg(), E2 = ui.erp || (ui.erp = { f: 'olcu', q: '', list: null, busy: false, err: '' });
@@ -6620,6 +6684,10 @@ async function act(a, t) {
     case 'erpF': ui.erp.f = t.dataset.v; erpLoad(); break;
     case 'erpOrder': erpOrder(+t.dataset.id); break;
     case 'erpSend': erpSend(t); break;
+    case 'varSave': erpVarSave(); break;
+    case 'varOpen': erpVarOpen(+t.dataset.v); break;
+    case 'varSend': erpVarSend(+t.dataset.v); break;
+    case 'varDel': erpVarDel(+t.dataset.v); break;
     case 'erpHes': hesOpen(); break;
     case 'erpAsm': erpAsmSend(t); break;
     case 'erpHesGo': erpHes(t); break;
@@ -6896,6 +6964,7 @@ async function act(a, t) {
           g.gmode = 'custom'; g.gaps = L.gaps.slice(0, -1).map(x => Math.round(x)); if (g.v === 'cabinet') g.ch = g.gaps[0] || 0; }
         else g.gmode = 'eq'; regenFree(); } break; }
     case 'genDmat': { const c = C(); if (c && c.gen) { const id = t.dataset.v; if (id && E.ensureDecor(S, id)) touchS(); c.gen.dmat = id; regenFree(); } break; }
+    case 'vwPick': { const no = +t.dataset.v; if (VIEW_Q && no && no !== VW.no && !VW.busy) viewLoad(no); break; }
     case 'liveOpen': case 'liveClose': case 'liveSetup': case 'liveSetupX': case 'liveSave': case 'liveStart': case 'liveEnd': case 'liveMute': case 'liveCopy': case 'liveWa': case 'liveShare': case 'liveHPlay': case 'lgJoin': case 'lgJoinMute': case 'lgMic': case 'lgFollow': case 'lgPlay': liveAct(a); break;
     case 'deskBody': { const c = C(); if (c) { if (E.ensureDecor(S, t.dataset.v)) touchS(); c.body = t.dataset.v; const pj = P(); pj.cabinets[ui.cab] = E.normCabinet(c, S); touchP(); mark3D(); renderCabArea(); renderTop(); } break; }
     case 'genV': { const c = C(); if (c && c.gen) { const G = E.GEN[c.gen.t]; c.gen.v = t.dataset.v; Object.assign(c.gen, (G.vdef || {})[t.dataset.v] || {}); regenFree(); } break; }
@@ -6975,8 +7044,8 @@ async function act(a, t) {
     case 'importJson': $('#fileIn').click(); break;
     case 'newSample': { const sp = E.sampleProject(S); sp.sample = false; sp.customer.name = 'Nümunə: ' + sp.customer.name; projects.set(sp.id, sp); ui.cur = sp.id; ui.cab = 0; ui.sec = 1; touchP(sp); closeSheets(); setTab('olcu'); break; }
     case 'dlg': closeDialog(JSON.parse($('#dlg').dataset.vals || '[]')[+t.dataset.i]); break;
-    case 'view-front': if (LIVE_Q) { LV.follow = false; liveBar(); } if (V.ok) fitCam('front'); break;
-    case 'view-iso': if (LIVE_Q) { LV.follow = false; liveBar(); } if (V.ok) fitCam('iso'); break;
+    case 'view-front': if (LIVE_Q && !VIEW_Q) { LV.follow = false; liveBar(); } if (V.ok) fitCam('front'); break;
+    case 'view-iso': if (LIVE_Q && !VIEW_Q) { LV.follow = false; liveBar(); } if (V.ok) fitCam('iso'); break;
     case 'toggle-dims': ui.dims = !ui.dims; saveLocal(); render3DTools(); if (V.ok) rebuild3D(true); break;
   }
 }
@@ -7227,7 +7296,7 @@ function liveAct(a) {
 }
 // müştəri: ustanın kamerasına yumşaq keçid (hər kadrda yolun 22%-i)
 function liveLerp() {
-  if (!LIVE_Q || !V.ok || !V.ctl) return false;
+  if (!LIVE_Q || VIEW_Q || !V.ok || !V.ctl) return false;
   if (!LV.hooked) { LV.hooked = true; V.ctl.addEventListener('start', () => { if (LV.follow) { LV.follow = false; liveBar(); } }); }
   if (!LV.follow || !LV.pose) return false;
   const c = LV.pose.slice(), ga = V.cam.aspect || 1, sc = LV.ha > 0 && ga < LV.ha ? Math.min(3, LV.ha / ga) : 1;
@@ -7294,6 +7363,42 @@ function liveGuestJoin(withMic) {
   const go = g => { LV.g = g; return g.join(withMic, actx); };
   (LV.g ? go(LV.g) : liveG.then(g => g && go(g))).catch(e => logErr(e, 'live'));
 }
+/* ===== Eskiz baxışı (müştəri): ERP-dəki variantlar, yalnız baxış ===== */
+const VW = { list: [], no: 0, busy: false, name: '' };
+async function viewFetch(no) {
+  const u = VIEW_Q.erp + '/cizim_bax.php?i=' + VIEW_Q.id + '&k=' + encodeURIComponent(VIEW_Q.k) + (no ? '&v=' + no : '');
+  let r, j; try { r = await fetch(u, { cache: 'no-store' }); } catch (e) { throw new Error('İnternet bağlantısını yoxlayıb səhifəni yeniləyin.'); }
+  j = await r.json().catch(() => null);
+  if (!j || !j.ok) { const e = new Error((j && j.msg) || 'Eskiz açılmadı.'); e.list = j && j.variants; throw e; }
+  return j;
+}
+function viewBar() {
+  let el = $('#liveBar'); if (!el) { el = document.createElement('div'); el.id = 'liveBar'; el.className = 'livebar'; document.body.appendChild(el);
+    if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--lbh', (el.offsetHeight + 16) + 'px')).observe(el); }
+  const cur = VW.list.find(v => v.no === VW.no);
+  el.innerHTML = `<span class="lbt"><b>📐 ${VW.name ? esc(VW.name) + ' — ' : ''}eskiz</b></span>
+    <span class="lbs">${VW.busy ? 'Yüklənir…' : cur ? esc(cur.ad) + (cur.at ? ' · ' + esc(String(cur.at).slice(0, 10).split('-').reverse().join('.')) : '') + ' · fırladın, yaxınlaşdırın' : ''}</span>
+    ${VW.list.length > 1 ? `<span class="seg" role="group" aria-label="Variantlar">${VW.list.map(v => `<button type="button" data-act="vwPick" data-v="${v.no}" aria-pressed="${v.no === VW.no}">${esc(v.ad)}</button>`).join('')}</span>` : ''}`;
+  document.documentElement.style.setProperty('--lbh', (el.offsetHeight + 16) + 'px');
+}
+async function viewLoad(no) {
+  VW.busy = true; viewBar();
+  try {
+    const j = await viewFetch(no);
+    VW.list = j.variants || []; VW.name = j.musteri || '';
+    if (!j.project) { VW.busy = false; if (!VW.list.length) { liveGate('Eskiz hələ hazır deyil. Usta eskizi saxlayanda bu link onu göstərəcək.', false); viewBar(); return; } return viewLoad(VW.list[VW.list.length - 1].no); }
+    if (j.settings) { S = E.normSettings(j.settings); matCache.clear(); }
+    const np = E.normProject(j.project, S); np.id = 'view-' + j.no; projects.clear(); projects.set(np.id, np);
+    ui.cur = np.id; ui.cab = 0; ui.sec = 0; ui.all = true; VW.no = j.no;
+    try { history.replaceState(null, '', location.pathname + '?bax=' + VIEW_Q.id + '&k=' + encodeURIComponent(VIEW_Q.k) + '&v=' + j.no + location.hash); } catch (e) { /* yox */ }
+    REV++; ensureCur(); render3DTools(); if (V.ok) { rebuild3D(true); fitCam('iso'); } else mark3D(); liveGate(null);
+  } catch (e) { logErr(e, 'view'); if (e.list && e.list.length && no) { VW.busy = false; return viewLoad(e.list[e.list.length - 1].no); } liveGate(esc(e.message || 'Eskiz açılmadı.'), false); }
+  VW.busy = false; viewBar();
+}
+function viewGuestStart() {
+  document.body.classList.add('liveguest', 'viewguest');
+  liveGate('Eskiz yüklənir…', false); viewBar(); viewLoad(VIEW_Q.v);
+}
 function start(hot) {
   if (hot && hot.ui && typeof hot.ui === 'object') Object.assign(ui, hot.ui);
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !/^(localhost|127\.)/.test(location.hostname)) {
@@ -7314,7 +7419,7 @@ function start(hot) {
     if (restorePart && ui.tab === 'olcu') { try { openPart(restorePart); } catch (e) { /* detal artıq yoxdur */ } }
   });
   initCloud();
-  if (LIVE_Q) liveGuestStart(); else liveHostInit();
+  if (VIEW_Q) viewGuestStart(); else if (LIVE_Q) liveGuestStart(); else liveHostInit();
   // ERP-dən «Tətbiqdə aç» linki: .../#erp=123
   const erpHash = () => { const m = /(?:^|[#&])erp=(\d{1,9})/.exec(location.hash || ''); if (!m || LIVE_Q) return; history.replaceState(null, '', location.pathname + location.search); setTimeout(() => { const c = erpCfg(); if (c.url && c.key) erpOrder(+m[1]); else { erpOpenSheet(); toast('Əvvəl ERP bağlantısını qurun'); } }, 300); };
   erpHash(); window.addEventListener('hashchange', erpHash);

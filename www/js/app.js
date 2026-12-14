@@ -2785,6 +2785,15 @@ function kombiPosHTML(c, s, k) {
     <div class="kmap" aria-hidden="true">${zone(0, Math.max(0, kb - 150), k.below, k.bn, 'kzb')}${zone(Math.max(0, kb - 150), kb, 'none', 0, 'kzc')}<div class="kz kzk" style="bottom:${pc(kb)};height:${pc(kt - kb)}"><b>KOMBİ</b><small>${fmt(k.y)} mm</small></div>${zone(kt, H, ab, k.an, 'kza')}</div>
     <div class="dims">${stepFld('s.kombi.y', 'Kombinin altı yerdən', k.y, 10, 0, 3000)}</div>`;
 }
+// seçilən rəf / siyirmələr sığmırsa kombi sığdığı ən yaxın hündürlüyə köçürülür
+function kombiFit() {
+  const c = C(), s = SC(); if (!c || !s || !s.kombi) return;
+  let R = null; try { R = E.kombiRange(E.normCabinet(E.clone(c), S), S, c.sections.indexOf(s)); } catch (e) { return; }
+  if (!R) return;
+  if (!R.ok) { toast('Seçilən rəf və siyirmələr bu bölməyə sığmır — sayı azaldın'); return; }
+  const y = E.clamp(s.kombi.y, R.low, R.high);
+  if (y !== s.kombi.y) { toast('Kombi ' + fmt(s.kombi.y) + ' → ' + fmt(y) + ' mm hündürlüyə köçürüldü — seçdikləriniz sığsın deyə'); s.kombi.y = y; }
+}
 function kombiHTML(c, s) {
   const k = s.kombi, other = c.sections.findIndex(x => x.kombi && x !== s);
   const sw = `<div class="line"><span>Kombi (qaz qazanı) bu bölmədə${other >= 0 && !k ? `<br><span class="info">indi ${other + 1}-ci bölmədədir — bura köçəcək</span>` : '<br><span class="info">arxa divar açılır, üstdə boru deşiyi; rəf və siyirmə — kombinin altında və üstündə</span>'}</span><button type="button" class="sw" role="switch" aria-checked="${!!k}" data-act="kombiTog" aria-label="Kombi bölməsi"></button></div>`;
@@ -2798,7 +2807,7 @@ function kombiHTML(c, s) {
     <div class="line"><span>Qapıda havalandırma<br><span class="info">aşağı və yuxarı barmaqlıq</span></span>${seg('vent', [['grille', 'barmaqlıq'], ['none', 'yoxdur']])}</div>
     <div class="line"><span>Kombinin altında<br><span class="info">borulardan önə qədər, kombidən 150 mm aşağı</span></span>${seg('below', [['none', 'boş'], ['drawers', 'siyirmə'], ['shelves', 'rəf']])}</div>
     ${k.below !== 'none' ? `<div class="line sub"><span>${k.below === 'drawers' ? 'Siyirmə' : 'Rəf'} sayı</span>${stepHTML('s.kombi.bn', k.bn, 1, 1, 8, 'in-s-kombi-bn', 'Say')}</div>` : ''}
-    <div class="line"><span>Kombinin üstündə<br><span class="info">${k.flue === 'top' ? 'boru yuxarı gedir: rəfdə boru deşiyi açılır, siyirmə olmur' : 'kombidən ' + E.kombiTopClr(k) + ' mm yuxarı'}</span></span>${seg('above', k.flue === 'top' ? [['none', 'boş'], ['shelves', 'rəf']] : [['none', 'boş'], ['drawers', 'siyirmə'], ['shelves', 'rəf']])}</div>
+    <div class="line"><span>Kombinin üstündə<br><span class="info">${k.flue === 'top' ? 'boru yuxarı gedir: rəfdə boru deşiyi açılır, siyirmə olmur' : 'kombidən ' + E.kombiTopClr(k) + ' mm yuxarı'}</span></span>${seg('above', [['none', 'boş'], ['drawers', 'siyirmə'], ['shelves', 'rəf']]).replace('data-v="drawers"', 'data-v="drawers"' + (k.flue === 'top' ? ' class="kdis"' : ''))}</div>
     ${k.above !== 'none' ? `<div class="line sub"><span>${k.above === 'drawers' && k.flue !== 'top' ? 'Siyirmə' : 'Rəf'} sayı (üstdə)</span>${stepHTML('s.kombi.an', k.an, 1, 1, 8, 'in-s-kombi-an', 'Say')}</div>` : ''}
     <div class="dims">${stepFld('s.kombi.pd', 'Alt panel arxadan kəsilsin (borular)', k.pd, 10, 0, 500)}</div>
     <p class="info" style="margin:0">Yanlarda ən azı 50 mm, önündə 20 mm, üstündə 100 mm boşluq yoxlanır. Kombinin pasportundakı ölçüləri yazın.</p>
@@ -7097,6 +7106,7 @@ function levelOf(k) {
 }
 function afterEdit(k, src) {
   const pre = k.split('.')[0];
+  if (/^s\.kombi\.(an|bn|H)$/.test(k) && src !== 'input') kombiFit();
   if (k === 'pm.col' && src !== 'btn') { const m0 = target('pm'); if (m0) m0.colName = ''; }   // öz rəngi — RAL adı silinir
   if (k === 's.doors') { const s0 = SC(); if (s0) delete s0.dz; }   // köhnə «qapı sayı» seçimi eskizdəki qapı yerlərini əvəz edir
   if (pre === 'sf') { ui.shelfOpen = true; if (src !== 'input') reRoom(); else { const o = $('[data-out=shelfpv]'); if (o) { const b = document.createElement('div'); b.innerHTML = shelfFillHTML(Math.min(ui.pwall | 0, P().plan.walls.length - 1)); const n = b.querySelector('[data-out=shelfpv]'); if (n) o.innerHTML = n.innerHTML; } } return; }
@@ -7372,7 +7382,10 @@ async function act(a, t) {
     case 'planWall': ui.pwall = +t.dataset.v; ui.pobj = null; reRoom(); break;
     case 'kombiTog': { const c = C(), s = SC(); if (s.kombi) s.kombi = null; else { c.sections.forEach(x => { x.kombi = null; }); s.kombi = Object.assign({ on: true }, E.KOMBI_DEF); s.mode = 'auto'; s.shelves = 0; s.drawers = 0; s.rod = false; s.items = []; } afterEdit('s.kombi', 'btn'); break; }
     case 'kombiPos': { const c = C(), s = SC(); if (!s.kombi) break; const R = E.kombiRange(c, S, c.sections.indexOf(s)); if (R) { s.kombi.y = R[t.dataset.v]; afterEdit('s.kombi', 'btn'); } break; }
-    case 'kombiSet': { const s = SC(); if (s.kombi) { s.kombi[t.dataset.f] = t.dataset.v; afterEdit('s.kombi', 'btn'); } break; }
+    case 'kombiSet': { const s = SC(); if (!s.kombi) break;
+      if (t.dataset.f === 'above' && t.dataset.v === 'drawers' && s.kombi.flue === 'top') { toast('Tüstü borusu yuxarı gedir — siyirmə borunun yolunu bağlayır. Siyirmə üçün «Tüstü borusu: divara» seçin; indi rəf qoyuldu (borunun yerində deşik)'); s.kombi.above = 'shelves'; }
+      else { s.kombi[t.dataset.f] = t.dataset.v; if (t.dataset.f === 'flue' && t.dataset.v === 'top' && s.kombi.above === 'drawers') s.kombi.above = 'shelves'; }
+      kombiFit(); afterEdit('s.kombi', 'btn'); break; }
     case 'shelfKind': shelfOpts().kind = t.dataset.v; ui.shelfOpen = true; reRoom(); break;
     case 'shelfRep': shelfOpts().replace = t.dataset.v === '1'; ui.shelfOpen = true; reRoom(); break;
     case 'shelfEq': shelfOpts().equal = t.dataset.v === '1'; ui.shelfOpen = true; reRoom(); break;

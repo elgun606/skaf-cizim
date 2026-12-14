@@ -27,9 +27,17 @@ with sync_playwright() as pw:
         pg.fill('#in-s-kombi-y', '1250'); pg.dispatch_event('#in-s-kombi-y', 'change'); pg.wait_for_timeout(400)
         ok(K()['y'] == 1250, tag + 'mm ilə hündürlük yazılmadı')
         # tüstü borusu yuxarı: üstdə siyirmə seçimi yoxdur, rəf var
-        ok(pg.locator('#secEd [data-act=kombiSet][data-f=above][data-v=drawers]').count() == 0, tag + 'boru yuxarıdırsa üst siyirmə təklif olunmamalıdır')
+        pg.click('#secEd [data-act=kombiSet][data-f=above][data-v=drawers]'); pg.wait_for_timeout(350)
+        ok(K()['above'] == 'shelves' and 'divara' in pg.inner_text('#toast'), tag + 'boru yuxarıdırsa üst siyirmə əvəzinə rəf və izah olmalıdır')
         pg.click('#secEd [data-act=kombiSet][data-f=above][data-v=shelves]'); pg.wait_for_timeout(350)
         ok(K()['above'] == 'shelves' and pg.locator('#in-s-kombi-an').count() == 1, tag + 'üst rəf seçilmədi')
+        # kombi ən yuxarıda + üst rəf sayı artır: kombi avtomatik aşağı köçür, rəflər qoyulur
+        pg.click('#secEd [data-act=kombiPos][data-v=high]'); pg.wait_for_timeout(350); y0 = K()['y']
+        pg.click('#secEd .step[data-k="s.kombi.an"] [data-act=inc]'); pg.wait_for_timeout(400)
+        n2 = pg.evaluate("Engine.build(__skaf.P().cabinets[0],__skaf.S()).parts.filter(p=>p.name==='Rəf'&&p.sec===0&&p.box.y>__skaf.P().cabinets[0].sections[0].kombi.y).length")
+        ok(K()['an'] == 2 and K()['y'] < y0 and n2 == 2, tag + 'say artanda kombi aşağı köçmədi: y %s → %s, rəf %s' % (y0, K()['y'], n2))
+        pg.click('#secEd .step[data-k="s.kombi.an"] [data-act=dec]'); pg.wait_for_timeout(300)
+        pg.fill('#in-s-kombi-y', '1250'); pg.dispatch_event('#in-s-kombi-y', 'change'); pg.wait_for_timeout(400)
         b = json.loads(pg.evaluate("JSON.stringify((()=>{const b=Engine.build(__skaf.P().cabinets[0],__skaf.S());return b.parts.filter(p=>p.name==='Rəf'&&p.sec===0).map(p=>[p.box.y,(p.ops&&p.ops.holes||[]).length])})())"))
         ok(len(b) == 1 and b[0][0] > 1250 + K()['H'] and b[0][1] >= 1, tag + 'üst rəf yoxdur və ya boru deşiyi yoxdur: ' + str(b))
         # boru divara: üstdə siyirmə

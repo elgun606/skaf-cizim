@@ -696,6 +696,49 @@ function kitModSet(k, v, idx) {
   touchP(); renderOlcu(); mark3D(); renderTop();
   toast('«' + r.cab.name + '» yeniləndi' + (r.W !== W0 ? ' · en ' + fmt(W0) + ' → ' + fmt(r.W) + ' mm' : '') + (r.warn.length ? ' · ' + r.warn[0] : ''));
 }
+// Mətbəx modulunun sürətli qurulması: qapı sayı, petlə / dəstək tərəfi, rəf, aksesuar, boş yerə uzatmaq
+const KQ_ACC_T = { bin: 'Zibil qabı', tray: 'Sızma poddonu', cutlery: 'Qaşıq qabı', cargo: 'Kargo səbəti', dryer: 'Qabquruducu', corner: 'Künc mexanizmi' };
+function kitQuickHTML(c) {
+  if (!c || !c.kis) return '';
+  let I; try { I = E.kitQuickInfo(P(), S, ui.cab); } catch (e) { logErr(e, 'kq'); return ''; }
+  if (!I) return '';
+  const b = (k, v, l, on, dis) => `<button type="button" data-act="kq" data-k="${k}" data-v="${v}" aria-pressed="${!!on}"${dis ? ' disabled' : ''}>${l}</button>`;
+  const seg = (lbl, items) => `<div class="fld"><span>${lbl}</span><div class="seg" role="group" aria-label="${esc(lbl)}" style="flex-wrap:wrap">${items.join('')}</div></div>`;
+  let h = '';
+  if (I.doorEdit) {
+    const opts = [['open', 'Açıq (qapısız)'], [1, '1 qapı'], [2, '2 qapı']].concat(I.up ? [['lift', 'Yuxarı açılan (lift)']] : [['drw', 'Siyirmələr']]);
+    h += seg('Qapılar', opts.map(([v, l]) => b('door', v, l, String(I.door) === String(v))));
+    if (I.door === 'drw') h += seg('Siyirmə sayı', [2, 3, 4, 5].map(n => b('drN', n, n, I.drN === n)));
+    if (I.door === 1 || I.door === 2) h += seg('Fasad', [b('glass', 0, 'Adi', !I.glass), b('glass', 1, 'Şüşəli (alüminium çərçivə)', I.glass)]);
+  }
+  if (I.hinge) h += seg('Açılış və dəstək', [b('hinge', 'L', 'Petlə solda · dəstək sağda', I.hinge === 'L'), b('hinge', 'R', 'Petlə sağda · dəstək solda', I.hinge === 'R')]);
+  else if (I.door === 'lift') h += '<span class="info">Qapı yuxarı qalxır — dəstək ortada, altda.</span>';
+  if (I.shelvesEdit && I.door !== 'drw') h += `<div class="fld"><span>Rəf sayı</span><div class="row" style="gap:6px;align-items:center"><button type="button" class="btn ghost" data-act="kq" data-k="shelves" data-v="${Math.max(0, I.shelves - 1)}" aria-label="Rəf azalt"${I.shelves <= 0 ? ' disabled' : ''}>−</button><b style="min-width:28px;text-align:center" data-out="kqSh">${I.shelves}</b><button type="button" class="btn ghost" data-act="kq" data-k="shelves" data-v="${I.shelves + 1}" aria-label="Rəf artır"${I.shelves >= 10 ? ' disabled' : ''}>+</button></div></div>`;
+  if (I.accKeys.length) h += seg('Aksesuar (qiymətə düşür)', I.accKeys.map(k => b('acc', k, (I.acc[k] > 0 ? '✓ ' : '+ ') + (KQ_ACC_T[k] || k), I.acc[k] > 0)));
+  if (I.canGrow) {
+    const to = w => w === 'wall' ? 'divara qədər (' + fmt(P().kit ? (P().kit.wallGap ?? 20) : 0) + ' mm montaj boşluğu qalır)' : 'qonşu modula qədər';
+    h += `<div class="fld"><span>Boş yerə uzat</span><div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn" data-act="kqGrow" data-v="L"${I.gapL < 1 ? ' disabled' : ''}>◀ Sola uzat${I.gapL >= 1 ? ' +' + fmt(I.gapL) + ' mm' : ''}</button><button type="button" class="btn" data-act="kqGrow" data-v="R"${I.gapR < 1 ? ' disabled' : ''}>Sağa uzat${I.gapR >= 1 ? ' +' + fmt(I.gapR) + ' mm' : ''} ▶</button></div>
+      <span class="info">${I.gapL < 1 && I.gapR < 1 ? 'Hər iki tərəf doludur.' : [I.gapL >= 1 ? 'Solda ' + fmt(I.gapL) + ' mm boş — ' + to(I.gapLb) : '', I.gapR >= 1 ? 'Sağda ' + fmt(I.gapR) + ' mm boş — ' + to(I.gapRb) : ''].filter(Boolean).join(' · ') + '. Qonşu modullar yerində qalır.'}</span></div>`;
+  }
+  if (!h) return '';
+  return `<details class="box kmod" id="kqBox" open style="margin-bottom:12px"><summary>Modulun qurulması<span class="tag">mətbəx</span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div style="display:flex;flex-direction:column;gap:10px;padding:0 12px 12px">${h}</div></details>`;
+}
+function kqApply(r, msg) {
+  if (!r.ok) { toast(r.msg); return; }
+  const p = P(); p.cabinets = r.project.cabinets;
+  ui.part = null; ui.hl = null; if (ui.sec >= (p.cabinets[ui.cab].sections || []).length) ui.sec = 0;
+  touchP(); renderOlcu(); mark3D(); renderTop();
+  if (msg) toast(msg + (r.warn && r.warn.length ? ' · ' + r.warn[0] : ''));
+}
+function kqSet(k, v) {
+  if (!pinOK(ui.cab)) { renderCabArea(); return; }
+  kqApply(E.kitQuick(P(), S, ui.cab, k, v));
+}
+function kqGrow(side) {
+  if (!pinOK(ui.cab)) { renderCabArea(); return; }
+  const W0 = C().W, r = E.kitModGrow(P(), S, ui.cab, side);
+  kqApply(r, r.ok ? '«' + r.project.cabinets[ui.cab].name + '» ' + (side === 'L' ? 'sola' : 'sağa') + ' uzandı · en ' + fmt(W0) + ' → ' + fmt(r.W) + ' mm' + (r.capped ? ' (ən böyük en) — ' + fmt(r.left) + ' mm boş qaldı, ora ayrıca modul qoyun' : '') : '');
+}
 function kitModBind() {
   document.addEventListener('click', e => { const t = e.target;
     if (t.closest && t.closest('[data-all-on]')) { allOn(); return; }
@@ -826,7 +869,7 @@ function renderCabArea() {
   }
   if (E.isCornerKind(c.kind)) {
     el.innerHTML = `
-    ${pinHTML(c)}<div class="dims" id="dimsBox">${stepFld('c.W', 'A divarı boyu', c.W, 10, 150, 6000)}${stepFld('c.corner.W2', 'B divarı boyu', c.corner.W2, 10, 300, 4000)}${stepFld('c.H', 'Hündürlük', c.H, 10, 150, 3500)}</div>
+    ${pinHTML(c)}${kitQuickHTML(c)}<div class="dims" id="dimsBox">${stepFld('c.W', 'A divarı boyu', c.W, 10, 150, 6000)}${stepFld('c.corner.W2', 'B divarı boyu', c.corner.W2, 10, 300, 4000)}${stepFld('c.H', 'Hündürlük', c.H, 10, 150, 3500)}</div>
     <div class="info" style="margin-top:6px">Ölçülər küncdən götürülür: A — arxa divar boyunca, B — yan divar boyunca. Dərinlik korpusundur, qapı ${fmt(E.matById(S, c.facade).t)} mm əlavə olunur.</div>
     <div class="figbox" style="margin-top:12px"><div id="front" role="img" aria-label="Künc şkafının üstdən görünüşü"></div></div>
     ${panesNav(true)}
@@ -840,7 +883,7 @@ function renderCabArea() {
     return;
   }
   el.innerHTML = `
-    ${pinHTML(c)}${c.kis || (P().plan && P().plan.on) ? colHTML(ui.cab) : ''}${kitModHTML(c)}
+    ${pinHTML(c)}${c.kis || (P().plan && P().plan.on) ? colHTML(ui.cab) : ''}${kitQuickHTML(c)}${kitModHTML(c)}
     <div class="dims" id="dimsBox">${stepFld('c.W', 'En', c.W, 10, 150, 6000)}${stepFld('c.H', 'Hündürlük', c.H, 10, 150, 3500)}${stepFld('c.D', 'Dərinlik', c.D, 10, 100, 1200)}</div>
     ${kitchenChips(c)}
     <div class="info" data-out="depthinfo" style="margin-top:6px">${depthInfo(c)}</div>
@@ -6708,6 +6751,8 @@ async function act(a, t) {
     case 'skUndo': { const u = (ui.skUndo || []).pop(); if (!u) break; const pp = P(); if (pp.id !== u.p || !pp.cabinets[u.i]) break; pp.cabinets[u.i] = E.normCabinet(JSON.parse(u.cab), S); ui.cab = u.i; skDone('Geri qaytarıldı'); break; }
     case 'skNew': skNew(); break;
     case 'kitOpen': openKit(); break;
+    case 'kq': kqSet(t.dataset.k, t.dataset.v); break;
+    case 'kqGrow': kqGrow(t.dataset.v); break;
     case 'colFix': colFix(+t.dataset.k, t.dataset.v); break;
     case 'skMetal': {
       // ölçü sahələrindəki yazılanları saxla, işarəni çevir

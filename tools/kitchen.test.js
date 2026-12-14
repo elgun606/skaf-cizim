@@ -263,5 +263,58 @@ for (let k = 0; k < 120; k++) {
     if (q) { const zf = Math.max(...q.boxes.map(x => x.z + x.sz)), xf = Math.max(...q.boxes.map(x => x.x + x.sx));
       ok(Math.abs(zf - lo.corner.W2) < 1 && Math.abs(xf - lo.W) < 1, 'künc səthi modulun hər iki qanadını örtmür: ' + [xf, zf]); } }
 }
+// modulun sürətli qurulması: modul silinəndə qalan boşluğa qonşu uzanır — başqa modullar tərpənmir, xəbərdarlıq çıxmır
+{
+  const rooms = [['düz', E.kitchenRoom(4800, 3000, 2700), { shape: 'line', walls: [0] }], ['L', E.kitchenRoom(3600, 3000, 2700), { shape: 'L', walls: [0, 1] }], ['U', E.kitchenRoom(2400, 3000, 2700), { shape: 'U', walls: [0, 1, 2] }]];
+  rooms.forEach(([nm, plan, o]) => {
+    const p0 = E.kitchenApply({ cabinets: [], plan }, S, o).project;
+    p0.cabinets.forEach((c, i) => { const g = E.kitModGaps(p0, S, i); ok(!g || (g.L < 1 && g.R < 1), nm + ': təzə mətbəxdə «' + c.name + '» yanında boşluq qalıb ' + (g && [g.L, g.R])); });
+    p0.cabinets.forEach((c0, k) => {
+      if (E.isCornerKind(c0.kind) || !['wall', 'base', 'drawers', 'narrow'].includes(c0.krole)) return;
+      const L0 = E.computePlanLayout(p0, S), it = L0.items.find(x => x.i === k), p = E.clone(p0), up = c0.elev > 0;
+      // silinən modulun yeri boş qalır: arxasındakı modul əvvəldən boşluq alır
+      const next = L0.items.filter(x => x.wi === it.wi && x.i > k && (x.lv === it.lv || x.lv === 'both' || x.lv === 'all')).sort((a, b) => a.i - b.i)[0];
+      if (next) p.cabinets[next.i].pgap += it.W + c0.pgap;
+      p.cabinets.splice(k, 1);
+      const Lp = E.computePlanLayout(p, S), pos = new Map(Lp.items.map(x => [p.cabinets[x.i].id, x.s]));
+      const nb = Lp.items.filter(x => x.wi === it.wi && !E.isCornerKind(p.cabinets[x.i].kind) && (up ? p.cabinets[x.i].elev > 0 : !(p.cabinets[x.i].elev > 0)) && ['wall', 'base', 'drawers', 'narrow', 'sink', 'hob', 'dw'].includes(p.cabinets[x.i].krole));
+      const fixedW = n => ['hob', 'dw'].includes(p.cabinets[n.i].krole);
+      const left = nb.filter(x => x.s + x.W <= it.s + 1).sort((a, b) => b.s - a.s)[0], right = nb.filter(x => x.s >= it.s + it.W - 1).sort((a, b) => a.s - b.s)[0];
+      [[right, 'L'], [left, 'R']].forEach(([n, side]) => {
+        if (!n || (side === 'L' ? Math.abs(n.s - it.s - it.W) > 2 : Math.abs(n.s + n.W - it.s) > 2)) return;   // yalnız bitişik qonşu (arada aspirator / cihaz yoxdur)
+        if (fixedW(n)) { const rr = E.kitModGrow(p, S, n.i, side); ok(!rr.ok && /cihaz/i.test(rr.msg), nm + ': cihaz modulu (' + p.cabinets[n.i].name + ') uzadıldı'); return; }
+        const g = E.kitModGaps(p, S, n.i), tag = nm + ' ' + c0.name + ' (№' + (k + 1) + ') silinib, qonşu ' + (side === 'L' ? 'sola' : 'sağa');
+        ok(g && Math.abs((side === 'L' ? g.L : g.R) - it.W) < 25, tag + ': boşluq səhv ölçülür ' + (g && [g.L, g.R]) + ' / ' + it.W);
+        const r = E.kitModGrow(p, S, n.i, side); ok(r.ok, tag + ': uzanmadı — ' + r.msg); if (!r.ok) return;
+        const L2 = E.computePlanLayout(r.project, S), me = p.cabinets[n.i].id;
+        ok(L2.warn.length === 0, tag + ': xəbərdarlıq — ' + L2.warn[0]);
+        ok(L2.items.every(x => { const c = r.project.cabinets[x.i]; return c.id === me || Math.abs(pos.get(c.id) - x.s) < 0.6; }), tag + ': başqa modul tərpəndi');
+        const m2 = L2.items.find(x => r.project.cabinets[x.i].id === me), g2 = E.kitModGaps(r.project, S, m2.i);
+        ok(g2 && (r.capped ? Math.abs((side === 'L' ? g2.L : g2.R) - r.left) < 1 : (side === 'L' ? g2.L : g2.R) < 1), tag + ': uzandıqdan sonra boşluq səhvdir ' + (g2 && [g2.L, g2.R]) + (r.capped ? ' (ən böyük en, qalmalı ' + r.left + ')' : ''));
+        const c2 = r.project.cabinets[m2.i], nD = E.build(c2, S).doorsInfo.length; ok(!(c2.W > 600 && nD === 1 && !c2.klift) && !(c2.klift && c2.W > 1200), tag + ': enli modulda tək qapı (' + c2.W + ')');
+      });
+    });
+  });
+  // sürətli seçimlər
+  let p = E.kitchenApply({ cabinets: [], plan: E.kitchenRoom(3600, 3000, 2700) }, S, { shape: 'L', walls: [0, 1] }).project;
+  const bi = p.cabinets.findIndex(c => c.krole === 'base'), ui0 = p.cabinets.findIndex(c => c.krole === 'wall'), step = (i, k, v) => { const r = E.kitQuick(p, S, i, k, v); ok(r.ok, 'kitQuick ' + k + '=' + v + ': ' + r.msg); if (r.ok) p = r.project; return E.kitQuickInfo(p, S, i); };
+  let I = step(bi, 'door', 'drw'); ok(I.door === 'drw' && p.cabinets[bi].krole === 'drawers' && I.drN >= 2, 'siyirməyə keçmədi');
+  I = step(bi, 'drN', 4); ok(I.drN === 4 && E.build(p.cabinets[bi], S).parts.filter(x => /siyirmə/i.test(x.name) && x.group === 'door').length >= 0, 'siyirmə sayı');
+  I = step(bi, 'door', '1'); ok(I.door === 1 && p.cabinets[bi].krole === 'base' && I.shelves >= 1, 'siyirmədən qapıya qayıtmadı');
+  const h0 = I.hinge, h1 = h0 === 'L' ? 'R' : 'L'; I = step(bi, 'hinge', h1); ok(I.hinge === h1, 'petlə tərəfi dəyişmədi');
+  { const d = E.build(p.cabinets[bi], S).doorsInfo[0]; ok(d.handle && (h1 === 'L' ? d.handle.u > d.w / 2 : d.handle.u < d.w / 2), 'dəstək petlənin əks tərəfində deyil'); }
+  I = step(bi, 'shelves', 3); ok(p.cabinets[bi].sections[0].shelves === 3, 'rəf sayı');
+  I = step(bi, 'acc', 'bin'); ok(I.acc.bin === 1, 'aksesuar əlavə olmadı'); I = step(bi, 'acc', 'bin'); ok(!I.acc.bin, 'aksesuar silinmədi');
+  I = step(bi, 'door', 'open'); ok(I.door === 'open' && E.build(p.cabinets[bi], S).doorsInfo.length === 0, 'açıq rəf olmadı');
+  ok(!E.kitQuick(p, S, bi, 'door', 'lift').ok && !E.kitQuick(p, S, ui0, 'door', 'drw').ok, 'altda lift / üstdə siyirmə qəbul olundu');
+  I = step(ui0, 'door', '2'); ok(I.door === 2 && !p.cabinets[ui0].klift, 'üstdə 2 qapı'); I = step(ui0, 'glass', 1); ok(p.cabinets[ui0].kglass === 'alu', 'şüşə fasad');
+  I = step(ui0, 'door', 'lift'); ok(I.door === 'lift' && p.cabinets[ui0].klift === 'HK', 'lift qayıtmadı');
+  ok(E.computePlanLayout(p, S).warn.length === 0, 'sürətli seçimlərdən sonra plan xəbərdarlığı');
+}
+// təzə mətbəxdə heç bir modulun yanında örtülməmiş boşluq qalmır (doldurucu planka modula verilir — künc qanadı, montaj boşluğu yanında da)
+for (const shape of ['line', 'L', 'U']) for (let A = 1800; A <= 5200; A += 260) for (const B of [2200, 3000]) {
+  const r = E.kitchenApply({ cabinets: [], plan: E.kitchenRoom(A, B, 2700) }, S, { shape, walls: shape === 'line' ? [0] : shape === 'L' ? [0, 1] : [0, 1, 2] }); if (!r.ok) continue;
+  r.project.cabinets.forEach((c, i) => { const g = E.kitModGaps(r.project, S, i); ok(!g || (g.L < 1 && g.R < 1), shape + ' ' + A + '×' + B + ': «' + c.name + '» yanında örtülməmiş boşluq ' + (g && [g.L, g.R])); });
+}
 if (bad) { console.log('mətbəx qurucusu: ' + bad + ' problem (' + checks + ' yoxlama)'); process.exit(1); }
 console.log('mətbəx qurucusu: problem yoxdur (' + checks + ' yoxlama)');

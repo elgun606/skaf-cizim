@@ -145,8 +145,8 @@ const PRESETS = {
     W: 800, H: 720, D: 320, elev: 1450, top: 'between', bottom: 'between', plinth: { type: 'none', h: 0 },
     backType: 'dvp', doors: { type: 'hinged', count: 0 }, drawerType: 'internal', antresol: 0,
     sections: [sec({ shelves: 2 })] }) },
-  wallFtop: { label: 'Soyuducu üstü qutu', desc: '696 × 290 × 580, sərbəst soyuducunun üstündə', kitchen: 'ftop', make: () => ({
-    W: 696, H: 290, D: 580, elev: 1850, top: 'between', bottom: 'between', plinth: { type: 'none', h: 0 },
+  wallFtop: { label: 'Soyuducu üstü qutu', desc: '696 × 300 × 580, sərbəst soyuducunun üstündə', kitchen: 'ftop', make: () => ({
+    W: 696, H: 300, D: 580, elev: 1850, top: 'between', bottom: 'between', plinth: { type: 'none', h: 0 },
     backType: 'dvp', doors: { type: 'hinged', count: 0 }, drawerType: 'internal', antresol: 0,
     sections: [sec({ shelves: 0 })] }) },
   wallAnt: { label: 'Mətbəx antresolu', desc: '800 × 350 × 320, üst modulların üstündə', kitchen: 'ant', make: () => ({

@@ -128,6 +128,7 @@ body.liveguest .vtools{top:var(--lbh,64px)}
 .drissue{display:flex;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--rule);font-size:14px}.drissue>span{flex:1}.drissue .btn{min-height:34px;padding:0 10px}.drissue.lv-err>span{color:#a32020}
 .drg{padding:10px;display:flex;flex-direction:column;gap:6px}.drg.lv-err{border-color:#e9a3a3}.drg.lv-warn{border-color:#ecd08a}.drgh{display:flex;gap:10px;align-items:center}.drgt{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}.drpic{border:2px solid transparent;border-radius:10px;background:var(--surf);padding:2px}.drpic[aria-pressed=true]{border-color:var(--ink)}
 .drlist{display:flex;flex-direction:column;gap:2px}.drrow{display:flex;gap:6px;align-items:center;font-size:14px}.drrow .drn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.drrow .btn{min-height:32px;padding:0 10px}.drrow .chk{padding:2px 8px}.drzone{margin-top:10px}.drentry{width:100%;justify-content:flex-start}
+.dcsum{padding:8px 10px;border-radius:10px;background:var(--surf);font-size:14px}.dcg summary{display:flex;gap:8px;align-items:center}.dcg summary .cgv{margin-left:auto}
 .chk{display:inline-flex;gap:6px;align-items:center;padding:6px 10px;border:1px solid var(--rule);border-radius:999px;font-size:14px;background:var(--bg)}.erpvars{display:flex;flex-direction:column;gap:6px;margin-top:4px;padding-top:10px;border-top:1px solid rgba(0,0,0,.12)}.erpvar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0}.erpvar .acts{display:flex;gap:6px;flex-wrap:wrap}.erpvar .btn{min-height:36px;padding:0 10px}
 .livebar .seg{flex-wrap:wrap}.livebar .seg button{min-height:36px}
 body.viewguest .vtools [data-scope=one]{display:none}
@@ -413,9 +414,21 @@ body.chipdrag,body.chipdrag *{cursor:grabbing!important}
 .viewer canvas{width:100%!important;height:100%!important;display:block}
 .vtools{position:absolute;left:10px;right:10px;top:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;pointer-events:none}
 .vtools>*{pointer-events:auto}
-.vtools .seg{background:var(--bg);box-shadow:var(--shadow)}
-.vtools .btn{background:var(--bg);box-shadow:var(--shadow);min-height:44px;padding:0 12px}
-.vtools .btn[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.vtools .vgrp{display:flex;align-items:center;gap:4px;background:var(--bg);box-shadow:var(--shadow);border-radius:14px;padding:3px}
+.vtools .vgrp[hidden]{display:none}
+.vtools .vtl{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mut);padding:0 4px 0 8px}
+.vtools .seg{background:var(--surf);border:0;box-shadow:none;padding:2px}
+.vtools .seg button{min-height:36px;padding:0 10px}
+.vtools .vico{border:0;background:transparent;border-radius:10px;width:40px;height:40px;display:grid;place-items:center;color:var(--ink)}
+.vtools .vico:hover{background:var(--surf)}
+.vtools .tgl{border:0;background:transparent;border-radius:10px;min-height:40px;padding:0 10px;font-size:15px;font-weight:550;color:var(--mut);display:inline-flex;align-items:center;gap:6px}
+.vtools .tgl::before{content:"";width:14px;height:14px;border-radius:4px;border:1.5px solid currentColor;box-sizing:border-box}
+.vtools .tgl[aria-pressed=true]{color:var(--ink);background:var(--sel)}
+.vtools .tgl[aria-pressed=true]::before{background:var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3 7.5l2.5 2.5L11 4.5' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E") center/12px no-repeat;border-color:var(--ink)}
+.vtools .vact{margin-left:auto;background:transparent;box-shadow:none;padding:0;gap:8px}
+.vtools .vact .btn{background:var(--bg);box-shadow:var(--shadow);min-height:44px;padding:0 14px}
+.vtools .vact .btn.pri{background:var(--acc);color:var(--accink)}
+@media (max-width:700px){.vtools{gap:6px}.vtools .vtl{display:none}.vtools .seg button{padding:0 8px;font-size:14px}.vtools .tgl{padding:0 8px;font-size:14px}.vtools .vact{margin-left:0}}
 .vinfo{position:absolute;left:12px;bottom:10px;font-size:13px;color:var(--mut);background:color-mix(in srgb,var(--bg) 80%,transparent);padding:4px 8px;border-radius:8px;pointer-events:none}
 .vinfo b{color:var(--ink);font-stretch:88%;font-variant-numeric:tabular-nums}
 .vmsg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--mut);font-size:15px;pointer-events:none}
@@ -537,22 +550,37 @@ body.chipdrag,body.chipdrag *{cursor:grabbing!important}
   <div class="cv"></div>
   <div class="vlabels" id="vlabels"></div>
   <div class="vtools">
-    <div class="seg" role="group" aria-label="Qapılar">
-      <button type="button" data-door="closed" aria-pressed="true">Bağlı</button>
-      <button type="button" data-door="open" aria-pressed="false">Açıq</button>
-      <button type="button" data-door="hidden" aria-pressed="false">Qapısız</button>
+    <div class="vgrp" role="group" aria-label="Qapılar">
+      <span class="vtl">Qapı</span>
+      <div class="seg">
+        <button type="button" data-door="closed" aria-pressed="true">Bağlı</button>
+        <button type="button" data-door="open" aria-pressed="false">Açıq</button>
+        <button type="button" data-door="hidden" aria-pressed="false" title="Qapıları gizlət — içəri görünsün">Gizli</button>
+      </div>
+      <button class="vico" type="button" data-act="drOpen" data-v="" title="Qapılar rejimi: bütün qapılar, yoxlama və toplu dəyişmə" aria-label="Qapılar rejimi"><svg class="ico" viewBox="0 0 24 24"><path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17M4 21h16M14 12h.01"/></svg></button>
     </div>
-    <button class="btn" type="button" data-act="drOpen" data-v="" title="Bütün qapılar: yoxlama və toplu dəyişmə">🚪 Qapılar</button>
-    <div class="seg" role="group" aria-label="Göstər" id="scopeSeg">
-      <button type="button" data-scope="one" aria-pressed="true">Bu şkaf</button>
-      <button type="button" data-scope="all" aria-pressed="false">Hamısı</button>
+    <div class="vgrp" role="group" aria-label="Hansı şkaf" id="scopeSeg">
+      <span class="vtl">Göstər</span>
+      <div class="seg">
+        <button type="button" data-scope="one" aria-pressed="true">Bu şkaf</button>
+        <button type="button" data-scope="all" aria-pressed="false">Hamısı</button>
+      </div>
     </div>
-    <button class="btn" type="button" data-act="view-front">Ön</button>
-    <button class="btn" type="button" data-act="view-iso">3D</button>
-    <button class="btn" type="button" data-act="toggle-dims" id="dimsBtn" aria-pressed="true">Ölçülər</button>
-    <button class="btn" type="button" data-act="roomQuick" id="roomBtn" aria-pressed="false">Otaq</button>
-    <button class="btn" type="button" data-act="roomOpen">İnteryer</button>
-    <button class="btn pri" type="button" data-act="doRender">Render</button>
+    <div class="vgrp" role="group" aria-label="Kamera">
+      <span class="vtl">Bucaq</span>
+      <div class="seg">
+        <button type="button" data-act="view-front">Ön</button>
+        <button type="button" data-act="view-iso">3D</button>
+      </div>
+    </div>
+    <div class="vgrp" role="group" aria-label="Səhnə">
+      <button class="tgl" type="button" data-act="toggle-dims" id="dimsBtn" aria-pressed="true">Ölçülər</button>
+      <button class="tgl" type="button" data-act="roomQuick" id="roomBtn" aria-pressed="false">Otaq</button>
+    </div>
+    <div class="vgrp vact" role="group" aria-label="Əməliyyatlar">
+      <button class="btn" type="button" data-act="roomOpen">İnteryer</button>
+      <button class="btn pri" type="button" data-act="doRender">Render</button>
+    </div>
   </div>
   <div class="vinfo" id="vinfo"></div>
   <div class="vmsg" id="vmsg">3D hazırlanır…</div>
@@ -663,6 +691,10 @@ body.chipdrag,body.chipdrag *{cursor:grabbing!important}
 <aside class="sheet full" id="shDoors" hidden aria-label="Qapılar">
   <div class="sh-h"><h2>🚪 Qapılar</h2><button class="iconbtn" data-act="closeSheets" aria-label="Bağla"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="sh-b"><div class="form" id="doorsBody"></div></div>
+</aside>
+<aside class="sheet full" id="shDecor" hidden aria-label="Tac, yan dekor, kürsü">
+  <div class="sh-h"><h2>👑 Tac · yan dekor · kürsü</h2><button class="iconbtn" data-act="closeSheets" aria-label="Bağla"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="sh-b"><div class="form" id="decorBody"></div></div>
 </aside>
 <aside class="sheet full" id="shErp" hidden aria-label="ERP sifarişləri">
   <div class="sh-h"><h2>ERP sifarişləri</h2><button class="iconbtn" data-act="closeSheets" aria-label="Bağla"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>

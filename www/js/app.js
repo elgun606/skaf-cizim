@@ -670,7 +670,7 @@ function kitVarApply(v) {
   if (!confirm('Mətbəx bu variantla yenidən düzüləcək.\nSabitlənmiş ' + n + ' modul yerində qalır, qalanları yenidən qurulur — onlarda əl ilə etdiyiniz dəyişikliklər itəcək. Davam edək?')) return;
   const r = E.kitchenApply(p, S, Object.assign({}, p.kit, { variant: v, replace: true }), { keep: true });
   if (!r.ok) { toast(r.msg); return; }
-  p.cabinets = r.project.cabinets; p.plan = r.project.plan; p.kit = r.project.kit; if (r.project.kplinth) p.kplinth = r.project.kplinth; else delete p.kplinth;
+  p.cabinets = r.project.cabinets; p.plan = r.project.plan; p.kit = r.project.kit; ['kplinth', 'ktac', 'klight'].forEach(k => { if (r.project[k]) p[k] = r.project[k]; else delete p[k]; });
   const i0 = p.cabinets.findIndex(q => q.id === cur); ui.cab = i0 >= 0 ? i0 : Math.max(0, p.cabinets.findIndex(q => q.kis)); ui.sec = 0; ui.part = null; ui.kvarOpen = false;
   touchP(); mark3D(); renderAll();
   toast('Görünüş dəyişdi' + (r.layoutWarn && r.layoutWarn.length ? ' · ' + r.layoutWarn[0] : ''));
@@ -762,6 +762,7 @@ function kitModBind() {
   document.addEventListener('toggle', e => { if (e.target && e.target.id === 'kvarBox') { ui.kvarOpen = e.target.open; if (e.target.open) setTimeout(renderKvarList, 20); } }, true);
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-kvar]'); if (!b || (e.target.closest('#kvZoom'))) return; const v = +b.dataset.kvar; clearTimeout(kvPend); kvPend = setTimeout(() => { kvPend = 0; kitVarApply(v); }, 400); });   // 400 ms gözlə — ikinci basış böyütməkdir
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-pin]'); if (b) pinToggle(); });
+  document.addEventListener('change', e => { const t = e.target; if (!t || !t.dataset || !t.dataset.dk) return; const n = parseFloat(String(t.value).replace(',', '.')); if (!isFinite(n)) return; dcSetPath(t.dataset.dk, Math.max(+t.dataset.min, Math.min(+t.dataset.max, n))); });
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button[data-kmod][data-v]'); if (b && b.getAttribute('aria-pressed') !== 'true') kitModSet(b.dataset.kmod, b.dataset.v, b.dataset.kmi === undefined ? undefined : +b.dataset.kmi); });
   document.addEventListener('change', e => { const t = e.target; if (!t || t.tagName !== 'INPUT' || !t.dataset || !t.dataset.kmod) return;
     const n = parseFloat(String(t.value).replace(',', '.')), mn = +t.dataset.min, mx = +t.dataset.max; if (!Number.isFinite(n)) { renderCabArea(); return; }
@@ -1492,7 +1493,7 @@ function cornerEdHTML(c, b) {
     <div class="fld"><span>Qapılar</span>${seg('c.doors.type', c.doors.type, [['hinged', 'Petləli'], ['none', 'Qapısız']])}</div>
     ${hinged && L ? `<div class="fld"><span>Qapıların açılışı</span>${seg('c.corner.dmode', K.fold ? 'fold' : 'sep', [['fold', 'Qatlanan — 90° künc petləsi'], ['sep', 'Ayrı-ayrı qapılar']])}</div>
       ${K.fold ? '<p class="info" style="margin:0">Hər qanadda bir qapı: biri divar tərəfdən adi petlə ilə açılır, o biri ona küncdə 90° künc petləsi ilə bağlanır. Tutacaq bir dənədir — sərbəst ucda.</p>'
-        : `<div class="line"><span>İç küncdə planka<br><span class="info">qapılar açılanda bir-birinə dəyməsin</span></span>${seg('c.corner.cplank', K.cplank || 0, [[0, 'Yoxdur'], [50, '50'], [70, '70'], [100, '100']])}</div>
+        : `<div class="line"><span>İç küncdə planka<br><span class="info">qapılar açılanda bir-birinə dəyməsin; «dar» — küncdəki ~2 sm aralığı örtən bağlayıcı planka</span></span>${seg('c.corner.cplank', K.cplank || 0, [[0, 'Dar (avto)'], [50, '50'], [70, '70'], [100, '100']])}</div>
         <div class="line"><span>Planka eni (öz ölçü)</span>${mmIn('c.corner.cplank', K.cplank || 0, 0, 200, 'in-c-cpk', 'mm', 'Künc plankasının eni')}</div>`}` : ''}
     ${hinged ? (L ? (K.fold ? '' : `<div class="line"><span>A qanadı qapıları<br><span class="info">${dInfo(doorsA)}</span></span>${seg('c.corner.dA', K.dA, [[-1, 'Avto'], [1, '1'], [2, '2'], [3, '3']])}</div>
       <div class="line"><span>B qanadı qapıları<br><span class="info">${dInfo(doorsB)}</span></span>${seg('c.corner.dB', K.dB, [[-1, 'Avto'], [1, '1'], [2, '2'], [3, '3']])}</div>
@@ -2894,6 +2895,7 @@ function renderCons() {
     ${grp('doors', 'Qapı və siyirmə', `
     <div class="fld"><span>Qapılar</span>${seg('c.doors.type', c.doors.type, [['none', 'Yoxdur'], ['hinged', 'Petləli'], ['sliding', 'Kupe']])}</div>
     ${c.doors.type === 'hinged' ? drEntryHTML(E.kitchenOf(c) ? 'kitchen' : 'cab') : ''}
+    ${c.kis && P().plan && P().plan.on ? '<button type="button" class="btn drentry" data-act="dcOpen">👑 Tac · yan dekor · kürsü</button>' : ''}
     ${isK ? `<div class="fld"><span>Kupe qapı sayı</span>${seg('c.doors.count', c.doors.count, [[0, 'Avto'], [2, '2'], [3, '3'], [4, '4'], [5, '5']], null, 'int')}</div>` : `<div class="fld"><span>Siyirmələr</span>${seg('c.drawerType', c.drawerType, [['internal', 'Daxili'], ['facade', 'Fasadlı']])}</div>`}
     ${c.sections.some(x => x.drawers > 0 || (x.mode === 'manual' && x.items.some(i => i.type === 'drawer'))) ? `<div class="fld"><span>Siyirmə relsi</span>${seg('c.slide', c.slide, [['side', 'Yandan bağlanan'], ['under', 'Altdan bağlanan (gizli)']])}<span class="info">${c.slide === 'under' ? 'Qutu eni = bölmə − ' + fmt(2 * S.underGap) + ' mm, uzunluq = rels − 10 mm, dib yanların kanalına girir' : 'Şarikli rels: qutu eni = bölmə − ' + fmt(2 * S.slideGap) + ' mm, dib altdan mıxlanır'}</span></div>` : ''}
     ${fitHTML(c)}
@@ -4337,11 +4339,14 @@ function renderKit() {
       + `<div class="fld"><span>Korpus (içi, yanlar)</span>${dec('o.col.body', cl.body, E.LDSP_DECORS, 'Standart')}</div>`
       + `<div class="fld"><span>İş səthi (stoleşnitsa)</span><div class="decors" role="group">${E.KIT_WT.map(([v, l]) => `<button type="button" class="decor" data-kit="o.col.wt" data-v="${v}" aria-pressed="${(cl.wt || '#d9d4cb') === v}"><i style="background:${v}"></i><span>${l}</span></button>`).join('')}</div></div>`
       + `<div class="fld"><span>Avadanlığın rəngi (soyuducu, duxovka, mikrodalğalı, aspirator)</span>${seg('o.col.app', cl.app || 'inox', Object.keys(E.KAPP_COL).map(k2 => [k2, E.KAPP_COL[k2].name]))}</div>`; })()}
-  <h4 class="kitsub">Sokol, yan panel, doldurucu</h4>
+  <h4 class="kitsub">Tac, yan dekor, kürsü, doldurucu</h4>
   <div class="grid3">${num('o.wallGap', o.wallGap, 'Divardan montaj boşluğu', 0, 100)}</div>
   <p class="info" style="margin:0">Divar ölçüsü tam yazılır. Divara söykənən ucda bu qədər yer boş saxlanılır, modullar divara dirənmir; boşluq yan planka ilə bağlanır və planka yerində divara uyğun kəsilir. 0 — boşluqsuz.</p>
   ${(() => { const x = o.extra || {}; return `<div class="line"><span>Sokol — divar boyu bir parça<br><span class="info">ayaqların önündə, künc birləşməsi ilə; kəsimə və hesaba düşür</span></span><button type="button" class="sw" role="switch" aria-checked="${x.sokl !== false}" data-kit="o.extra.sokl" data-v="${x.sokl === false}" aria-label="Sokol"></button></div>`
     + (x.sokl !== false ? `<div class="grid3">${num('o.extra.sb', x.sb == null ? 50 : x.sb, 'Qapılardan içəri', 0, 150)}</div><div class="fld"><span>Sokolun materialı</span>${seg('o.extra.pmat', x.pmat || 'facade', [['facade', 'Fasad kimi'], ['body', 'Korpus kimi']])}</div>` : '')
+    + `<div class="line"><span>Tac — üst modulların üstündə bir parça<br><span class="info">düz planka, karniz və ya tavana qədər</span></span><button type="button" class="sw" role="switch" aria-checked="${!!x.tac}" data-kit="o.extra.tac" data-v="${!x.tac}" aria-label="Tac"></button></div>`
+    + (x.tac ? `<div class="fld"><span>Tacın növü</span>${seg('o.extra.tacType', x.tacType || 'flat', E.KTAC_TYPES)}</div>${(x.tacType || 'flat') !== 'ceil' ? `<div class="grid3">${num('o.extra.tacH', x.tacH || 60, 'Tacın hündürlüyü', 20, 400)}</div>` : ''}` : '')
+    + `<div class="line"><span>Üst modulların altında işıq plankası<br><span class="info">LED lenti gizlədir</span></span><button type="button" class="sw" role="switch" aria-checked="${!!x.light}" data-kit="o.extra.light" data-v="${!x.light}" aria-label="İşıq plankası"></button></div>`
     + `<div class="line"><span>Açıq yanlara dekor panel<br><span class="info">sıranın divara söykənməyən ucunda (alt, üst və penal)</span></span><button type="button" class="sw" role="switch" aria-checked="${x.panel !== false}" data-kit="o.extra.panel" data-v="${x.panel === false}" aria-label="Dekor panel"></button></div>`
     + `<div class="line"><span>Kiçik boşluqlara doldurucu planka<br><span class="info">divarla modul arasında qalan boşluq qonşu modulun yan plankası ilə bağlanır</span></span><button type="button" class="sw" role="switch" aria-checked="${x.fill !== false}" data-kit="o.extra.fill" data-v="${x.fill === false}" aria-label="Doldurucu"></button></div>`; })()}
   </div></details>
@@ -4525,7 +4530,7 @@ function kitIdealUse(build) {
   const res = E.kitchenApply(pr, S, Object.assign({}, r.o, { variant: r.variant }));
   if (!res.ok) { toast(res.msg); return; }
   const objs = p.plan.objs; p.cabinets = res.project.cabinets; p.plan = E.normPlan(Object.assign({}, res.project.plan, { objs })); p.kit = Object.assign({}, res.project.kit, { variant: r.variant }); k.o.variant = r.variant;
-  if (res.project.kplinth) p.kplinth = res.project.kplinth; else delete p.kplinth;
+  ['kplinth', 'ktac', 'klight'].forEach(k => { if (res.project[k]) p[k] = res.project[k]; else delete p[k]; });
   ui.cab = Math.max(0, p.cabinets.findIndex(c => c.id === res.added[0])); ui.all = false; ui.sec = 0; ui.kitIdeal = false;
   touchP(); mark3D(); closeSheets(); renderAll(); setTab('3d');
   toast('İdeal mətbəx quruldu: ' + res.added.length + ' modul, ' + pts.length + ' çıxış plana yazıldı');
@@ -4538,7 +4543,7 @@ function kitApply() {
   { const cl = k.o.col || {}; let ch = false; [cl.fac, cl.facU, cl.body].forEach(id => { if (id && E.ensureDecor(S, id)) ch = true; }); if (ch) touchS(); }   // seçilən laminat / MDF materiallar siyahısına düşür
   const r = E.kitchenApply(p, S, k.o);
   if (!r.ok) { toast(r.msg); return; }
-  p.cabinets = r.project.cabinets; p.plan = r.project.plan; p.kit = r.project.kit; if (r.project.kplinth) p.kplinth = r.project.kplinth; else delete p.kplinth;
+  p.cabinets = r.project.cabinets; p.plan = r.project.plan; p.kit = r.project.kit; ['kplinth', 'ktac', 'klight'].forEach(k => { if (r.project[k]) p[k] = r.project[k]; else delete p[k]; });
   const i0 = p.cabinets.findIndex(c => c.id === r.added[0]); ui.cab = Math.max(0, i0); ui.all = false; ui.sec = 0; ui.sketch = false; ui.scope = 'all';
   touchP(); mark3D(); closeSheets(); renderAll(); setTab('3d');
   { const nc = colList().length; toast('Mətbəx quruldu: ' + r.added.length + ' modul' + (r.plan.warn.length ? ' · ' + r.plan.warn.length + ' xəbərdarlıq' : '') + (nc ? ' · ' + nc + ' açılış problemi («Bütün şkaflar»da)' : '')); }
@@ -4561,7 +4566,7 @@ function bindKit() {
   el.addEventListener('change', e => { const t = e.target; if (!t.dataset || !t.dataset.kit) return; let v = t.value; if (t.tagName === 'INPUT') { const n = parseFloat(String(v).replace(',', '.')) || 0, mn = +t.dataset.min, mx = +t.dataset.max; v = String(Math.max(isFinite(mn) ? mn : -1e9, Math.min(isFinite(mx) ? mx : 1e9, n))); } kitSet(t.dataset.kit, v, t.tagName === 'INPUT'); });
 }
 function openSheet(id) {
-  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust', '#shErp', '#shDeal', '#shHes', '#shKit', '#shDoors'].forEach(s => { $(s).hidden = s !== id; });
+  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust', '#shErp', '#shDeal', '#shHes', '#shKit', '#shDoors', '#shDecor'].forEach(s => { $(s).hidden = s !== id; });
   if (id === '#shKit') bindKit();
   if (ui.part) { ui.part = null; drawFront(); hl3D(); }
   $('#scrim').hidden = false;
@@ -4572,7 +4577,7 @@ function openSheet(id) {
 }
 function closeSheets() {
   const wasSettings = !$('#shSettings').hidden;
-  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust', '#shErp', '#shDeal', '#shHes', '#shKit', '#shDoors'].forEach(s => { $(s).hidden = true; });
+  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust', '#shErp', '#shDeal', '#shHes', '#shKit', '#shDoors', '#shDecor'].forEach(s => { $(s).hidden = true; });
   $('#scrim').hidden = true;
   if (ui.part) { ui.part = null; drawFront(); hl3D(); }
   if (wasSettings) { S = E.normSettings(S); const p = P(); p.cabinets = p.cabinets.map(c => E.normCabinet(c, S)); REV++; saveLocal(); renderAll(); }
@@ -5251,6 +5256,10 @@ function rebuild3D(instant) {
   // mətbəx sokolu: divar boyu bir parça (şkafların altında, qapılardan içəri)
   if (multi && planOn && p.kplinth) { try { const KP = E.kitchenPlinth(p, S); (KP ? KP.pieces : []).forEach(pc => { const c0 = p.cabinets[pc.ci], M = E.matById(S, KP.mat === 'body' ? c0.body : c0.facade);
       const m = new T.Mesh(new T.BoxGeometry(pc.len, pc.h, pc.t), matFor(M.color, 'body')); m.position.set((pc.a[0] + pc.b[0]) / 2, pc.h / 2, (pc.a[1] + pc.b[1]) / 2); m.rotation.y = pc.rot; m.castShadow = true; m.userData.own = true; V.root.add(m); }); } catch (e) { console.warn(e); } }
+  // mətbəx tacı və alt işıq plankası
+  if (multi && planOn && (p.ktac || p.klight)) ['tac', 'light'].forEach(md => { try { const K = E.kitchenStrips(p, S, md); (K ? K.pieces : []).forEach(pc => { const c0 = p.cabinets[pc.ci], M = E.matById(S, K.mat === 'body' ? c0.body : c0.facade);
+      const m = new T.Mesh(new T.BoxGeometry(pc.len, pc.h, pc.t), matFor(M.color, 'body')); m.position.set((pc.a[0] + pc.b[0]) / 2, pc.y + pc.h / 2, (pc.a[1] + pc.b[1]) / 2); m.rotation.y = pc.rot; m.castShadow = true; m.userData.own = true; m.userData.kdecor = md; V.root.add(m);
+      if (md === 'light') { const led = new T.Mesh(new T.BoxGeometry(Math.max(1, pc.len - 20), 4, 10), new T.MeshBasicMaterial({ color: 0xfff3c4 })); led.position.copy(m.position); led.position.y = pc.y + 2; led.rotation.y = pc.rot; led.translateZ(-pc.t / 2 - 8); V.root.add(led); } }); } catch (e) { console.warn(e); } });
   if (planOn) { try { const rg = buildPlanRoom(p.plan, p.room || {}); rg.userData.room = true; V.root.add(rg); } catch (e) { console.warn(e); } }
   if (planOn && ui.dims !== false) { try { V.root.add(ptLines3D(p.plan)); } catch (e) { console.warn(e); } }   // su / qaz / ventilyasiya xətləri — şkafların arxasında qalsa da görünür
   V.scene.add(V.root);
@@ -6759,6 +6768,81 @@ function drActs(a, t) {
   }
   return false;
 }
+// ═══ Mətbəx: tac · yan dekor · kürsü — bir pəncərədə, canlı (mətbəxi yenidən qurmadan) ═══
+function openDecor() { openSheet('#shDecor'); renderDecor(); }
+function kitBaseCabs() { const p = P(); return p.cabinets.map((c, i) => [c, i]).filter(([c]) => c.kis && !(c.elev > 0) && c.plinth && c.plinth.type === 'legs'); }
+function renderDecor() {
+  const el = $('#decorBody'); if (!el) return;
+  const p = P(), planOn = p.plan && p.plan.on, kit = p.cabinets.some(c => c.kis);
+  if (!kit || !planOn) { el.innerHTML = `<div class="card empty" style="gap:8px;padding:16px"><b>Bu bölmə mətbəx üçündür</b><span class="mut small">Mətbəx qurucusu ilə ölçülmüş otaqda mətbəx qurun — tac, kürsü və yan dekor divar boyu bir parça hesablanır.</span><button type="button" class="btn pri" data-act="kitOpen">🍳 Mətbəx qurucusu</button></div>`; return; }
+  const sw = (k, on, lab, sub) => `<div class="line"><span>${lab}${sub ? `<br><span class="info">${sub}</span>` : ''}</span><button type="button" class="sw" role="switch" aria-checked="${!!on}" data-act="dcTog" data-k="${k}" aria-label="${esc(lab)}"></button></div>`;
+  const sg = (k, cur, items) => `<div class="seg wrap" role="group">${items.map(([v, l]) => `<button type="button" data-act="dcSet" data-k="${k}" data-v="${v}" aria-pressed="${String(cur) === String(v)}">${l}</button>`).join('')}</div>`;
+  const nm = (k, v, min, max, lab) => `<div class="line"><span>${lab}</span><div class="inpmm" data-u="mm"><input class="inp" inputmode="decimal" data-dk="${k}" data-min="${min}" data-max="${max}" value="${fin(v)}" aria-label="${esc(lab)}"></div></div>`;
+  const sum = (K, what) => !K ? '' : `<div class="dcsum"><b>${K.pieces.filter(q => q.kind !== 'cap').length} hissə · ${fmt(Math.round(K.total))} mm</b>${K.corners ? ' · ' + K.corners + ' künc/uc' : ''}${K.joins ? ' · ' + K.joins + ' birləşmə' : ''}${what || ''}</div>${(K.warn || []).map(w => `<div class="warn">${esc(w)}</div>`).join('')}`;
+  let h = `<p class="info" style="margin:0">Hamısı divar boyu bir parça hesablanır: küncdə birləşmə, açıq ucda divara qayıdış, uzun divarda list uzunluğuna görə birləşmə. Kəsim siyahısına və qiymətə düşür. Dəyişiklik dərhal 3D-də görünür.</p>`;
+  // 1) kürsü
+  let KP = null; try { KP = p.kplinth ? E.kitchenPlinth(p, S) : null; } catch (e) { console.warn(e); }
+  const bc = kitBaseCabs(), legH = bc.length ? bc[0][0].plinth.h : 100, X = p.kplinth || { sb: 50, mat: 'facade' };
+  h += `<details class="cg dcg" open><summary><b>🦶 Kürsü (sokol)</b><span class="cgv">${p.kplinth ? 'var' : 'yoxdur'}</span></summary><div class="cgb">
+    ${sw('kplinth', !!p.kplinth, 'Kürsü — ayaqların önündə bir parça', 'alt modullar, penallar və qabyuyanın önü; künc birləşməsi, açıq ucda yan parça')}
+    ${p.kplinth ? `<div class="fld"><span>Hündürlük (ayaqlar)</span>${sg('legH', legH, [[100, '100'], [120, '120'], [150, '150']])}</div>${nm('legH', legH, 60, 250, 'Öz ölçü')}
+    <p class="info" style="margin:0">Hündürlük bütün alt modullarda ayaq qədər dəyişir; iş səthinin hündürlüyü yerində qalır, korpus və qapılar uyğun qısalır.</p>
+    ${nm('kplinth.sb', X.sb, 0, 150, 'Qapılardan içəri')}
+    <div class="fld"><span>Material</span>${sg('kplinth.mat', X.mat, [['facade', 'Fasad kimi'], ['body', 'Korpus kimi']])}</div>
+    ${sum(KP, KP ? ' · ' + KP.clips + ' klips' : '')}` : ''}</div></details>`;
+  // 2) yan dekor
+  let OS = []; try { OS = E.kitOpenSides(p, S); } catch (e) { console.warn(e); }
+  const rowN = { low: 'alt', up: 'üst', tall: 'penal' };
+  h += `<details class="cg dcg" open><summary><b>▮ Yan dekor panellər</b><span class="cgv">${OS.filter(o => o.on).length} / ${OS.length}</span></summary><div class="cgb">
+    <p class="info" style="margin:0">Sıranın divara və qonşuya söykənməyən açıq yanları. Panel fasad materialından, döşəmədən (alt modulda kürsünü də örtür) modulun üstünə qədər, qapılarla bir müstəvidə.</p>
+    ${OS.length ? `<div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn" data-act="dcSideAll" data-v="1">Hamısına qoy</button><button type="button" class="btn ghost" data-act="dcSideAll" data-v="0">Hamısını götür</button></div>
+    ${OS.map(o => `<div class="line"><span>${esc(o.name)} <span class="info">· ${rowN[o.row]} · ${o.side === 'l' ? 'sol' : 'sağ'} yan</span></span><button type="button" class="sw" role="switch" aria-checked="${o.on}" data-act="dcSide" data-i="${o.i}" data-v="${o.side}" aria-label="Yan panel"></button></div>`).join('')}` : '<p class="info" style="margin:0">✓ Açıq yan yoxdur — bütün uclar divara və ya qonşuya söykənir.</p>'}</div></details>`;
+  // 3) tac
+  let KT = null; try { KT = p.ktac ? E.kitchenStrips(p, S, 'tac') : null; } catch (e) { console.warn(e); }
+  const T = p.ktac || E.normKtac({});
+  h += `<details class="cg dcg" open><summary><b>👑 Tac (üst kənar)</b><span class="cgv">${p.ktac ? (E.KTAC_TYPES.find(q => q[0] === T.type) || [])[1] : 'yoxdur'}</span></summary><div class="cgb">
+    ${sw('ktac', !!p.ktac, 'Tac — üst modulların və penalların üstündə', 'divar boyu bir parça; dərinlik dəyişən yerdə (üst modul → penal) pillə')}
+    ${p.ktac ? `<div class="fld"><span>Növü</span>${sg('ktac.type', T.type, E.KTAC_TYPES)}</div>
+    ${T.type !== 'ceil' ? `<div class="fld"><span>Hündürlük</span>${sg('ktac.h', T.h, [[40, '40'], [60, '60'], [80, '80'], [100, '100'], [150, '150']])}</div>${nm('ktac.h', T.h, 20, 400, 'Öz ölçü')}` : `<p class="info" style="margin:0">Tavana qədər: hündürlük otağın hündürlüyündən avtomatik (${KT ? fmt(KT.h) : '—'} mm), yerində divara və tavana uyğun kəsilir.</p>`}
+    ${nm('ktac.over', T.over, 0, 60, 'Qapılardan önə çıxıntı')}
+    ${T.type === 'karniz' ? nm('ktac.cap', T.cap, 0, 80, 'Qapağın önə çıxıntısı') : ''}
+    <div class="fld"><span>Material</span>${sg('ktac.mat', T.mat, [['facade', 'Fasad kimi'], ['body', 'Korpus kimi']])}</div>
+    ${sw('ktac.ret', T.ret, 'Açıq ucda divara qayıdış', 'sıranın açıq ucunda tac yandan da bağlanır')}
+    ${sum(KT, KT ? ' · səviyyə ' + fmt(KT.T) + ' mm' : '')}` : ''}</div></details>`;
+  // 4) işıq plankası
+  let KL = null; try { KL = p.klight ? E.kitchenStrips(p, S, 'light') : null; } catch (e) { console.warn(e); }
+  const LT = p.klight || E.normKlight({});
+  h += `<details class="cg dcg"><summary><b>💡 Alt işıq plankası</b><span class="cgv">${p.klight ? fmt(LT.h) + ' mm' : 'yoxdur'}</span></summary><div class="cgb">
+    ${sw('klight', !!p.klight, 'Üst modulların altında planka', 'LED lenti gizlədir, işıq gözə düşmür; aspirator modulunda kəsilir')}
+    ${p.klight ? `<div class="fld"><span>Hündürlük</span>${sg('klight.h', LT.h, [[30, '30'], [40, '40'], [60, '60']])}</div>${nm('klight.back', LT.back, 0, 40, 'Qapılardan içəri')}
+    <div class="fld"><span>Material</span>${sg('klight.mat', LT.mat, [['facade', 'Fasad kimi'], ['body', 'Korpus kimi']])}</div>${sum(KL)}` : ''}</div></details>`;
+  h += `<p class="info" style="margin:0">Divarla modul arasındakı kiçik boşluqlara doldurucu planka mətbəx qurucusunda (5-ci addım) seçilir və mətbəx qurulanda qoyulur.</p>`;
+  el.innerHTML = h;
+}
+function dcAfter() { const p = P(); p.cabinets = p.cabinets.map(c => E.normCabinet(c, S)); const n = E.normProject(p, S); ['kplinth', 'ktac', 'klight'].forEach(k => { if (n[k]) p[k] = n[k]; else delete p[k]; }); touchP(); mark3D(); safeAll([renderTop, renderChips, renderCabArea, renderWarn, renderDecor]); }
+function dcSetPath(k, v) {
+  const p = P();
+  if (k === 'legH') { const h = Math.max(60, Math.min(250, +v || 100)); kitBaseCabs().forEach(([c]) => { const d = h - c.plinth.h; c.plinth.h = h; void d; }); dcAfter(); return; }
+  const [o, f] = k.split('.'); if (!p[o]) return; p[o][f] = v; dcAfter();
+}
+function dcActs(a, t) {
+  const p = P();
+  switch (a) {
+    case 'dcOpen': openDecor(); return true;
+    case 'dcTog': { const k = t.dataset.k;
+      if (k === 'kplinth') { if (p.kplinth) delete p.kplinth; else p.kplinth = { sb: 50, mat: 'facade' }; }
+      else if (k === 'ktac') { if (p.ktac) delete p.ktac; else p.ktac = E.normKtac({}); }
+      else if (k === 'klight') { if (p.klight) delete p.klight; else p.klight = E.normKlight({}); }
+      else { const [o, f] = k.split('.'); if (p[o]) p[o][f] = !p[o][f]; }
+      dcAfter(); return true; }
+    case 'dcSet': { const v = t.dataset.v; dcSetPath(t.dataset.k, /^-?\d+(\.\d+)?$/.test(v) ? +v : v); return true; }
+    case 'dcSide': { const c = p.cabinets[+t.dataset.i]; if (!c) return true; const s0 = c.sidePanel || '', has = k => s0 === k || s0 === 'both', sd = t.dataset.v, on = !has(sd), o2 = sd === 'l' ? 'r' : 'l';
+      c.sidePanel = on ? (has(o2) ? 'both' : sd) : (has(o2) ? o2 : 'none'); dcAfter(); return true; }
+    case 'dcSideAll': { const on = t.dataset.v === '1'; E.kitOpenSides(p, S).forEach(o => { const c = p.cabinets[o.i], s0 = c.sidePanel || '', has = k => s0 === k || s0 === 'both', o2 = o.side === 'l' ? 'r' : 'l';
+        if (on && !has(o.side)) c.sidePanel = has(o2) ? 'both' : o.side; if (!on && has(o.side)) c.sidePanel = has(o2) ? o2 : 'none'; }); dcAfter(); return true; }
+  }
+  return false;
+}
 function renderErp() {
   const c = erpCfg(), E2 = ui.erp || (ui.erp = { f: 'olcu', q: '', list: null, busy: false, err: '' });
   const cfgForm = `<details class="box"${c.url && c.key && !E2.err ? '' : ' open'}><summary>ERP bağlantısı${c.url && c.key ? ' — ' + esc(erpBase(c.url)) : ' — <b class="warn-t">qurulmayıb</b>'}</summary><div class="form" style="padding:8px 0">
@@ -7065,6 +7149,7 @@ function uniqueName(base) {
 async function act(a, t) {
   const p = P();
   if (a.startsWith('dr') && drActs(a, t)) return;
+  if (a.startsWith('dc') && dcActs(a, t)) return;
   switch (a) {
     case 'openProjects': ui.q = ''; openSheet('#shProjects'); break;
     case 'openSettings': openSheet('#shSettings'); break;

@@ -6149,11 +6149,18 @@ function ptFinish(save) {
 }
 /* ---------- Render qalereyası və AI ilə foto-real emal ---------- */
 const AIK = 'skaf.ai';
-function aiCfg() { return Object.assign({ prov: 'openai', key: '', model: 'gpt-image-2.6-sunburst', extra: '', strength: 0.7, claude: true }, LS.get(AIK) || {}); }
+function aiCfg() { return Object.assign({ prov: 'openai', key: '', model: 'gpt-image-2.6-sunburst', extra: '', strength: 0.7, claude: true, src: 'device' }, LS.get(AIK) || {}); }
+const AIINFO = { at: 0, d: null, err: '' };
+function aiInfoLoad(force) {
+  const c = erpCfg(); if (!c.url || !c.key || (!force && Date.now() - AIINFO.at < 60000)) return; AIINFO.at = Date.now();
+  erpFetch('?a=aiinfo').then(j => { AIINFO.d = j; AIINFO.err = ''; }).catch(e => { AIINFO.d = null; AIINFO.err = e.message; }).then(() => { if ($('#shGal') && !$('#shGal').hidden) { const o = $('#galBody details:not(.aiprm)'), op = o && o.open; renderGallery(); const d = $('#galBody details:not(.aiprm)'); if (d && op) d.open = true; } });
+}
+const aiOnErp = () => aiCfg().src === 'erp';
+const aiHasKey = () => aiOnErp() ? !!(erpCfg().url && erpCfg().key) : !!aiCfg().key;
 const aiClaudeOn = () => { const c = erpCfg(); return aiCfg().claude !== false && !!(c.url && c.key); };
 function renderGallery() {
   const G = V.gallery, el = $('#galBody'); if (!G || !el) return;
-  const ai = aiCfg();
+  const ai = aiCfg(); if (ai.src === 'erp' || aiClaudeOn()) aiInfoLoad();
   el.innerHTML = `<p class="info" style="margin:0">${G.items.length} şəkil · ${G.W}×${G.H} px · ${G.N} keçid · ${G.secs >= 60 ? Math.round(G.secs / 60) + ' dəq' : G.secs + ' san'}</p>
     ${G.items.map((it, i) => `<div class="gitem">
       <div class="row" style="justify-content:space-between"><b>${esc(it.name)}</b><span class="info">${it.ai === 'busy' ? (it.st || 'AI işləyir…') : ''}</span></div>
@@ -6165,10 +6172,11 @@ function renderGallery() {
         <button type="button" class="btn pri" data-act="galAi" data-i="${i}"${it.ai === 'busy' ? ' disabled' : ''}>${it.ai && it.ai !== 'busy' ? 'AI ilə yenidən' : 'AI ilə foto-real et'}</button></div>
     </div>`).join('')}
     <div class="row"><button type="button" class="btn pri" data-act="galAll">Hamısını yüklə</button></div>
-    <details class="box"><summary>AI render ayarları${ai.key ? '' : ' <span class="tag">açar yoxdur</span>'}<svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="cons">
-      <p class="info">AI xidməti proqramın çəkdiyi şəkli götürür və eyni rakursda foto kimi yenidən çəkir: real işıq, əks olunma, faktura. Ödənişli xidmətdir — açarı xidmətin saytında alırsınız. Açar yalnız bu cihazda saxlanır.</p>
+    <details class="box"><summary>AI render ayarları${aiHasKey() ? '' : ' <span class="tag">açar yoxdur</span>'}<svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="cons">
+      <p class="info">AI xidməti proqramın çəkdiyi şəkli götürür və eyni rakursda foto kimi yenidən çəkir: real işıq, əks olunma, faktura. Ödənişli xidmətdir — açarı xidmətin saytında alırsınız. ${ai.src === 'erp' ? 'Açar ERP serverində saxlanır, telefonlarda olmur.' : 'Açar yalnız bu cihazda saxlanır.'}</p>
       <div class="seg" role="group"><button type="button" data-act="aiProv" data-v="openai" aria-pressed="${ai.prov === 'openai'}">OpenAI</button><button type="button" data-act="aiProv" data-v="stability" aria-pressed="${ai.prov === 'stability'}">Stability AI</button></div>
-      <label class="fld"><span>API açarı</span><input class="inp" type="password" autocomplete="off" data-ai="key" value="${esc(ai.key)}" placeholder="${ai.prov === 'openai' ? 'sk-…' : 'sk-…'}"></label>
+      <div class="fld"><span>Açar harada saxlanır</span><div class="seg" role="group"><button type="button" data-act="aiSrc" data-v="device" aria-pressed="${ai.src !== 'erp'}">Bu cihazda</button><button type="button" data-act="aiSrc" data-v="erp" aria-pressed="${ai.src === 'erp'}">ERP serverində</button></div></div>
+      ${ai.src === 'erp' ? `<p class="info" style="margin:0">${!(erpCfg().url && erpCfg().key) ? '<b class="warn-t">ERP bağlantısı qurulmayıb</b> — əvvəl Ayarlar → ERP.' : AIINFO.d ? (AIINFO.d[ai.prov] ? '✓ Serverdə ' + (ai.prov === 'openai' ? 'OpenAI' : 'Stability') + ' açarı var. Telefona açar yazmaq lazım deyil.' : '<b class="warn-t">Serverdə ' + (ai.prov === 'openai' ? 'OPENAI_API_KEY' : 'STABILITY_API_KEY') + ' yoxdur</b> — ERP-nin config.local.php faylına yazın.') + (AIINFO.d.claude ? '' : ' Claude açarı (AI_API_KEY) da yoxdur.') : AIINFO.err ? 'ERP: ' + esc(AIINFO.err) : 'Server yoxlanır…'}</p>` : `<label class="fld"><span>API açarı</span><input class="inp" type="password" autocomplete="off" data-ai="key" value="${esc(ai.key)}" placeholder="sk-…"></label>`}
       ${ai.prov === 'openai' ? `<label class="fld"><span>Model</span><input class="inp" data-ai="model" value="${esc(ai.model)}"></label>` : `<label class="fld"><span>Formaya sadiqlik (0–1)<br><span class="info">yuxarı — ölçü və forma dəqiq qalır</span></span><input class="inp" inputmode="decimal" data-ai="strength" value="${esc(String(ai.strength))}"></label>`}
       <div class="fld"><span>Promptu kim yazsın</span><div class="seg" role="group"><button type="button" data-act="aiCl" data-v="1" aria-pressed="${ai.claude !== false}">Claude (ERP)</button><button type="button" data-act="aiCl" data-v="0" aria-pressed="${ai.claude === false}">Sadə şablon</button></div></div>
       <p class="info" style="margin:0">${ai.claude === false ? 'Prompt proqramdakı materiallardan avtomatik yığılır.' : erpCfg().url && erpCfg().key ? 'Claude şəklə baxır, şkafları, qapı və siyirmə sayını, dekorları görür və şəkil xidməti üçün dəqiq prompt yazır. Claude açarı ERP serverində saxlanır (config.local.php → AI_API_KEY).' : '<b class="warn-t">ERP bağlantısı qurulmayıb</b> — Claude ERP üzərindən işləyir, hələlik sadə şablon istifadə olunur.'}</p>
@@ -6204,7 +6212,7 @@ async function aiClaudePrompt(it) {
 }
 async function aiRender(i) {
   const G = V.gallery, it = G && G.items[i], ai = aiCfg(); if (!it) return;
-  if (!ai.key) { toast('Əvvəlcə aşağıda AI render ayarlarına API açarını yazın'); const d = $('#galBody details:not(.aiprm)'); if (d) d.open = true; return; }
+  if (!aiHasKey()) { toast(aiOnErp() ? 'Əvvəl ERP bağlantısını qurun (Ayarlar → ERP)' : 'Əvvəlcə aşağıda AI render ayarlarına API açarını yazın'); const d = $('#galBody details:not(.aiprm)'); if (d) d.open = true; return; }
   it.ai = 'busy'; it.st = ''; renderGallery();
   try {
     let url, prompt = '';
@@ -6214,7 +6222,11 @@ async function aiRender(i) {
     }
     if (!prompt) { prompt = aiPrompt(); it.pby = 'şablon'; }
     it.prompt = prompt; it.st = 'AI şəkli çəkir…'; renderGallery();
-    if (ai.prov === 'openai') {
+    if (aiOnErp()) {
+      const j = await erpFetch('?a=airender', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prov: ai.prov, image: (await aiJpeg(it.url, 2048)).split(',')[1], prompt, model: ai.model || '', strength: Math.max(0, Math.min(1, +ai.strength || 0.7)) }) });
+      url = 'data:' + (j.mime || 'image/jpeg') + ';base64,' + j.image;
+    } else if (ai.prov === 'openai') {
       const r = await fetch('https://api.openai.com/v1/images/edits', { method: 'POST', headers: { Authorization: 'Bearer ' + ai.key, 'Content-Type': 'application/json' },
         body: JSON.stringify({ model: ai.model || 'gpt-image-2.6-sunburst', prompt, images: [{ image_url: it.url }], size: '2048x1536', quality: 'high', output_format: 'jpeg', n: 1 }) });
       const j = await r.json().catch(() => ({}));
@@ -7733,6 +7745,7 @@ async function act(a, t) {
     case 'galDlAi': { const it = V.gallery.items[+t.dataset.i]; saveFile(safeName('AI render ' + (p.customer.name || 'layihe') + ' ' + it.name) + '.jpg', await (await fetch(it.ai)).blob()); break; }
     case 'galAll': { for (const it of V.gallery.items) { await saveFile(safeName('render ' + (p.customer.name || 'layihe') + ' ' + it.name) + '.jpg', await (await fetch(it.url)).blob()); if (it.ai && it.ai !== 'busy') await saveFile(safeName('AI render ' + (p.customer.name || 'layihe') + ' ' + it.name) + '.jpg', await (await fetch(it.ai)).blob()); } break; }
     case 'galAi': aiRender(+t.dataset.i); break;
+    case 'aiSrc': { const a = aiCfg(); a.src = t.dataset.v === 'erp' ? 'erp' : 'device'; LS.set(AIK, a); if (a.src === 'erp') aiInfoLoad(true); renderGallery(); const d = $('#galBody details:not(.aiprm)'); if (d) d.open = true; break; }
     case 'aiCl': { const a = aiCfg(); a.claude = t.dataset.v === '1'; LS.set(AIK, a); renderGallery(); const d = $('#galBody details:not(.aiprm)'); if (d) d.open = true; break; }
     case 'aiProv': { const a = aiCfg(); a.prov = t.dataset.v; LS.set(AIK, a); renderGallery(); const d = $('#galBody details:not(.aiprm)'); if (d) d.open = true; break; }
     case 'galOpen': if (V.gallery) { renderGallery(); openSheet('#shGal'); } break;

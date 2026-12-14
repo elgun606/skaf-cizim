@@ -3198,13 +3198,13 @@ function slatPanels(g, x0, sw, H, A) {
 const HALL_K = { wd: 'Qapılı dolab', nic: 'Açıq niş (oturacaq, asılqan)', drw: 'Siyirməli komod', opn: 'Açıq rəflər' };
 const HALL_BACK = { plain: 'Düz arxalıq', slat: 'Reyka (şaquli)', soft: 'Yumşaq panellər', groove: 'Yivli (CNC şaquli xətlər)' };
 const HALL_BENCH = { pouf: 'Pufik (parça, yumşaq)', drw: 'Oturacaq + siyirmə', door: 'Oturacaq + qapılı qutu', open: 'Oturacaq + ayaqqabı rəfi (açıq)', cons: 'Asma konsol (siyirməli)', none: 'Oturacaq yoxdur' };
-const HALL_COL = { wd: { w: 900, n: 2, bd: 0, in: 'rod', tp: true }, nic: { w: 800, back: 'plain', bb: 'drw', bh: 460, nh: 4, uc: 0, sh: false, cush: true, led: true, tp: true }, drw: { w: 450, h: 900, n: 4, tp: false }, opn: { w: 400, ns: 4, rnd: false, tp: true } };
+const HALL_COL = { wd: { w: 900, n: 2, bd: 0, in: 'rod', tp: true }, nic: { w: 800, back: 'plain', bb: 'drw', bh: 460, nh: 4, uc: 0, sh: false, cush: true, led: true, mir: false, tp: true }, drw: { w: 450, h: 900, n: 4, tp: false }, opn: { w: 400, ns: 4, rnd: false, tp: true } };
 function hallCol(c0) {
   const c = isObj(c0) ? c0 : {}, k = HALL_K[c.k] ? c.k : 'wd', d = HALL_COL[k], b = f => c[f] === undefined ? d[f] : !!(+c[f] || c[f] === true), n = (f, a, z) => clamp(num(c[f], d[f]), a, z), i = (f, a, z) => clamp(int(c[f] === undefined ? d[f] : c[f]), a, z);
   const o = { k, w: Math.round(n('w', 250, 1600)), tp: b('tp') };
   if (c.dc) o.dc = true;   // bu sütunun siyirmə fasadlarına da xonça naxışı
   if (k === 'wd') Object.assign(o, { n: i('n', 1, 3), bd: num(c.bd) >= 120 ? Math.round(clamp(num(c.bd), 120, 700)) : 0, in: c.in === 'shelf' ? 'shelf' : 'rod' });
-  if (k === 'nic') Object.assign(o, { back: HALL_BACK[c.back] ? c.back : d.back, bb: HALL_BENCH[c.bb] ? c.bb : d.bb, bh: Math.round(n('bh', 300, 1100)), nh: i('nh', 0, 12), uc: num(c.uc) >= 200 ? Math.round(clamp(num(c.uc), 200, 900)) : 0, sh: b('sh'), cush: b('cush'), led: b('led') });
+  if (k === 'nic') Object.assign(o, { back: HALL_BACK[c.back] ? c.back : d.back, bb: HALL_BENCH[c.bb] ? c.bb : d.bb, bh: Math.round(n('bh', 300, 1100)), nh: i('nh', 0, 12), uc: num(c.uc) >= 200 ? Math.round(clamp(num(c.uc), 200, 900)) : 0, sh: b('sh'), cush: b('cush'), led: b('led'), mir: b('mir') });
   if (k === 'drw') Object.assign(o, { h: Math.round(n('h', 300, 1500)), n: i('n', 1, 6) });
   if (k === 'opn') Object.assign(o, { ns: i('ns', 1, 10), rnd: b('rnd') });
   return o;
@@ -3231,7 +3231,9 @@ function hallKeys(g) { const k = [];
     if (c.k === 'nic' && c.bb === 'door') for (let j = 0; j < (c.w > 650 ? 2 : 1); j++) k.push('c' + i + 'e' + j);
     if (g.top && c.tp) for (let j = 0; j < hallTopN(c); j++) k.push('c' + i + 't' + j); });
   return k; }
-function hallPanels(g, F) {
+// Dc — yalnız 3D üçün bəzək (asılqan borusu, qarmaqlar, nişdə güzgü): {t:'rod'|'hook'|'mirror', ...} — konstruksiyanın koordinatlarında
+function hallPanels(g, F, Dc) {
+  const deco = typeof Dc === 'function' ? Dc : () => {};
   const t = 18, H = g.H, D = g.D, pl = g.pl, dr = isObj(g.dr) ? g.dr : {}, dq = k => dr[k] || { s: 'flat', o: '' }, A = F, dd = D - t, W = g.W;
   // döşəmədə duran qutu (sokolla): yanlar döşəməyə qədər, sokol yanların arasında
   const box = (pre, x0, x1, y0, y1, d, o) => { const w = x1 - x0, h = y1 - y0, ys = pl > 0 && y0 === pl ? 0 : y0;
@@ -3265,7 +3267,8 @@ function hallPanels(g, F) {
       box(nm, x0, x1, y0, yT, dd); plinth(nm, x0, x1);
       const yd = c.bd ? y0 + c.bd : y0;
       if (c.bd) { A({ name: nm + ' siyirmə üstü rəf', shape: 'rect', w: iw - 2, h: dd - 20, x: cx, y: yd - t / 2, z: (dd - 20) / 2 }); drawers(nm + ' siyirməsi', 1, x0, x1, y0, yd, c, c.n > 1 && w > 700 ? c.n : 1); }
-      if (c.in === 'rod') A({ name: nm + ' papaq rəfi', shape: 'rect', w: iw - 2, h: dd - 20, x: cx, y: Math.round(yT - 320), z: (dd - 20) / 2 });
+      if (c.in === 'rod') { A({ name: nm + ' papaq rəfi', shape: 'rect', w: iw - 2, h: dd - 20, x: cx, y: Math.round(yT - 320), z: (dd - 20) / 2 });
+        deco({ t: 'rod', x0: x0 + t, x1: x1 - t, y: Math.round(yT - 320 - 55), z: Math.round((dd - 20) / 2) }); }
       else for (let s = 1; s <= 4; s++) A({ name: nm + ' rəfi ' + s, shape: 'rect', w: iw - 2, h: dd - 20, x: cx, y: Math.round(yd + s * (yT - t - yd) / 5), z: (dd - 20) / 2 });
       doors(nm + ' qapısı', 'c' + i + 'd', c.n, x0, x1, yd, yT, def);
     } else if (c.k === 'nic') {
@@ -3289,6 +3292,11 @@ function hallPanels(g, F) {
       const ySh = c.sh ? Math.min(yU - 280, Math.max(yS + 900, 1750)) : 0;
       if (c.sh) A({ name: nm + ' asılqan rəfi', shape: 'rect', w: iw - 2, h: Math.min(320, dd - 20), x: cx, y: ySh, z: Math.min(320, dd - 20) / 2 });
       const bY0 = hasB ? yS + (c.cush ? 60 : 0) : y0 + t, bY1 = yU, bh = bY1 - bY0;
+      // qarmaqlar (arxalığın önündə, bərabər aralıqla) və güzgü (oturacaqla qarmaqlar arasında)
+      { const zb = c.back === 'slat' ? 2 * t : t, top = c.sh ? ySh : bY1, yh = Math.round(Math.min(top - 90, Math.max(bY0 + 700, 1750)));
+        for (let k = 0; k < c.nh; k++) deco({ t: 'hook', x: Math.round((x0 + t + (k + 0.5) * iw / c.nh) * 10) / 10, y: yh, z: zb });
+        if (c.mir && c.back !== 'soft') { const m0 = Math.max(bY0, pTop, c.bb === 'cons' ? clamp(c.bh, y0 + 300, yU - 300) : 0) + 200, m1 = (c.nh ? yh - 140 : top - 150), mh = Math.round(Math.min(1200, m1 - m0) / 10) * 10, mw = Math.round(Math.min(700, iw - 80) / 10) * 10;
+          if (mh >= 300 && mw >= 250) deco({ t: 'mirror', x: cx, y: Math.round(m0 + (m1 - m0 - mh) / 2), w: mw, h: mh, z: zb, name: nm + ' güzgüsü' }); } }
       if (c.back === 'slat') { const rw = 40, rg = 20, n = Math.max(1, Math.floor((iw + rg) / (rw + rg))), s0 = (iw - (n * rw + (n - 1) * rg)) / 2;
         A({ name: nm + ' reyka arxalığı', shape: 'rect', w: iw, h: bh, orient: 'front', mat: g.bmat || 'back', x: cx, y: bY0, z: t / 2, edge: 0 });
         for (let r = 0; r < n; r++) A({ name: 'Reyka ' + (i + 1) + '.' + (r + 1), shape: 'rect', w: rw, h: bh, orient: 'front', mat: g.wmat || 'body', x: Math.round((x0 + t + s0 + r * (rw + rg) + rw / 2) * 10) / 10, y: bY0, z: t + t / 2 }); }
@@ -3304,6 +3312,7 @@ function hallPanels(g, F) {
     }
   });
 }
+function hallDeco(g) { const out = []; if (!g || g.t !== 'hall') return out; hallPanels(Object.assign({}, g, hallNorm(g, null, g.v)), () => {}, o => out.push(o)); return out; }
 // asılqan borusu, qarmaqlar, yumşaq panellər (m²), oturacaq döşəyi, LED — hesab üçün
 function hallInfo(g) {
   const r = { rod: 0, hooks: 0, led: 0 }, t = 18; if (!g || !Array.isArray(g.cols)) return r;
@@ -4080,6 +4089,7 @@ function buildFree(cab, S) {
   if (cab.gen && cab.gen.t === 'hall') { const I = hallInfo(cab.gen), K = hw.kacc = hw.kacc || {};
     if (I.rod > 0) { hw.rodLen += I.rod; hw.rods += cab.gen.cols.filter(c => c.k === 'wd' && c.in === 'rod').length; }
     if (I.hooks) K.hook = (K.hook || 0) + I.hooks;
+    hallDeco(cab.gen).filter(d => d.t === 'mirror').forEach((d, j) => strips.push({ key: 'hall:mir' + j, hidden: true, noCut: true, name: d.name, mat: 'body', L: d.h, Wd: d.w, edges: [0, 0, 0, 0], order: { kind: 'glass', glass: 'mirror', w: d.w, h: d.h, gw: d.w, gh: d.h, prof: 0 } }));
     if (I.led > 0) { hw.acc = hw.acc || {}; hw.acc.led = (hw.acc.led || 0) + I.led; K.psu = (K.psu || 0) + Math.max(1, Math.ceil(I.led / 5)); }
     if (!cab.gen.edited) { W1('Hündür dolab yuxarıdan divara bərkidilməlidir');
       cab.gen.cols.forEach((c, i) => { if (c.k === 'wd' && c.w / c.n > 600) W1((i + 1) + '-ci dolab: qapı eni ' + fmt(c.w / c.n) + ' mm — 600 mm-dən enli qapı ağır olur, qapı sayını artırın');
@@ -7535,7 +7545,7 @@ function erpHesabat(project, S) {
   Object.keys(out.board).forEach(k => { out.board[k] = out.board[k].slice(0, 2); });
   return out;
 }
-const api = { EMBA_DECORS, DECOR_CATS, ALL_DECORS, decorById, TPL_LOOK, tplLook, FAB_TYPES, FAB_COLORS, FAB_BY, SOFT_K, fabPrice, HALL_TPL, HALL_V, HALL_K, HALL_BACK, HALL_BENCH, HALL_COL, HALL_KIND, hallCol, hallInfo, hallKeys, kitOpenSides, KTAC_TYPES, kitchenStrips, normKtac, normKlight, doorCheck, doorGroups, doorHingeN, DOOR_KIT, CNC_LINES, CNC_STEP, cncStepOf, GLASS_TYPES, GLASS_NAME, PROF_COLORS, PROF_W, LOCK_TYPES, LOCK_BY, FAC_COLORS, kitMount, WT_TYPES, WT_PROPS, wtPrice, kitCollide, kitCollideFix, HW_ITEMS, HW_BRANDS, hwItem, kitIdeal, kitRules, kitchenVariants, kitFixed, KBASE_ROLES, kitRoleOf, kitModOpts, kitModNoOven, kitchenModRebuild, KMOD_ROLES, kitModGaps, kitModGrow, kitQuickInfo, kitQuick, KQ_ACC, kitchenPlinth, kitchenExt, worktopPlan, computePlanLayout, KAPP, KAPP_COL, KIT_WT, LOFT_SHAPE, loftShape, loftSketchAuto, loftCell, loftCellAt: (c, x, y) => loftSketchOK(c) ? loftCell(loftSk(c), x, y) : null, KIT_DEF, normKitchen, kitchenRoom, kitchenPlan, kitchenApply, loftSketchOK, loftSketchBlank, loftSketchApply, loftSketchHit, loftSketchEdit, freeFrontOff, sketchMove, doorRect, sketchDoorCut, sketchDoorMerge, sketchDoorRemove, skComp, skBoards, extendPart, secToManual, sortSecItems, sketchLine, sketchApply, sketchCell, sketchCellAt, sketchPart, sketchBlank, erpHesabat, KOMBI_DEF, normKombi, kombiRange, kombiShelf, kombiTopClr, SHELF_KINDS, planFreeSegs, shelfFit, planShelfPlan, planShelfFill, ASM_STEPS, assemblyPlan, asmStepOf, ACC, SEC_PRESETS, secPreset, cabCombos, drawerZone, HINGE_ZONE, PLAN_OBJ, PLAN_NAMES, normPlan, planGeom, planClose, planFromPoints, polyHit, MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, TVM_DEF, tvMediaZones, tvMediaLed, TVS_DEF, tvSymZones, tvSymLed, slatSpan, TVD_STY, TVD_OPEN, tvDoorKeys, SLAT_DEF, slatLayout, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
+const api = { EMBA_DECORS, DECOR_CATS, ALL_DECORS, decorById, TPL_LOOK, tplLook, FAB_TYPES, FAB_COLORS, FAB_BY, SOFT_K, fabPrice, HALL_TPL, HALL_V, HALL_K, HALL_BACK, HALL_BENCH, HALL_COL, HALL_KIND, hallCol, hallInfo, hallDeco, hallKeys, kitOpenSides, KTAC_TYPES, kitchenStrips, normKtac, normKlight, doorCheck, doorGroups, doorHingeN, DOOR_KIT, CNC_LINES, CNC_STEP, cncStepOf, GLASS_TYPES, GLASS_NAME, PROF_COLORS, PROF_W, LOCK_TYPES, LOCK_BY, FAC_COLORS, kitMount, WT_TYPES, WT_PROPS, wtPrice, kitCollide, kitCollideFix, HW_ITEMS, HW_BRANDS, hwItem, kitIdeal, kitRules, kitchenVariants, kitFixed, KBASE_ROLES, kitRoleOf, kitModOpts, kitModNoOven, kitchenModRebuild, KMOD_ROLES, kitModGaps, kitModGrow, kitQuickInfo, kitQuick, KQ_ACC, kitchenPlinth, kitchenExt, worktopPlan, computePlanLayout, KAPP, KAPP_COL, KIT_WT, LOFT_SHAPE, loftShape, loftSketchAuto, loftCell, loftCellAt: (c, x, y) => loftSketchOK(c) ? loftCell(loftSk(c), x, y) : null, KIT_DEF, normKitchen, kitchenRoom, kitchenPlan, kitchenApply, loftSketchOK, loftSketchBlank, loftSketchApply, loftSketchHit, loftSketchEdit, freeFrontOff, sketchMove, doorRect, sketchDoorCut, sketchDoorMerge, sketchDoorRemove, skComp, skBoards, extendPart, secToManual, sortSecItems, sketchLine, sketchApply, sketchCell, sketchCellAt, sketchPart, sketchBlank, erpHesabat, KOMBI_DEF, normKombi, kombiRange, kombiShelf, kombiTopClr, SHELF_KINDS, planFreeSegs, shelfFit, planShelfPlan, planShelfFill, ASM_STEPS, assemblyPlan, asmStepOf, ACC, SEC_PRESETS, secPreset, cabCombos, drawerZone, HINGE_ZONE, PLAN_OBJ, PLAN_NAMES, normPlan, planGeom, planClose, planFromPoints, polyHit, MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, TVM_DEF, tvMediaZones, tvMediaLed, TVS_DEF, tvSymZones, tvSymLed, slatSpan, TVD_STY, TVD_OPEN, tvDoorKeys, SLAT_DEF, slatLayout, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
   build, cutList, edgeCode, packMaterial, nestAll, costing, frontPrims, sheetPrims, sampleProject, matById, CAT };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

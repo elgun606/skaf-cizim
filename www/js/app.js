@@ -3337,7 +3337,7 @@ function hallHTML(c) {
       <div class="fld"><span>Qapılar<br><span class="info">güzgü üçün: «Alüminium profil + şüşə» və ya «Şüşə» → Güzgü</span></span>${tvDoorRows(g, Array.from({ length: q.n }, (_, j) => ['c' + i + 'd' + j, (j + 1) + '-ci qapı']))}</div>`; }
     if (q.k === 'nic') { h += `<div class="dims"><label class="fld"><span>Arxalıq</span>${sel(P0(i) + 'back', E.HALL_BACK, q.back, 'Arxalıq')}</label><label class="fld"><span>Oturacaq</span>${sel(P0(i) + 'bb', E.HALL_BENCH, q.bb, 'Oturacaq')}</label></div>
       <div class="dims">${q.bb !== 'none' ? stepFld(P0(i) + 'bh', q.bb === 'cons' ? 'Konsolun hündürlüyü' : 'Oturacağın hündürlüyü', q.bh, 10, 300, 1100) : ''}${cnt(P0(i) + 'nh', 'Qarmaq sayı', q.nh, 0, 12)}${stepFld(P0(i) + 'uc', 'İçində üst dolab (0 — yoxdur)', q.uc, 10, 0, 900)}</div>
-      ${tg(P0(i) + 'sh', q.sh, 'Qarmaqların üstündə rəf')}${q.bb !== 'none' && q.bb !== 'cons' ? tg(P0(i) + 'cush', q.cush, 'Yumşaq oturacaq (döşək)') : ''}${tg(P0(i) + 'led', q.led, 'LED işıq (nişin yuxarısında)')}
+      ${tg(P0(i) + 'sh', q.sh, 'Qarmaqların üstündə rəf')}${q.bb !== 'none' && q.bb !== 'cons' ? tg(P0(i) + 'cush', q.cush, 'Yumşaq oturacaq (döşək)') : ''}${tg(P0(i) + 'led', q.led, 'LED işıq (nişin yuxarısında)')}${q.back !== 'soft' ? tg(P0(i) + 'mir', q.mir, 'Güzgü (arxa divarda)') : ''}
       ${q.uc ? `<div class="fld"><span>Üst dolabın qapıları</span>${tvDoorRows(g, Array.from({ length: nb(q) }, (_, j) => ['c' + i + 'u' + j, (j + 1) + '-ci qapı']))}</div>` : ''}
       ${q.bb === 'door' ? `<div class="fld"><span>Oturacaq qutusunun qapıları</span>${tvDoorRows(g, Array.from({ length: nb(q) }, (_, j) => ['c' + i + 'e' + j, (j + 1) + '-ci qapı']))}</div>` : ''}`; }
     if (q.k === 'drw') h += `<div class="dims">${stepFld(P0(i) + 'h', 'Hündürlüyü', q.h, 10, 300, 1500)}${cnt(P0(i) + 'n', 'Siyirmə sayı', q.n, 1, 6)}</div>`;
@@ -5296,6 +5296,20 @@ function kapp3D(g, q) {
     else { box(w, 40, d, cx, y + 20, z + d / 2, C0, mk); box(w * 0.7, ch - 40, d * 0.75, cx, y + 40 + (ch - 40) / 2, z + d * 0.375, C0, mk); }
   }
 }
+// Dəhliz dolabı: asılqan borusu (xrom), qarmaqlar (tutacaq rəngində), nişdə güzgü — yalnız görüntü, hesab engine-dədir
+function hallDeco3D(g, b) {
+  const T = window.THREE, o = b.origin || { x: 0, y: 0, z: 0 }, hf = (b.cab.handle && E.LEG_FIN[b.cab.handle.fin]) ? b.cab.handle.fin : 'black';
+  const chrome = metalMat('chrome'), hm = metalMat(hf);
+  const add = (geo, m, x, y, z) => { const ms = new T.Mesh(geo, m); ms.position.set(x - o.x, y - o.y, z - o.z); ms.castShadow = true; ms.userData.own = true; ms.userData.deco = true; g.add(ms); return ms; };
+  E.hallDeco(b.cab.gen).forEach(d => {
+    if (d.t === 'rod') { const L = d.x1 - d.x0 - 4, r = add(new T.CylinderGeometry(12.5, 12.5, L, 18), chrome, (d.x0 + d.x1) / 2, d.y, d.z); r.rotation.z = Math.PI / 2;
+      [d.x0 + 3, d.x1 - 3].forEach(x => { const h = add(new T.CylinderGeometry(22, 22, 6, 18), chrome, x, d.y, d.z); h.rotation.z = Math.PI / 2; }); }
+    else if (d.t === 'hook') { add(new T.BoxGeometry(18, 56, 6), hm, d.x, d.y, d.z + 3);
+      const pin = add(new T.CylinderGeometry(4.5, 4.5, 78, 10), hm, d.x, d.y + 14, d.z + 6 + 34); pin.rotation.x = Math.PI / 2 - 0.42;
+      add(new T.SphereGeometry(7, 12, 8), hm, d.x, d.y + 30, d.z + 6 + 70); }
+    else if (d.t === 'mirror') { add(new T.BoxGeometry(d.w, d.h, 5), glassMatFor('mirror'), d.x, d.y + d.h / 2, d.z + 3); }
+  });
+}
 function cabGroup(b, withDims) {
   const T = window.THREE, g = new T.Group(); g.userData.cabId = b.cab && b.cab.id;
   const lacq = /MDF|lak|boya|akril|glyanes/i.test(b.mats.facade.name), mB = surfMat(b.mats.body), mF = lacq ? matFor(b.mats.facade.color, 'lacq') : surfMat(b.mats.facade), mK = matFor(b.mats.back.color, 'back');
@@ -5457,6 +5471,7 @@ function cabGroup(b, withDims) {
     });
   }
   Object.values(drawers).forEach(dg => { const d = V.dyn.find(x => x.o === dg); if (d) d.depth = dg.userData.depth || 300; });
+  if (b.isFree && b.cab && b.cab.gen && b.cab.gen.t === 'hall') { try { hallDeco3D(g, b); } catch (e) { console.warn(e); } }
   if (withDims) dims3D(g, b, withDims);
   if (ui.cbPick && b.cab && b.cab.id === ui.cbPick.cab) {
     const A = ui.cbPick.A, geo = new T.SphereGeometry(16, 14, 10), nm = new T.MeshBasicMaterial({ color: '#2f6bff', depthTest: false, transparent: true, opacity: 0.8 });

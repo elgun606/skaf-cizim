@@ -5075,14 +5075,14 @@ function addLock3D(p, pivot) {
 function addGrooves(p, pivot, baseMat) {
   if (!p.ops || !p.ops.cnc) return;
   const T = window.THREE, bx = p.box, gw = 3, pos = [];
-  const px = p.hinge === 'L' ? bx.x : bx.x + bx.sx, z = bx.sz + 0.5;
+  const pp = pivot.position, z = bx.z + bx.sz + 0.5 - pp.z;
   E.cncPaths(p.ops.cnc, bx.sx, bx.sy).forEach(pp => {
     const pts = pp.closed ? pp.pts.concat([pp.pts[0]]) : pp.pts;
     for (let i = 0; i < pts.length - 1; i++) {
       const [u0, v0] = pts[i], [u1, v1] = pts[i + 1], dx = u1 - u0, dy = v1 - v0, l = Math.hypot(dx, dy); if (l < 0.01) continue;
       const nx = -dy / l * gw, ny = dx / l * gw, ex = dx / l * gw, ey = dy / l * gw;
       const A = [u0 - ex + nx, v0 - ey + ny], B = [u0 - ex - nx, v0 - ey - ny], C = [u1 + ex - nx, v1 + ey - ny], D = [u1 + ex + nx, v1 + ey + ny];
-      [A, B, C, A, C, D].forEach(([u, v]) => pos.push(bx.x + u - px, v - bx.sy / 2, z));
+      [A, B, C, A, C, D].forEach(([u, v]) => pos.push(bx.x + u - pp.x, bx.y + v - pp.y, z));
     }
   });
   if (!pos.length) return;
@@ -5209,7 +5209,21 @@ function cabGroup(b, withDims) {
       else { const geo = new T.BoxGeometry(bx.sx, bx.sy, bx.sz), m = new T.Mesh(geo, mm); m.position.set(bx.x + bx.sx / 2, bx.y + bx.sy / 2, bx.z + bx.sz / 2); m.userData.own = true; m.userData.pkey = p.key; m.castShadow = true; m.receiveShadow = true; const ln = new T.LineSegments(new T.EdgesGeometry(geo, 25), V.lineMat); ln.userData.own = true; m.add(ln); g.add(m); }
       return; }
     if (p.slant) { g.add(freeMesh({ key: p.key, free: p.slant }, p.matId ? surfMat(E.matById(S, p.matId)) : mB)); return; }
-    if (p.free && (p.style === 'glass' || p.style === 'alu') && p.free.plane === 'xy') { const obj = glassDoor(p); obj.position.set(bx.x + bx.sx / 2, bx.y + bx.sy / 2, bx.z + bx.sz / 2); obj.rotation.y = p.free.rot || 0; obj.traverse(o2 => { if (o2.isMesh) o2.userData.pkey = p.key; }); g.add(obj); if (p.handle) addHandle3D(p, g, 0, 0, 0); return; }
+    // sərbəst konstruksiyada qapı / siyirmə fasadı: adi şkaflardakı kimi açılır (petlə tərəfindən, yuxarı, aşağı; siyirmə önə çəkilir)
+    if (p.free && p.fhw && p.free.plane === 'xy' && !p.free.rot) {
+      const glassy = p.style === 'glass' || p.style === 'alu', fm = p.matId ? surfMat(E.matById(S, p.matId)) : p.mat === 'facade' ? mF : p.mat === 'back' ? mK : mB;
+      const obj = glassy ? glassDoor(p) : freeMesh(p, fm), cx = bx.x + bx.sx / 2, cy = bx.y + bx.sy / 2;
+      if (glassy) obj.traverse(o2 => { if (o2.isMesh) o2.userData.pkey = p.key; });
+      if (p.fhw === 'drawer') { const dg = new T.Group(); dg.userData.cabId = b.cab && b.cab.id; g.add(dg);
+        if (glassy) obj.position.set(cx, cy, bx.z + bx.sz / 2); dg.add(obj); addGrooves(p, dg, fm); addHandle3D(p, dg, 0, 0, 0);
+        V.dyn.push({ k: 'drawer', o: dg, cur: 0, tg: 0, depth: p.fsl || 400 }); return; }
+      const hs = p.lift ? 'T' : p.fop === 'down' ? 'B' : p.hinge === 'R' || (p.ops && p.ops.hinges && p.ops.hinges.side === 'R') ? 'R' : 'L';
+      const pivot = new T.Group(); pivot.position.set(hs === 'L' ? bx.x : hs === 'R' ? bx.x + bx.sx : cx, hs === 'T' ? bx.y + bx.sy : hs === 'B' ? bx.y : cy, bx.z);
+      if (glassy) obj.position.set(cx - pivot.position.x, cy - pivot.position.y, bx.sz / 2);
+      else obj.position.set(p.free.c.x - pivot.position.x, p.free.c.y - pivot.position.y, p.free.c.z - pivot.position.z);
+      pivot.add(obj); addGrooves(p, pivot, fm); addHandle3D(p, pivot, pivot.position.x, pivot.position.y, pivot.position.z); addLock3D(p, pivot); g.add(pivot);
+      V.dyn.push(Object.assign({ k: 'door', o: pivot, sign: hs === 'L' ? -1 : 1, cur: 0, tg: 0, pkey: p.key }, hs === 'T' ? { lift: true } : hs === 'B' ? { down: true } : {}));
+      return; }
     if (p.free) { const fm = p.matId ? surfMat(E.matById(S, p.matId)) : p.mat === 'facade' ? mF : p.mat === 'back' ? mK : mB; g.add(freeMesh(p, fm)); if (p.handle) addHandle3D(p, g, 0, 0, 0);
       // «xonça» CNC naxışı: ön üzdə yivlər (qapı kimi pivot koordinatlarında)
       if (p.ops && p.ops.cnc && p.free.plane === 'xy') { const bx = p.box, pv = new T.Group(); pv.position.set(p.hinge === 'L' ? bx.x : bx.x + bx.sx, bx.y + bx.sy / 2, bx.z); addGrooves(p, pv, fm); g.add(pv); }
@@ -5510,7 +5524,7 @@ function applyMode(instant) {
   kick();
 }
 function applyDyn(d) {
-  if (d.k === 'door') { if (d.lift) d.o.rotation.x = -Math.min(d.cur, 1.4);
+  if (d.k === 'door') { if (d.lift) d.o.rotation.x = -Math.min(d.cur, 1.4); else if (d.down) d.o.rotation.x = Math.min(d.cur, 1.45);
     // qatlanan künc qapısı: əvvəl kiçik qanad küncdən qatlanır, sonra ikisi birlikdə kənardakı petlədən açılır
     else if (d.fold === 'leaf') d.o.rotation.y = d.sign * Math.PI / 2 * Math.min(1, d.cur / 1.75 / 0.45);
     else if (d.fold === 'main') d.o.rotation.y = d.sign * 1.75 * Math.max(0, (d.cur / 1.75 - 0.45) / 0.55);

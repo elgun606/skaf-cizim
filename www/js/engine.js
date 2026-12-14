@@ -3263,6 +3263,7 @@ function buildFree(cab, S) {
       else { ops.cnc = { p: c.p, name: CNC_NAME[c.p], f, s: S.cncStep, gold: c.gold || undefined }; hw.cncArea = (hw.cncArea || 0) + part.box.sx * part.box.sy / 1e6; if (c.gold) hw.patinaArea = (hw.patinaArea || 0) + part.box.sx * part.box.sy / 1e6; } }
     // siyirmə / qapı furniturası: rels (dərinliyə görə), petlə, tutacaq — adi şkaflardakı kimi hesaba düşür
     if (fp.hw) {
+      part.fhw = fp.hw; if (fp.hw === 'door') part.hinge = fp.hinge; if (fp.hw === 'drawer') part.fsl = fp.sl; if (fp.op) part.fop = fp.op;
       if (fp.hw === 'drawer') { const sk = 'Y' + fp.sl; hw.slides[sk] = (hw.slides[sk] || 0) + 1; hw.boxConf = (hw.boxConf || 0) + 8; }
       else { const nH = fp.op === 'down' || fp.op === 'up' ? 2 : fp.h <= 900 ? 2 : fp.h <= 1600 ? 3 : fp.h <= 2000 ? 4 : 5, pos = Array.from({ length: nH }, (_, i) => r05(100 + i * ((fp.op ? fp.w : fp.h) - 200) / (nH - 1)));
         if (fp.op === 'up') { hw.kacc = hw.kacc || {}; hw.kacc.liftHK = (hw.kacc.liftHK || 0) + 1; part.lift = true; if (fp.h > 900) W1(fp.name + ': yuxarı açılan qapı ' + fmt(fp.h) + ' mm hündürdür — qaldırıcı mexanizm adətən 900 mm-ə qədərdir'); }

@@ -3667,7 +3667,7 @@ function normKitchen(o) {
     // gola profil (tutacaqsız): alt modulların fasadları üstdən G mm qısa, profil səthin altında; üst modul və penallar — bas-aç və ya adi tutacaq
     gola: (() => { const g = isObj(o.gola) ? o.gola : {}; return { on: !!g.on, G: clamp(num(g.G, 30), 20, 50), up: g.up === 'same' ? 'same' : 'push', col: ['steel', 'black', 'white', 'gold'].includes(g.col) ? g.col : 'steel' }; })(),
     // mətbəx aksesuarları: firma ('' — Parametrlərdəki), damperli petlə, üst modulda qaldırıcı, zibil qabı, qabquruducu, qaşıq qabı, künc mexanizmi, relinq, LED
-    acc: (() => { const q = isObj(o.acc) ? o.acc : {}, on = k => q[k] !== false; return { brand: HW_BRANDS[q.brand] ? q.brand : '', soft: on('soft'), lift: q.lift === 'none' ? 'none' : 'HK', bin: on('bin'), dryer: on('dryer'), cutlery: on('cutlery'), corner: on('corner'), rail: on('rail'), led: on('led') }; })(),
+    acc: (() => { const q = isObj(o.acc) ? o.acc : {}, on = k => q[k] !== false; return { brand: HW_BRANDS[q.brand] ? q.brand : '', grill: on('grill'), tray: on('tray'), soft: on('soft'), lift: q.lift === 'none' ? 'none' : 'HK', bin: on('bin'), dryer: on('dryer'), cutlery: on('cutlery'), corner: on('corner'), rail: on('rail'), led: on('led') }; })(),
     corner: clamp(num(o.corner, 900), 800, 1200),
     wtType: WT_TYPES[o.wtType] ? o.wtType : 'lam38',   // iş səthinin növü
     // işıqlandırma: üst modulların altı (acc.led), içi, üstü (tavana), sokol; açar növü
@@ -4538,6 +4538,9 @@ function kitchenApply(project, S, o0, X) {
   { const A = o.acc || {}, put = (c, k, q) => { if (!c) return; c.kacc = Object.assign({}, c.kacc || {}, { [k]: q }); };
     const low = spans.filter(q => !(q.c.elev > 0)), ups = spans.filter(q => q.c.elev > 0 && kitchenOf(q.c) !== 'ant'), sk = low.find(q => q.c.krole === 'sink');
     if (A.bin && sk) put(sk.c, 'bin', 1);
+    if (A.tray && sk) put(sk.c, 'tray', 1);
+    // isti verən quraşdırılan texnika: sokolda hava barmaqlığı (soyuducu penalı, duxovka penalı, plitə altında duxovka)
+    if (A.grill) spans.filter(q => !(q.c.elev > 0) && ((q.c.krole === 'fridge' && o.fridge.type === 'built') || q.c.krole === 'ovenTall' || q.c.krole === 'mwTall' || (q.c.krole === 'hob' && o.oven.place === 'hob' && !q.c.knoOven))).forEach(q => put(q.c, 'grill', 1));
     if (A.dryer && sk) { const cx = sk.s0 + sk.W / 2, u = ups.find(q => q.wi === sk.wi && q.c.krole === 'wall' && cx >= q.s0 - 1 && cx <= q.s0 + q.W + 1); put(u && u.c, 'dryer', 1); }
     if (A.cutlery) { const dr = low.filter(q => q.c.krole === 'drawers' || (q.c.krole === 'hob' && (q.c.sections || []).some(sc => sc.drawers > 0))).sort((a, b) => (sk ? Math.abs(a.s0 - sk.s0) - Math.abs(b.s0 - sk.s0) : a.s0 - b.s0))[0]; put(dr && dr.c, 'cutlery', 1); }
     if (A.corner) low.filter(q => q.c.krole === 'corner').forEach(q => put(q.c, 'corner', 1));
@@ -4928,9 +4931,10 @@ function normKombi(k) {
 // null — bu firmada belə məhsul yoxdur (və ya bilinmir): standart götürülür
 const HW_ITEMS = { hinge: ['Petlə', 'əd.'], hingeSoft: ['Petlə damperli (yumşaq bağlanan)', 'əd.'], slide: ['Şarikli rels', 'cüt'], slideUnder: ['Gizli rels, tam açılan, damperli', 'cüt'], liftHK: ['Qaldırıcı mexanizm (qapı yuxarı açılır)', 'əd.'],
   cargo: ['Kargo (çəkilən səbət)', 'əd.'], corner: ['Künc mexanizmi (karusel / çəkilən)', 'əd.'], bin: ['Zibil qabı (moyka altı, qapıya)', 'əd.'], dryer: ['Qabquruducu (moyka üstü modul)', 'əd.'], cutlery: ['Qaşıq-çəngəl qabı (siyirməyə)', 'əd.'], rail: ['Relinq (fartuk boyu)', 'm'], led: ['LED işıq (üst modulların altı)', 'm'],
-  ledIn: ['LED işıq (üst modulların içində)', 'm'], ledPl: ['LED işıq (sokolda, döşəmə tərəfə)', 'm'], ledTop: ['LED işıq (üst modulların üstündə, tavana)', 'm'], psu: ['LED qida bloku 12 V, 60 W', 'əd.'], lsw: ['LED açarı (sensor)', 'əd.'] };
+  ledIn: ['LED işıq (üst modulların içində)', 'm'], ledPl: ['LED işıq (sokolda, döşəmə tərəfə)', 'm'], ledTop: ['LED işıq (üst modulların üstündə, tavana)', 'm'], psu: ['LED qida bloku 12 V, 60 W', 'əd.'], lsw: ['LED açarı (sensor)', 'əd.'],
+  grill: ['Sokolda ventilyasiya barmaqlığı', 'əd.'], tray: ['Moyka altı alüminium poddon (sızma qoruyucu)', 'əd.'] };
 const HW_BRANDS = {
-  std: { name: 'Standart', m: { hinge: ['', 3], hingeSoft: ['', 5], slide: ['45 mm', 14], slideUnder: ['', 35], liftHK: ['qaz amortizator', 10], cargo: ['', 60], corner: ['karusel 3/4', 90], bin: ['', 25], dryer: ['nerj., 2 yaruslu', 30], cutlery: ['plastik', 8], rail: ['+ qarmaqlar', 12], led: ['profil + lent', 12], ledIn: ['profil + lent', 10], ledPl: ['profil + lent', 10], ledTop: ['lent', 7], psu: ['', 18], lsw: ['əl hərəkəti ilə', 9] } },
+  std: { name: 'Standart', m: { hinge: ['', 3], hingeSoft: ['', 5], slide: ['45 mm', 14], slideUnder: ['', 35], liftHK: ['qaz amortizator', 10], cargo: ['', 60], corner: ['karusel 3/4', 90], bin: ['', 25], dryer: ['nerj., 2 yaruslu', 30], cutlery: ['plastik', 8], rail: ['+ qarmaqlar', 12], led: ['profil + lent', 12], ledIn: ['profil + lent', 10], ledPl: ['profil + lent', 10], ledTop: ['lent', 7], psu: ['', 18], lsw: ['əl hərəkəti ilə', 9], grill: ['alüminium', 8], tray: ['eninə görə kəsilir', 25] } },
   samet: { name: 'Samet (Türkiyə)', m: { hinge: ['', 4], hingeSoft: ['damperli', 6], slide: ['', 18], slideUnder: ['Smartslide', 40], liftHK: ['', 35], cargo: ['', 80], corner: ['', 130], bin: ['', 35], dryer: ['', 45], cutlery: ['', 12], rail: ['', 18], led: ['', 15] } },
   gtv: { name: 'GTV (Polşa)', m: { hinge: ['', 3.5], hingeSoft: ['damperli', 5.5], slide: ['', 16], slideUnder: ['Axis Pro', 38], liftHK: ['', 30], cargo: ['', 75], corner: ['', 120], bin: ['', 30], dryer: ['', 40], cutlery: ['', 10], rail: ['', 15], led: ['', 14] } },
   hettich: { name: 'Hettich (Almaniya)', m: { hinge: ['Sensys', 7], hingeSoft: ['Sensys, damperli', 10], slide: ['', 30], slideUnder: ['Actro', 75], liftHK: ['Lift Advanced HK', 110], cargo: ['', 160], corner: ['', 280], bin: ['', 70], dryer: ['', 90], cutlery: ['', 35], rail: ['', 30], led: ['', 25] } },

@@ -4104,7 +4104,7 @@ function renderKit() {
   const nPt = objs.filter(q => KIT_PT.includes(q.t)).length, nOb = objs.filter(q => KIT_OBJ[q.t] && !KIT_PT.includes(q.t)).length, nPin = ['sink', 'hob', 'fridge', 'oven', 'mw'].filter(x => o[x] && o[x].pin && o[x].pin.on).length + (o.dwPin && o.dwPin.on ? 1 : 0) + (o.wmPin && o.wmPin.on ? 1 : 0);
   const sumPts = (nPt ? nPt + ' çıxış' : 'çıxış yazılmayıb') + (nOb ? ' · ' + nOb + ' maneə' : '') + (nPin ? ' · ' + nPin + ' sabit' : '');
   const sumSize = 'səth ' + fmt(o.wt) + (o.upper.on ? ' · üst ' + fmt(o.upper.H) : ' · üst modul yox') + (o.ant.on ? ' · antresol' : '');
-  const sumAcc = E.HW_BRANDS[o.acc.brand || S.hwBrand || 'std'].name.replace(/ \(.*\)/, '') + ' · ' + (['soft', 'bin', 'dryer', 'cutlery', 'rail', 'led'].filter(k => o.acc[k]).length + (o.acc.lift === 'HK' ? 1 : 0)) + ' seçim';
+  const sumAcc = E.HW_BRANDS[o.acc.brand || S.hwBrand || 'std'].name.replace(/ \(.*\)/, '') + ' · ' + (['soft', 'bin', 'dryer', 'cutlery', 'rail', 'led', 'tray', 'grill'].filter(k => o.acc[k]).length + (o.acc.lift === 'HK' ? 1 : 0)) + ' seçim';
   const sumLight = [o.acc.led && o.upper.on ? 'altda' : '', o.light.inside && o.upper.on ? 'içində' : '', o.light.top && o.upper.on ? 'üstdə' : '', o.light.plinth ? 'sokolda' : ''].filter(Boolean).join(' · ') || 'yoxdur';
   const sumLook = E.WT_TYPES[o.wtType].name.replace(/ \(.*\)| \d+ mm/g, '') + ' · ' + (o.gola.on ? 'gola · ' : '') + [o.extra && o.extra.sokl === false ? '' : 'sokol', o.extra && o.extra.panel === false ? '' : 'panel', o.extra && o.extra.fill === false ? '' : 'planka'].filter(Boolean).join(' · ');
   el.innerHTML = `
@@ -4219,10 +4219,10 @@ function renderKit() {
     return `<div class="fld"><span>Firma</span>${seg('o.acc.brand', A.brand, [['', 'Parametrlərdəki (' + E.HW_BRANDS[S.hwBrand || 'std'].name.replace(/ \(.*\)/, '') + ')']].concat(Object.keys(E.HW_BRANDS).map(b => [b, E.HW_BRANDS[b].name])))}</div>`
       + sw('soft', 'Petlələr damperli', 'qapı yavaş, səssiz bağlanır')
       + `<div class="fld"><span>Üst modulların qapısı</span>${seg('o.acc.lift', A.lift, [['HK', 'Qaldırıcı mexanizm (yuxarı açılır)'], ['none', 'Petlə (yana açılır)']])}<span class="info">Qaldırıcıda üst modulda bir qapı olur (en 1200 mm-ə qədər).</span></div>`
-      + sw('bin', 'Moyka altında zibil qabı') + sw('dryer', 'Moyka üstündə qabquruducu') + sw('cutlery', 'Siyirmədə qaşıq-çəngəl qabı')
+      + sw('tray', 'Moyka altında alüminium poddon', 'su sızanda şkafın dibini qoruyur') + sw('grill', 'Sokolda ventilyasiya barmaqlığı', 'quraşdırılan soyuducu və duxovka qızmasın') + sw('bin', 'Moyka altında zibil qabı') + sw('dryer', 'Moyka üstündə qabquruducu') + sw('cutlery', 'Siyirmədə qaşıq-çəngəl qabı')
       + (o.shape !== 'line' ? sw('corner', 'Künc modulunda mexanizm', 'karusel və ya çəkilən künc') : '')
       + sw('rail', 'Relinq (fartuk boyu)', 'səth uzunluğunun yarısı qədər, ən çox 3 m')
-      + `<p class="info" style="margin:0">Seçilən firmanın qiymətləri (təxmini, «Parametrlər → Qiymətlər → Furnitura firması»nda dəyişin) — hesaba bu adlarla düşür:</p><ul class="kprice">${['hingeSoft', 'hinge', 'slide', 'slideUnder', 'liftHK', 'cargo', 'corner', 'bin', 'dryer', 'cutlery', 'rail', 'led'].filter(k => k !== (A.soft ? 'hinge' : 'hingeSoft')).map(row).join('')}</ul>`; })()}
+      + `<p class="info" style="margin:0">Seçilən firmanın qiymətləri (təxmini, «Parametrlər → Qiymətlər → Furnitura firması»nda dəyişin) — hesaba bu adlarla düşür:</p><ul class="kprice">${['hingeSoft', 'hinge', 'slide', 'slideUnder', 'liftHK', 'cargo', 'corner', 'bin', 'tray', 'dryer', 'cutlery', 'grill', 'rail', 'led'].filter(k => k !== (A.soft ? 'hinge' : 'hingeSoft')).map(row).join('')}</ul>`; })()}
   </div></details>
   <details class="box kstep" data-ks="light"${kOpen('light') ? ' open' : ''}><summary><span class="kno">7</span><span class="kst">İşıqlandırma</span><span class="tag">${esc(sumLight)}</span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="kbody">
   ${(() => { const Lt = o.light, sw2 = (path, on, lab, sub) => `<div class="line"><span>${lab}${sub ? `<br><span class="info">${sub}</span>` : ''}</span><button type="button" class="sw" role="switch" aria-checked="${!!on}" data-kit="${path}" data-v="${!on}" aria-label="${esc(lab)}"></button></div>`;

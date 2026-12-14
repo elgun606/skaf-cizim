@@ -1465,6 +1465,7 @@ function cornerEdHTML(c, b) {
   const seg = (k, val, items, act) => `<div class="seg" role="group">${items.map(([v, l]) => `<button type="button" ${act ? `data-act="${act}"` : `data-set="${k}"`} data-v="${v}"${typeof v === 'number' ? ' data-vt="int"' : ''} aria-pressed="${String(val) === String(v)}">${l}</button>`).join('')}</div>`;
   const doorsA = b.parts.filter(q => q.name === 'Qapı (A qanadı)'), doorsB = b.parts.filter(q => q.name === 'Qapı (B qanadı)'), doorsD = b.parts.filter(q => q.name === 'Qapı');
   const dInfo = ds => ds.length ? ds.length + ' × ' + fmt(ds[0].dim.w) + ' mm' : 'yoxdur';
+  const aS = K.side === 'right' ? 'sol tərəf' : 'sağ tərəf', bS = K.side === 'right' ? 'sağ tərəf' : 'sol tərəf';   // A — arxa divar boyu, B — yan divar boyu
   return `<h3>Künc şkafı</h3>
     <div class="fld"><span>Forması</span>${seg('c.corner.type', K.type, [['L', 'L-forma'], ['diag', 'Diaqonal (çəp qapı)']])}</div>
     <div class="fld"><span>Hansı küncdə</span>${seg('', K.side, [['left', 'Sol künc'], ['right', 'Sağ künc']], 'cornerSide')}</div>
@@ -1473,9 +1474,15 @@ function cornerEdHTML(c, b) {
     <div class="line"><span>Rəflər</span>${stepHTML('c.corner.shelves', K.shelves, 1, 0, 12, 'in-c-sh', 'Rəf sayı')}</div>
     ${L ? `<div class="fld"><span>Asılqan borusu</span>${seg('c.corner.rod', K.rod, [['none', 'Yoxdur'], ['A', 'A qanadında'], ['B', 'B qanadında'], ['both', 'Hər ikisində']])}</div>
       ${K.rod !== 'none' ? '<p class="info" style="margin:0">Asılqanlı qanadda üstdə bir papaq rəfi olur, rəflər o biri qanaddadır. Qanadlar arakəsmə ilə ayrılır.</p>' : ''}` : ''}
+    ${L ? `<div class="fld"><span>Alt, üst panel və rəflərin birləşməsi</span>${seg('c.corner.joint', K.joint || 'A', [['A', 'A qanadı uzun (' + aS + ')'], ['B', 'B qanadı uzun (' + bS + ')'], ['cnc', 'Bütöv L — CNC-də kəsilir']])}</div>
+      <p class="info" style="margin:0">${K.joint === 'cnc' ? 'Hər panel bir parça L kimi kəsilir — birləşmə yeri yoxdur, iç küncdəki kəsik CNC-də açılır (qiymətə CNC işi düşür).' : K.joint === 'B' ? 'B qanadının (' + bS + ') detalları tam uzunluqdadır, A qanadınınkılar ona söykənir.' : 'A qanadının (' + aS + ') detalları tam uzunluqdadır, B qanadınınkılar ona söykənir.'}${K.rod !== 'none' ? ' Asılqan olduğu üçün rəflər qanadlara ayrıdır — seçim alt və üst panelə aiddir.' : ''}</p>` : ''}
     <div class="fld"><span>Qapılar</span>${seg('c.doors.type', c.doors.type, [['hinged', 'Petləli'], ['none', 'Qapısız']])}</div>
-    ${hinged ? (L ? `<div class="line"><span>A qanadı qapıları<br><span class="info">${dInfo(doorsA)}</span></span>${seg('c.corner.dA', K.dA, [[-1, 'Avto'], [1, '1'], [2, '2'], [3, '3']])}</div>
-      <div class="line"><span>B qanadı qapıları<br><span class="info">${dInfo(doorsB)}</span></span>${seg('c.corner.dB', K.dB, [[-1, 'Avto'], [1, '1'], [2, '2'], [3, '3']])}</div>`
+    ${hinged && L ? `<div class="fld"><span>Qapıların açılışı</span>${seg('c.corner.dmode', K.fold ? 'fold' : 'sep', [['fold', 'Qatlanan — 90° künc petləsi'], ['sep', 'Ayrı-ayrı qapılar']])}</div>
+      ${K.fold ? '<p class="info" style="margin:0">Hər qanadda bir qapı: biri divar tərəfdən adi petlə ilə açılır, o biri ona küncdə 90° künc petləsi ilə bağlanır. Tutacaq bir dənədir — sərbəst ucda.</p>'
+        : `<div class="line"><span>İç küncdə planka<br><span class="info">qapılar açılanda bir-birinə dəyməsin</span></span>${seg('c.corner.cplank', K.cplank || 0, [[0, 'Yoxdur'], [50, '50'], [70, '70'], [100, '100']])}</div>
+        <div class="line"><span>Planka eni (öz ölçü)</span>${mmIn('c.corner.cplank', K.cplank || 0, 0, 200, 'in-c-cpk', 'mm', 'Künc plankasının eni')}</div>`}` : ''}
+    ${hinged ? (L ? (K.fold ? '' : `<div class="line"><span>A qanadı qapıları<br><span class="info">${dInfo(doorsA)}</span></span>${seg('c.corner.dA', K.dA, [[-1, 'Avto'], [1, '1'], [2, '2'], [3, '3']])}</div>
+      <div class="line"><span>B qanadı qapıları<br><span class="info">${dInfo(doorsB)}</span></span>${seg('c.corner.dB', K.dB, [[-1, 'Avto'], [1, '1'], [2, '2'], [3, '3']])}</div>`)
       : `<div class="line"><span>Çəp qapı<br><span class="info">${dInfo(doorsD)}</span></span>${seg('c.corner.dD', K.dD, [[-1, 'Avto'], [1, '1'], [2, '2']])}</div>`) : ''}
     <p class="info" style="margin:0">Tutacaq şkafın standart tutacağıdır — dəyişmək üçün düz şkafda seçib «bütün fasadlara» tətbiq edin və ya Konstruksiyada baxın.</p>`;
 }
@@ -4950,8 +4957,12 @@ function cabGroup(b, withDims) {
       const gm2 = p.mat === 'facade' ? b.mats.facade : null;
       if (gm2 && gm2.grain && p.group === 'door') rm = woodMat(gm2.color, 'v');
       const grp = new T.Group(); grp.position.set(p.c.x, p.c.y, p.c.z); grp.rotation.y = p.rot;
-      grp.add(boxMesh(p.dim.w, p.dim.h, p.dim.d, rm, p.group === 'door' ? 'y' : undefined));
-      if (p.handle) addHandle3D({ handle: p.handle, box: { x: -p.dim.w / 2, y: -p.dim.h / 2, z: -p.dim.d / 2, sx: p.dim.w, sy: p.dim.h, sz: p.dim.d } }, grp, 0, 0, 0);
+      // künc qapısı: petlə kənarında fırlanır (Açıq / Bağlı / Qapısız) — adi qapılar kimi
+      const isDoor = p.group === 'door', left = p.hinge === 'L', ox = isDoor ? (left ? -p.dim.w / 2 : p.dim.w / 2) : 0, oz = isDoor ? -p.dim.d / 2 : 0;
+      const host = isDoor ? new T.Group() : grp; if (isDoor) { host.position.set(ox, 0, oz); grp.add(host); }
+      const ms = boxMesh(p.dim.w, p.dim.h, p.dim.d, rm, isDoor ? 'y' : undefined); ms.position.set(-ox, 0, -oz); if (isDoor) ms.userData.pkey = p.key; host.add(ms);
+      if (p.handle) addHandle3D({ handle: p.handle, box: { x: -p.dim.w / 2 - ox, y: -p.dim.h / 2, z: -p.dim.d / 2 - oz, sx: p.dim.w, sy: p.dim.h, sz: p.dim.d } }, host, 0, 0, 0);
+      if (isDoor) V.dyn.push({ k: 'door', o: host, sign: left ? -1 : 1, cur: 0, tg: 0 });
       g.add(grp); return;
     }
     let mat = p.mat === 'facade' ? mF : p.mat === 'back' ? mK : mB;

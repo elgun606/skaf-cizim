@@ -150,3 +150,7 @@ for (const cu of ['L', 'diag', 'blind']) { const p = base(); const r = E.kitchen
   const r = E.kitchenApply(p, S, Object.assign({}, I.o, { variant: I.variant, apron: { on: true } })), w = E.worktopPlan(r.project, S);
   ok(w.runs.some(q => q.apron && q.apron.pieces.length && q.apron.holes.length), 'fartuk: hissə / rozetka kəsiyi yoxdur');
   const cut = E.cutList(r.project, S, false), co = E.costing(r.project, S, cut, E.nestAll(cut, S)); ok(co.hwl.some(l => /^Fartuk paneli/.test(l.name) && l.q > 0), 'fartuk hesabda yoxdur'); }
+// vitrin və açıq rəf: uclarda şüşə qapı (sifarişdə), sərbəst ucda qapısız rəf
+{ const p = base(); p.plan.objs = [{ t: 'door', w: 0, x: 3000, W: 800, H: 2100, y: 0 }]; p.plan = E.normPlan(p.plan);
+  const r = E.kitchenApply(p, S, { fridge: { type: 'none' }, vitr: { glass: 'ends', open: 'ends' } }), cs = r.project.cabinets.filter(c => c.elev > 0);
+  ok(cs.some(c => c.kglass === 'alu'), 'vitrin: şüşə qapı yoxdur'); ok(E.cutList(r.project, S, false).orders.length > 0, 'vitrin: şüşə sifarişi yoxdur'); }

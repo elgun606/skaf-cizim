@@ -145,3 +145,8 @@ for (const cu of ['L', 'diag', 'blind']) { const p = base(); const r = E.kitchen
   ok(M && M.walls.length === 2 && M.walls.every(w => w.railUp.length && w.railUp.every(q => Math.abs(q.y - (w.up[0].y1 - 15)) < 1)), 'montaj: asma relsi yoxdur / hündürlüyü səhvdir');
   ok(M.walls[0].low.some(q => q.wing), 'montaj: künc modulunun qanadı əvvəlki divarda göstərilmir');
   const cut = E.cutList(r.project, S, false), co = E.costing(r.project, S, cut, E.nestAll(cut, S)); ok(co.hwl.some(l => /^Asma relsi/.test(l.name)) && co.hwl.some(l => /^Asma mexanizmi/.test(l.name) && l.q === M.hang), 'montaj: rels / asma mexanizmi hesabda yoxdur'); }
+// fartuk paneli: qurucuda açılanda hissələr, rozetka kəsikləri (ideal düzülüşdəki səth üstü rozetkalar) və hesab
+{ const p = base(), I = E.kitIdeal(p, S, {}); p.plan = E.normPlan(Object.assign({}, p.plan, { objs: I.objs }));
+  const r = E.kitchenApply(p, S, Object.assign({}, I.o, { variant: I.variant, apron: { on: true } })), w = E.worktopPlan(r.project, S);
+  ok(w.runs.some(q => q.apron && q.apron.pieces.length && q.apron.holes.length), 'fartuk: hissə / rozetka kəsiyi yoxdur');
+  const cut = E.cutList(r.project, S, false), co = E.costing(r.project, S, cut, E.nestAll(cut, S)); ok(co.hwl.some(l => /^Fartuk paneli/.test(l.name) && l.q > 0), 'fartuk hesabda yoxdur'); }

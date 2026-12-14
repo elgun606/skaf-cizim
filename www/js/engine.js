@@ -1809,7 +1809,9 @@ function costing(project, S, cut, nests) {
     addHw('Səth birləşməsi (künc / düz: bolt + germetik)', wtp.joints, 'əd.', WS.joint || 0);
     addHw('Səth plintusu (divar tərəfi)', Math.round(wtp.plinth / 100) / 10, 'm', WS.plinthM || 0);
     addHw('Səthin uc qapağı / kromkası', wtp.caps, 'əd.', WS.endCap || 0);
-    if (WS.apronM2 > 0) addHw('Fartuk (divar paneli)', wtp.apron, 'm²', WS.apronM2);
+    { const ap = project.kit && project.kit.apron && project.kit.apron.on, pr = WS.apronM2 > 0 ? WS.apronM2 : ap ? 25 : 0;   // fartuk paneli — mətbəx qurucusunda seçilibsə (qiymət yoxdursa 25 ₼/m²)
+      if (pr > 0) addHw('Fartuk paneli (divar, səth ilə üst modul arası)', wtp.apron, 'm²', pr);
+      if (ap) addHw('Fartukda rozetka kəsiyi', wtp.runs.reduce((a, r) => a + (r.apron ? r.apron.holes.length : 0), 0), 'əd.', WS.cut || 0); }
   } else { const wk = project.kit && WT_TYPES[project.kit.wtType] ? project.kit.wtType : 'lam38'; addHw('Mətbəx səthi (stoleşnitsa) — ' + WT_TYPES[wk].name, Math.round((h.worktop || 0) / 100) / 10, 'm', wtPrice(S, wk)); }
   addHw('Konfirmat', h.confirmat, 'əd.', P.confirmat);
   addHw('DVP mismarı / şurupu', h.backScrews || 0, 'əd.', P.backNail);
@@ -3670,6 +3672,7 @@ function normKitchen(o) {
     acc: (() => { const q = isObj(o.acc) ? o.acc : {}, on = k => q[k] !== false; return { brand: HW_BRANDS[q.brand] ? q.brand : '', grill: on('grill'), tray: on('tray'), soft: on('soft'), lift: q.lift === 'none' ? 'none' : 'HK', bin: on('bin'), dryer: on('dryer'), cutlery: on('cutlery'), corner: on('corner'), rail: on('rail'), led: on('led') }; })(),
     corner: clamp(num(o.corner, 900), 800, 1200),
     wtType: WT_TYPES[o.wtType] ? o.wtType : 'lam38',   // iş səthinin növü
+    apron: { on: !!(isObj(o.apron) && o.apron.on) },   // fartuk paneli (səth ilə üst modul arası)
     // işıqlandırma: üst modulların altı (acc.led), içi, üstü (tavana), sokol; açar növü
     light: (() => { const l = isObj(o.light) ? o.light : {}; return { inside: !!l.inside, top: !!l.top, plinth: !!l.plinth, sw: ['sensor', 'wall'].includes(l.sw) ? l.sw : 'sensor' }; })(),
     // künc modulları: alt — L-forma və ya diaqonal; üst — L-forma, diaqonal və ya boş (kor) künc
@@ -4817,10 +4820,14 @@ function worktopPlan(project, S) {
     if (!r.island) { plinth += r.len; ['endA', 'endB'].forEach(e => { if (r[e] === 'wall' || r[e] === 'tall') plinth += r.D; }); }
     caps += ['endA', 'endB'].filter(e => r[e] === 'free').length;
     if (!r.island) { const ups = R.items.filter(it => it.wi === r.wi && cabs[it.i].elev > 0 && segX(it.s, it.s + it.W, r.a, r.b) > 1), wtTop = Math.max(...r.items.filter(q => q.own).map(q => q.w.wt.top));
-      const h = W0.apronH > 0 ? W0.apronH : ups.length ? Math.max(0, Math.min(...ups.map(it => it.y0)) - wtTop) : 600; r.apronH = Math.round(h); apron += r.len * h / 1e6; }
+      const h = W0.apronH > 0 ? W0.apronH : ups.length ? Math.max(0, Math.min(...ups.map(it => it.y0)) - wtTop) : 600; r.apronH = Math.round(h); apron += r.len * h / 1e6;
+      // fartuk paneli: listlərə (3000 / 4100) bölünür, rozetka kəsikləri (plandakı rozetkalar fartuk zolağındadırsa)
+      const st = Math.max(...W0.stock), n = Math.max(1, Math.ceil(r.len / st)), pl = r.len / n;
+      r.apron = { h: r.apronH, bottom: Math.round(wtTop), pieces: Array.from({ length: n }, (_, i) => ({ k: 'F' + (i + 1), x0: Math.round(i * pl), len: Math.round(pl) })),
+        holes: (plan.objs || []).filter(ob => ob.w === r.wi && ob.t === 'socket' && ob.y > wtTop && ob.y < wtTop + h && ob.x + ob.W / 2 > r.a && ob.x + ob.W / 2 < r.b).map(ob => ({ at: Math.round(ob.x + ob.W / 2 - r.a), y: Math.round(ob.y - wtTop), w: Math.round(Math.max(70, ob.W)), h: 70, n: ob.n || 1 })) }; }
   });
   const joints = runs.reduce((a, r) => a + r.joints.length, 0), cuts = runs.reduce((a, r) => a + r.cuts.length, 0);
-  return { runs: runs.map(r => ({ wi: r.wi, wall: r.wall, island: !!r.island, a: Math.round(r.a), len: r.len, D: Math.round(r.D), t: r.t, col: r.col, endA: r.endA, endB: r.endB, joints: r.joints, cuts: r.cuts, pieces: r.pieces, apronH: r.apronH || 0, n: r.items.filter(q => q.own).length })),
+  return { runs: runs.map(r => ({ wi: r.wi, wall: r.wall, island: !!r.island, a: Math.round(r.a), len: r.len, D: Math.round(r.D), t: r.t, col: r.col, endA: r.endA, endB: r.endB, joints: r.joints, cuts: r.cuts, apron: r.apron, pieces: r.pieces, apronH: r.apronH || 0, n: r.items.filter(q => q.own).length })),
     pieces, sheets, joints, cuts, plinth: Math.round(plinth), caps, apron: Math.round(apron * 100) / 100, total: pieces.reduce((a, p) => a + p.len, 0), warn };
 }
 function computeLayout(project, S) {

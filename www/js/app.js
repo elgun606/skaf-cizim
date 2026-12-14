@@ -6149,15 +6149,17 @@ function ptFinish(save) {
 }
 /* ---------- Render qalereyası və AI ilə foto-real emal ---------- */
 const AIK = 'skaf.ai';
-function aiCfg() { return Object.assign({ prov: 'openai', key: '', model: 'gpt-image-2.6-sunburst', extra: '', strength: 0.7 }, LS.get(AIK) || {}); }
+function aiCfg() { return Object.assign({ prov: 'openai', key: '', model: 'gpt-image-2.6-sunburst', extra: '', strength: 0.7, claude: true }, LS.get(AIK) || {}); }
+const aiClaudeOn = () => { const c = erpCfg(); return aiCfg().claude !== false && !!(c.url && c.key); };
 function renderGallery() {
   const G = V.gallery, el = $('#galBody'); if (!G || !el) return;
   const ai = aiCfg();
   el.innerHTML = `<p class="info" style="margin:0">${G.items.length} şəkil · ${G.W}×${G.H} px · ${G.N} keçid · ${G.secs >= 60 ? Math.round(G.secs / 60) + ' dəq' : G.secs + ' san'}</p>
     ${G.items.map((it, i) => `<div class="gitem">
-      <div class="row" style="justify-content:space-between"><b>${esc(it.name)}</b><span class="info">${it.ai === 'busy' ? 'AI işləyir…' : ''}</span></div>
+      <div class="row" style="justify-content:space-between"><b>${esc(it.name)}</b><span class="info">${it.ai === 'busy' ? (it.st || 'AI işləyir…') : ''}</span></div>
       <img src="${it.url}" alt="${esc(it.name)}">
       ${it.ai && it.ai !== 'busy' ? `<div class="info" style="margin-top:6px">AI foto-real variant</div><img src="${it.ai}" alt="AI">` : ''}
+      ${it.prompt && it.ai !== 'busy' ? `<details class="aiprm"><summary class="info">Prompt${it.pby ? ' — ' + esc(it.pby) : ''}</summary><p class="info">${esc(it.prompt)}</p></details>` : ''}
       <div class="row"><button type="button" class="btn" data-act="galDl" data-i="${i}">Yüklə</button>
         ${it.ai && it.ai !== 'busy' ? `<button type="button" class="btn" data-act="galDlAi" data-i="${i}">AI şəklini yüklə</button>` : ''}
         <button type="button" class="btn pri" data-act="galAi" data-i="${i}"${it.ai === 'busy' ? ' disabled' : ''}>${it.ai && it.ai !== 'busy' ? 'AI ilə yenidən' : 'AI ilə foto-real et'}</button></div>
@@ -6168,6 +6170,8 @@ function renderGallery() {
       <div class="seg" role="group"><button type="button" data-act="aiProv" data-v="openai" aria-pressed="${ai.prov === 'openai'}">OpenAI</button><button type="button" data-act="aiProv" data-v="stability" aria-pressed="${ai.prov === 'stability'}">Stability AI</button></div>
       <label class="fld"><span>API açarı</span><input class="inp" type="password" autocomplete="off" data-ai="key" value="${esc(ai.key)}" placeholder="${ai.prov === 'openai' ? 'sk-…' : 'sk-…'}"></label>
       ${ai.prov === 'openai' ? `<label class="fld"><span>Model</span><input class="inp" data-ai="model" value="${esc(ai.model)}"></label>` : `<label class="fld"><span>Formaya sadiqlik (0–1)<br><span class="info">yuxarı — ölçü və forma dəqiq qalır</span></span><input class="inp" inputmode="decimal" data-ai="strength" value="${esc(String(ai.strength))}"></label>`}
+      <div class="fld"><span>Promptu kim yazsın</span><div class="seg" role="group"><button type="button" data-act="aiCl" data-v="1" aria-pressed="${ai.claude !== false}">Claude (ERP)</button><button type="button" data-act="aiCl" data-v="0" aria-pressed="${ai.claude === false}">Sadə şablon</button></div></div>
+      <p class="info" style="margin:0">${ai.claude === false ? 'Prompt proqramdakı materiallardan avtomatik yığılır.' : erpCfg().url && erpCfg().key ? 'Claude şəklə baxır, şkafları, qapı və siyirmə sayını, dekorları görür və şəkil xidməti üçün dəqiq prompt yazır. Claude açarı ERP serverində saxlanır (config.local.php → AI_API_KEY).' : '<b class="warn-t">ERP bağlantısı qurulmayıb</b> — Claude ERP üzərindən işləyir, hələlik sadə şablon istifadə olunur.'}</p>
       <label class="fld"><span>Əlavə istək (ingiliscə daha yaxşı işləyir)</span><input class="inp" data-ai="extra" value="${esc(ai.extra)}" placeholder="məs. scandinavian style, evening light"></label>
       <p class="info" style="margin:0">${ai.prov === 'openai' ? 'OpenAI: platform.openai.com → API keys. Şəkil başına təxminən 0,1–0,3 $.' : 'Stability AI: platform.stability.ai → API keys. «Structure» rejimi şkafın formasını dəqiq saxlayır.'}</p>
     </div></details>`;
@@ -6179,20 +6183,45 @@ function aiPrompt() {
   void c;
   return `Turn this 3D visualization into a photorealistic interior photograph. Keep EXACTLY the same camera angle, composition, furniture geometry, proportions, number and position of doors, drawers, shelves and handles. Do not add, remove or move any furniture part. Materials: ${[...mats].join('; ')}; metal handles. Room: wall color ${R.wall} (${wt}), floor: ${fl}. Natural soft daylight, realistic global illumination and contact shadows, subtle reflections, high detail wood texture, professional architectural photography, 35mm lens, sharp focus.${aiCfg().extra ? ' ' + aiCfg().extra : ''}`;
 }
+/* Claude (ERP serveri üzərindən) 3D şəklə baxıb şəkil xidməti üçün prompt yazır; alınmasa sadə şablon */
+function aiCtx() {
+  const p = P(), R = p.room || {}, L = [];
+  p.cabinets.forEach(cb => { const b = E.matById(S, cb.body), f = E.matById(S, cb.facade), hd = cb.handle || {}, h = hd.none ? 'none (push-to-open)' : E.HANDLE_BY[hd.id] ? E.HANDLE_BY[hd.id].type + ' ' + (E.HANDLE_BY[hd.id].size || '') + ' ' + ((E.FIN_BY[hd.fin] || {}).name || hd.fin || '') : '';
+    L.push(`- ${cb.name || cb.kind}: ${fmt(cb.W)}×${fmt(cb.H)}×${fmt(cb.D)} mm; carcass ${b.name} (${b.color}); fronts ${f.name} (${f.color})${/MDF/i.test(f.name) ? ', lacquered MDF' : ''}${h ? '; handles ' + h : ''}`); });
+  const fl = (FLOORS.find(f => f[0] === R.floor) || [0, 'oak laminate'])[1], wt = (WALL_T.find(w => w[0] === R.wallT) || [0, 'paint'])[1];
+  return `Furniture (${p.cabinets.length}):\n${L.join('\n')}\nRoom: wall color ${R.wall || 'white'} (${wt}); floor ${fl}.\nFallback template prompt: ${aiPrompt()}`;
+}
+async function aiJpeg(src, max) {
+  const im = new Image(); im.src = src; await im.decode();
+  const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement('canvas');
+  cv.width = Math.round(im.naturalWidth * k); cv.height = Math.round(im.naturalHeight * k); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+  return cv.toDataURL('image/jpeg', 0.85);
+}
+async function aiClaudePrompt(it) {
+  const ai = aiCfg(), j = await erpFetch('?a=aiprompt', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ image: (await aiJpeg(it.url, 1568)).split(',')[1], ctx: aiCtx(), extra: ai.extra || '', prov: ai.prov }) });
+  return String(j.prompt || '');
+}
 async function aiRender(i) {
   const G = V.gallery, it = G && G.items[i], ai = aiCfg(); if (!it) return;
-  if (!ai.key) { toast('Əvvəlcə aşağıda AI render ayarlarına API açarını yazın'); const d = $('#galBody details'); if (d) d.open = true; return; }
-  it.ai = 'busy'; renderGallery();
+  if (!ai.key) { toast('Əvvəlcə aşağıda AI render ayarlarına API açarını yazın'); const d = $('#galBody details:not(.aiprm)'); if (d) d.open = true; return; }
+  it.ai = 'busy'; it.st = ''; renderGallery();
   try {
-    let url;
+    let url, prompt = '';
+    if (aiClaudeOn()) {
+      it.st = 'Claude prompt yazır…'; renderGallery();
+      try { prompt = await aiClaudePrompt(it); it.pby = 'Claude'; } catch (e) { toast('Claude: ' + String(e && e.message || e).slice(0, 120) + ' — sadə şablonla davam edirəm'); }
+    }
+    if (!prompt) { prompt = aiPrompt(); it.pby = 'şablon'; }
+    it.prompt = prompt; it.st = 'AI şəkli çəkir…'; renderGallery();
     if (ai.prov === 'openai') {
       const r = await fetch('https://api.openai.com/v1/images/edits', { method: 'POST', headers: { Authorization: 'Bearer ' + ai.key, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: ai.model || 'gpt-image-2.6-sunburst', prompt: aiPrompt(), images: [{ image_url: it.url }], size: '2048x1536', quality: 'high', output_format: 'jpeg', n: 1 }) });
+        body: JSON.stringify({ model: ai.model || 'gpt-image-2.6-sunburst', prompt, images: [{ image_url: it.url }], size: '2048x1536', quality: 'high', output_format: 'jpeg', n: 1 }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error((j.error && j.error.message) || ('HTTP ' + r.status));
       url = 'data:image/jpeg;base64,' + j.data[0].b64_json;
     } else {
-      const fd = new FormData(); fd.append('image', await (await fetch(it.url)).blob(), 'render.jpg'); fd.append('prompt', aiPrompt());
+      const fd = new FormData(); fd.append('image', await (await fetch(it.url)).blob(), 'render.jpg'); fd.append('prompt', prompt.slice(0, 10000));
       fd.append('control_strength', String(Math.max(0, Math.min(1, +ai.strength || 0.7)))); fd.append('output_format', 'jpeg');
       const r = await fetch('https://api.stability.ai/v2beta/stable-image/control/structure', { method: 'POST', headers: { Authorization: 'Bearer ' + ai.key, Accept: 'image/*' }, body: fd });
       if (!r.ok) { const t = await r.text().catch(() => ''); throw new Error(t.slice(0, 200) || ('HTTP ' + r.status)); }
@@ -7704,7 +7733,8 @@ async function act(a, t) {
     case 'galDlAi': { const it = V.gallery.items[+t.dataset.i]; saveFile(safeName('AI render ' + (p.customer.name || 'layihe') + ' ' + it.name) + '.jpg', await (await fetch(it.ai)).blob()); break; }
     case 'galAll': { for (const it of V.gallery.items) { await saveFile(safeName('render ' + (p.customer.name || 'layihe') + ' ' + it.name) + '.jpg', await (await fetch(it.url)).blob()); if (it.ai && it.ai !== 'busy') await saveFile(safeName('AI render ' + (p.customer.name || 'layihe') + ' ' + it.name) + '.jpg', await (await fetch(it.ai)).blob()); } break; }
     case 'galAi': aiRender(+t.dataset.i); break;
-    case 'aiProv': { const a = aiCfg(); a.prov = t.dataset.v; LS.set(AIK, a); renderGallery(); const d = $('#galBody details'); if (d) d.open = true; break; }
+    case 'aiCl': { const a = aiCfg(); a.claude = t.dataset.v === '1'; LS.set(AIK, a); renderGallery(); const d = $('#galBody details:not(.aiprm)'); if (d) d.open = true; break; }
+    case 'aiProv': { const a = aiCfg(); a.prov = t.dataset.v; LS.set(AIK, a); renderGallery(); const d = $('#galBody details:not(.aiprm)'); if (d) d.open = true; break; }
     case 'galOpen': if (V.gallery) { renderGallery(); openSheet('#shGal'); } break;
     case 'roomView': { const v = t.dataset.v, a = p.room.views.slice(), i = a.indexOf(v); if (i >= 0) { if (a.length > 1) a.splice(i, 1); } else a.push(v); p.room.views = a; touchP(); renderRoomSheet(); break; }
     case 'sizeAuto': { const m = target('pm'); if (m) { delete m.fw; delete m.fh; } afterEdit('pm.fw', 'btn'); break; }

@@ -1360,7 +1360,7 @@ function build(cab, S) {
     if (x1 <= 0 || x0 >= W) return;
     const keep = [];
     parts.forEach(p => {
-      const bx = p.box; if (!p.key && !/Arxa divar/.test(p.name)) { keep.push(p); return; }
+      const bx = p.box; if (!p.key && !/Arxa divar|Sokol/.test(p.name)) { keep.push(p); return; }   // sokol dayağı da kolonun ətrafında qısalır
       const ox0 = Math.max(bx.x, x0), ox1 = Math.min(bx.x + bx.sx, x1);
       if (ox1 - ox0 <= 0.5 || zFar <= bx.z) { keep.push(p); return; }
       if (/Arxa divar/.test(p.name)) {
@@ -1381,13 +1381,17 @@ function build(cab, S) {
       if (!horiz) { keep.push(p); return; }
       const ax = partAxes(p); if (ax.uAx !== 'x' || ax.vAx !== 'z') { keep.push(p); return; }
       const ops = Object.assign({}, p.ops || {});
-      if (!col && zc - r > bx.z + 8) {
+      if (!col && zc - r > bx.z + 8 && zc + r < bx.z + bx.sz - 8 && ob.x - r > bx.x + 8 && ob.x + r < bx.x + bx.sx - 8) {   // boru detalın içindən keçir — deşik (sığmırsa arxadan kəsik)
         ops.holes = (ops.holes || []).concat([{ d: r05(2 * r), u: r05(ob.x - bx.x), v: r05(bx.z + bx.sz - zc), pipe: true }]);
       } else {
         const dv = r05(zFar - bx.z), u0 = Math.max(0, ox0 - bx.x), u1 = Math.min(p.L, ox1 - bx.x);
         if (dv >= bx.sz - 40) {
           if (u0 <= 1 && u1 >= p.L - 1) { W1(p.name + ': ' + (col ? 'kolon' : 'boru') + ' bütün dərinliyi tutur — detal çıxarıldı'); return; }
-          W1(p.name + ': ' + (col ? 'kolon' : 'boru') + ' üçün kəsik demək olar bütün dərinlikdədir');
+          // dar detal (planka, dar rəf): nazik zolaq saxlamaq olmaz — maneənin iki tərəfində iki ayrı hissə
+          const segs = [[0, u0], [u1, p.L]].filter(([a2, b2]) => b2 - a2 > 30);
+          segs.forEach(([a2, b2], k) => keep.push(Object.assign({}, p, { key: p.key + (segs.length > 1 ? (k ? ':R' : ':L') : ''), L: r05(b2 - a2), ops: p.ops, obstCut: true, box: Object.assign({}, bx, { x: bx.x + a2, sx: b2 - a2 }) })));
+          W1(p.name + ': ' + (col ? 'kolon' : 'boru') + ' keçən yerdə ' + (segs.length > 1 ? 'iki hissəyə bölündü (' + segs.map(([a2, b2]) => fmt(r05(b2 - a2))).join(' + ') + ' mm)' : 'qısaldıldı (' + fmt(segs.length ? r05(segs[0][1] - segs[0][0]) : 0) + ' mm)'));
+          return;
         }
         if (u0 <= 1 && u1 >= p.L - 1) { bx.z += dv; bx.sz -= dv; p.Wd = r05(p.Wd - dv); keep.push(p); return; }
         if (u0 <= 1) { ops.notches = (ops.notches || []).concat([{ c: 2, du: r05(u1), dv, name: cornerName(ax, 2) }]); }
@@ -1875,6 +1879,7 @@ function costing(project, S, cut, nests) {
       if (byM) addHw('Mətbəx səthi' + wn + ' ' + k, Math.round(g.used / 100) / 10, 'm', Math.round(wpr * wide * 100) / 100);
       else addHw('Mətbəx səthi (list)' + wn + ' ' + k, g.q, 'list', Math.round(wpr * g.L / 1000 * wide * 100) / 100); });
     addHw('Səthdə kəsik (moyka / plitə)', wtp.cuts, 'əd.', WS.cut || 0);
+    if (wtp.notches) addHw('Səthdə kəsik (kolon / boru)', wtp.notches, 'əd.', WS.cut || 0);
     addHw('Səth birləşməsi (künc / düz: bolt + germetik)', wtp.joints, 'əd.', WS.joint || 0);
     addHw('Səth plintusu (divar tərəfi)', Math.round(wtp.plinth / 100) / 10, 'm', WS.plinthM || 0);
     addHw('Səthin uc qapağı / kromkası', wtp.caps, 'əd.', WS.endCap || 0);
@@ -5295,6 +5300,16 @@ function worktopPlan(project, S) {
     const front = Math.round(r.D - P2[1] - cd / 2);
     r.cuts.push({ t: q.t, at: Math.round(P2[0]), w: Math.round(cw), d: Math.round(cd), front: Math.max(0, front) });
     if (front < 50) warn.push(r.wall + ': ' + KAPP[q.t].toLowerCase() + ' kəsiyi ön kənara çox yaxındır (' + fmt(Math.max(0, front)) + ' mm)'); })));
+  // 4b) kolon / boru: səthin arxa kənarında kəsik (səth onların ətrafından keçir) — modulun kəsildiyi kimi, divardan maneənin dərinliyi + 5 mm
+  runs.forEach(r => { r.notches = []; if (r.wi < 0) return;
+    const wtTop = Math.max(...r.items.filter(q => q.own).map(q => q.w.wt.top));
+    (plan.objs || []).forEach(ob => { if (ob.w !== r.wi || !['column', 'pipe'].includes(ob.t)) return;
+      const oy0 = ob.y || 0, oy1 = ob.H > 0 ? oy0 + ob.H : (plan.H || 2700); if (oy1 <= wtTop - 60 || oy0 >= wtTop) return;
+      if (segX(r.a, r.b, ob.x, ob.x + ob.W) <= 1) return;   // səth kolona yalnız söykənir
+      const x0 = Math.max(r.a, ob.x - 5), x1 = Math.min(r.b, ob.x + ob.W + 5), d = Math.round(ob.t === 'pipe' ? ob.D + ob.W / 2 + 5 : ob.D + 5);   // boru: D — divardan borunun mərkəzinə qədər (modulda olduğu kimi)
+      if (x1 - x0 < 5) return;
+      if (d >= r.D - 50) warn.push(r.wall + ': ' + PLAN_OBJ[ob.t].name.toLowerCase() + ' səthin demək olar bütün enini tutur (' + fmt(d) + ' mm) — səthi orada bölün');
+      r.notches.push({ t: ob.t, x0: Math.round(x0), w: Math.round(x1 - x0), d }); }); });
   // 5) uzun sıra hissələrə: birləşmə şkafların sərhədində, kəsiklərdən ≥ 150 mm aralı
   const pieces = [];
   runs.forEach(r => {
@@ -5309,9 +5324,11 @@ function worktopPlan(project, S) {
     }
     r.pieces.push([s0, r.b]);
     r.pieces = r.pieces.map(([p0, p1], k) => { const pc = { run: r.wall, k: k + 1, of: 0, len: Math.round(p1 - p0), D: Math.round(r.D), t: r.t, col: r.col, x0: Math.round(p0 - r.a), cuts: r.cuts.filter(q => q.at >= p0 && q.at < p1).map(q => Object.assign({}, q, { at: Math.round(q.at - p0) })),
-      corner: (k === 0 && r.endA === 'corner') || (k === r.pieces.length - 1 && r.endB === 'corner') }; pieces.push(pc); return pc; });
+      corner: (k === 0 && r.endA === 'corner') || (k === r.pieces.length - 1 && r.endB === 'corner'),
+      notches: r.notches.filter(q => q.x0 + q.w > p0 && q.x0 < p1).map(q => { const a0 = Math.max(q.x0, p0), a1 = Math.min(q.x0 + q.w, p1); return { t: q.t, x0: Math.round(a0 - p0), w: Math.round(a1 - a0), d: q.d }; }) }; pieces.push(pc); return pc; });
     r.pieces.forEach(pc => { pc.of = r.pieces.length; });
     r.cuts.forEach(q => { q.at = Math.round(q.at - r.a); });
+    r.notches.forEach(q => { q.x0 = Math.round(q.x0 - r.a); });
   });
   // 6) listlərə yerləşdirmə (ən uzundan): 600-lük və ya enli (ada) list; sonra hər list ən qısa uyğun uzunluğa endirilir
   const sheets = [], kf = W0.kerf || 0, sheetD = 600;
@@ -5333,8 +5350,8 @@ function worktopPlan(project, S) {
       r.apron = { h: r.apronH, bottom: Math.round(wtTop), pieces: Array.from({ length: n }, (_, i) => ({ k: 'F' + (i + 1), x0: Math.round(i * pl), len: Math.round(pl) })),
         holes: (plan.objs || []).filter(ob => ob.w === r.wi && ob.t === 'socket' && ob.y > wtTop && ob.y < wtTop + h && ob.x + ob.W / 2 > r.a && ob.x + ob.W / 2 < r.b).map(ob => ({ at: Math.round(ob.x + ob.W / 2 - r.a), y: Math.round(ob.y - wtTop), w: Math.round(Math.max(70, ob.W)), h: 70, n: ob.n || 1 })) }; }
   });
-  const joints = runs.reduce((a, r) => a + r.joints.length, 0), cuts = runs.reduce((a, r) => a + r.cuts.length, 0);
-  return { runs: runs.map(r => ({ wi: r.wi, wall: r.wall, island: !!r.island, a: Math.round(r.a), len: r.len, D: Math.round(r.D), t: r.t, col: r.col, endA: r.endA, endB: r.endB, joints: r.joints, cuts: r.cuts, apron: r.apron, pieces: r.pieces, apronH: r.apronH || 0, n: r.items.filter(q => q.own).length })),
+  const joints = runs.reduce((a, r) => a + r.joints.length, 0), cuts = runs.reduce((a, r) => a + r.cuts.length, 0), notches = pieces.reduce((a, p) => a + p.notches.length, 0);
+  return { notches, runs: runs.map(r => ({ wi: r.wi, wall: r.wall, island: !!r.island, a: Math.round(r.a), len: r.len, D: Math.round(r.D), t: r.t, col: r.col, endA: r.endA, endB: r.endB, joints: r.joints, cuts: r.cuts, notches: r.notches, apron: r.apron, pieces: r.pieces, apronH: r.apronH || 0, n: r.items.filter(q => q.own).length })),
     pieces, sheets, joints, cuts, plinth: Math.round(plinth), caps, apron: Math.round(apron * 100) / 100, total: pieces.reduce((a, p) => a + p.len, 0), warn };
 }
 function computeLayout(project, S) {

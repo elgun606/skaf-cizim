@@ -16,7 +16,7 @@
     "android:add": "cap add android",
     "android:sync": "cap sync android",
     "android:open": "cap open android",
-    "audit": "node tools/audit.js 4000 && node tools/fuzz.js && node tools/engine.test.js && node tools/live.test.js && node tools/plan.test.js && node tools/sec.test.js && node tools/asm.test.js && node tools/sketch.test.js && node tools/back.test.js && node tools/thick.test.js && node tools/qty.test.js && node tools/strip.test.js && node tools/metal.test.js && node tools/loftsk.test.js && node tools/kitchen.test.js && node tools/corner.test.js && node tools/doors.test.js && node tools/kdecor.test.js && node tools/kombi.test.js && node tools/worktop.test.js && node tools/pin.test.js && node tools/kitstress.js 15 7",
+    "audit": "node tools/audit.js 4000 && node tools/fuzz.js && node tools/engine.test.js && node tools/live.test.js && node tools/plan.test.js && node tools/sec.test.js && node tools/asm.test.js && node tools/sketch.test.js && node tools/back.test.js && node tools/thick.test.js && node tools/qty.test.js && node tools/strip.test.js && node tools/metal.test.js && node tools/loftsk.test.js && node tools/kitchen.test.js && node tools/corner.test.js && node tools/doors.test.js && node tools/kdecor.test.js && node tools/kombi.test.js && node tools/kolon.test.js && node tools/worktop.test.js && node tools/pin.test.js && node tools/kitstress.js 15 7",
     "test:live": "python3 tools/live-e2e.py",
     "live:login": "npx -y firebase-tools@13 login",
     "live:deploy": "npx -y firebase-tools@13 deploy --only hosting,database --project",

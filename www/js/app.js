@@ -3622,6 +3622,7 @@ function worktopHTML(w) {
     r.pieces.forEach(pc => { const x = pc.x0 * sc; g += `<rect x="${x}" y="14" width="${pc.len * sc}" height="${D}" fill="${esc(r.col)}" fill-opacity=".55" stroke="#57534e" stroke-width=".8"/>`;
       if (pc.len * sc > 40) g += `<text x="${x + pc.len * sc / 2}" y="${14 + D + 13}" text-anchor="middle" font-size="9" fill="#1c1917">${r.pieces.length > 1 ? pc.k + ': ' : ''}${fmt(pc.len)}</text>`; });
     r.joints.filter(j => j.t === 'straight').forEach(j => { g += `<line x1="${j.at * sc}" y1="10" x2="${j.at * sc}" y2="${18 + D}" stroke="#c42b1c" stroke-width="1.4" stroke-dasharray="4 2"/>`; });
+    (r.notches || []).forEach(q => { g += `<rect x="${q.x0 * sc}" y="14" width="${q.w * sc}" height="${q.d * sc}" fill="#fff" stroke="#c42b1c" stroke-width="1" stroke-dasharray="3 2"><title>${q.t === 'column' ? 'Kolon' : 'Boru'} üçün kəsik ${fmt(q.w)} × ${fmt(q.d)} mm</title></rect>`; });
     r.cuts.forEach(q => { const x = (q.at - q.w / 2) * sc, y = 14 + (r.D - q.front - q.d) * sc; g += `<rect x="${x}" y="${y}" width="${q.w * sc}" height="${q.d * sc}" rx="${q.t === 'sink' ? 3 : 1}" fill="${q.t === 'sink' ? '#bfdbfe' : '#1f2937'}" fill-opacity="${q.t === 'sink' ? 1 : .85}" stroke="#334155" stroke-width=".7"/>`; });
     g += `<line x1="0" y1="13" x2="${L}" y2="13" stroke="#78716c" stroke-width="3"/>`;   // divar tərəfi
     if (r.island) g = g.replace('stroke="#78716c" stroke-width="3"', 'stroke="none"');
@@ -3634,9 +3635,9 @@ function worktopHTML(w) {
     return `<svg viewBox="-2 0 ${Math.round(L + 4)} ${Math.round(Hh + 22)}" width="${Math.round(L + 4)}" height="${Math.round(Hh + 22)}" role="img" aria-label="${esc(r.wall)} fartuku">${g}<text x="${L / 2}" y="${Hh + 18}" text-anchor="middle" font-size="9">${A.pieces.map(pc => pc.k + ': ' + fmt(pc.len)).join(' · ')} × ${fmt(A.h)}</text></svg>`; };
   const runs = w.runs.map(r => `<div class="wtrun"><div class="mbh"><b>${r.island ? esc(r.wall) : esc(r.wall) + ' divarı'} · ${fmt(r.len)} × ${fmt(r.D)} mm</b><span>${r.pieces.length} hissə · ${WT_END[r.endA]} — ${WT_END[r.endB]}</span></div>${runSvg(r)}
     ${apOn && r.apron ? `<div class="mbh" style="margin-top:6px"><b>Fartuk paneli · ${fmt(r.len)} × ${fmt(r.apron.h)} mm</b><span>${r.apron.pieces.length} hissə · ${r.apron.holes.length} rozetka kəsiyi · aşağı kənarı yerdən ${fmt(r.apron.bottom)} mm</span></div>${apSvg(r)}${r.apron.holes.length ? `<ul class="info wtl">${r.apron.holes.map(q => `<li>Rozetka kəsiyi ${fmt(q.w * q.n)} × ${fmt(q.h)} mm — başdan ${fmt(q.at)} mm (mərkəzi), aşağı kənardan ${fmt(q.y)} mm</li>`).join('')}</ul>` : ''}` : ''}
-    ${r.cuts.length || r.joints.length ? `<ul class="info wtl">${r.cuts.map(q => `<li>${q.t === 'sink' ? 'Moyka' : 'Plitə'} kəsiyi ${fmt(q.w)} × ${fmt(q.d)} mm — mərkəzi sıranın başından ${fmt(q.at)} mm, ön kənardan ${fmt(q.front)} mm</li>`).join('')}${r.joints.map(j => `<li>${j.t === 'corner' ? 'Künc birləşməsi — ' + esc(j.with) + ' divarının səthinə söykənir (düz, 90°)' : 'Düz birləşmə — başdan ' + fmt(j.at) + ' mm (şkafların sərhədində)'}</li>`).join('')}</ul>` : ''}</div>`).join('');
+    ${r.cuts.length || r.joints.length || (r.notches || []).length ? `<ul class="info wtl">${r.cuts.map(q => `<li>${q.t === 'sink' ? 'Moyka' : 'Plitə'} kəsiyi ${fmt(q.w)} × ${fmt(q.d)} mm — mərkəzi sıranın başından ${fmt(q.at)} mm, ön kənardan ${fmt(q.front)} mm</li>`).join('')}${(r.notches || []).map(q => `<li>${q.t === 'column' ? 'Kolon' : 'Boru'} üçün arxa kənarda kəsik ${fmt(q.w)} × ${fmt(q.d)} mm — sıranın başından ${fmt(q.x0)} mm</li>`).join('')}${r.joints.map(j => `<li>${j.t === 'corner' ? 'Künc birləşməsi — ' + esc(j.with) + ' divarının səthinə söykənir (düz, 90°)' : 'Düz birləşmə — başdan ' + fmt(j.at) + ' mm (şkafların sərhədində)'}</li>`).join('')}</ul>` : ''}</div>`).join('');
   const shs = w.sheets.map((q, i) => `<div class="mbar"><span class="mbn">${i + 1}</span><div class="mbt">${q.pieces.map(pc => `<i style="width:${(pc.len / q.L * 100).toFixed(2)}%" title="${esc(pc.run)} ${pc.k} · ${fmt(pc.len)} mm"><em>${fmt(pc.len)}</em><small>${esc(pc.run)}${pc.of > 1 ? '-' + pc.k : ''}</small></i>`).join('')}${q.waste > 0 ? `<b style="width:${(q.waste / q.L * 100).toFixed(2)}%" title="qalıq ${fmt(q.waste)} mm"></b>` : ''}</div><span class="info">${fmt(q.L)}×${fmt(q.D)}</span></div>`).join('');
-  return `<div class="mhead wthead"><h2><i class="sw8" style="background:${esc(w.pieces[0].col)}"></i>Mətbəx səthi (stoleşnitsa)<span>divar boyu bir parça</span></h2><span>${w.pieces.length} hissə · ${w.sheets.length} list · ${w.cuts} kəsik · ${w.joints} birləşmə · plintus ${dec(w.plinth / 1000, 1)} m · fartuk ~${dec(w.apron, 2)} m²</span></div>
+  return `<div class="mhead wthead"><h2><i class="sw8" style="background:${esc(w.pieces[0].col)}"></i>Mətbəx səthi (stoleşnitsa)<span>divar boyu bir parça</span></h2><span>${w.pieces.length} hissə · ${w.sheets.length} list · ${w.cuts + (w.notches || 0)} kəsik · ${w.joints} birləşmə · plintus ${dec(w.plinth / 1000, 1)} m · fartuk ~${dec(w.apron, 2)} m²</span></div>
     <div class="wtruns">${runs}</div>
     <div class="mbars"><h3>List planı <span class="info">${S.worktop.stock.map(fmt).join(' / ')} mm-lik listlər, mişar ${fmt(S.worktop.kerf)} mm</span></h3><div class="mbg">${shs}</div></div>
     ${w.warn.length ? `<div class="warn"><ul>${w.warn.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
@@ -6287,7 +6288,7 @@ async function buildShopPdf() {
     pH2(doc, 'Mətbəx səthi (stoleşnitsa)', w.pieces.length + ' hissə · ' + w.sheets.length + ' list · plintus ' + dec(w.plinth / 1000, 1) + ' m');
     pTable(doc, [{ h: 'Sıra', w: 0.14, b: true }, { h: 'Hissə', w: 0.1 }, { h: 'Uzunluq', w: 0.13, a: 'r', b: true }, { h: 'En', w: 0.1, a: 'r' }, { h: 'Kəsiklər və birləşmə', w: 0.53 }],
       w.runs.flatMap(r => r.pieces.map(pc => [r.island ? r.wall : r.wall + ' divarı', pc.k + ' / ' + pc.of, fmt(pc.len), fmt(pc.D),
-        pc.cuts.map(q => (q.t === 'sink' ? 'moyka ' : 'plitə ') + fmt(q.w) + '×' + fmt(q.d) + ' — başdan ' + fmt(q.at) + ', öndən ' + fmt(q.front)).concat(pc.corner ? ['künc birləşməsi (söykənən tərəf)'] : []).join('; ') || '—'])));
+        pc.cuts.map(q => (q.t === 'sink' ? 'moyka ' : 'plitə ') + fmt(q.w) + '×' + fmt(q.d) + ' — başdan ' + fmt(q.at) + ', öndən ' + fmt(q.front)).concat((pc.notches || []).map(q => (q.t === 'column' ? 'kolon' : 'boru') + ' üçün arxa kənarda kəsik ' + fmt(q.w) + '×' + fmt(q.d) + ' — başdan ' + fmt(q.x0))).concat(pc.corner ? ['künc birləşməsi (söykənən tərəf)'] : []).join('; ') || '—'])));
     pText(doc, 'Listlər: ' + w.sheets.map((q, i) => (i + 1) + ') ' + fmt(q.L) + '×' + fmt(q.D) + ' — ' + q.pieces.map(pc => pc.run + (pc.of > 1 ? '-' + pc.k : '') + ' ' + fmt(pc.len)).join(', ') + (q.waste ? ', qalıq ' + fmt(q.waste) : '')).join('; '), { size: 21, color: '#66686d' });
     pText(doc, 'Kəsik ölçüləri təxminidir — moyka və plitənin öz şablonu ilə dəqiqləşdirin.', { size: 20, color: '#66686d' });
   } }
@@ -8006,3 +8007,18 @@ try { if (window.claude && window.claude.hot && window.claude.hot.snapshot) wind
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(start);
 else start((window.claude && window.claude.hot && window.claude.hot.data) || {});
 }
+
+// Kompüterdə yana sürüşən sıralar (şkaf düymələri, bölmələr, şablon qrupları …): siçan təkəri və siçanla tutub çəkmək
+(() => {
+  const SKIP = '#front, #view3d, canvas, input, textarea, select, .psk, .kitplan';
+  const hx = el => { for (let e = el; e && e !== document.body; e = e.parentElement) { if (e.matches && e.matches(SKIP)) return null; const cs = getComputedStyle(e); if (/(auto|scroll)/.test(cs.overflowX) && e.scrollWidth > e.clientWidth + 2 && e.scrollHeight <= e.clientHeight + 2) return e; } return null; };
+  document.addEventListener('wheel', e => { if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; const el = hx(e.target); if (!el) return;
+    const max = el.scrollWidth - el.clientWidth, x = el.scrollLeft; if ((e.deltaY < 0 && x <= 0) || (e.deltaY > 0 && x >= max - 1)) return;
+    el.scrollLeft = x + e.deltaY; e.preventDefault(); }, { passive: false });
+  let D = null;
+  document.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.button !== 0) return; const el = hx(e.target); if (el) D = { el, x: e.clientX, s: el.scrollLeft, moved: false }; });
+  document.addEventListener('pointermove', e => { if (!D) return; const dx = e.clientX - D.x; if (!D.moved && Math.abs(dx) < 6) return; D.moved = true; D.el.classList.add('hdrag'); D.el.scrollLeft = D.s - dx; });
+  const end = () => { if (!D) return; const d = D; D = null; d.el.classList.remove('hdrag');
+    if (d.moved) { const kill = ev => { ev.stopPropagation(); ev.preventDefault(); }; document.addEventListener('click', kill, { capture: true, once: true }); setTimeout(() => document.removeEventListener('click', kill, { capture: true }), 60); } };   // sürüşdürəndən sonrakı klik düyməni basmasın
+  document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
+})();

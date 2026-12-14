@@ -50,7 +50,7 @@ function check(proj, o, tag, S1) {
   if (SS.worktop.bill === 'm') ok(L('Mətbəx səthi ').length && !L('Mətbəx səthi (list)').length, tag + ' metr hesabı');
   else { ok(L('Mətbəx səthi (list)').reduce((s, l) => s + l.q, 0) === w.sheets.length, tag + ' hesabda list sayı'); ok(L('Mətbəx səthi (list)').every(l => Math.abs(l.unit - SS.hw.worktopM * parseInt(l.name.match(/(\d+)×/)[1], 10) / 1000 * (/×(\d+)×/.exec(l.name)[1] > 600 ? /×(\d+)×/.exec(l.name)[1] / 600 : 1)) < 0.02), tag + ' list qiyməti'); }
   ok(!L('Mətbəx səthi (stoleşnitsa) 38 mm').length, tag + ' köhnə metr sətri qalıb');
-  ok((L('Səthdə kəsik')[0] || { q: 0 }).q === w.cuts && (L('Səth birləşməsi')[0] || { q: 0 }).q === w.joints, tag + ' kəsik / birləşmə hesabda');
+  ok((L('Səthdə kəsik (moyka')[0] || { q: 0 }).q === w.cuts && (L('Səthdə kəsik (kolon')[0] || { q: 0 }).q === (w.notches || 0) && (L('Səth birləşməsi')[0] || { q: 0 }).q === w.joints, tag + ' kəsik / birləşmə hesabda');
   ok(co.wtp === w || JSON.stringify(co.wtp.runs) === JSON.stringify(w.runs), tag + ' hesabdakı səth planı fərqlidir');
   return { r, w, co };
 }

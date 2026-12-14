@@ -2583,9 +2583,10 @@ function tvSymKeys(g) { const Z = tvSymZones(g), k = Array.from({ length: Z.nb }
 function tvSymPanels(g, F) {
   const t = 18, H = g.H, D = g.D, Z = tvSymZones(g), { oc, tw } = Z, W = g.W, dr = isObj(g.dr) ? g.dr : {}, bh = Math.min(g.bh, H - 600), pl = Math.min(g.pl, bh - 200), ud = Math.min(g.ud, D);
   const dq = k => dr[k] || tvDoorDef(k, 'sym'), A = F;
-  const box = (pre, x0, x1, y0, y1, d, z0, o) => { const w = x1 - x0, h = y1 - y0;
-    A({ name: pre + ' sol yan', shape: 'rect', w: d, h, orient: 'side', x: x0 + t / 2, y: y0, z: z0 + d / 2 });
-    A({ name: pre + ' sağ yan', shape: 'rect', w: d, h, orient: 'side', x: x1 - t / 2, y: y0, z: z0 + d / 2 });
+  // döşəmədə duran qutu (sokolla): yanlar döşəməyə qədər, sokol yanların arasında
+  const box = (pre, x0, x1, y0, y1, d, z0, o) => { const w = x1 - x0, h = y1 - y0, ys = pl > 0 && y0 === pl ? 0 : y0;
+    A({ name: pre + ' sol yan', shape: 'rect', w: d, h: y1 - ys, orient: 'side', x: x0 + t / 2, y: ys, z: z0 + d / 2 });
+    A({ name: pre + ' sağ yan', shape: 'rect', w: d, h: y1 - ys, orient: 'side', x: x1 - t / 2, y: ys, z: z0 + d / 2 });
     A({ name: pre + ' altı', shape: 'rect', w: w - 2 * t, h: d, x: x0 + w / 2, y: y0, z: z0 + d / 2 });
     A({ name: pre + ' üstü', shape: 'rect', w: (o && o.topW) || w - 2 * t, h: (o && o.topD) || d, x: x0 + w / 2, y: y1 - t, z: z0 + ((o && o.topD) || d) / 2 });
     A({ name: pre + ' arxası', shape: 'rect', w: w - 2, h: h - 2, orient: 'front', mat: 'back', x: x0 + w / 2, y: y0 + 1, z: z0 - 2, edge: 0 }); };
@@ -2593,13 +2594,13 @@ function tvSymPanels(g, F) {
   if (g.out) [['oL', 0, oc, 'L'], ['oR', W - oc, W, 'R']].forEach(([k, x0, x1, hg]) => { const nm = k === 'oL' ? 'Sol dolab' : 'Sağ dolab';
     box(nm, x0, x1, pl, H, D - t, 0);
     for (let i = 1; i <= g.no; i++) A({ name: nm + ' rəfi ' + i, shape: 'rect', w: x1 - x0 - 2 * t - 2, h: D - t - 20, x: (x0 + x1) / 2, y: Math.round(pl + i * (H - pl) / (g.no + 1)), z: (D - t - 20) / 2 });
-    if (pl) A({ name: nm + ' sokolu', shape: 'rect', w: x1 - x0 - 2, h: pl, orient: 'front', x: (x0 + x1) / 2, y: 0, z: D - 50, edge: 0 });
+    if (pl) A({ name: nm + ' sokolu', shape: 'rect', w: x1 - x0 - 2 * t, h: pl, orient: 'front', x: (x0 + x1) / 2, y: 0, z: D - t - 30 - t / 2, edge: 0.4 });
     const d = tvDoor(nm + ' qapısı', dq(k), hg, 'facade', (x0 + x1) / 2, pl + 1.5, x1 - x0 - 3, H - pl - 3, D - t / 2, g); if (d) A(d); });
   // 2) alt tumba: kənar dolabların arasında, bütöv üst
   { const x0 = oc, x1 = W - oc, y0 = pl, y1 = bh, dd = D - t;
     box('Tumba', x0, x1, y0, y1, dd, 0);
     Z.secs.slice(0, -1).forEach((q, i) => A({ name: 'Tumba arakəsməsi ' + (i + 1), shape: 'rect', w: dd - 20, h: y1 - y0 - 2 * t, orient: 'side', x: q.z, y: y0 + t, z: (dd - 20) / 2 }));
-    if (pl) A({ name: 'Tumba sokolu', shape: 'rect', w: x1 - x0 - 2, h: pl, orient: 'front', x: (x0 + x1) / 2, y: 0, z: D - 50, edge: 0 });
+    if (pl) A({ name: 'Tumba sokolu', shape: 'rect', w: x1 - x0 - 2 * t, h: pl, orient: 'front', x: (x0 + x1) / 2, y: 0, z: D - t - 30 - t / 2, edge: 0.4 });
     let k = 0; Z.secs.forEach(q => { const dw = (q.z - q.a) / q.n; for (let j = 0; j < q.n; j++, k++) { const d = tvDoor('Tumba qapısı ' + (k + 1), dq('b' + k), j % 2 ? 'R' : 'L', 'facade', q.a + j * dw + dw / 2, y0 + 1.5, dw - 3, y1 - y0 - 3, dd + t / 2, g); if (d) A(d); } }); }
   // 3) yan açıq rəflər (tumbanın üstündə): rəflər altından LED
   if (g.tow) [['l', oc, oc + tw, 'Sol rəf', 'L'], ['r', W - oc - tw, W - oc, 'Sağ rəf', 'R']].forEach(([k, x0, x1, nm, hg]) => { const y0 = bh, w = x1 - x0;
@@ -2680,19 +2681,28 @@ function hallKeys(g) { const k = [];
   return k; }
 function hallPanels(g, F) {
   const t = 18, H = g.H, D = g.D, pl = g.pl, dr = isObj(g.dr) ? g.dr : {}, dq = k => dr[k] || { s: 'flat', o: '' }, A = F, dd = D - t, W = g.W;
-  const box = (pre, x0, x1, y0, y1, d, o) => { const w = x1 - x0, h = y1 - y0;
-    A({ name: pre + ' sol yan', shape: 'rect', w: d, h, orient: 'side', x: x0 + t / 2, y: y0, z: d / 2 });
-    A({ name: pre + ' sağ yan', shape: 'rect', w: d, h, orient: 'side', x: x1 - t / 2, y: y0, z: d / 2 });
+  // döşəmədə duran qutu (sokolla): yanlar döşəməyə qədər, sokol yanların arasında
+  const box = (pre, x0, x1, y0, y1, d, o) => { const w = x1 - x0, h = y1 - y0, ys = pl > 0 && y0 === pl ? 0 : y0;
+    A({ name: pre + ' sol yan', shape: 'rect', w: d, h: y1 - ys, orient: 'side', x: x0 + t / 2, y: ys, z: d / 2 });
+    A({ name: pre + ' sağ yan', shape: 'rect', w: d, h: y1 - ys, orient: 'side', x: x1 - t / 2, y: ys, z: d / 2 });
     if (!(o && o.noBot)) A({ name: pre + ' altı', shape: 'rect', w: w - 2 * t, h: d, x: x0 + w / 2, y: y0, z: d / 2 });
     A({ name: pre + ' üstü', shape: 'rect', w: w - 2 * t, h: d, x: x0 + w / 2, y: y1 - t, z: d / 2 });
     if (!(o && o.noBack)) A({ name: pre + ' arxası', shape: 'rect', w: w - 2, h: h - 2, orient: 'front', mat: 'back', x: x0 + w / 2, y: y0 + 1, z: -2, edge: 0 }); };
   const doors = (pre, key, n, x0, x1, y0, y1, def) => { const dw = (x1 - x0) / n;
     for (let j = 0; j < n; j++) { const hg = n === 1 ? def : j % 2 ? 'R' : 'L', d = tvDoor(pre + (n > 1 ? ' ' + (j + 1) : ''), dq(key + j), hg, 'facade', x0 + j * dw + dw / 2, y0 + 1.5, dw - 3, y1 - y0 - 3, dd + t / 2, g); if (d) A(d); } };
-  const drawers = (pre, n, x0, x1, y0, y1, c, cols) => { const dh = (y1 - y0) / n, m = cols || 1, dw = (x1 - x0) / m;
-    for (let j = 0; j < n; j++) for (let q = 0; q < m; q++) { const o = { name: pre + (n * m > 1 ? ' ' + (j * m + q + 1) : ''), shape: 'rect', w: Math.round(dw - 3), h: Math.round(dh - 3), orient: 'front', mat: 'facade', x: Math.round((x0 + q * dw + dw / 2) * 10) / 10, y: Math.round((y0 + j * dh + 1.5) * 10) / 10, z: dd + t / 2, hw: 'drawer', sl: Math.max(250, Math.floor((dd - 30) / 50) * 50), fac: true };
+  // siyirmə: fasad + qutu (yanlar, ön/arxa, dib — rels boyu); bir sütunda yan-yana siyirmələr arasında arakəsmə
+  // fl — zonanın altında korpusun altı var (qutu ondan yuxarıda başlayır)
+  const drawers = (pre, n, x0, x1, y0, y1, c, cols, fl) => { const dh = (y1 - y0) / n, m = cols || 1, dw = (x1 - x0) / m, iw = x1 - x0 - 2 * t, sw = (iw - (m - 1) * t) / m, sl = Math.max(250, Math.floor((dd - 30) / 50) * 50), yb = fl === false ? 0 : t;
+    for (let q = 1; q < m; q++) A({ name: pre + ' arakəsməsi ' + q, shape: 'rect', w: dd - 20, h: Math.round(y1 - y0 - yb - t), orient: 'side', x: Math.round((x0 + t + q * (sw + t) - t / 2) * 10) / 10, y: y0 + yb, z: (dd - 20) / 2 });
+    for (let j = 0; j < n; j++) for (let q = 0; q < m; q++) {
+      const bw = sw - 26, bh = clamp(Math.round((dh - (j ? 0 : yb) - 60) / 10) * 10, 60, 250), by = Math.round(y0 + j * dh + (j ? 0 : yb) + 15), bx0 = x0 + t + q * (sw + t) + 13, z1 = dd, z0 = dd - sl, nm2 = pre + (n * m > 1 ? ' ' + (j * m + q + 1) : '');
+      if (bw >= 80) { [bx0 + t / 2, bx0 + bw - t / 2].forEach(xx => A({ name: nm2 + ': qutu yanı', shape: 'rect', w: sl, h: bh, orient: 'side', x: Math.round(xx * 10) / 10, y: by, z: (z0 + z1) / 2, edge: 0.4 }));
+        [z1 - t / 2, z0 + t / 2].forEach(zz => A({ name: nm2 + ': qutu ön/arxa', shape: 'rect', w: Math.round(bw - 2 * t), h: bh, orient: 'front', x: Math.round((bx0 + bw / 2) * 10) / 10, y: by, z: zz, edge: 0.4 }));
+        A({ name: nm2 + ': qutu dibi', shape: 'rect', w: Math.round(bw - 2), h: sl - 2, mat: 'back', x: Math.round((bx0 + bw / 2) * 10) / 10, y: by - 4, z: (z0 + z1) / 2, edge: 0 }); }
+      const o = { name: pre + (n * m > 1 ? ' ' + (j * m + q + 1) : ''), shape: 'rect', w: Math.round(dw - 3), h: Math.round(dh - 3), orient: 'front', mat: 'facade', x: Math.round((x0 + q * dw + dw / 2) * 10) / 10, y: Math.round((y0 + j * dh + 1.5) * 10) / 10, z: dd + t / 2, hw: 'drawer', sl: Math.max(250, Math.floor((dd - 30) / 50) * 50), fac: true };
       if (c && c.dc && g.dpat) o.cnc = { p: CNC_IDS.includes(g.dpat) ? g.dpat : 'reedFull', f: 0, gold: !!g.gold }; A(o); } };
   const soft = (name, sk, cx0, y, w2, h2, d2, zc) => A({ name, shape: 'soft', sk, w: Math.round(w2), h: Math.round(h2), sd: Math.round(d2), x: Math.round(cx0 * 10) / 10, y: Math.round(y * 10) / 10, z: Math.round(zc * 10) / 10, ft: g.ft, fc: g.fc });
-  const plinth = (nm, x0, x1) => { if (pl) A({ name: nm + ' sokolu', shape: 'rect', w: x1 - x0 - 2, h: pl, orient: 'front', x: (x0 + x1) / 2, y: 0, z: D - 50, edge: 0 }); };
+  const plinth = (nm, x0, x1) => { if (pl) A({ name: nm + ' sokolu', shape: 'rect', w: x1 - x0 - 2 * t, h: pl, orient: 'front', x: (x0 + x1) / 2, y: 0, z: dd - 30 - t / 2, edge: 0.4 }); };
   let x = 0;
   g.cols.forEach((c, i) => {
     const x0 = x, x1 = x + c.w, w = c.w, iw = w - 2 * t, cx = (x0 + x1) / 2, nm = (i + 1) + '-ci ' + (c.k === 'wd' ? 'dolab' : c.k === 'nic' ? 'niş' : c.k === 'drw' ? 'komod' : 'rəf'), def = cx < W / 2 ? 'L' : 'R';
@@ -2722,7 +2732,7 @@ function hallPanels(g, F) {
       if (c.bb === 'cons') { const yc = clamp(c.bh, y0 + 300, yU - 300), ch = 200;
         A({ name: nm + ' konsolun üstü', shape: 'rect', w: iw, h: dd, x: cx, y: yc - t, z: dd / 2 });
         A({ name: nm + ' konsolun altı', shape: 'rect', w: iw, h: dd, x: cx, y: yc - ch, z: dd / 2 });
-        drawers(nm + ' konsol siyirməsi', 1, x0, x1, yc - ch + t, yc - t, c, 1); }
+        drawers(nm + ' konsol siyirməsi', 1, x0, x1, yc - ch + t, yc - t, c, 1, false); }
       // asılqan rəfi (qarmaqların üstündə) və arxalıq
       const ySh = c.sh ? Math.min(yU - 280, Math.max(yS + 900, 1750)) : 0;
       if (c.sh) A({ name: nm + ' asılqan rəfi', shape: 'rect', w: iw - 2, h: Math.min(320, dd - 20), x: cx, y: ySh, z: Math.min(320, dd - 20) / 2 });

@@ -30,8 +30,9 @@ const inside = (p, x0, x1, zFar, z0) => { const b = p.box; if (b.x >= x1 - 0.5 |
   // səth kolonun içindən keçmir: kolonun x aralığına düşən hissədə kəsik var və ya səth yoxdur
   const runs = wtp.runs.filter(q => q.wi === 0), cover = runs.some(q => q.a < ox1 - 6 && q.a + q.len > ox0 + 6);
   if (cover) ok(runs.some(q => (q.notches || []).some(n => q.a + n.x0 <= Math.max(q.a, ox0) + 1 && q.a + n.x0 + n.w >= Math.min(q.a + q.len, ox1) - 1)), tag + ': səth kolonun üstündən kəsiksiz keçir');
-  const cu = E.cutList(p, S, false), cs = E.costing(p, S, cu, E.nestAll(cu, S)), ln = cs.hwl.find(l => /kolon \/ boru/.test(l.name));
+  const cu = E.cutList(p, S, false), cs = E.costing(p, S, cu, E.nestAll(cu, S)), ln = cs.hwl.find(l => /^Səthdə kəsik \(kolon/.test(l.name)), lp = cs.hwl.find(l => /^Detalda kəsik/.test(l.name));
   ok(want ? ln && ln.q === wtp.notches : !ln, tag + ': hesabda kolon kəsiyi sətri səhv', ln);
+  ok(cut ? lp && lp.q > 0 && lp.sum > 0 : true, tag + ': detallardakı kolon kəsikləri hesaba düşmədi', lp);
 }));
 // adi şkaf: kolonun yeri və dərinliyi müxtəlif — heç bir detal kolonun içinə girmir, arxa divar kəsilir
 Object.keys(E.PRESETS).slice(0, 12).forEach(kind => [[0, 300, 150], [500, 400, 200], [-100, 300, 120]].forEach(([x, w, d]) => {

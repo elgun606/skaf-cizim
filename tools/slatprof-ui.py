@@ -1,0 +1,37 @@
+# Reyka panel: profil seçimi — düz / qalın (2 qat) / yarımdairə; dərinlik real (100 mm-ə qaldırılmır)
+import os
+from playwright.sync_api import sync_playwright
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SHOT = os.environ.get('SHOT_DIR', '/tmp')
+bad = []; errs = []
+def ok(c, m):
+    if not c: bad.append(m); print('■ reyka profili:', m)
+with sync_playwright() as pw:
+    br = pw.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/google-chrome'), args=['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist', '--allow-file-access-from-files'])
+    pg = br.new_page(viewport={'width': 1300, 'height': 900}); pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('dialog', lambda d: d.accept())
+    pg.route('**/fonts.g*/**', lambda r: r.abort())
+    pg.goto('file://' + ROOT + '/www/index.html'); pg.wait_for_timeout(1500)
+    pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(1500)
+    pg.evaluate("openTpl()"); pg.wait_for_timeout(300)
+    pg.click('.tpl[data-kind="slatWall"]'); pg.wait_for_timeout(900)
+    info = lambda: pg.evaluate("(()=>{const b=Engine.build(__skaf.C(),__skaf.S()),R=b.parts.filter(p=>/^Reyka \\d/.test(p.name));return {D:Math.round(b.D),n:R.length,round:R.filter(p=>p.rp==='round').length,note:R.filter(p=>p.ops&&/yarımdairə/.test(p.ops.note||'')).length,two:R.filter(p=>/2-ci qat/.test(p.name)).length}})()")
+    i0 = info(); ok(i0['D'] == 36 and i0['n'] == 10 and i0['round'] == 0, 'düz: %s' % i0)
+    pg.evaluate("closeSheets()"); pg.wait_for_timeout(200)
+    b = pg.locator('[data-set="c.gen.rp"]')
+    if b.count() == 0: pg.evaluate("document.querySelectorAll('details').forEach(d=>d.open=true)"); pg.wait_for_timeout(200)
+    ok(b.count() == 3, 'profil düymələri: %d' % b.count())
+    if b.count() == 3:
+        pg.locator('[data-set="c.gen.rp"][data-v="thick"]').click(); pg.wait_for_timeout(800)
+        i1 = info(); ok(i1['n'] == 20 and i1['two'] == 10 and i1['D'] == 54, 'qalın: %s' % i1)
+        pg.locator('[data-set="c.gen.rp"][data-v="round"]').click(); pg.wait_for_timeout(800)
+        i2 = info(); ok(i2['n'] == 10 and i2['round'] == 10 and i2['note'] == 10 and i2['D'] == 36, 'yarımdairə: %s' % i2)
+        cut = pg.evaluate("(()=>{const cut=Engine.cutList({cabinets:[__skaf.C()]},__skaf.S());return JSON.stringify(cut).includes('yarımdairə')})()")
+        ok(cut, 'kəsim siyahısında frez qeydi yoxdur')
+        g3 = pg.evaluate("(()=>{let n=0,v=0;__skaf.V().root.traverse(o=>{if(o.isMesh&&/Reyka \\d/.test(o.userData.pkey||'')===false&&o.geometry.type==='ExtrudeGeometry'&&o.geometry.parameters.options.depth>1000){n++;v=Math.max(v,o.geometry.attributes.position.count)}});return [n,v]})()")
+        ok(g3[0] >= 10 and g3[1] > 100, '3D-də yumru reyka yoxdur: %s' % g3)
+        pg.evaluate("__skaf.C().gen.rp='round'; applyMode(true)"); pg.wait_for_timeout(300)
+        pg.evaluate("document.querySelectorAll('button').forEach(b=>{if(b.textContent.trim()==='Ön')b.click()})"); pg.wait_for_timeout(1500)
+        pg.screenshot(path=SHOT + '/slat-round.png')
+    br.close()
+ok(not errs, 'JS xətaları: %s' % errs[:3])
+print('Reyka profili testi:', 'OK' if not bad else '%d problem' % len(bad)); raise SystemExit(1 if bad else 0)

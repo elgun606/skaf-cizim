@@ -3277,6 +3277,7 @@ function slatOptsHTML(g, sw) {
   const svg = `<svg class="slatsk" viewBox="-10 0 ${Wd + 20} 92" width="${Wd + 20}" height="92" aria-hidden="true"><line x1="0" y1="10" x2="${Wd}" y2="10" stroke="#333" stroke-width="1"/><line x1="0" y1="5" x2="0" y2="15" stroke="#333"/><line x1="${Wd}" y1="5" x2="${Wd}" y2="15" stroke="#333"/><text x="${Wd / 2}" y="24" text-anchor="middle" font-size="11" font-weight="700">${d1(sw / 1000)} m</text><rect x="0" y="30" width="${Wd}" height="60" fill="${bc}"/>${L.xs.map(x => `<rect x="${((x - L.rw / 2) * k).toFixed(1)}" y="${yT.toFixed(1)}" width="${Math.max(1, L.rw * k).toFixed(1)}" height="${hS.toFixed(1)}" fill="${wc}" stroke="rgba(0,0,0,.25)" stroke-width=".5"/>`).join('')}</svg>`;
   return `<div class="slatbox">${svg}<p class="info" style="margin:0"><b>${L.n} reyka</b> × ${fmt(L.rw)} mm, uzunluğu ${fmt(H)} mm — cəmi ${d1(L.n * H / 1000)} m; aralar ${d1(L.gap)} mm${L.edge > 0.5 ? ', kənarlarda ' + d1(L.edge) + ' mm' : ''}</p></div>
     <div class="dims">${stepFld('c.gen.rw', 'Reykanın eni', g.rw, 5, 20, 120)}${stepFld('c.gen.rg', 'Reykalar arası', g.rg, 5, 5, 100)}</div>
+    <div class="fld"><span>Reykanın profili</span>${sg('rp', Object.entries(E.SLAT_PROF), g.rp || 'flat')}</div>
     <div class="fld"><span>Reykalar necə düzülür</span>${sg('ra', [['c', 'Ortada (kənarlarda bərabər boşluq)'], ['e', 'Kənardan kənara (ara bərabər bölünür)']], g.ra)}</div>
     <div class="line"><span>Arxalıq (reykaların arxasında lövhə)<br><span class="info">aralarda görünən fon — adətən qara və ya tünd</span></span><button type="button" class="sw" role="switch" aria-checked="${!!g.back}" data-toggle="c.gen.back" aria-label="Arxalıq"></button></div>
     ${g.back ? `<div class="dims">${stepFld('c.gen.rt', 'Yuxarıda reykasız zolaq', g.rt || 0, 10, 0, 2000)}${stepFld('c.gen.rb', 'Aşağıda reykasız zolaq', g.rb || 0, 10, 0, 2000)}</div>
@@ -5239,9 +5240,18 @@ function softMesh(p) {
 }
 function freeMesh(p, mat) {
   const T = window.THREE, F = p.free, sh = new T.Shape();
-  F.loop.forEach(([u, v], i) => { if (i) sh.lineTo(u, v); else sh.moveTo(u, v); });
-  const geo = new T.ExtrudeGeometry(sh, { depth: F.depth, bevelEnabled: false, curveSegments: 1 });
-  geo.translate(0, 0, -F.depth / 2);
+  let geo;
+  if (p.rp === 'round' && F.plane === 'xy') {   // yarımdairə reyka: en kəsiyi — arxası düz, önü yumru
+    const us = F.loop.map(q => q[0]), vs = F.loop.map(q => q[1]), u0 = Math.min(...us), u1 = Math.max(...us), v0 = Math.min(...vs), v1 = Math.max(...vs);
+    const w = u1 - u0, d = F.depth, N = 16;
+    sh.moveTo(u0, d / 2); for (let i = 0; i <= N; i++) { const a = Math.PI - i / N * Math.PI, x = (u0 + u1) / 2 + Math.cos(a) * w / 2; sh.lineTo(x, d / 2 - Math.max(0.12, Math.sin(a)) * d); } sh.lineTo(u1, d / 2); sh.closePath();
+    geo = new T.ExtrudeGeometry(sh, { depth: v1 - v0, bevelEnabled: false, curveSegments: 1 });
+    geo.rotateX(-Math.PI / 2); geo.translate(0, v0, 0);
+  } else {
+    F.loop.forEach(([u, v], i) => { if (i) sh.lineTo(u, v); else sh.moveTo(u, v); });
+    geo = new T.ExtrudeGeometry(sh, { depth: F.depth, bevelEnabled: false, curveSegments: 1 });
+    geo.translate(0, 0, -F.depth / 2);
+  }
   if (F.plane === 'xz') geo.rotateX(Math.PI / 2); else if (F.plane === 'zy') geo.rotateY(-Math.PI / 2);
   if (!p.metal) { geo.computeBoundingBox(); const bb = geo.boundingBox; woodUV(geo, longAx(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z)); }
   const m = new T.Mesh(geo, mat); m.userData.own = true; m.userData.pkey = p.key;
@@ -6949,7 +6959,7 @@ function erpLinkHTML(p) {
 // ═══ «Qapılar» rejimi: layihənin bütün qapıları bir yerdə ═══
 // Ümumi — hamısı; Şkaflar — mətbəxdən başqa; Mətbəx — alt / üst / penal ayrıca. Eyni qapılar qrup olur, toplu dəyişmə, yoxlama, bir toxunuşla düzəliş.
 const DR = { tab: 'all', sel: new Set(), only: '', open: {} };
-const drId = d => d.ci + '|' + d.key;
+const drId = d => d.ci + '|' + (d.key || d.pkey || '#' + d.di);
 function doorsList() { return E.doorCheck(P(), S); }
 function openDoors(tab) { if (tab) DR.tab = tab; DR.sel.clear(); openSheet('#shDoors'); renderDoors(); }
 function drSvg(d, bw, bh) {
@@ -6987,7 +6997,7 @@ function renderDoors() {
     ${fixes.length ? `<button type="button" class="btn pri" data-act="drFixAll">🔧 Hamısını düzəlt (${fixes.length})</button>` : ''}</div>`;
   // yoxlama nəticəsi
   const bad = L.filter(d => d.issues.some(x => x.lvl !== 'info'));
-  if (bad.length) h += `<details class="cg drchk" open><summary><b>Yoxlama — ${bad.length} qapıda problem</b></summary><div class="cgb">${bad.map(d => d.issues.filter(x => x.lvl !== 'info').map(x => `<div class="drissue lv-${x.lvl}"><span>${DRD_ICO[x.lvl]} <b>${esc(d.cab)}</b> · ${esc(d.name)} ${fmt(d.w)}×${fmt(d.h)}: ${esc(x.msg)}</span>${x.fix && d.key ? `<button type="button" class="btn" data-act="drFix" data-id="${esc(drId(d))}" data-f="${esc(JSON.stringify(x.fix))}">Düzəlt</button>` : ''}${d.key ? `<button type="button" class="btn ghost" data-act="drEdit" data-id="${esc(drId(d))}">✎</button>` : ''}</div>`).join('')).join('')}</div></details>`;
+  if (bad.length) h += `<details class="cg drchk" open><summary><b>Yoxlama — ${bad.length} qapıda problem</b></summary><div class="cgb">${bad.map(d => d.issues.filter(x => x.lvl !== 'info').map(x => `<div class="drissue lv-${x.lvl}"><span>${DRD_ICO[x.lvl]} <b>${esc(d.cab)}</b> · ${esc(d.name)} ${fmt(d.w)}×${fmt(d.h)}: ${esc(x.msg)}</span>${x.fix && d.key ? `<button type="button" class="btn" data-act="drFix" data-id="${esc(drId(d))}" data-f="${esc(JSON.stringify(x.fix))}">Düzəlt</button>` : ''}${d.key || d.pkey ? `<button type="button" class="btn ghost" data-act="drEdit" data-id="${esc(drId(d))}">✎</button>` : ''}</div>`).join('')).join('')}</div></details>`;
   // açılış: qapı 90°-yə açılanda divara / qonşu şkafa dəyirmi (ölçülmüş otaqda)
   if (DR.tab !== 'cab' && p.plan && p.plan.on) { h += colHTML(); }
   // toplu dəyişmə
@@ -7004,7 +7014,7 @@ function renderDoors() {
         <button type="button" class="chk" data-act="drSelG" data-ids="${esc(g.doors.map(drId).join(','))}" aria-pressed="${all1}">${all1 ? '☑' : '☐'} seç</button></div>
         <div class="drlist">${g.doors.map(q => `<div class="drrow lv-${q.lvl}"><button type="button" class="chk" data-act="drSel" data-id="${esc(drId(q))}" aria-pressed="${DR.sel.has(drId(q))}">${DR.sel.has(drId(q)) ? '☑' : '☐'}</button><span class="drn">${DRD_ICO[q.lvl]} ${esc(q.cab)} <span class="info">· ${esc(q.name)}</span></span>
           ${q.key && !q.lift && q.hinge ? `<button type="button" class="btn" data-act="drHinge" data-id="${esc(drId(q))}" title="Petlə tərəfini dəyiş">${q.hinge === 'L' ? '◧ sol' : 'sağ ◨'}</button>` : ''}
-          ${q.key ? `<button type="button" class="btn ghost" data-act="drEdit" data-id="${esc(drId(q))}" title="Qapını redaktə et">✎</button>` : `<span class="info">künc</span>`}</div>`).join('')}</div></div>`;
+          ${q.key || q.pkey ? `<button type="button" class="btn ghost" data-act="drEdit" data-id="${esc(drId(q))}" title="Qapını redaktə et">✎</button>` : `<span class="info">künc</span>`}</div>`).join('')}</div></div>`;
     });
   });
   h += `<details class="cg"><summary><b>Ümumi qapı ayarları</b> <span class="info">bütün layihələr</span></summary><div class="cgb">
@@ -7103,11 +7113,11 @@ function drFixAll() {
   toast(n + ' düzəliş edildi' + (left ? ' · ' + left + ' qapıda əl ilə baxmaq lazımdır' : '')); renderDoors();
 }
 function drEdit(id) {
-  const d = drFind(id); if (!d || !d.key) return;
+  const d = drFind(id); if (!d || !(d.key || d.pkey)) return;
   ui.cab = d.ci; ui.all = false; ensureCur(); renderChips(); renderCabArea(); mark3D(); render3DTools();
   $('#shDoors').hidden = true; $('#scrim').hidden = true;
   if (ui.tab !== 'olcu') setTab('olcu');
-  setTimeout(() => openPart(d.key), 30);
+  setTimeout(() => openPart(d.key || d.pkey), 30);
 }
 function drActs(a, t) {
   switch (a) {

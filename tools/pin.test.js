@@ -140,3 +140,8 @@ for (const cu of ['L', 'diag', 'blind']) { const p = base(); const r = E.kitchen
 { const r = E.kitchenApply(base(), S, { light: { inside: true, plinth: true, top: true } }), cut = E.cutList(r.project, S, false), co = E.costing(r.project, S, cut, E.nestAll(cut, S));
   ['altı', 'içində', 'sokolda', 'üstündə', 'qida bloku', 'açarı'].forEach(k => ok(co.hwl.some(l => l.name.includes(k)), 'işıqlandırma hesabında yoxdur: ' + k));
   ok(E.kitIdeal(base(), S, { light: { plinth: true } }).objs.some(q => /qida bloku/.test(q.lab)), 'ideal düzülüşdə LED qida blokunun rozetkası yoxdur'); }
+// montaj vərəqəsi: hər divar, asma relsi üst modulların üstündən 15 mm aşağı, asma mexanizmi və rels hesabda
+{ const r = E.kitchenApply(base(), S, { shape: 'L', walls: [0, 1] }), M = E.kitMount(r.project, S);
+  ok(M && M.walls.length === 2 && M.walls.every(w => w.railUp.length && w.railUp.every(q => Math.abs(q.y - (w.up[0].y1 - 15)) < 1)), 'montaj: asma relsi yoxdur / hündürlüyü səhvdir');
+  ok(M.walls[0].low.some(q => q.wing), 'montaj: künc modulunun qanadı əvvəlki divarda göstərilmir');
+  const cut = E.cutList(r.project, S, false), co = E.costing(r.project, S, cut, E.nestAll(cut, S)); ok(co.hwl.some(l => /^Asma relsi/.test(l.name)) && co.hwl.some(l => /^Asma mexanizmi/.test(l.name) && l.q === M.hang), 'montaj: rels / asma mexanizmi hesabda yoxdur'); }

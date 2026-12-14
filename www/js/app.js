@@ -3205,6 +3205,29 @@ function deskOptsHTML(c) {
   if (!metal || v === 'mPed' || v === 'mHyb' || v === 'mHyb2') h += box(metal ? 'Tumbanın korpusu' : 'Korpus (yanlar, arxa panel, tumba)', 'indi: ' + esc(E.matById(S, c.body).name), sw('deskBody', c.body));
   return h;
 }
+// TV divarı: hər hissə ayrıca — reyka, TV paneli, asma tumba, vitrin, penal; aç/bağla, ölçü, say, rəng
+function tvMediaHTML(c) {
+  const g = c.gen, Z = E.tvMediaZones(g), led = E.tvMediaLed(g);
+  const sg = (k, items, cur, vt) => `<div class="seg" role="group" style="flex-wrap:wrap">${items.map(([x, l]) => `<button type="button" data-set="c.gen.${k}"${vt ? ` data-vt="${vt}"` : ''} data-v="${x}" aria-pressed="${String(cur) === String(x)}">${l}</button>`).join('')}</div>`;
+  const cnt = (k, label, val, mn, mx) => stepFld('c.gen.' + k, label, val, 1, mn, mx).replace('>mm<', '>əd.<');
+  const sw = (k, cur) => `<div class="decors" role="group">${E.LDSP_DECORS.map(d2 => `<button type="button" class="decor" data-act="tvmMat" data-k="${k}" data-v="${d2.id}" aria-pressed="${cur === d2.id}" title="${esc(d2.name)}"><i style="${decorBg(d2)}"></i><span>${esc(d2.name.replace(/^LDSP /, ''))}</span></button>`).join('')}</div>`;
+  const part = (k, title, on, body) => `<div class="tvmp${on ? '' : ' off'}"><div class="line"><b>${title}</b><button type="button" class="sw" role="switch" aria-checked="${on}" data-toggle="c.gen.${k}" aria-label="${esc(title)}"></button></div>${on ? body : ''}</div>`;
+  const bar = [['Reyka', Z.sw, '#b98a5a'], ['TV zonası', Z.pw, '#e9e1d4'], ['Vitrin', Z.vw, '#2a2b2e'], ['Penal', Z.cw, '#a87b52']].filter(q => q[1] > 0);
+  const ord = g.side === 'L' ? bar.slice().reverse() : bar;
+  return `<div class="tvmbar" aria-hidden="true">${ord.map(([l, w, col]) => `<span style="flex:${w};background:${col};color:${/#2a|#a8|#b9/.test(col) ? '#fff' : '#333'}">${l}<br>${fmt(w)}</span>`).join('')}</div>
+    <div class="dims">${stepFld('c.gen.W', 'Ümumi en (divar boyu)', g.W, 10, 1200, 6000)}${stepFld('c.gen.H', 'Hündürlük (vitrin, penal, reyka)', g.H, 10, 1500, 3200)}</div>
+    <p class="info" style="margin:0">TV zonası = ümumi en − reyka − vitrin − penal = <b>${fmt(Z.pw)} mm</b>. Hissələri söndürmək, yerini dəyişmək olar.</p>
+    <div class="fld"><span>Vitrin və penal hansı tərəfdədir</span>${sg('side', [['R', 'Sağda'], ['L', 'Solda']], g.side)}</div>
+    ${part('slat', 'Reyka panel', g.slat, `<div class="dims">${stepFld('c.gen.sw', 'Reyka zonasının eni', g.sw, 10, 200, 1500)}${stepFld('c.gen.rw', 'Reykanın eni', g.rw, 5, 20, 120)}${stepFld('c.gen.rg', 'Reykalar arası', g.rg, 5, 5, 100)}</div>`)}
+    ${part('panel', 'TV arxa paneli', g.panel, `<div class="dims">${stepFld('c.gen.ph', 'Panelin hündürlüyü', g.ph, 10, 300, 2400)}${stepFld('c.gen.py', 'Döşəmədən aşağı ucu', g.py, 10, 0, 2500)}</div>`)}
+    <div class="tvmp"><b>Asma tumba</b><div class="dims">${stepFld('c.gen.tl', 'Tumbanın eni', g.tl, 10, 600, 6000)}${stepFld('c.gen.th', 'Tumbanın hündürlüyü', g.th, 10, 200, 800)}${stepFld('c.gen.D', 'Tumbanın dərinliyi', g.D, 10, 250, 700)}${stepFld('c.gen.ty', 'Döşəmədən hündürlük', g.ty, 10, 0, 1200)}${cnt('nd', 'Qapı sayı', g.nd, 1, 6)}</div></div>
+    ${part('vit', 'Vitrin (açıq, işıqlı rəflər)', g.vit, `<div class="dims">${stepFld('c.gen.vw', 'Vitrinin eni', g.vw, 10, 200, 1200)}${cnt('ns', 'Rəf sayı', g.ns, 0, 10)}</div><div class="fld"><span>Vitrinin karkası və rəfləri<br><span class="info">indi: ${esc(E.matById(S, g.vmat).name)}</span></span>${sw('vmat', g.vmat)}</div>`)}
+    ${part('col', 'Penal (qapılı)', g.col, `<div class="dims">${stepFld('c.gen.cw', 'Penalın eni', g.cw, 10, 200, 1200)}${cnt('nc', 'İçində rəf sayı', g.nc, 0, 10)}</div>`)}
+    ${g.vit || g.col ? `<div class="dims">${stepFld('c.gen.kd', 'Vitrin və penalın dərinliyi', g.kd, 10, 150, 700)}</div>` : ''}
+    <div class="line"><span>LED işıq<br><span class="info">TV panelinin arxası + vitrin rəflərinin altı${led ? ' — ' + String(led).replace('.', ',') + ' m, hesaba düşür' : ''}</span></span><button type="button" class="sw" role="switch" aria-checked="${!!g.led}" data-toggle="c.gen.led" aria-label="LED işıq"></button></div>
+    <div class="fld"><span>Taxta hissələr (reyka, tumbanın üstü, penal)<br><span class="info">indi: ${esc(E.matById(S, g.wmat).name)}</span></span>${sw('wmat', g.wmat)}</div>
+    <div class="fld"><span>Tumba qapıları və TV paneli<br><span class="info">indi: ${esc(E.matById(S, c.facade).name)} — «Fasad» rəngi</span></span><div class="decors" role="group">${E.LDSP_DECORS.map(d2 => `<button type="button" class="decor" data-act="loftDecor" data-v="${d2.id}" aria-pressed="${c.facade === d2.id}" title="${esc(d2.name)}"><i style="${decorBg(d2)}"></i><span>${esc(d2.name.replace(/^LDSP /, ''))}</span></button>`).join('')}</div></div>`;
+}
 function genThumb(g, v) {
   const c = E.normCabinet({ kind: 'free', panels: E.genPanels(Object.assign({}, g, { v })) }, S), b = E.build(c, S), fp = E.frontPrims(b, { compact: true }), pen = svgPen();
   layoutFront(fp, 120, 92, pen, { compact: true, scale: 0.5 });
@@ -3232,7 +3255,7 @@ function facOptsHTML(c) {
 function genHTML(c) {
   const g = c.gen, G = E.GEN[g.t];
   return `<div class="genbox"><b>${G.label}: nümunə seçin</b><div class="gens" role="group">${Object.keys(G.v).map(v => `<button type="button" class="gen" data-act="genV" data-v="${v}" aria-pressed="${g.v === v}">${genThumb(g, v)}<span>${esc(G.v[v])}</span></button>`).join('')}</div>
-    <div class="dims">${stepFld('c.gen.W', g.t === 'desk' && (g.v === 'lamL' || g.v === 'mL') ? 'En (divar boyu)' : 'En', g.W, 10, 300, 6000)}${stepFld('c.gen.H', (g.t === 'tv' || g.t === 'loft') && g.v === 'wall' ? 'Rəflərin hündürlüyü' : g.t === 'desk' ? 'Masanın hündürlüyü' : 'Hündürlük', g.H, 10, 150, 2600)}${stepFld('c.gen.D', 'Dərinlik', g.D, 10, 150, 2000)}</div>
+    ${g.t === 'tv' && g.v === 'media' ? tvMediaHTML(c) : `<div class="dims">${stepFld('c.gen.W', g.t === 'desk' && (g.v === 'lamL' || g.v === 'mL') ? 'En (divar boyu)' : 'En', g.W, 10, 300, 6000)}${stepFld('c.gen.H', (g.t === 'tv' || g.t === 'loft') && g.v === 'wall' ? 'Rəflərin hündürlüyü' : g.t === 'desk' ? 'Masanın hündürlüyü' : 'Hündürlük', g.H, 10, 150, 2600)}${stepFld('c.gen.D', 'Dərinlik', g.D, 10, 150, 2000)}</div>`}
     ${g.t === 'desk' ? deskOptsHTML(c) : ''}
     ${g.t === 'loft' ? `${['hall', 'tetris', 'honey', 'stepcab', 'slatstep'].includes(g.v) ? '' : `<div class="dims">${stepFld('c.gen.n', g.v === 'hanger' ? 'Rəf sayı (asılqanlı: 2)' : 'Rəf sayı (üst səth daxil)', g.n, 1, 2, 10).replace('>mm<', '>əd.<')}</div>`}${loftGapsHTML(c)}
       ${(() => { const sg = (k, items, cur) => `<div class="seg" role="group" style="flex-wrap:wrap">${items.map(([v, l]) => `<button type="button" data-set="c.gen.${k}" data-v="${v}" aria-pressed="${String(cur) === String(v)}">${l}</button>`).join('')}</div>`;
@@ -7301,7 +7324,7 @@ async function act(a, t) {
       const kind = t.dataset.kind, pr = E.PRESETS[kind];
       const c0 = E.newCabinet(kind, S, uniqueName(pr.label));
       // şablonun hazır dekoru materiallar siyahısında yoxdursa — əlavə et
-      const dec = [c0.facade, c0.body].filter(id => E.ensureDecor(S, id)).length; if (dec) touchS();
+      const dec = [c0.facade, c0.body].concat(c0.gen && c0.gen.v === 'media' ? [c0.gen.wmat, c0.gen.vmat] : []).filter(id => E.ensureDecor(S, id)).length; if (dec) touchS();
       const c = dec ? E.normCabinet(Object.assign(c0, { panels: c0.gen ? E.genPanels(c0.gen) : c0.panels }), S) : c0;
       if (E.isCornerKind(kind)) { p.layout = Object.assign({}, p.layout || {}, { type: 'L' }); c.corner.side = (p.layout.side === 'right') ? 'right' : 'left'; p.cabinets.unshift(c); ui.cab = 0; ui.sec = 0; touchP(); mark3D(); closeSheets(); setTab('olcu'); toast(pr.label + ' küncə qoyuldu'); break; }
       if (p.plan && p.plan.on) { c.pw = Math.min(ui.pwall | 0, p.plan.walls.length - 1); if (c.elev > 0 && E.kitchenOf(c) === 'wall') c.elev = p.plan.upY; }
@@ -7543,7 +7566,9 @@ async function act(a, t) {
     case 'vwPick': { const no = +t.dataset.v; if (VIEW_Q && no && no !== VW.no && !VW.busy) viewLoad(no); break; }
     case 'liveOpen': case 'liveClose': case 'liveSetup': case 'liveSetupX': case 'liveSave': case 'liveStart': case 'liveEnd': case 'liveMute': case 'liveCopy': case 'liveWa': case 'liveShare': case 'liveHPlay': case 'lgJoin': case 'lgJoinMute': case 'lgMic': case 'lgFollow': case 'lgPlay': liveAct(a); break;
     case 'deskBody': { const c = C(); if (c) { if (E.ensureDecor(S, t.dataset.v)) touchS(); c.body = t.dataset.v; const pj = P(); pj.cabinets[ui.cab] = E.normCabinet(c, S); touchP(); mark3D(); renderCabArea(); renderTop(); } break; }
-    case 'genV': { const c = C(); if (c && c.gen) { const G = E.GEN[c.gen.t]; c.gen.v = t.dataset.v; Object.assign(c.gen, (G.vdef || {})[t.dataset.v] || {}); regenFree(); } break; }
+    case 'genV': { const c = C(); if (c && c.gen) { const G = E.GEN[c.gen.t], was = c.gen.v; c.gen.v = t.dataset.v; if (c.gen.t === 'tv' && was === 'media' && c.gen.v !== 'media') Object.assign(c.gen, G.def); Object.assign(c.gen, (G.vdef || {})[t.dataset.v] || {});
+      if (c.gen.v === 'media') { let ch = false; [c.gen.wmat, c.gen.vmat].forEach(id => { if (id && E.ensureDecor(S, id)) ch = true; }); if (ch) touchS(); } regenFree(); } break; }
+    case 'tvmMat': { const c = C(); if (c && c.gen && ['wmat', 'vmat'].includes(t.dataset.k)) { if (E.ensureDecor(S, t.dataset.v)) touchS(); c.gen[t.dataset.k] = t.dataset.v; regenFree(); } break; }
     case 'obstAdd': { const c = C(), ty = t.dataset.v; c.obst = (c.obst || []).concat([ty === 'beam' ? { id: E.uid(), type: 'beam', x: 0, w: c.W, d: 250, y: Math.max(0, c.H - 250) } : { id: E.uid(), type: ty, x: Math.round(c.W / 2), w: ty === 'pipe' ? 50 : 400, d: ty === 'pipe' ? 40 : 300 }]); afterEdit('c.obst', 'btn'); break; }
     case 'obstDel': { const c = C(); c.obst.splice(+t.dataset.i, 1); afterEdit('c.obst', 'btn'); break; }
     case 'secSplit': { const c = C(), b = E.build(c, S), sc = b.secs[ui.sec]; if (sc) splitSection(ui.sec, sc.x0 + sc.w / 2); break; }

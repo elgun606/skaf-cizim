@@ -243,7 +243,7 @@ for (let it = 0; it < Math.min(N / 5, 800); it++) {
       if (!!q.fac !== fac) note('fasad: qapı/siyirmə işarəsi səhvdir', q.name, cfgF);
       if (!fac) { if (p.ops && p.ops.cnc) note('fasad: qapı olmayan paneldə CNC', q.name, cfgF); if (/^mdf/.test(gen.dmat || '') && p.matId === gen.dmat) note('fasad: qapı materialı başqa panelə keçib', q.name, cfgF); return; }
       if (p.group !== 'free-f') note('fasad: qrup free-f deyil', q.name, cfgF);
-      if (q.hw === 'door' && !(p.ops && p.ops.hinges)) note('fasad: qapıda petlə yoxdur', q.name, cfgF);
+      if (q.hw === 'door' && !p.lift && !(p.ops && p.ops.hinges)) note('fasad: qapıda petlə yoxdur', q.name, cfgF);
       if (gen.dmat && p.matId !== gen.dmat) note('fasad: seçilən material tətbiq olunmayıb', q.name + ' ' + p.matId, cfgF);
       if (/^mdf/.test(gen.dmat || '') && p.ops && p.ops.contour) note('fasad: MDF-də kromka sayılıb', q.name, cfgF);
       const cn = p.ops && p.ops.cnc;

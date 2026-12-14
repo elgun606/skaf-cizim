@@ -88,6 +88,18 @@ with sync_playwright() as pw:
     pg.click('[data-act="tvmMat"][data-k="wmat"][data-v="ldsp-walnut"]'); pg.wait_for_timeout(400); s = pg.evaluate(sl)
     ok(s['mat'] == 'ldsp-walnut', 'reyka rəngi dəyişmədi: %s' % s)
     pg.screenshot(path=SHOT + '/slat-1.png')
+    # simmetrik TV divarı
+    pg.evaluate("openTpl()"); pg.wait_for_timeout(400)
+    ok(pg.locator('.tpl[data-kind="tvSym"]').count() == 1, 'şablonlarda simmetrik TV divarı yoxdur')
+    pg.click('.tpl[data-kind="tvSym"]'); pg.wait_for_timeout(800)
+    sq = "(()=>{const c=__skaf.C(),b=Engine.build(c,__skaf.S());const n=r=>c.panels.filter(p=>r.test(p.name));return {v:c.gen.v,W:b.W,H:b.H,tq:n(/^Tumba qapısı/).length,up:n(/^Üst dolab qapısı/).filter(p=>p.op==='up').length,od:n(/^(Sol|Sağ) dolab qapısı/).length,sr:n(/^Sol rəf rəfi/).length,rq:n(/^Sağ rəf qapısı/).map(p=>p.dst||'')}})()"
+    s = pg.evaluate(sq)
+    ok(s['v'] == 'sym' and s['W'] == 4200 and s['H'] == 2600 and s['tq'] == 8 and s['up'] == 2 and s['od'] == 2 and s['sr'] == 4, 'simmetrik: %s' % s)
+    pg.select_option('select[data-k="c.gen.dr.r.s"]', 'glass'); pg.wait_for_timeout(450); s = pg.evaluate(sq)
+    ok(s['rq'] == ['glass'], 'sağ rəflərə bütöv şüşə qapı: %s' % s)
+    pg.click('[data-toggle="c.gen.out"]'); pg.wait_for_timeout(450); s = pg.evaluate(sq)
+    ok(s['od'] == 0 and s['W'] == 4200, 'kənar dolablar söndürülmədi: %s' % s)
+    pg.screenshot(path=SHOT + '/tvsym.png')
     br.close()
 ok(not errs, 'JS xətaları: ' + str(errs[:3]))
 print('TV divarı (brauzer): ' + ('problem yoxdur' if not bad else '%d problem' % len(bad)))

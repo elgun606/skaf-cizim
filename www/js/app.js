@@ -3220,6 +3220,27 @@ function tvDoorsHTML(g, zone) {
   const n = zone === 'v' ? g.ns : g.nc, whole = ((g.dr || {})[zone] || {}).s !== 'none';
   return `<div class="fld"><span>Qapılar<br><span class="info">bütöv qapı (yuxarıdan aşağı) və ya istədiyiniz rəf aralığına ayrıca qapı; «Qapı yoxdur» — silinir</span></span>${tvDoorRows(g, [[zone, 'Bütöv qapı (bütün hündürlükdə)']])}${whole ? '' : tvDoorRows(g, Array.from({ length: n + 1 }, (_, j) => [zone + j, (j + 1) + '-ci aralıq' + (j === 0 ? ' (aşağı)' : j === n ? ' (yuxarı)' : '')]))}</div>`;
 }
+// TV divarı (simmetrik): kənar dolablar, yan rəflər, orta hissə (üst dolab + TV paneli), alt tumba
+function tvSymHTML(c) {
+  const g = c.gen, Z = E.tvSymZones(g), led = E.tvSymLed(g);
+  const cnt = (k, label, val, mn, mx) => stepFld('c.gen.' + k, label, val, 1, mn, mx).replace('>mm<', '>əd.<');
+  const part = (k, title, on, body) => `<div class="tvmp${on ? '' : ' off'}"><div class="line"><b>${title}</b><button type="button" class="sw" role="switch" aria-checked="${on}" data-toggle="c.gen.${k}" aria-label="${esc(title)}"></button></div>${on ? body : ''}</div>`;
+  const bar = [['Dolab', Z.oc, '#cfcac0'], ['Rəflər', Z.tw, '#f3e3c3'], ['TV', Z.cw, '#e9e9e9'], ['Rəflər', Z.tw, '#f3e3c3'], ['Dolab', Z.oc, '#cfcac0']].filter(q => q[1] > 0);
+  const rowsB = []; let k = 0; Z.secs.forEach((q, si) => { const nm = Z.secs.length === 3 ? ['sol rəfin altı', 'orta', 'sağ rəfin altı'][si] : 'orta'; for (let j = 0; j < q.n; j++, k++) rowsB.push(['b' + k, (k + 1) + '-ci qapı (' + nm + ')']); });
+  const cells = (z, n, nm) => { const whole = ((g.dr || {})[z] || {}).s !== 'none'; return `<div class="fld"><span>${nm}: qapılar<br><span class="info">bütöv və ya istədiyiniz rəf aralığına</span></span>${tvDoorRows(g, [[z, 'Bütöv qapı (bütün hündürlükdə)']])}${whole ? '' : tvDoorRows(g, Array.from({ length: n + 1 }, (_, j) => [z + j, (j + 1) + '-ci aralıq' + (j === 0 ? ' (aşağı)' : j === n ? ' (yuxarı)' : '')]))}</div>`; };
+  return `<div class="tvmbar" aria-hidden="true">${bar.map(([l, w, col]) => `<span style="flex:${w};background:${col};color:#333">${l}<br>${fmt(w)}</span>`).join('')}</div>
+    <div class="dims">${stepFld('c.gen.W', 'Ümumi en (divar boyu)', g.W, 10, 1800, 6000)}${stepFld('c.gen.H', 'Hündürlük (tavana qədər)', g.H, 10, 1500, 3200)}</div>
+    <p class="info" style="margin:0">Orta (TV) hissə = ümumi en − dolablar − rəflər = <b>${fmt(Z.cw)} mm</b>.</p>
+    <div class="tvmp"><b>Alt tumba (bütün en boyu)</b><div class="dims">${stepFld('c.gen.bh', 'Tumbanın hündürlüyü (sokolla)', g.bh, 10, 300, 1000)}${stepFld('c.gen.pl', 'Sokol', g.pl, 10, 0, 200)}${stepFld('c.gen.D', 'Dərinlik (tumba, dolablar)', g.D, 10, 300, 700)}</div>
+      <div class="fld"><span>Qapılar<br><span class="info">bölmələr ən çox 600 mm-lik qapılara bölünür</span></span>${tvDoorRows(g, rowsB)}</div></div>
+    ${part('tow', 'Yan açıq rəflər (işıqlı)', g.tow, `<div class="dims">${stepFld('c.gen.tw', 'Hər birinin eni', g.tw, 10, 300, 1200)}${cnt('ns', 'Rəf sayı', g.ns, 0, 10)}${stepFld('c.gen.ud', 'Dərinlik (rəflər, üst dolab)', g.ud, 10, 200, 600)}</div>${cells('l', g.ns, 'Sol rəflər')}${cells('r', g.ns, 'Sağ rəflər')}`)}
+    ${part('top', 'TV-nin üstündə dolab', g.top, `<div class="dims">${stepFld('c.gen.th', 'Hündürlüyü', g.th, 10, 250, 900)}${cnt('nt', 'Qapı sayı', g.nt, 1, 6)}</div><div class="fld"><span>Qapılar</span>${tvDoorRows(g, Array.from({ length: g.nt }, (_, i) => ['u' + i, (i + 1) + '-ci qapı']))}</div>`)}
+    ${part('panel', 'TV arxa paneli', g.panel, '')}
+    ${part('out', 'Kənarlarda hündür dolablar', g.out, `<div class="dims">${stepFld('c.gen.oc', 'Hər birinin eni', g.oc, 10, 300, 1000)}${cnt('no', 'İçində rəf sayı', g.no, 0, 10)}</div><div class="fld"><span>Qapılar</span>${tvDoorRows(g, [['oL', 'Sol dolab'], ['oR', 'Sağ dolab']])}</div>`)}
+    <div class="line"><span>LED işıq<br><span class="info">yan rəflərin altında${led ? ' — ' + String(led).replace('.', ',') + ' m, hesaba düşür' : ''}</span></span><button type="button" class="sw" role="switch" aria-checked="${!!g.led}" data-toggle="c.gen.led" aria-label="LED işıq"></button></div>
+    <div class="fld"><span>Rəng (qapılar, TV paneli)<br><span class="info">indi: ${esc(E.matById(S, c.facade).name)}</span></span><div class="decors" role="group">${E.LDSP_DECORS.map(d2 => `<button type="button" class="decor" data-act="loftDecor" data-v="${d2.id}" aria-pressed="${c.facade === d2.id}" title="${esc(d2.name)}"><i style="${decorBg(d2)}"></i><span>${esc(d2.name.replace(/^LDSP /, ''))}</span></button>`).join('')}</div></div>
+    <div class="fld"><span>Korpus rəngi (yanlar, rəflər)<br><span class="info">indi: ${esc(E.matById(S, c.body).name)}</span></span><div class="decors" role="group">${E.LDSP_DECORS.map(d2 => `<button type="button" class="decor" data-act="deskBody" data-v="${d2.id}" aria-pressed="${c.body === d2.id}" title="${esc(d2.name)}"><i style="${decorBg(d2)}"></i><span>${esc(d2.name.replace(/^LDSP /, ''))}</span></button>`).join('')}</div></div>`;
+}
 // TV divarı: hər hissə ayrıca — reyka, TV paneli, asma tumba, vitrin, penal; aç/bağla, ölçü, say, rəng
 function tvMediaHTML(c) {
   const g = c.gen, Z = E.tvMediaZones(g), led = E.tvMediaLed(g);
@@ -3292,7 +3313,7 @@ function facOptsHTML(c) {
 function genHTML(c) {
   const g = c.gen, G = E.GEN[g.t];
   return `<div class="genbox"><b>${G.label}: nümunə seçin</b><div class="gens" role="group">${Object.keys(G.v).map(v => `<button type="button" class="gen" data-act="genV" data-v="${v}" aria-pressed="${g.v === v}">${genThumb(g, v)}<span>${esc(G.v[v])}</span></button>`).join('')}</div>
-    ${g.t === 'slat' ? slatHTML(c) : g.t === 'tv' && g.v === 'media' ? tvMediaHTML(c) : `<div class="dims">${stepFld('c.gen.W', g.t === 'desk' && (g.v === 'lamL' || g.v === 'mL') ? 'En (divar boyu)' : 'En', g.W, 10, 300, 6000)}${stepFld('c.gen.H', (g.t === 'tv' || g.t === 'loft') && g.v === 'wall' ? 'Rəflərin hündürlüyü' : g.t === 'desk' ? 'Masanın hündürlüyü' : 'Hündürlük', g.H, 10, 150, 2600)}${stepFld('c.gen.D', 'Dərinlik', g.D, 10, 150, 2000)}</div>`}
+    ${g.t === 'slat' ? slatHTML(c) : g.t === 'tv' && g.v === 'sym' ? tvSymHTML(c) : g.t === 'tv' && g.v === 'media' ? tvMediaHTML(c) : `<div class="dims">${stepFld('c.gen.W', g.t === 'desk' && (g.v === 'lamL' || g.v === 'mL') ? 'En (divar boyu)' : 'En', g.W, 10, 300, 6000)}${stepFld('c.gen.H', (g.t === 'tv' || g.t === 'loft') && g.v === 'wall' ? 'Rəflərin hündürlüyü' : g.t === 'desk' ? 'Masanın hündürlüyü' : 'Hündürlük', g.H, 10, 150, 2600)}${stepFld('c.gen.D', 'Dərinlik', g.D, 10, 150, 2000)}</div>`}
     ${g.t === 'desk' ? deskOptsHTML(c) : ''}
     ${g.t === 'loft' ? `${['hall', 'tetris', 'honey', 'stepcab', 'slatstep'].includes(g.v) ? '' : `<div class="dims">${stepFld('c.gen.n', g.v === 'hanger' ? 'Rəf sayı (asılqanlı: 2)' : 'Rəf sayı (üst səth daxil)', g.n, 1, 2, 10).replace('>mm<', '>əd.<')}</div>`}${loftGapsHTML(c)}
       ${(() => { const sg = (k, items, cur) => `<div class="seg" role="group" style="flex-wrap:wrap">${items.map(([v, l]) => `<button type="button" data-set="c.gen.${k}" data-v="${v}" aria-pressed="${String(cur) === String(v)}">${l}</button>`).join('')}</div>`;
@@ -7624,7 +7645,7 @@ async function act(a, t) {
     case 'vwPick': { const no = +t.dataset.v; if (VIEW_Q && no && no !== VW.no && !VW.busy) viewLoad(no); break; }
     case 'liveOpen': case 'liveClose': case 'liveSetup': case 'liveSetupX': case 'liveSave': case 'liveStart': case 'liveEnd': case 'liveMute': case 'liveCopy': case 'liveWa': case 'liveShare': case 'liveHPlay': case 'lgJoin': case 'lgJoinMute': case 'lgMic': case 'lgFollow': case 'lgPlay': liveAct(a); break;
     case 'deskBody': { const c = C(); if (c) { if (E.ensureDecor(S, t.dataset.v)) touchS(); c.body = t.dataset.v; const pj = P(); pj.cabinets[ui.cab] = E.normCabinet(c, S); touchP(); mark3D(); renderCabArea(); renderTop(); } break; }
-    case 'genV': { const c = C(); if (c && c.gen) { const G = E.GEN[c.gen.t], was = c.gen.v; c.gen.v = t.dataset.v; if (c.gen.t === 'tv' && was === 'media' && c.gen.v !== 'media') Object.assign(c.gen, G.def); Object.assign(c.gen, (G.vdef || {})[t.dataset.v] || {});
+    case 'genV': { const c = C(); if (c && c.gen) { const G = E.GEN[c.gen.t], was = c.gen.v; c.gen.v = t.dataset.v; if (c.gen.t === 'tv' && (was === 'media' || was === 'sym') && c.gen.v !== 'media' && c.gen.v !== 'sym') Object.assign(c.gen, G.def); Object.assign(c.gen, (G.vdef || {})[t.dataset.v] || {});
       if (c.gen.v === 'media') { let ch = false; [c.gen.wmat, c.gen.vmat, c.gen.bmat].forEach(id => { if (id && E.ensureDecor(S, id)) ch = true; }); if (ch) touchS(); } regenFree(); } break; }
     case 'tvmMat': { const c = C(); if (c && c.gen && ['wmat', 'vmat', 'bmat'].includes(t.dataset.k)) { if (E.ensureDecor(S, t.dataset.v)) touchS(); c.gen[t.dataset.k] = t.dataset.v; regenFree(); } break; }
     case 'obstAdd': { const c = C(), ty = t.dataset.v; c.obst = (c.obst || []).concat([ty === 'beam' ? { id: E.uid(), type: 'beam', x: 0, w: c.W, d: 250, y: Math.max(0, c.H - 250) } : { id: E.uid(), type: ty, x: Math.round(c.W / 2), w: ty === 'pipe' ? 50 : 400, d: ty === 'pipe' ? 40 : 300 }]); afterEdit('c.obst', 'btn'); break; }

@@ -247,5 +247,21 @@ for (let k = 0; k < 120; k++) {
   { const r = check({ cabinets: [], plan: E.kitchenRoom(5120, 3000, 2700) }, { shape: 'line', walls: [0], runs: [4000] }, 'montaj boşluğu qısa xətt'); const sp = bare(r, 0);
     ok(Math.abs(sp[0] - 20) < 0.6 && sp[1] >= 4000 - 0.6, 'qısa xətt: sonda boşluq olmamalıdır ' + sp); }
 }
+// --- künc modulları: üst künc — qatlanan qapı (tək tutacaq A-nın sərbəst ucunda, A qapısı B-yə 90° künc petləsi ilə); alt künc — L-forma iş səthi (3D-də boşluq qalmır)
+{ const r = check({ cabinets: [], plan: E.kitchenRoom(3600, 3000, 2700) }, { shape: 'L', walls: [0, 1] }, 'künc modulları');
+  const up = r.project.cabinets.find(c => c.kind === 'cornerWall'), lo = r.project.cabinets.find(c => c.kind === 'cornerBase');
+  ok(up && up.corner.fold, 'üst künc modulunda qatlanan qapı yoxdur');
+  if (up) { const b = E.build(up, S), ds = b.parts.filter(p => p.group === 'door'), withH = ds.filter(d => d.handle);
+    ok(ds.length === 2, 'üst künc: 2 qapı olmalıdır: ' + ds.length);
+    ok(withH.length === 1 && /A qanadı/.test(withH[0].name), 'üst künc: tək tutacaq A qapısında olmalıdır');
+    const A = ds.find(d => /A qanadı/.test(d.name));
+    ok(A && A.hinge === 'L' && A.fold === 'leaf' && A.c.x > b.corner.D2, 'üst künc: A qapısı küncdən (B-yə) petlələnməlidir');
+    ok(A && A.handle && A.handle.u > A.dim.w / 2, 'üst künc: tutacaq A qapısının sərbəst (sağ) ucunda deyil: ' + (A && A.handle && A.handle.u));
+    ok(b.hw.hingesFold === A.hinges.n && b.hw.hinges === ds.find(d => /B qanadı/.test(d.name)).hinges.n, 'üst künc: petlə sayı (adi / 90° künc) səhvdir'); }
+  if (lo) { const b = E.build(lo, S), q = b.worktopL;
+    ok(q && q.boxes.length === 2 && Math.abs(q.t - lo.worktop.t) < 0.6, 'alt künc modulunda L-forma iş səthi yoxdur');
+    if (q) { const zf = Math.max(...q.boxes.map(x => x.z + x.sz)), xf = Math.max(...q.boxes.map(x => x.x + x.sx));
+      ok(Math.abs(zf - lo.corner.W2) < 1 && Math.abs(xf - lo.W) < 1, 'künc səthi modulun hər iki qanadını örtmür: ' + [xf, zf]); } }
+}
 if (bad) { console.log('mətbəx qurucusu: ' + bad + ' problem (' + checks + ' yoxlama)'); process.exit(1); }
 console.log('mətbəx qurucusu: problem yoxdur (' + checks + ' yoxlama)');

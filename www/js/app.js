@@ -4907,7 +4907,7 @@ function woodMat(hex, dir) {
 // Materialın görünüşü: teksturalı dekor — taxta; düz rəng — yarımmat laminat
 // hazır dekorun fotosu (js/decors.js) və ya istifadəçinin yüklədiyi şəkil
 // laminat kataloqları: seçilmiş kataloq bütün rəng seçimlərində göstərilir (Ayarlar → Materiallar → Kataloq)
-(() => { const M = window.DECOR_IMG = window.DECOR_IMG || {}; E.ALL_DECORS.forEach(d => { if (d.pic) M[d.id] = d.pic; }); })();
+(() => { const M = window.DECOR_IMG = window.DECOR_IMG || {}, Th = window.DECOR_TH = window.DECOR_TH || {}; E.ALL_DECORS.forEach(d => { if (d.pic) { M[d.id] = d.pic; Th[d.id] = d.pic.replace(/\/([^/]+)\.\w+$/, '/t/$1.jpg'); } }); })();
 const decCat = () => E.DECOR_CATS.some(c => c.id === S.decCat) ? S.decCat : 'std';
 const decList = () => (E.DECOR_CATS.find(c => c.id === decCat()) || E.DECOR_CATS[0]).list;
 const catBar = () => `<div class="seg deccat" role="group" aria-label="Laminat kataloqu">${E.DECOR_CATS.map(c => `<button type="button" data-act="decCat" data-v="${c.id}" aria-pressed="${decCat() === c.id}">${esc(c.name)} · ${c.list.length}</button>`).join('')}</div>`;
@@ -4917,15 +4917,18 @@ function catHTML() {
   return `<h3>Laminat kataloqu</h3>${catBar()}<p class="info" style="margin:0">${(() => { const C0 = E.DECOR_CATS.find(c => c.id === decCat()); return C0 && C0.site ? esc(C0.name + ' (' + C0.site + ') — ' + C0.note) + '. Rəngə toxunun — materiallara əlavə olunur, qiymətini aşağıda yazın. Rənglər ekranda fərqli görünə bilər — nümunə ilə yoxlayın.' : 'Proqramın əsas dekorları. Rəngə toxunun — materiallara əlavə olunur.'; })()} Seçilmiş kataloq şkafların rəng seçimində də göstərilir.</p>`
     + grps.map(g => `${g ? `<p class="info" style="margin:6px 0 0"><b>${esc(g)}</b></p>` : ''}<div class="decors" role="group">${L.filter(d => (d.grp || '') === g).map(d => { const on = S.materials.some(m => m.id === d.id); return `<button type="button" class="decor" data-act="catAdd" data-v="${d.id}" aria-pressed="${on}" title="${esc(d.name + (d.tex ? ' · ' + d.tex : '') + (d.srf ? ' · ' + SRF_N[d.srf] : ''))}"><i style="${decorBg(d)}"></i><span>${esc(d.name.replace(/^(Embapanel|LDSP|Kastamonu Evogloss|Kastamonu|Egger) /, ''))}${d.srf && d.srf !== 'B' ? ' <small>' + SRF_N[d.srf] + '</small>' : ''}</span></button>`; }).join('')}</div>`).join('');
 }
-const decorBg = d => { const u = window.DECOR_IMG && window.DECOR_IMG[d.id]; return u ? `background:${d.color} url(${u}) center/cover` : `background:${d.color}`; };
+const decorBg = d => { const u = (window.DECOR_TH && window.DECOR_TH[d.id]) || (window.DECOR_IMG && window.DECOR_IMG[d.id]); return u ? `background:${d.color} url(${u}) center/cover` : `background:${d.color}`; };
 const decorImg = M => M && (M.img || (window.DECOR_IMG && window.DECOR_IMG[M.id])) || '';
 function surfMat(M, kind, dir) { return decorImg(M) ? photoMat(M) : M && M.grain ? woodMat(M.color, dir || 'v') : matFor(M ? M.color : '#dddddd', kind || 'body'); }
 // dekorun fotosu → real ölçüdə tekstura (UV = mm / 900; şəkil «tmm» mm enindədir)
 function photoMat(M) {
-  const src = decorImg(M), tm = M.img ? (M.tmm || 600) : 1200, key = 'img' + M.id + src.length + '|' + tm; if (matCache.has(key)) return matCache.get(key);
-  const T = window.THREE, tex = new T.TextureLoader().load(src, () => kick()); tex.encoding = T.sRGBEncoding; tex.wrapS = tex.wrapT = T.RepeatWrapping;
-  const k = 900 / tm; tex.repeat.set(k, k); tex.anisotropy = V.r ? Math.min(8, V.r.capabilities.getMaxAnisotropy()) : 1;
-  const m = new T.MeshStandardMaterial({ color: new T.Color(0.62, 0.6, 0.58), map: tex, roughness: 0.62, envMapIntensity: 0.35 }); matCache.set(key, m); return m;
+  // kataloq dekoru: şəklin real ölçüsü (en tmm × hündürlük tmh, mm), güzgü təkrarı (tikiş görünməsin), səthə görə parıltı
+  const D = (!M.img && E.decorById(M.id)) || {}, src = decorImg(M), tw = M.img ? (M.tmm || 600) : (D.tmm || 1200), th = M.img ? tw : (D.tmh || tw), mir = !!D.cat && D.tex === 'Ağac',
+    key = 'img' + M.id + src.length + '|' + tw + 'x' + th; if (matCache.has(key)) return matCache.get(key);
+  const T = window.THREE, tex = new T.TextureLoader().load(src, () => kick()); tex.encoding = T.sRGBEncoding; tex.wrapS = tex.wrapT = mir ? T.MirroredRepeatWrapping : T.RepeatWrapping;
+  tex.repeat.set(900 / tw, 900 / th); tex.anisotropy = V.r ? Math.min(16, V.r.capabilities.getMaxAnisotropy()) : 1;
+  const rough = D.srf === 'G' ? 0.22 : D.srf === 'M' ? 0.85 : 0.62, env = D.srf === 'G' ? 0.9 : 0.35;
+  const m = new T.MeshStandardMaterial({ color: new T.Color(0.62, 0.6, 0.58), map: tex, roughness: rough, envMapIntensity: env }); matCache.set(key, m); return m;
 }
 // yüklənən şəkli kiçilt (ən çox 768 px, JPEG) — layihə faylı ağırlaşmasın
 function loadDecorImg(i, file) {

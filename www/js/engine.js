@@ -2397,7 +2397,7 @@ const EMBA_DECORS = [[7, 'Açıq Ağcaağac', 'Ağac', 'Krem', 'B', '#d3bba9'], 
   [36, 'Krem', 'Sadə', 'Krem', 'BG', '#eee8d0', 1], [37, 'Qara', 'Sadə', 'Qara', 'BG', '#1b1b1c'], [38, 'Cappucino', 'Sadə', 'Krem', 'BG', '#ddbda6'], [39, 'Antrasit', 'Sadə', 'Boz', 'B', '#505052'],
   [40, 'Liqna Platin', 'Sadə', 'Boz', 'B', '#b6b6b6'], [41, 'Portağal', 'Sadə', 'Narıncı', 'B', '#fb8b03'], [42, 'Pəmbə', 'Sadə', 'Çəhrayı', 'B', '#ec5cb1'], [43, 'Çim Yaşıl', 'Sadə', 'Yaşıl', 'B', '#70b123'],
   [44, 'Qırmızı', 'Sadə', 'Qırmızı', 'B', '#b03434'], [45, 'Mavi', 'Sadə', 'Mavi', 'B', '#474aa7'], [46, 'Metalik Füme Gloss', 'Qum', 'Boz', 'G', '#4e5051'], [47, 'Nehir Kumu Gloss', 'Qum', 'Boz', 'G', '#9e9a91'],
-  [48, 'Çöl Kumu Gloss', 'Qum', 'Krem', 'G', '#b7a194'], [73, 'Jackson Hickory', 'Ağac', 'Qəhvəyi', 'B', '#af998d'], [74, 'Gri', 'Sadə', 'Boz', 'BG', '#bebbb2'], [75, 'Mentol', 'Sadə', 'Yaşıl', 'BG', '#b2c0a6']].map(([n, name, tex, grp, srf, color, big]) => ({ id: 'emba-' + n, name: 'Embapanel ' + name, t: 18, L: big ? 2800 : 2440, W: big ? 2070 : 1830, price: 120, m2: 0, color, grain: tex === 'Ağac', cat: 'emba', tex, grp, srf, pic: tex !== 'Sadə' ? 'img/emba/' + n + '.jpg' : '' }));
+  [48, 'Çöl Kumu Gloss', 'Qum', 'Krem', 'G', '#b7a194'], [73, 'Jackson Hickory', 'Ağac', 'Qəhvəyi', 'B', '#af998d'], [74, 'Gri', 'Sadə', 'Boz', 'BG', '#bebbb2'], [75, 'Mentol', 'Sadə', 'Yaşıl', 'BG', '#b2c0a6']].map(([n, name, tex, grp, srf, color, big]) => ({ id: 'emba-' + n, name: 'Embapanel ' + name, t: 18, L: big ? 2800 : 2440, W: big ? 2070 : 1830, price: 120, m2: 0, color, grain: tex === 'Ağac', cat: 'emba', tex, grp, srf, pic: tex !== 'Sadə' ? 'img/emba/' + n + '.webp' : '', tmm: 1200 }));
 // Kastamonu Entegre (kastamonuentegre.com, məhsul kataloqu): [kod, ad, tekstura, qrup, səth (B bute / G gloss / M soft touch mat), orta rəng, foto]
 // sunta — Vision (Yongalam / Teknolam, laminasiya olunmuş yonqar lövhə) 2800×2100; panel — Evogloss (PET/PVC örtüklü, parlaq və soft touch) 2800×1220
 const KAST_ROWS = [
@@ -2623,8 +2623,10 @@ const KEVO_ROWS = [
   ['P213', 'Inox', 'Fantaziya', 'Fantaziya və metal (gloss)', 'G', '#686c6b', 1],
   ['P256', 'Vintage Cream', 'Fantaziya', 'Fantaziya və metal (gloss)', 'G', '#cbbea8', 1],
   ['P258', 'Vintage Green', 'Fantaziya', 'Fantaziya və metal (gloss)', 'G', '#6b6f64', 1]];
-const catOf = (pre, brand, dir, L, W, rows) => rows.map(([code, name, tex, grp, srf, color, ph]) => ({ id: pre + '-' + code, name: brand + ' ' + code + ' ' + name, t: 18, L, W, price: 120, m2: 0, color, grain: tex === 'Ağac', cat: pre, tex, grp, srf, pic: ph ? 'img/' + dir + '/' + code + '.jpg' : '' }));
+// tm — nümunə şəklinin real ölçüsü (en × hündürlük, mm), 3D-də teksturanın miqyası
+const catOf = (pre, brand, dir, L, W, rows, tm) => rows.map(([code, name, tex, grp, srf, color, ph]) => ({ id: pre + '-' + code, name: brand + ' ' + code + ' ' + name, t: 18, L, W, price: 120, m2: 0, color, grain: tex === 'Ağac', cat: pre, tex, grp, srf, pic: ph ? 'img/' + dir + '/' + code + '.' + tm[2] : '', tmm: tex === 'Ağac' ? tm[0] : tm[0] * (tm[3] || 1), tmh: tex === 'Ağac' ? tm[1] : tm[1] * (tm[3] || 1) }));
 // Egger (egger.com, Decorative Collection — Avropa çeşidi): Eurodekor laminasiya olunmuş yonqar lövhə 2800×2070; adın sonunda səth teksturası (ST9, PM, TM…)
+const EGG_TM = 900;   // Egger şəklinin eni (mm)
 const EGG_ROWS = [
   ['W1000', 'Premium White ST76', 'Sadə', 'Ağlar', 'B', '#fcfdf5', 0],
   ['W1001', 'Solid Premium White PG', 'Sadə', 'Ağlar', 'G', '#fefdf5', 0],
@@ -2904,7 +2906,8 @@ const EGG_ROWS = [
   ['F8001', 'Solid Crystal Marble ST9', 'Fantaziya', 'Daş, beton, metal, parça', 'B', '#eeeae4', 1],
   ['F812', 'White Levanto Marble ST9', 'Fantaziya', 'Daş, beton, metal, parça', 'B', '#ebeae5', 1],
   ['F836', 'White Formello Marble ST75', 'Fantaziya', 'Daş, beton, metal, parça', 'B', '#c8c1bc', 1]];
-const KAST_DECORS = catOf('kast', 'Kastamonu', 'kast', 2800, 2100, KAST_ROWS), KEVO_DECORS = catOf('kevo', 'Kastamonu Evogloss', 'kast', 2800, 1220, KEVO_ROWS), EGG_DECORS = catOf('egg', 'Egger', 'egger', 2800, 2070, EGG_ROWS);
+const KAST_DECORS = catOf('kast', 'Kastamonu', 'kast', 2800, 2100, KAST_ROWS, [300, 130, 'jpg', 3.5]), KEVO_DECORS = catOf('kevo', 'Kastamonu Evogloss', 'kast', 2800, 1220, KEVO_ROWS, [300, 130, 'jpg', 3.5]),
+  EGG_DECORS = catOf('egg', 'Egger', 'egger', 2800, 2070, EGG_ROWS, [EGG_TM, EGG_TM * 9 / 16, 'webp']);
 const DECOR_CATS = [{ id: 'std', name: 'Əsas dekorlar', list: LDSP_DECORS }, { id: 'emba', name: 'Embapanel', list: EMBA_DECORS, site: 'embapanel.az', note: 'list 2440×1830, qalınlıq 8 / 16 / 18 / 25 mm' },
   { id: 'kast', name: 'Kastamonu sunta', list: KAST_DECORS, site: 'kastamonuentegre.com', note: 'Vision — laminasiya olunmuş yonqar lövhə (sunta), list 2800×2100, qalınlıq 8–25 mm' },
   { id: 'kevo', name: 'Kastamonu panel', list: KEVO_DECORS, site: 'kastamonuentegre.com', note: 'Evogloss — parlaq (high gloss) və soft touch (mat) fasad panelləri, list 2800×1220, qalınlıq 8–18 mm' },

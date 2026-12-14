@@ -25,7 +25,7 @@ with sync_playwright() as pw:
         pg.evaluate("document.querySelector('#setBody [data-act=\"decCat\"][data-v=\"%s\"]').click()" % cid); pg.wait_for_timeout(500)
         n1 = pg.evaluate("Engine.DECOR_CATS.find(c=>c.id==='%s').list.length" % cid)
         ok(pg.locator('#setBody [data-act="catAdd"]').count() == n1, '%s: göstərilən dekor sayı' % cid)
-        bad_img = pg.evaluate("""Promise.all(Engine.DECOR_CATS.find(c=>c.id==='%s').list.filter(d=>d.pic).map(d=>new Promise(r=>{const i=new Image();i.onload=()=>r(i.naturalWidth?null:d.id);i.onerror=()=>r(d.id);i.src=d.pic})))""" % cid)
+        bad_img = pg.evaluate("""Promise.all(Engine.DECOR_CATS.find(c=>c.id==='%s').list.filter(d=>d.pic).flatMap(d=>[d.pic,window.DECOR_TH[d.id]].map(u=>new Promise(r=>{const i=new Image();i.onload=()=>r(i.naturalWidth?null:u);i.onerror=()=>r(u);i.src=u}))))""" % cid)
         ok(not [x for x in bad_img if x], '%s: açılmayan şəkil %s' % (cid, [x for x in bad_img if x][:5]))
     pg.evaluate("document.querySelector('#setBody [data-act=\"decCat\"][data-v=\"emba\"]').click()"); pg.wait_for_timeout(400)
     ok(pg.locator('#setBody [data-act="catAdd"]').count() == 43, 'kataloq dekorları göstərilmir')

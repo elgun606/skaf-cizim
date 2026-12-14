@@ -43,6 +43,29 @@ with sync_playwright() as pw:
     ok(s['H'] < 1000, 'adi TV stendə keçəndə hündürlük qayıtmadı: %s' % s)
     pg.click('[data-act="genV"][data-v="media"]'); pg.wait_for_timeout(500)
     pg.screenshot(path=SHOT + '/tvwall-2.png')
+    # qapılar: vitrinin aralığına şüşə, penaldan qapını sil, aralığa alüminium, tumbanın qapısını sil
+    dq = "(()=>{const c=__skaf.C(),b=Engine.build(c,__skaf.S()),p=__skaf.P(),S=__skaf.S(),cut=Engine.cutList(p,S);return {d:c.panels.filter(q=>q.hw==='door').map(q=>q.name+'|'+(q.dst||'')+'|'+(q.op||q.hinge)),o:(cut.orders||[]).map(o=>o.name+'|'+o.glass)}})()"
+    def sel(k, v):
+        pg.select_option('select[data-k="c.gen.dr.%s"]' % k, v); pg.wait_for_timeout(450)
+    sel('v0.s', 'glass'); sel('v0.gl', 'bronze')
+    r = pg.evaluate(dq); ok('Vitrin qapısı 1|glass|L' in r['d'] and any(o.startswith('Vitrin qapısı 1|bronze') for o in r['o']), 'vitrinə şüşə qapı: %s' % r)
+    sel('p.s', 'none'); r = pg.evaluate(dq); ok(not any(x.startswith('Penal qapısı') for x in r['d']), 'penal qapısı silinmədi: %s' % r['d'])
+    ok(pg.locator('select[data-k="c.gen.dr.p2.s"]').count() == 1, 'penalın aralıqları görünmür')
+    sel('p2.s', 'alu'); sel('p2.o', 'up'); r = pg.evaluate(dq); ok(any(x.startswith('Penal qapısı 3|alu|up') for x in r['d']), 'penal aralığına alüminium qapı: %s' % r['d'])
+    sel('t1.s', 'none'); r = pg.evaluate(dq); ok(not any(x.startswith('Tumba qapısı 2') for x in r['d']), 'tumba qapısı silinmədi: %s' % r['d'])
+    sel('t0.o', 'down'); r = pg.evaluate(dq); ok(any(x == 'Tumba qapısı 1||down' for x in r['d']), 'aşağı açılan: %s' % r['d'])
+    hw = pg.evaluate("(()=>{const p=__skaf.P(),S=__skaf.S(),cut=Engine.cutList(p,S),co=Engine.costing(p,S,cut,Engine.nestAll(cut,S));return co.hwl.map(l=>l.name)})()")
+    ok(any('Qaldırıcı' in x for x in hw) and any('Qapaq dayağı' in x for x in hw) and any('Alüminium profil' in x for x in hw), 'qapı furniturası hesabda yoxdur: %s' % hw)
+    setv('W', 4200); r = pg.evaluate(dq); ok(any(x.startswith('Penal qapısı 3|alu') for x in r['d']), 'ölçü dəyişəndə qapılar itdi: %s' % r['d'])
+    pg.screenshot(path=SHOT + '/tvwall-doors.png')
+    # istənilən paneli qapıya çevirmək
+    pid = pg.evaluate("__skaf.C().panels.find(q=>q.name==='TV paneli').id")
+    pg.evaluate("id=>{openPart('fp:'+id)}", pid); pg.wait_for_timeout(500)
+    pg.evaluate("document.querySelector('[data-act=\"fpDoor\"][data-f=\"hw\"][data-x=\"door\"]').click()"); pg.wait_for_timeout(400)
+    pg.evaluate("document.querySelector('[data-act=\"fpDoor\"][data-f=\"dst\"][data-x=\"glass\"]').click()"); pg.wait_for_timeout(400)
+    q = pg.evaluate("id=>{const q=__skaf.C().panels.find(x=>x.id===id);return [q.hw,q.dst,q.gl]}", pid)
+    ok(q == ['door', 'glass', 'clear'], 'paneli şüşə qapıya çevirmək: %s' % q)
+    pg.evaluate("closeSheets()"); pg.wait_for_timeout(300)
     # ayrıca reyka panel şablonu
     pg.evaluate("openTpl()"); pg.wait_for_timeout(400)
     ok(pg.locator('.tpl[data-kind="slatWall"]').count() == 1, 'şablonlarda reyka panel yoxdur')

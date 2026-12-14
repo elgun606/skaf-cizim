@@ -6488,8 +6488,8 @@ async function erpVarDel(no) {
   erpVarsRefresh();
 }
 function erpLinkHTML(p) {
-  if (!p.erp) return `<div class="erplink"><b>ERP sifarişi</b><span class="info" style="color:#3d3f44">Bu layihə ERP sifarişinə bağlı deyil.</span><button type="button" class="btn" data-act="erpOpen">📋 ERP sifarişləri</button></div>`;
-  return `<div class="erplink"><b>ERP sifarişi: ${esc(p.erp.code || p.erp.id)}</b><span style="font-size:13px">${p.erp.sent ? 'Son göndərmə: ' + esc(p.erp.sent) : 'Hələ göndərilməyib'}</span>
+  if (!p.erp) return `<div class="erplink" id="erpLinkBox"><b>ERP sifarişi · müştəriyə eskiz göndərmək</b><span class="info" style="color:#3d3f44">Bu layihə ERP sifarişinə bağlı deyil. Eskizi variant kimi saxlayıb müştəriyə link göndərmək üçün əvvəl onu müştərinin ERP sifarişinə bağlayın.</span><div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn pri" data-act="erpLinkPick">🔗 Mövcud ERP sifarişinə bağla</button><button type="button" class="btn pri" data-act="erpNew">➕ ERP-də yeni sifariş yarat</button></div><span class="info" style="color:#3d3f44">Sifariş ERP-dən gəlməyibsə — «yeni sifariş yarat»: ölçü və eskiz ERP-yə yazılır, sonra müştəriyə link göndərə bilərsiniz.</span></div>`;
+  return `<div class="erplink" id="erpLinkBox"><b>ERP sifarişi: ${esc(p.erp.code || p.erp.id)}</b><span style="font-size:13px">${p.erp.sent ? 'Son göndərmə: ' + esc(p.erp.sent) : 'Hələ göndərilməyib'}</span>
     <div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn pri" data-act="dealOpen">🤝 Razılaşma və müqavilə</button><button type="button" class="btn" data-act="erpSend">📤 ERP-yə göndər</button><button type="button" class="btn" data-act="erpHes">✂️ Kəsimə göndər</button><button type="button" class="btn ghost" data-act="erpUnlink">Bağlantını sil</button></div>${erpVarsHTML(p)}</div>`;
 }
 function renderErp() {
@@ -6500,7 +6500,24 @@ function renderErp() {
       <button type="button" class="btn" data-act="erpPing">Bağlantını yoxla</button>
       <p class="info" style="margin:0">Açar ERP serverindəki config.local.php faylındakı SKAF_API_KEY ilə eyni olmalıdır. Yalnız bu cihazda saxlanır.</p></div></details>`;
   const list = E2.list;
+  const lk = E2.linkTo && projects.get(E2.linkTo), nw = E2.newFor && projects.get(E2.newFor);
+  if (nw) {
+    const cu = nw.customer, ttl = E2.newTitle !== undefined ? E2.newTitle : erpNewTitle(nw);
+    $('#erpBody').innerHTML = `${cfgForm}
+    <div class="erplink"><b>➕ ERP-də yeni sifariş — «${esc(cu.name || 'Adsız layihə')}»</b><span class="info" style="color:#3d3f44">Sifariş ERP-də «xüsusi istehsal» kimi açılır, ölçü «hazır» olur, eskiz və qiymət ona yazılır.</span></div>
+    <div class="form" style="padding:0">
+      <label class="fld"><span>Müştəri *</span><input class="inp" id="erpN-name" value="${esc(cu.name)}" autocomplete="off"></label>
+      <label class="fld"><span>Telefon *</span><input class="inp" id="erpN-phone" type="tel" inputmode="tel" value="${esc(cu.phone)}" placeholder="+994"></label>
+      <label class="fld"><span>Ünvan</span><input class="inp" id="erpN-addr" value="${esc(cu.address)}" autocomplete="off"></label>
+      <label class="fld"><span>Məhsulun adı</span><input class="inp" id="erpN-title" value="${esc(ttl)}" autocomplete="off"></label>
+      <div class="fld"><span>Kateqoriya (ERP)</span><div class="row" style="gap:6px;flex-wrap:wrap">${E2.cats ? (E2.cats.length ? E2.cats.map(c => `<label class="chk"><input type="checkbox" class="erpN-cat" value="${c.id}"${(E2.newCats || []).includes(c.id) ? ' checked' : ''}> ${esc(c.ad)}</label>`).join('') : '<span class="info">ERP-də kateqoriya yoxdur</span>') : '<span class="info">Yüklənir…</span>'}</div></div>
+      ${E2.err ? `<div class="aistat err"><b>Alınmadı</b><span>${esc(E2.err)}</span></div>` : ''}
+      <div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn pri" data-act="erpCreate"${E2.busy ? ' disabled' : ''}>${E2.busy ? 'Yaradılır…' : '➕ Sifarişi yarat və eskizi yaz'}</button><button type="button" class="btn ghost" data-act="erpNewCancel">Ləğv et</button></div>
+    </div>`;
+    return;
+  }
   $('#erpBody').innerHTML = `${cfgForm}
+    ${lk ? `<div class="erplink"><b>🔗 «${esc(lk.customer.name || 'Adsız layihə')}» hansı sifarişə bağlansın?</b><span class="info" style="color:#3d3f44">Sifarişi seçin — çəkdiyiniz eskiz həmin sifarişə bağlanacaq, sonra variant kimi saxlayıb müştəriyə göndərə bilərsiniz.</span><div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn" data-act="erpNew">➕ Siyahıda yoxdur — yeni sifariş yarat</button><button type="button" class="btn ghost" data-act="erpLinkCancel">Ləğv et</button></div></div>` : ''}
     <div class="seg" role="group"><button type="button" data-act="erpF" data-v="olcu" aria-pressed="${E2.f === 'olcu'}">Ölçüyə gediləcək</button><button type="button" data-act="erpF" data-v="all" aria-pressed="${E2.f === 'all'}">Bütün sifarişlər</button></div>
     <div class="row" style="gap:6px"><input class="inp" type="search" id="erpQ" value="${esc(E2.q)}" placeholder="Axtar: kod, ad, telefon, ünvan" style="flex:1"><button type="button" class="btn" data-act="erpLoad">Yenilə</button></div>
     ${E2.err ? `<div class="aistat err"><b>Alınmadı</b><span>${esc(E2.err)}</span></div>` : ''}
@@ -6511,7 +6528,7 @@ function renderErp() {
         <span>${esc(o.mehsul || '')}${o.en ? ' · ' + fmt(o.en) + '×' + fmt(o.hundurluk) + '×' + fmt(o.derinlik) : ''}</span>
         ${o.olcu_tarix ? `<span><b>Ölçü: ${erpDT(o.olcu_tarix)}</b>${o.olcu_usta ? ' · ' + esc(o.olcu_usta) : ''}</span>` : ''}
         <span class="info">${[o.telefon ? `<a href="tel:${esc(o.telefon.replace(/[^\d+]/g, ''))}">${esc(o.telefon)}</a>` : '', o.unvan ? `<a href="https://maps.google.com/?q=${encodeURIComponent(o.unvan)}" target="_blank" rel="noopener">${esc(o.unvan)}</a>` : ''].filter(Boolean).join(' · ')}${o.aciqlama ? '<br>' + esc(o.aciqlama.slice(0, 160)) : ''}</span>
-        <div class="acts"><button type="button" class="btn pri" data-act="erpOrder" data-id="${o.id}">${loc ? 'Layihəni aç' : o.rev ? 'Eskizi yüklə' : '📐 Ölçüyə başla'}</button>${o.olcu_status === 'gozleyir' ? '' : ''}</div></div>`;
+        <div class="acts"><button type="button" class="btn pri" data-act="erpOrder" data-id="${o.id}">${lk && !loc ? '🔗 Bu sifarişə bağla' : loc ? 'Layihəni aç' : o.rev ? 'Eskizi yüklə' : '📐 Ölçüyə başla'}</button>${o.olcu_status === 'gozleyir' ? '' : ''}</div></div>`;
     }).join('') : '<p class="info">Sifariş yoxdur.</p>') : (c.url && c.key ? '<p class="info">«Yenilə» basın.</p>' : '')}`;
 }
 async function erpLoad() {
@@ -6520,7 +6537,48 @@ async function erpLoad() {
   catch (e) { E2.err = e.message; }
   E2.busy = false; renderErp();
 }
-function erpOpenSheet() { openSheet('#shErp'); renderErp(); const c = erpCfg(); if (c.url && c.key) erpLoad(); }
+// «Müştəriyə göndər»: bağlı layihədə variantlar bölməsini açır, bağlı deyilsə əvvəl ERP sifarişinə bağlamağı təklif edir
+function shareOpen() {
+  const p = P(); if (!p) return;
+  renderCust(); openSheet('#shCust');
+  setTimeout(() => { const el = $(p.erp ? '#shCust .erpvars' : '#erpLinkBox'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 80);
+}
+function erpLinkPick() {
+  const p = P(); if (!p) return;
+  const E2 = ui.erp || (ui.erp = { f: 'olcu', q: '', list: null, busy: false, err: '' });
+  E2.linkTo = p.id; if (E2.f === 'olcu') E2.f = 'all';
+  E2.list = null; erpOpenSheet();
+}
+// ERP-siz layihə üçün ERP-də yeni sifariş: forma ERP pəncərəsində
+const erpNewTitle = p => { const n = [...new Set((p.cabinets || []).map(c => c.name).filter(Boolean))]; return n.length ? n.slice(0, 3).join(', ') + (n.length > 3 ? ' və s.' : '') : 'Mebel'; };
+function erpNew() {
+  const p = P(); if (!p || p.erp) return;
+  const E2 = ui.erp || (ui.erp = { f: 'olcu', q: '', list: null, busy: false, err: '' });
+  E2.newFor = p.id; E2.linkTo = ''; E2.err = ''; E2.newTitle = undefined; E2.newCats = E2.newCats || [];
+  openSheet('#shErp'); renderErp();
+  const c = erpCfg(); if (!c.url || !c.key) { E2.err = 'Əvvəl yuxarıda ERP bağlantısını qurun'; renderErp(); return; }
+  if (!E2.cats) erpFetch('?a=cats').then(j => { E2.cats = j.cats || []; }).catch(() => { E2.cats = []; }).then(() => { if (E2.newFor) renderErp(); });
+}
+async function erpCreate() {
+  const E2 = ui.erp, p = E2 && projects.get(E2.newFor); if (!p || E2.busy) return;
+  const v = id => (($('#' + id) || {}).value || '').trim();
+  const f = { musteri: v('erpN-name'), telefon: v('erpN-phone'), unvan: v('erpN-addr'), title: v('erpN-title') };
+  E2.newCats = [...document.querySelectorAll('#erpBody .erpN-cat:checked')].map(x => +x.value); E2.newTitle = f.title;
+  if (!f.musteri) { E2.err = 'Müştərinin adını yazın'; renderErp(); return; }
+  if (f.telefon.replace(/\D/g, '').length < 7) { E2.err = 'Müştərinin telefonunu yazın'; renderErp(); return; }
+  Object.assign(p.customer, { name: f.musteri, phone: f.telefon, address: f.unvan || p.customer.address });
+  E2.busy = true; E2.err = ''; renderErp();
+  try {
+    let qiymet = 0; if (ui.cur === p.id) { try { qiymet = Math.round(calc().cost.final * 100) / 100; } catch (e) { /* qiymət sonra göndərilir */ } }
+    const proj = JSON.parse(JSON.stringify(p)); delete proj.summary;
+    const j = await erpFetch('?a=create', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign(f, { qiymet, kat: E2.newCats, project: proj })) });
+    p.erp = { id: j.id, code: j.code, rev: j.rev || 0, sent: new Date().toLocaleString('az-AZ').slice(0, 17) };
+    E2.newFor = ''; E2.busy = false; E2.list = null;
+    ui.cur = p.id; touchP(p); closeSheets(); renderAll();
+    toast('ERP-də sifariş yaradıldı: ' + j.code); shareOpen();
+  } catch (e) { E2.busy = false; E2.err = e.message; renderErp(); }
+}
+function erpOpenSheet() { if (ui.erp) ui.erp.newFor = ''; openSheet('#shErp'); renderErp(); const c = erpCfg(); if (c.url && c.key) erpLoad(); }
 // ERP sifarişindən layihə: mövcud bağlı layihəni açır, ERP-də daha yeni eskiz varsa soruşur, yoxdursa yenisini yaradır
 async function erpOrder(id) {
   const E2 = ui.erp || (ui.erp = { f: 'olcu', q: '', list: null });
@@ -6529,6 +6587,17 @@ async function erpOrder(id) {
   try { o = (await erpFetch('?a=order&id=' + id)).order; } catch (e) { E2.busy = false; E2.err = e.message; openSheet('#shErp'); renderErp(); return; }
   E2.busy = false;
   let p = live().find(q => q.erp && q.erp.id === o.id);
+  const lk = !p && E2.linkTo && projects.get(E2.linkTo); E2.linkTo = '';
+  if (lk && !lk.erp) {
+    if (o.project && !confirm('Bu sifarişdə ERP-də başqa eskiz var. «' + (lk.customer.name || 'Adsız layihə') + '» layihəsi bu sifarişə bağlansın? ERP-dəki eskiz növbəti göndərmədə bununla əvəz olunacaq.')) { renderErp(); return; }
+    lk.erp = { id: o.id, code: o.code, rev: o.rev || 0, sent: '' };
+    if (!lk.customer.name && o.musteri) lk.customer.name = o.musteri;
+    if (!lk.customer.phone && o.telefon) lk.customer.phone = o.telefon;
+    if (!lk.customer.address && o.unvan) lk.customer.address = o.unvan;
+    ui.cur = lk.id; touchP(lk); closeSheets(); renderAll();
+    toast('Layihə ERP sifarişi ' + o.code + '-ə bağlandı');
+    shareOpen(); return;
+  }
   if (p && o.project && o.rev > (p.erp.rev || 0) && confirm('ERP-də bu sifarişin daha yeni eskizi var (başqa cihazdan göndərilib). Yüklənsin? Bu cihazdakı dəyişikliklər əvəz olunacaq.')) {
     const np = E.normProject(Object.assign({}, o.project, { id: p.id }), S); np.erp = { id: o.id, code: o.code, rev: o.rev, sent: p.erp.sent }; projects.set(np.id, np); p = np;
   } else if (!p && o.project) {
@@ -6734,6 +6803,12 @@ async function act(a, t) {
     case 'cab': ui.hl = null; ui.all = false; ui.cab = +t.dataset.i; ui.sec = 0; ensureCur(); renderChips(); renderCabArea(); mark3D(); render3DTools(); saveLocal(); break;
     case 'addCabSheet': openTpl(); break;
     case 'erpOpen': erpOpenSheet(); break;
+    case 'shareOpen': shareOpen(); break;
+    case 'erpLinkPick': erpLinkPick(); break;
+    case 'erpNew': erpNew(); break;
+    case 'erpCreate': erpCreate(); break;
+    case 'erpNewCancel': if (ui.erp) ui.erp.newFor = ''; renderErp(); break;
+    case 'erpLinkCancel': if (ui.erp) ui.erp.linkTo = ''; renderErp(); break;
     case 'erpLoad': { const q = $('#erpQ'); if (q) ui.erp.q = q.value.trim(); erpLoad(); break; }
     case 'erpF': ui.erp.f = t.dataset.v; erpLoad(); break;
     case 'erpOrder': erpOrder(+t.dataset.id); break;
@@ -7072,8 +7147,9 @@ async function act(a, t) {
     case 'projMenu': {
       const pr = projects.get(t.dataset.id);
       if (!pr) break;
-      const v = await dialog(`<p><b>${esc(pr.customer.name || 'Adsız layihə')}</b></p>`, [{ label: 'Ləğv et', v: 0 }, { label: 'Kopyala', v: 1 }, { label: 'Sil', v: 2, cls: 'danger' }]);
-      if (v === 1) {
+      const v = await dialog(`<p><b>${esc(pr.customer.name || 'Adsız layihə')}</b></p>`, [{ label: 'Ləğv et', v: 0 }, { label: '📤 Müştəriyə göndər', v: 3 }, { label: 'Kopyala', v: 1 }, { label: 'Sil', v: 2, cls: 'danger' }]);
+      if (v === 3) { ui.cur = pr.id; ui.cab = 0; ui.sec = 0; ensureCur(); closeSheets(); V.fitKey = ''; setTab('olcu'); renderTop(); mark3D(); setTimeout(shareOpen, 120); }
+      else if (v === 1) {
         const n = E.normProject(E.clone(pr), S);
         n.id = E.uid(); n.created = Date.now(); n.status = 'measure'; n.sample = false; n.customer.name = (pr.customer.name || 'Layihə') + ' (kopya)';
         n.cabinets = n.cabinets.map(cloneCab); n.price.paid = 0;

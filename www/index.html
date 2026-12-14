@@ -124,7 +124,7 @@ body.liveguest .top,body.liveguest #tabs,body.liveguest [data-act=doRender],body
 .livebar{position:fixed;left:8px;right:8px;top:8px;z-index:55;display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--rule);border-radius:12px;box-shadow:var(--shadow);padding:6px 10px;font-size:14px}
 .livebar .lbt{display:flex;align-items:center;gap:6px}.livebar .lbt .dot{margin-top:0}.livebar .lbs{flex:1;min-width:140px;color:var(--mut)}.livebar .btn{min-height:36px}
 body.liveguest .vtools{top:var(--lbh,64px)}
-.erpvars{display:flex;flex-direction:column;gap:6px;margin-top:4px;padding-top:10px;border-top:1px solid rgba(0,0,0,.12)}.erpvar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0}.erpvar .acts{display:flex;gap:6px;flex-wrap:wrap}.erpvar .btn{min-height:36px;padding:0 10px}
+.chk{display:inline-flex;gap:6px;align-items:center;padding:6px 10px;border:1px solid var(--rule);border-radius:999px;font-size:14px;background:var(--bg)}.erpvars{display:flex;flex-direction:column;gap:6px;margin-top:4px;padding-top:10px;border-top:1px solid rgba(0,0,0,.12)}.erpvar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0}.erpvar .acts{display:flex;gap:6px;flex-wrap:wrap}.erpvar .btn{min-height:36px;padding:0 10px}
 .livebar .seg{flex-wrap:wrap}.livebar .seg button{min-height:36px}
 body.viewguest .vtools [data-scope=one]{display:none}
 .livegate{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px}
@@ -179,6 +179,7 @@ body.viewguest .vtools [data-scope=one]{display:none}
   <header class="top">
     <button class="iconbtn" id="btnProjects" data-act="openProjects" aria-label="Layihələr"><svg class="ico" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h11"/></svg></button>
     <button type="button" class="ttl" data-act="custOpen" aria-label="Müştəri məlumatını aç"><b id="pTitle">Şkaf Cızım</b><span id="pSub">Yüklənir…</span></button>
+    <button class="iconbtn" data-act="shareOpen" id="btnShare" aria-label="Müştəriyə göndər" title="Müştəriyə göndər (eskiz variantları)"><svg class="ico" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button>
     <span class="sync" id="sync" data-s="local" role="img" aria-label="Yalnız bu cihazda saxlanılır"></span>
     <button class="iconbtn" data-act="openSettings" aria-label="Ayarlar"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg></button>
   </header>

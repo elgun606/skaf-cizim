@@ -1,0 +1,78 @@
+# «Müştəriyə göndər»: üst paneldəki düymə; ERP-yə bağlı olmayan, artıq çəkilmiş layihə mövcud sifarişə bağlanır (yeni boş layihə yaranmır), sonra variantlar bölməsi görünür
+import os, sys, json
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from erp_env import Env
+from playwright.sync_api import sync_playwright
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+bad = []; errs = []
+def ok(c, m):
+    if not c: bad.append(m); print('■ müştəriyə göndər:', m)
+env = Env()
+try:
+    A = int([l.split('\t') for l in env.sql("USE axt; SELECT id FROM sifarisler WHERE sifaris_id='1234'").strip().split('\n')[1:]][0][0])
+    env.sql("USE axt; CREATE TABLE IF NOT EXISTS kateqoriyalar (id INT AUTO_INCREMENT PRIMARY KEY, ad VARCHAR(100) NOT NULL); INSERT INTO kateqoriyalar (ad) SELECT 'Mətbəx' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM kateqoriyalar); INSERT INTO kateqoriyalar (ad) SELECT 'Şkaf' FROM DUAL WHERE (SELECT COUNT(*) FROM kateqoriyalar) < 2")
+    with sync_playwright() as pw:
+        br = pw.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/google-chrome'), args=['--allow-file-access-from-files', '--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'])
+        for vw in ({'width': 400, 'height': 800}, {'width': 1300, 'height': 900}):
+            ctx = br.new_context(viewport=vw)
+            pg = ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('dialog', lambda d: d.accept())
+            pg.route('**/fonts.g*/**', lambda r: r.abort())
+            pg.add_init_script("localStorage.setItem('skaf.erp', JSON.stringify({url: %s, key: %s}))" % (json.dumps(env.base), json.dumps(env.KEY)))
+            pg.goto('file://' + ROOT + '/www/index.html'); pg.wait_for_timeout(1500)
+            pg.evaluate("(()=>{const p=__skaf.P();p.cabinets=[Engine.newCabinet('kupe', __skaf.S())];p.customer.name='Vüqar test';__skaf.renderAll()})()"); pg.wait_for_timeout(300)
+            pid = pg.evaluate("__skaf.P().id"); n0 = pg.evaluate("__skaf.projects ? __skaf.projects.size : 0")
+            ok(pg.locator('#btnShare').is_visible(), 'üst paneldə «Müştəriyə göndər» düyməsi görünmür (%s)' % vw['width'])
+            pg.click('#btnShare'); pg.wait_for_timeout(600)
+            ok(pg.locator('#shCust [data-act=erpLinkPick]').is_visible(), 'bağlı olmayan layihədə «ERP sifarişinə bağla» görünmür')
+            pg.click('#shCust [data-act=erpLinkPick]'); pg.wait_for_timeout(500)
+            pg.fill('#erpQ', ''); pg.dispatch_event('#erpQ', 'input'); pg.click('#erpBody [data-act=erpLoad]'); pg.wait_for_timeout(1500)
+            ok('hansı sifarişə bağlansın' in pg.inner_text('#erpBody'), 'ERP siyahısında bağlama başlığı yoxdur')
+            b = pg.locator('#erpBody [data-act=erpOrder][data-id="%d"]' % A)
+            ok(b.count() == 1 and 'bağla' in b.inner_text(), 'sifariş düyməsi «Bu sifarişə bağla» deyil: %s' % (b.inner_text() if b.count() else '-'))
+            b.click(); pg.wait_for_timeout(2000)
+            ok(pg.evaluate("__skaf.P().id") == pid and pg.evaluate("__skaf.P().erp && __skaf.P().erp.id") == A, 'çəkilmiş layihə sifarişə bağlanmadı (yeni layihə açıldı?)')
+            ok(pg.evaluate("__skaf.P().cabinets.length") == 1 and pg.evaluate("__skaf.P().customer.name") == 'Vüqar test', 'layihənin eskizi itdi')
+            ok(pg.locator('#shCust .erpvars').is_visible(), 'bağlandıqdan sonra variantlar bölməsi açılmadı')
+            ok(pg.locator('#shCust [data-act=varSave]').is_visible(), '«Yeni variant kimi saxla» görünmür')
+            # layihə siyahısındakı ••• menyusu
+            pg.evaluate("closeSheets()"); pg.click('#btnProjects'); pg.wait_for_timeout(400)
+            pg.click('[data-act=projMenu][data-id="%s"]' % pid); pg.wait_for_timeout(300)
+            ok(pg.locator('text=📤 Müştəriyə göndər').count() >= 1, 'layihə menyusunda «Müştəriyə göndər» yoxdur')
+            pg.locator('text=📤 Müştəriyə göndər').first.click(); pg.wait_for_timeout(800)
+            ok(pg.locator('#shCust .erpvars').is_visible(), 'menyudan variantlar açılmadı')
+            ctx.close()
+        # --- ERP-dən gəlməyən layihə: tətbiqdən ERP-də yeni sifariş
+        ctx = br.new_context(viewport={'width': 400, 'height': 800})
+        pg = ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('dialog', lambda d: d.accept())
+        pg.route('**/fonts.g*/**', lambda r: r.abort())
+        pg.add_init_script("localStorage.setItem('skaf.erp', JSON.stringify({url: %s, key: %s}))" % (json.dumps(env.base), json.dumps(env.KEY)))
+        pg.goto('file://' + ROOT + '/www/index.html'); pg.wait_for_timeout(1500)
+        pg.evaluate("(()=>{const p=__skaf.P();p.cabinets=[Engine.newCabinet('kupe', __skaf.S())];p.customer.name='Rəşad Quliyev';p.customer.phone='';p.customer.address='Sumqayıt';__skaf.renderAll()})()"); pg.wait_for_timeout(300)
+        pid = pg.evaluate("__skaf.P().id")
+        pg.click('#btnShare'); pg.wait_for_timeout(500)
+        pg.click('#shCust [data-act=erpNew]'); pg.wait_for_timeout(1500)
+        ok(pg.locator('#erpN-name').input_value() == 'Rəşad Quliyev' and pg.locator('#erpN-addr').input_value() == 'Sumqayıt', 'yeni sifariş formasında müştəri məlumatı yoxdur')
+        ok(pg.locator('#erpBody .erpN-cat').count() >= 1, 'ERP kateqoriyaları gəlmədi')
+        pg.click('#erpBody [data-act=erpCreate]'); pg.wait_for_timeout(800)
+        ok('telefonunu' in pg.inner_text('#erpBody'), 'telefonsuz sifariş yaradıldı / xəbərdarlıq yoxdur')
+        n0 = int(env.sql("USE axt; SELECT COUNT(*) FROM sifarisler").strip().split('\n')[1])
+        pg.fill('#erpN-phone', '+994 55 123 45 67'); pg.locator('#erpBody .erpN-cat').first.check()
+        pg.click('#erpBody [data-act=erpCreate]'); pg.wait_for_timeout(3000)
+        eid = pg.evaluate("__skaf.P().erp && __skaf.P().erp.id")
+        ok(pg.evaluate("__skaf.P().id") == pid and eid, 'layihə yeni sifarişə bağlanmadı')
+        if eid:
+            r = env.sql("USE axt; SELECT musteri_adi, telefon, unvan FROM sifarisler WHERE id=%d" % eid).strip().split('\n')[1].split('\t')
+            ok(r[0] == 'Rəşad Quliyev' and '55 123' in r[1] and r[2] == 'Sumqayıt', 'ERP-də sifariş səhvdir: %s' % r)
+            k = env.sql("USE axt; SELECT olcu_status, project IS NOT NULL FROM skaf_olcu WHERE sifaris_id=%d" % eid).strip().split('\n')[1:]
+            ok(k and k[0].split('\t') == ['hazir', '1'], 'eskiz / ölçü statusu ERP-yə yazılmadı: %s' % k)
+            ok(int(env.sql("USE axt; SELECT COUNT(*) FROM sifarisler").strip().split('\n')[1]) == n0 + 1, 'sifariş bir dəfə yaradılmalıdır')
+        ok(pg.locator('#shCust .erpvars').is_visible(), 'yeni sifarişdən sonra variantlar bölməsi açılmadı')
+        pg.click('#shCust [data-act=varSave]'); pg.wait_for_timeout(2500)
+        ok('Variant 1' in pg.inner_text('#shCust .erpvars') and pg.locator('#shCust [data-act=varSend]').count() >= 1, 'variant saxlanmadı / göndər düyməsi yoxdur: ' + pg.inner_text('#shCust .erpvars')[:300])
+        ctx.close()
+        br.close()
+finally:
+    env.close()
+ok(not errs, 'JS xətaları: %s' % errs[:3])
+print('müştəriyə göndər:', 'OK' if not bad else '%d problem' % len(bad))
+sys.exit(1 if bad else 0)

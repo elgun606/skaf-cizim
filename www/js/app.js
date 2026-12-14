@@ -4907,15 +4907,15 @@ function woodMat(hex, dir) {
 // Materialın görünüşü: teksturalı dekor — taxta; düz rəng — yarımmat laminat
 // hazır dekorun fotosu (js/decors.js) və ya istifadəçinin yüklədiyi şəkil
 // laminat kataloqları: seçilmiş kataloq bütün rəng seçimlərində göstərilir (Ayarlar → Materiallar → Kataloq)
-(() => { const M = window.DECOR_IMG = window.DECOR_IMG || {}; E.EMBA_DECORS.forEach(d => { if (d.photo) M[d.id] = 'img/emba/' + d.id.slice(5) + '.jpg'; }); })();
+(() => { const M = window.DECOR_IMG = window.DECOR_IMG || {}; E.ALL_DECORS.forEach(d => { if (d.pic) M[d.id] = d.pic; }); })();
 const decCat = () => E.DECOR_CATS.some(c => c.id === S.decCat) ? S.decCat : 'std';
 const decList = () => (E.DECOR_CATS.find(c => c.id === decCat()) || E.DECOR_CATS[0]).list;
 const catBar = () => `<div class="seg deccat" role="group" aria-label="Laminat kataloqu">${E.DECOR_CATS.map(c => `<button type="button" data-act="decCat" data-v="${c.id}" aria-pressed="${decCat() === c.id}">${esc(c.name)} · ${c.list.length}</button>`).join('')}</div>`;
-const SRF_N = { B: 'bute', G: 'gloss', BG: 'bute / gloss' };
+const SRF_N = { B: 'bute', G: 'gloss', BG: 'bute / gloss', M: 'soft touch' };
 function catHTML() {
   const L = decList(), grps = [...new Set(L.map(d => d.grp || ''))];
-  return `<h3>Laminat kataloqu</h3>${catBar()}<p class="info" style="margin:0">${decCat() === 'emba' ? 'Embapanel (embapanel.az) dekorları — list 2440×1830, qalınlıq 8 / 16 / 18 / 25 mm. Rəngə toxunun — materiallara əlavə olunur, qiymətini aşağıda yazın.' : 'Proqramın əsas dekorları. Rəngə toxunun — materiallara əlavə olunur.'} Seçilmiş kataloq şkafların rəng seçimində də göstərilir.</p>`
-    + grps.map(g => `${g ? `<p class="info" style="margin:6px 0 0"><b>${esc(g)}</b></p>` : ''}<div class="decors" role="group">${L.filter(d => (d.grp || '') === g).map(d => { const on = S.materials.some(m => m.id === d.id); return `<button type="button" class="decor" data-act="catAdd" data-v="${d.id}" aria-pressed="${on}" title="${esc(d.name + (d.tex ? ' · ' + d.tex : '') + (d.srf ? ' · ' + SRF_N[d.srf] : ''))}"><i style="${decorBg(d)}"></i><span>${esc(d.name.replace(/^(Embapanel|LDSP) /, ''))}${d.srf && d.srf !== 'B' ? ' <small>' + SRF_N[d.srf] + '</small>' : ''}</span></button>`; }).join('')}</div>`).join('');
+  return `<h3>Laminat kataloqu</h3>${catBar()}<p class="info" style="margin:0">${(() => { const C0 = E.DECOR_CATS.find(c => c.id === decCat()); return C0 && C0.site ? esc(C0.name + ' (' + C0.site + ') — ' + C0.note) + '. Rəngə toxunun — materiallara əlavə olunur, qiymətini aşağıda yazın. Rənglər ekranda fərqli görünə bilər — nümunə ilə yoxlayın.' : 'Proqramın əsas dekorları. Rəngə toxunun — materiallara əlavə olunur.'; })()} Seçilmiş kataloq şkafların rəng seçimində də göstərilir.</p>`
+    + grps.map(g => `${g ? `<p class="info" style="margin:6px 0 0"><b>${esc(g)}</b></p>` : ''}<div class="decors" role="group">${L.filter(d => (d.grp || '') === g).map(d => { const on = S.materials.some(m => m.id === d.id); return `<button type="button" class="decor" data-act="catAdd" data-v="${d.id}" aria-pressed="${on}" title="${esc(d.name + (d.tex ? ' · ' + d.tex : '') + (d.srf ? ' · ' + SRF_N[d.srf] : ''))}"><i style="${decorBg(d)}"></i><span>${esc(d.name.replace(/^(Embapanel|LDSP|Kastamonu Evogloss|Kastamonu|Egger) /, ''))}${d.srf && d.srf !== 'B' ? ' <small>' + SRF_N[d.srf] + '</small>' : ''}</span></button>`; }).join('')}</div>`).join('');
 }
 const decorBg = d => { const u = window.DECOR_IMG && window.DECOR_IMG[d.id]; return u ? `background:${d.color} url(${u}) center/cover` : `background:${d.color}`; };
 const decorImg = M => M && (M.img || (window.DECOR_IMG && window.DECOR_IMG[M.id])) || '';

@@ -124,6 +124,10 @@ body.liveguest .top,body.liveguest #tabs,body.liveguest [data-act=doRender],body
 .livebar{position:fixed;left:8px;right:8px;top:8px;z-index:55;display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--rule);border-radius:12px;box-shadow:var(--shadow);padding:6px 10px;font-size:14px}
 .livebar .lbt{display:flex;align-items:center;gap:6px}.livebar .lbt .dot{margin-top:0}.livebar .lbs{flex:1;min-width:140px;color:var(--mut)}.livebar .btn{min-height:36px}
 body.liveguest .vtools{top:var(--lbh,64px)}
+.drtabs{width:100%}.drtabs button{flex:1}.drsum{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border-radius:12px;border:1px solid var(--rule)}.drsum.bad{background:#fdecec;border-color:#e9a3a3}.drsum.warn{background:#fff6e0;border-color:#ecd08a}.drsum.good{background:#eaf6ec;border-color:#a8d5b0}.drsum .btn{margin-left:auto}
+.drissue{display:flex;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--rule);font-size:14px}.drissue>span{flex:1}.drissue .btn{min-height:34px;padding:0 10px}.drissue.lv-err>span{color:#a32020}
+.drg{padding:10px;display:flex;flex-direction:column;gap:6px}.drg.lv-err{border-color:#e9a3a3}.drg.lv-warn{border-color:#ecd08a}.drgh{display:flex;gap:10px;align-items:center}.drgt{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}.drpic{border:2px solid transparent;border-radius:10px;background:var(--surf);padding:2px}.drpic[aria-pressed=true]{border-color:var(--ink)}
+.drlist{display:flex;flex-direction:column;gap:2px}.drrow{display:flex;gap:6px;align-items:center;font-size:14px}.drrow .drn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.drrow .btn{min-height:32px;padding:0 10px}.drrow .chk{padding:2px 8px}.drzone{margin-top:10px}.drentry{width:100%;justify-content:flex-start}
 .chk{display:inline-flex;gap:6px;align-items:center;padding:6px 10px;border:1px solid var(--rule);border-radius:999px;font-size:14px;background:var(--bg)}.erpvars{display:flex;flex-direction:column;gap:6px;margin-top:4px;padding-top:10px;border-top:1px solid rgba(0,0,0,.12)}.erpvar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0}.erpvar .acts{display:flex;gap:6px;flex-wrap:wrap}.erpvar .btn{min-height:36px;padding:0 10px}
 .livebar .seg{flex-wrap:wrap}.livebar .seg button{min-height:36px}
 body.viewguest .vtools [data-scope=one]{display:none}
@@ -538,6 +542,7 @@ body.chipdrag,body.chipdrag *{cursor:grabbing!important}
       <button type="button" data-door="open" aria-pressed="false">Açıq</button>
       <button type="button" data-door="hidden" aria-pressed="false">Qapısız</button>
     </div>
+    <button class="btn" type="button" data-act="drOpen" data-v="" title="Bütün qapılar: yoxlama və toplu dəyişmə">🚪 Qapılar</button>
     <div class="seg" role="group" aria-label="Göstər" id="scopeSeg">
       <button type="button" data-scope="one" aria-pressed="true">Bu şkaf</button>
       <button type="button" data-scope="all" aria-pressed="false">Hamısı</button>
@@ -654,6 +659,10 @@ body.chipdrag,body.chipdrag *{cursor:grabbing!important}
 <aside class="sheet full" id="shKit" hidden aria-label="Mətbəx qurucusu">
   <div class="sh-h"><h2>🍳 Mətbəx qurucusu</h2><button class="iconbtn" data-act="closeSheets" aria-label="Bağla"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="sh-b"><div class="form" id="kitBody"></div></div>
+</aside>
+<aside class="sheet full" id="shDoors" hidden aria-label="Qapılar">
+  <div class="sh-h"><h2>🚪 Qapılar</h2><button class="iconbtn" data-act="closeSheets" aria-label="Bağla"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="sh-b"><div class="form" id="doorsBody"></div></div>
 </aside>
 <aside class="sheet full" id="shErp" hidden aria-label="ERP sifarişləri">
   <div class="sh-h"><h2>ERP sifarişləri</h2><button class="iconbtn" data-act="closeSheets" aria-label="Bağla"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>

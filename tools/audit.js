@@ -231,7 +231,7 @@ for (let it = 0; it < Math.min(N / 5, 800); it++) {
   // qapı/siyirmə fasadları: material (MDF) və «xonça» CNC naxışı — bütün nümunələrdə
   gen.dmat = pick(['', '', '', 'mdf-paint', 'mdf-membran', 'mdf-membran-ceviz', 'ldsp-walnut']); if (gen.dmat) E.ensureDecor(S, gen.dmat);
   if (rnd() < 0.45) { gen.dsty = 'xonca'; gen.dpat = pick(E.CNC.map(x => x.id)); gen.df = pick([0, 0, 40, 80, 150, 300]); gen.gold = rnd() < 0.5; }
-  const kind = { tv: 'tvstand', table: 'table', rec: 'reception', loft: 'loft', desk: 'deskLam' }[t];
+  const kind = { tv: 'tvstand', table: 'table', rec: 'reception', loft: 'loft', desk: 'deskLam', slat: 'slatWall' }[t];
   const c0 = E.newCabinet(kind, S); c0.gen = gen; c0.panels = E.genPanels(gen);
   const cfg = { gen: t + '/' + v, W: gen.W, H: gen.H, D: gen.D, n: gen.n, prof: gen.prof, sfit: gen.sfit, fr: JSON.stringify(gen.fr), cover: gen.cover, cprof: gen.cprof, fix: gen.fix, bsc: gen.bsc, ssc: gen.ssc, cb: (gen.cb || []).length };
   let c, b; try { c = E.normCabinet(c0, S); b = E.build(c, S); E.cutList({ cabinets: [c] }, S); E.frontPrims(b, {}); } catch (e) { note('nümunə: xəta', e.message, cfg); continue; }

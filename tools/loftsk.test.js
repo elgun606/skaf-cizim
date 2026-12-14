@@ -170,5 +170,35 @@ for (const v of ['rack', 'rackX', 'book', 'cabinet', 'hanger']) {
   if (v === 'rack' || v === 'rackX') ok(sh === 4, v + ': n=4 rəf əvəzinə ' + sh);
 }
 { const k = E.loftSketchBlank(S, 1000, 1500, 300); k.gen.v = 'book'; const n = E.normCabinet(k, S); ok(n.gen.ys === undefined && n.gen.cols === undefined, 'kitab rəfinə keçəndə ys/cols qaldı'); }
+// xanada tağ: boş xanaya avtomatik, ∩ çəkəndə; hər ölçüdə xananın içində, rəfin altında; rəf tağdan keçmir; hündürlüyü dəyişir
+[[1200, 1500, 350], [1800, 2000, 400], [3000, 2400, 500], [600, 900, 300]].forEach(([W, H, D]) => [0, 1].forEach(withCol => {
+  const tag = 'tağ ' + W + '×' + H + (withCol ? ' ara dirək' : '');
+  let c = E.loftSketchBlank(S, W, H, D); c = E.loftSketchApply(c, S, { o: 'h', y: Math.round(H * 0.5) }).cab;
+  if (withCol) c = E.loftSketchApply(c, S, { o: 'v', x: Math.round(W / 2), y0: 50, y1: H - 50 }).cab;
+  const K = E.loftLevels(c.gen, 18, 25).lv, cells = [];
+  for (let x = 60; x < W; x += Math.max(60, W / 7)) for (let k = 0; k + 1 < K.length; k++) { const cl = E.loftCellAt(c, x, (K[k] + K[k + 1]) / 2 + 9); if (cl && !cells.some(q => q.x0 === cl.x0 && q.y0 === cl.y0)) cells.push(cl); }
+  ok(cells.length >= 2, tag + ': xana yoxdur');
+  cells.forEach(cl => {
+    const r = E.loftSketchAuto(c, S, (cl.x0 + cl.x1) / 2, (cl.y0 + cl.y1) / 2, 'arch');
+    if (cl.x1 - cl.x0 < 150) { ok(!r.ok, tag + ': dar xanada tağ qoyuldu'); return; }
+    ok(r.ok, tag + ': tağ qoyulmadı ' + r.msg); if (!r.ok) return;
+    const q = r.cab.gen.segs[r.cab.gen.segs.length - 1];
+    ok(q.t === 'a' && q.x0 >= cl.x0 - 3 && q.x1 <= cl.x1 + 3 && q.y >= cl.y0 && Math.abs(q.y + q.h - cl.y1) <= 5, tag + ': tağ xanadan çıxır', q);
+    const b = E.build(r.cab, S), ap = b.parts.filter(p => /^Metal tağ/.test(p.name));
+    ok(ap.length === 1 && ap[0].metal && ap[0].metal.bent && ap[0].metal.len > q.x1 - q.x0, tag + ': tağ metal hissəsi səhv');
+    const cu = E.cutList({ cabinets: [r.cab] }, S, false); ok(JSON.stringify(cu).includes('Metal tağ'), tag + ': kəsimdə tağ yoxdur');
+    const n = E.normCabinet(JSON.parse(JSON.stringify(r.cab)), S); ok(JSON.stringify(n.gen.segs) === JSON.stringify(r.cab.gen.segs), tag + ': saxlayanda tağ dəyişdi');
+    // rəf tağın içindən keçmir
+    const r2 = E.loftSketchApply(r.cab, S, { o: 'h', y: q.y + q.h / 2 }); ok(!r2.ok, tag + ': rəf tağdan keçdi');
+    // toxunuş və hündürlük
+    const h = E.loftSketchHit(r.cab, (q.x0 + q.x1) / 2, q.y + q.h, 20); ok(h && h.kind === 'seg' && h.t === 'a', tag + ': tağa toxunuş tanınmadı');
+    if (q.h > 120) { const r3 = E.loftSketchEdit(r.cab, S, 'seg', r.cab.gen.segs.length - 1, 'set', 100), q3 = r3.cab && r3.cab.gen.segs[r3.cab.gen.segs.length - 1]; ok(r3.ok && q3.h === 100 && q3.y + 100 === q.y + q.h, tag + ': tağın hündürlüyü dəyişmədi'); }
+    const r4 = E.loftSketchEdit(r.cab, S, 'seg', r.cab.gen.segs.length - 1, 'set', 5000); ok(!r4.ok, tag + ': xanadan hündür tağ qəbul olundu');
+  });
+  // ∩ çəkmək: uclar dirəyə, zirvə rəfin altına yapışır
+  const cl = cells.find(q => q.x1 - q.x0 >= 400 && q.y1 - q.y0 >= 300);
+  if (cl) { const r = E.loftSketchApply(c, S, { o: 'a', x0: cl.x0 + 60, x1: cl.x1 - 60, y0: cl.y0 + 100, y1: cl.y1 - 60 }), q = r.ok && r.cab.gen.segs.slice(-1)[0];
+    ok(q && q.x0 === Math.round(cl.x0 / 5) * 5 && q.x1 === Math.round(cl.x1 / 5) * 5 && Math.abs(q.y + q.h - cl.y1) <= 5, tag + ': çəkilən tağ yapışmadı', q); }
+}));
 if (bad) { console.log('metal stelaj eskizi: ' + bad + ' problem (' + checks + ' yoxlama)'); process.exit(1); }
 console.log('metal stelaj eskizi: problem yoxdur (' + checks + ' yoxlama)');

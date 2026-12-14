@@ -349,6 +349,7 @@ function normCabinet(c, S) {
             if (q.t === 'v') return { t: 'v', x: c(q.x), y0: c(q.y0), y1: c(q.y1) };
             if (q.t === 'd') return { t: 'd', x0: c(q.x0), y0: c(q.y0), x1: c(q.x1), y1: c(q.y1) };
             if (q.t === 'o') return { t: 'o', cx: c(q.cx), cy: c(q.cy), rx: Math.round(clamp(num(q.rx), 30, 3000)), ry: Math.round(clamp(num(q.ry), 30, 3000)) };
+            if (q.t === 'a') { const x0 = c(Math.min(q.x0, q.x1)), x1 = c(Math.max(q.x0, q.x1)); return x1 - x0 >= 100 ? { t: 'a', x0, x1, y: c(q.y), h: Math.round(clamp(num(q.h), 30, 2000)) } : null; }
             if (q.t === 'r') { const x0 = c(Math.min(q.x0, q.x1)), x1 = c(Math.max(q.x0, q.x1)), y0 = c(Math.min(q.y0, q.y1)), y1 = c(Math.max(q.y0, q.y1)); return x1 - x0 >= 40 && y1 - y0 >= 40 ? { t: 'r', x0, y0, x1, y1 } : null; }
             return null; }).filter(Boolean) : undefined,
           cols: (g0.v === 'rack' || g0.v === 'rackX') && Array.isArray(g0.cols) ? g0.cols.slice(0, 12).map(v => Math.round(num(v, -1))).filter(v => v > 0 && v < 6000).sort((a, b) => a - b) : undefined,
@@ -2802,6 +2803,8 @@ function genPanels0(g) {
         X2('Metal xətt ' + (i + 1), Math.max(20, w0), Math.max(20, h0), (q.x0 + q.x1) / 2, h0 < 20 ? Math.max(0, (q.y0 + q.y1) / 2 - 10) : Math.min(q.y0, q.y1), pat, flip, fr);
       } else if (q.t === 'r') X2('Metal çərçivə ' + (i + 1), q.x1 - q.x0, q.y1 - q.y0, (q.x0 + q.x1) / 2, q.y0, 'frame', false, fr);
       else if (q.t === 'o') X2((q.rx === q.ry ? 'Metal dairə ' : 'Metal oval ') + (i + 1), 2 * q.rx, 2 * q.ry, q.cx, q.cy - q.ry, 'ring', false, METAL_BY[bm]);
+      // tağ: iki ucu dirəklərdə (və ya ara metalda), zirvəsi yuxarıdakı rəfin altında — üstü düz rəf, altında qövs
+      else if (q.t === 'a') X2('Metal tağ ' + (i + 1), q.x1 - q.x0, q.h, (q.x0 + q.x1) / 2, q.y, 'arch', false, fr);
     });
     if (cols.length) {
       // ara dirəklər: stelaj aralıqlara bölünür — hər aralığın öz çərçivəsi və rəf lövhəsi (rəflər dirəklərin arasında)
@@ -5737,6 +5740,9 @@ function loftShelfOK(K, y, skip) {
   if (y < K.ymin) return K.SH.R ? 'Kapsulun yumru hissəsinə düşür — rəf yerdən ən azı ' + fmt(K.ymin) + ' mm' : 'Rəf yerə çox yaxındır (ən azı ' + fmt(K.fb) + ' mm)';
   if (y > K.top - K.minGap) return 'Üst səthə çox yaxındır — aralıq ən azı ' + fmt(K.minGap) + ' mm olmalıdır';
   if (K.lv.slice(0, -1).some((v, i) => i !== skip && Math.abs(v - y) < K.minGap)) return 'Yaxında başqa rəf var — rəflər arası ən azı ' + fmt(K.minGap) + ' mm olmalıdır';
+  // rəf tağın, dairənin və ya çərçivənin içindən keçə bilməz
+  const hit = K.segs.find(q => { const [b0, b1] = q.t === 'a' ? [q.y, q.y + q.h] : q.t === 'o' ? [q.cy - q.ry, q.cy + q.ry] : q.t === 'r' ? [q.y0, q.y1] : [1e9, -1e9]; return y + K.st > b0 - K.fb && y < b1 + K.fb; });
+  if (hit) return 'Burada ' + ({ a: 'tağ', o: 'dairə / oval', r: 'metal çərçivə' }[hit.t]) + ' var — rəf onun içindən keçə bilməz (əvvəlcə onu silin)';
   return '';
 }
 function loftPostOK(K, x, skip) {
@@ -5796,6 +5802,20 @@ function loftSketchApply(c0, S, ln) {
     g.segs = K.segs.concat([{ t: 'r', x0, y0, x1, y1 }]); g.ys = K.lv.slice(0, -1); g.cols = K.cols;
     return loftDone(c, S, 'Metal çərçivə ' + fmt(x1 - x0) + '×' + fmt(y1 - y0) + ' mm əlavə olundu');
   }
+  // tağ (∩): xananın enində (uclar dirəyə yaxındırsa dirəyə yapışır), zirvə yuxarıdakı rəfin altına yaxındırsa ora yapışır
+  if (ln.o === 'a') {
+    const cell = loftCell(K, (ln.x0 + ln.x1) / 2, Math.min(ln.y1 - 20, (ln.y0 + ln.y1) / 2));
+    if (!cell) return { ok: false, msg: 'Tağı rəflər və dirəklər arasındakı boş xanada çəkin' };
+    const r5 = v => Math.round(v / 5) * 5, snap = 120;
+    let x0 = Math.max(cell.x0, ln.x0), x1 = Math.min(cell.x1, ln.x1), top = Math.min(cell.y1, ln.y1);
+    if (x0 - cell.x0 <= snap) x0 = cell.x0; if (cell.x1 - x1 <= snap) x1 = cell.x1; if (cell.y1 - top <= snap) top = cell.y1;
+    x0 = r5(x0); x1 = r5(x1); top = r5(top);
+    let y = r5(Math.max(cell.y0 + 20, ln.y0));
+    if (x1 - x0 < 150) return { ok: false, msg: 'Tağ çox dardır (ən azı 150 mm)' };
+    if (top - y < 50) return { ok: false, msg: 'Tağ çox alçaqdır — qövsü daha hündür çəkin' };
+    g.segs = K.segs.concat([{ t: 'a', x0, x1, y, h: top - y }]); g.ys = K.lv.slice(0, -1); g.cols = K.cols;
+    return loftDone(c, S, 'Tağ ' + fmt(x1 - x0) + ' mm enində, qövsün hündürlüyü ' + fmt(top - y) + ' mm');
+  }
   if (ln.o === 'o') {
     const cx0 = (ln.x0 + ln.x1) / 2, cy0 = (ln.y0 + ln.y1) / 2, cell = loftCell(K, cx0, cy0);
     if (!cell) return { ok: false, msg: 'Dairəni rəflər və dirəklər arasındakı boş xanada çəkin' };
@@ -5821,6 +5841,7 @@ function loftSketchAuto(c0, S, x, y, kind) {
   if (!loftSketchOK(c0)) return { ok: false, msg: 'Bu eskiz yalnız metal stelajda işləyir' };
   const K = loftSk(c0), cell = loftCell(K, x, y); if (!cell) return { ok: false, msg: 'Burada boş xana yoxdur' };
   const w = cell.x1 - cell.x0, h = cell.y1 - cell.y0, r = Math.min(w, h) / 2;
+  if (kind === 'arch') return loftSketchApply(c0, S, { o: 'a', x0: cell.x0, x1: cell.x1, y1: cell.y1, y0: cell.y1 - Math.min(w / 2, h * 0.7) });
   if (kind === 'frame') { const ix = Math.max(30, w * 0.12), iy = Math.max(30, h * 0.18); return loftSketchApply(c0, S, { o: 'r', x0: cell.x0 + ix, x1: cell.x1 - ix, y0: cell.y0 + iy, y1: cell.y1 - iy }); }
   return loftSketchApply(c0, S, kind === 'oval' ? { o: 'o', x0: cell.x0, x1: cell.x1, y0: cell.y0, y1: cell.y1, exact: true } : { o: 'o', x0: (cell.x0 + cell.x1) / 2 - r, x1: (cell.x0 + cell.x1) / 2 + r, y0: (cell.y0 + cell.y1) / 2 - r, y1: (cell.y0 + cell.y1) / 2 + r });
 }
@@ -5832,7 +5853,8 @@ function loftSketchHit(c, x, y, tol) {
   let best = null;
   const dSeg = (x0, y0, x1, y1) => { const vx = x1 - x0, vy = y1 - y0, u = Math.max(0, Math.min(1, ((x - x0) * vx + (y - y0) * vy) / (vx * vx + vy * vy || 1))); return Math.hypot(x - x0 - u * vx, y - y0 - u * vy); };
   K.segs.forEach((q, i) => {
-    const d = q.t === 'v' ? dSeg(q.x, q.y0, q.x, q.y1) : q.t === 'd' ? dSeg(q.x0, q.y0, q.x1, q.y1) : q.t === 'r' ? Math.min(dSeg(q.x0, q.y0, q.x1, q.y0), dSeg(q.x1, q.y0, q.x1, q.y1), dSeg(q.x1, q.y1, q.x0, q.y1), dSeg(q.x0, q.y1, q.x0, q.y0)) : Math.abs(Math.hypot((x - q.cx) / q.rx, (y - q.cy) / q.ry) - 1) * Math.min(q.rx, q.ry);
+    const d = q.t === 'a' ? Math.min(...Array.from({ length: 17 }, (_, k) => { const t0 = Math.PI * k / 16, t1 = Math.PI * (k + 1) / 16, mx = (q.x0 + q.x1) / 2, rx = (q.x1 - q.x0) / 2;
+        return dSeg(mx - rx * Math.cos(t0), q.y + q.h * Math.sin(t0), mx - rx * Math.cos(t1), q.y + q.h * Math.sin(t1)); })) : q.t === 'v' ? dSeg(q.x, q.y0, q.x, q.y1) : q.t === 'd' ? dSeg(q.x0, q.y0, q.x1, q.y1) : q.t === 'r' ? Math.min(dSeg(q.x0, q.y0, q.x1, q.y0), dSeg(q.x1, q.y0, q.x1, q.y1), dSeg(q.x1, q.y1, q.x0, q.y1), dSeg(q.x0, q.y1, q.x0, q.y0)) : Math.abs(Math.hypot((x - q.cx) / q.rx, (y - q.cy) / q.ry) - 1) * Math.min(q.rx, q.ry);
     if (d <= Math.max(t, 30) && (!best || d < best.d)) best = { kind: 'seg', i, t: q.t, d: d - 5 };
   });
   K.cols.forEach((cx, i) => { const d = Math.abs(cx - x); if (d <= Math.max(t, K.a) && y >= 0 && y <= K.g.H && (!best || d < best.d)) best = { kind: 'post', i, x: cx, d }; });
@@ -5850,6 +5872,14 @@ function loftSketchEdit(c0, S, kind, i, act, v) {
     if (act === 'del') { ys.splice(i, 1); g.ys = ys; g.cols = K.cols; return loftDone(c, S, 'Rəf silindi'); }
     const y = Math.round(num(v)), why = loftShelfOK(K, y, i); if (why) return { ok: false, msg: why };
     ys[i] = y; g.ys = ys.sort((p, q) => p - q); g.cols = K.cols; return loftDone(c, S, 'Rəf yerdən ' + fmt(y) + ' mm');
+  }
+  if (kind === 'seg' && act === 'set') {
+    const q = K.segs[i]; if (!q || q.t !== 'a') return { ok: false, msg: 'Tapılmadı' };
+    const top = q.y + q.h, hh = Math.round(num(v)), cell = loftCell(K, (q.x0 + q.x1) / 2, top - 10), lo = cell ? cell.y0 + 20 : 0;
+    if (hh < 50) return { ok: false, msg: 'Qövsün hündürlüyü ən azı 50 mm' };
+    if (top - hh < lo) return { ok: false, msg: 'Bu xanada ən çox ' + fmt(Math.max(0, top - lo)) + ' mm olar' };
+    g.segs = K.segs.map((p2, j) => j === i ? Object.assign({}, p2, { y: top - hh, h: hh }) : p2); g.ys = K.lv.slice(0, -1); g.cols = K.cols;
+    return loftDone(c, S, 'Tağın hündürlüyü ' + fmt(hh) + ' mm');
   }
   if (kind === 'seg') { if (!(i >= 0 && i < K.segs.length)) return { ok: false, msg: 'Tapılmadı' }; g.segs = K.segs.filter((q, j) => j !== i); g.ys = K.lv.slice(0, -1); g.cols = K.cols; return loftDone(c, S, 'Silindi'); }
   if (kind === 'post') {

@@ -438,7 +438,9 @@ function normCabinet(c, S) {
       // L-formada alt / üst panel və rəflər: A qanadı uzun (B ona söykənir), B uzun, və ya CNC-də bütöv L detal
       joint: ['A', 'B', 'cnc'].includes(k.joint) ? k.joint : 'A',
       // ayrı qapılarda iç küncdə planka (qapılar küncdə bir-birinə dəyməsin), mm
-      cplank: clamp(int(k.cplank), 0, 200) };
+      cplank: clamp(int(k.cplank), 0, 200),
+      // ayrı qapılarda hər qapının petlə tərəfi (küncdən başlayaraq): c — küncə yaxın kənar, o — uzaq kənar, - — avtomatik
+      hA: String(k.hA || '').replace(/[^co-]/g, '').slice(0, 6), hB: String(k.hB || '').replace(/[^co-]/g, '').slice(0, 6) };
     if (o.doors.type === 'sliding') o.doors.type = 'hinged';
   }
   o.handle = normHandle(o.handle);
@@ -2066,6 +2068,7 @@ function opsText(o) {
   }
   if (o.vents && o.vents.length) a.push('havalandırma barmaqlığı ×' + o.vents.length + ': yuva ' + fmt(o.vents[0].w - 10) + '×' + fmt(o.vents[0].h - 10) + ' mm (barmaqlıq ' + fmt(o.vents[0].w) + '×' + fmt(o.vents[0].h) + '), ortada — altdan ' + o.vents.map(v => fmt(v.y)).join(' və ') + ' mm');
   if (o.hinges) a.push('petlə Ø' + o.hinges.d + ' ×' + o.hinges.pos.length + ': altdan ' + o.hinges.pos.map(fmt).join(', ') + ' mm, ' + (o.hinges.side === 'L' ? 'sol' : 'sağ') + ' kənardan ' + fmt(o.hinges.edge));
+  if (o.rcuts) o.rcuts.forEach(c => a.push('kəsik ' + fmt(c.u1 - c.u0) + '×' + fmt(c.v1 - c.v0) + ' (soldan ' + fmt(c.u0) + ') — ' + (c.why || '') + ' üçün'));
   if (o.cuts) o.cuts.forEach(c => a.push('arxa kənarda kəsik ' + fmt(c.u1 - c.u0) + '×' + fmt(c.d) + ' (soldan ' + fmt(c.u0) + ') — ' + (c.why || 'kolon') + ' üçün'));
   if (o.notches) o.notches.forEach(n => a.push((n.diag ? 'diaqonal kəsik ' : 'kəsik ') + fmt(n.du) + '×' + fmt(n.dv) + ' (' + (n.name || 'künc') + ')'));
   if (o.note) a.push(o.note);
@@ -2092,7 +2095,23 @@ function partOutline(L, W, ops) {
   if (N[0] && N[0].diag) P.push(['L', 0, N[0].dv]);
   else if (N[0]) P.push(['L', 0, N[0].dv], ['L', N[0].du, N[0].dv], ['L', N[0].du, 0]);
   else { const q = R(0); P.push(['L', 0, q]); if (q) P.push(['A', q, q, q, Math.PI, Math.PI * 1.5]); }
-  return P;
+  return o.rcuts && o.rcuts.length && P.every(c => c[0] !== 'A') ? rectCuts(P, o.rcuts) : P;
+}
+// kənardan içəri düzbucaq kəsik (kəsik kənarı kəsib keçir): nöqtələr həmin kənara əlavə olunur
+function rectCuts(P, cuts) {
+  let pts = P.map(c => [c[1], c[2]]);
+  const inside = (u, v) => { let r = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [ui, vi] = pts[i], [uj, vj] = pts[j]; if ((vi > v) !== (vj > v) && u < (uj - ui) * (v - vi) / (vj - vi) + ui) r = !r; } return r; };
+  cuts.forEach(c => {
+    for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length];
+      if (Math.abs(p[1] - q[1]) < 0.01 && c.v0 < p[1] && p[1] < c.v1 && Math.min(p[0], q[0]) < c.u0 && Math.max(p[0], q[0]) > c.u1) {
+        const v = p[1], m = (c.u0 + c.u1) / 2, vi = inside(m, (v + c.v0) / 2) ? c.v0 : c.v1, f = p[0] < q[0];
+        pts.splice(i + 1, 0, ...(f ? [[c.u0, v], [c.u0, vi], [c.u1, vi], [c.u1, v]] : [[c.u1, v], [c.u1, vi], [c.u0, vi], [c.u0, v]])); return; }
+      if (Math.abs(p[0] - q[0]) < 0.01 && c.u0 < p[0] && p[0] < c.u1 && Math.min(p[1], q[1]) < c.v0 && Math.max(p[1], q[1]) > c.v1) {
+        const u = p[0], m = (c.v0 + c.v1) / 2, ui = inside((u + c.u0) / 2, m) ? c.u0 : c.u1, f = p[1] < q[1];
+        pts.splice(i + 1, 0, ...(f ? [[u, c.v0], [ui, c.v0], [ui, c.v1], [u, c.v1]] : [[u, c.v1], [ui, c.v1], [ui, c.v0], [u, c.v0]])); return; }
+    }
+  });
+  return pts.map((p, i) => [i ? 'L' : 'M', p[0], p[1]]);
 }
 function cornerName(ax, c) {
   const uN = c % 2 ? { x: 'sağ', y: 'üst', z: 'ön' }[ax.uAx] : { x: 'sol', y: 'alt', z: 'arxa' }[ax.uAx];
@@ -3309,10 +3328,32 @@ function buildCorner(cab, S) {
         rot('Künc planka (B qanadı)', 'facade', pk - gap / 2, dh, tf, D2 + tf / 2 + 1, dy, D + tf + 1 + (pk - gap / 2) / 2, Math.PI / 2, { group: 'trim', edges: [FA, FA, FA, FA] });
         hw.confirmat += 4;
       }
-      const runA = W - D2 - pk, kA = fold ? 1 : K.dA >= 0 ? K.dA : Math.max(1, Math.round(runA / 450));
-      for (let j = 0; j < kA; j++) { const w = runA / kA; doors.push(rot('Qapı (A qanadı)', 'facade', w - gap, dh, tf, D2 + pk + w * (j + 0.5), dy, D + tf / 2 + 1, 0, Object.assign({ group: 'door', edges: [FA, FA, FA, FA], hingeLoc: fold ? 'L' : kA === 1 ? 'R' : (j < kA / 2 ? 'L' : 'R') }, fold ? { fold: 'leaf' } : {}))); }
-      const runB = W2 - D - tf - 1 - pk, kB = fold ? 1 : K.dB >= 0 ? K.dB : Math.max(1, Math.round(runB / 450));
-      for (let j = 0; j < kB; j++) { const w = runB / kB; doors.push(rot('Qapı (B qanadı)', 'facade', w - gap, dh, tf, D2 + tf / 2 + 1, dy, W2 - w * (j + 0.5), Math.PI / 2, Object.assign({ group: 'door', edges: [FA, FA, FA, FA], hingeLoc: kB === 1 ? 'L' : (j < kB / 2 ? 'L' : 'R') }, fold ? { fold: 'main' } : {}))); }
+      // ayrı qapılar plankasız: hər qapının künc ucu o birinin üzündən CL qədər kənarda — hansı açılsa da dəyməsin (küncdə ~2×2 sm aralıq qalır)
+      const CL = fold || pk > 0 ? 0 : tf + 1 + 2;
+      const sA = D2 + pk + CL, runA = W - sA, kA = fold ? 1 : K.dA >= 0 ? K.dA : Math.max(1, Math.round(runA / 450));
+      const sB = D + tf + 1 + pk + CL, runB = W2 - sB, kB = fold ? 1 : K.dB >= 0 ? K.dB : Math.max(1, Math.round(runB / 450));
+      // i — küncdən sayılan qapı; avtomatik: tək qapı kənardan, cüt qapılar ortadan açılır
+      const side = (hs, k, i) => (hs[i] === 'c' || hs[i] === 'o') ? hs[i] : (k === 1 ? 'o' : i < k / 2 ? 'c' : 'o');
+      const boards = [];   // petlə plankası: qapının petlə kənarı yan panelə düşmürsə, içəridə 100 mm planka (petlə ona vurulur)
+      const needB = (wing, s0, s1, sd, len) => { const at = sd === 'c' ? s0 : s1; if (Math.abs(at - len) < 1) return;   // kənar yan paneldədir
+        boards.push({ wing, a: sd === 'c' ? s0 : s1 - t, b: sd === 'c' ? s0 + t : s1 }); };
+      for (let i = 0; i < kA; i++) { const w = runA / kA, s0 = sA + w * i, sd = fold ? 'c' : side(K.hA || '', kA, i);
+        doors.push(rot('Qapı (A qanadı)', 'facade', w - gap, dh, tf, s0 + w / 2, dy, D + tf / 2 + 1, 0, Object.assign({ group: 'door', edges: [FA, FA, FA, FA], hingeLoc: sd === 'c' ? 'L' : 'R', wingIdx: i, wing: 'A', hside: sd }, fold ? { fold: 'leaf' } : {})));
+        if (!fold) needB('A', s0, s0 + w, sd, W); }
+      for (let i = 0; i < kB; i++) { const w = runB / kB, s0 = sB + w * i, sd = fold ? 'o' : side(K.hB || '', kB, i);
+        doors.push(rot('Qapı (B qanadı)', 'facade', w - gap, dh, tf, D2 + tf / 2 + 1, dy, s0 + w / 2, Math.PI / 2, Object.assign({ group: 'door', edges: [FA, FA, FA, FA], hingeLoc: sd === 'c' ? 'R' : 'L', wingIdx: i, wing: 'B', hside: sd }, fold ? { fold: 'main' } : {})));
+        if (!fold) needB('B', s0, s0 + w, sd, W2); }
+      // eyni tikişdə iki qapı petlələnirsə — bir planka, tikişin ortasında
+      const BD = Math.min(100, D - 20, D2 - 20), merged = [];
+      boards.forEach(q => { const m = merged.find(o => o.wing === q.wing && o.a < q.b + 1 && q.a < o.b + 1); if (m) { const c = (Math.min(m.a, q.a) + Math.max(m.b, q.b)) / 2; m.a = c - t / 2; m.b = c + t / 2; } else merged.push(Object.assign({}, q)); });
+      merged.forEach(q => {
+        const bx = q.wing === 'A' ? { x: q.a, y: yb + t, z: D - BD, sx: t, sy: inH, sz: BD } : { x: D2 - BD, y: yb + t, z: q.a, sx: BD, sy: inH, sz: t };
+        add({ name: 'Petlə plankası (' + q.wing + ' qanadı)', mat: 'body', L: inH, Wd: BD, edges: [FR, 0, 0, 0], box: bx, hingeBoard: true });
+        hw.confirmat += 4;
+        // rəflər planka yerində ön kənardan kəsilir
+        parts.forEach(p => { if (!/^Rəf/.test(p.name)) return; const b = p.box;
+          if (b.x < bx.x + bx.sx && b.x + b.sx > bx.x && b.z < bx.z + bx.sz && b.z + b.sz > bx.z) (p._cut || (p._cut = [])).push({ x0: bx.x - 1, x1: bx.x + bx.sx + 1, z0: bx.z - 1, z1: bx.z + bx.sz + 1 }); });
+      });
     }
     doors.forEach(d => { if (d.dim.w > 600) W1('Qapı eni ' + Math.round(d.dim.w) + ' mm — 600 mm-dən enli qapı ağır olur, qapı sayını artırın'); });
   }
@@ -3325,6 +3366,11 @@ function buildCorner(cab, S) {
   });
   rods.forEach(r => { if (K.side === 'right') { r.a[0] = W - r.a[0]; r.b[0] = W - r.b[0]; } });
   parts.forEach(p => { if (p.ops && p.ops.notches) { const ax = partAxes(p); p.ops.notches.forEach(n => { n.name = cornerName(ax, n.c); }); } });
+  parts.forEach(p => { if (!p._cut) return; const b = p.box, ax = partAxes(p);
+    const uv = (x, z) => { const P = { x, z }; return [P[ax.uAx] - b[ax.uAx], ax.vAx === 'x' ? x - b.x : (b.z + b.sz) - z]; };
+    p.ops = p.ops || {}; p.ops.rcuts = p._cut.map(c => { if (K.side === 'right') c = { x0: W - c.x1, x1: W - c.x0, z0: c.z0, z1: c.z1 };
+      const a = uv(c.x0, c.z0), q = uv(c.x1, c.z1); return { u0: r05(Math.min(a[0], q[0])), u1: r05(Math.max(a[0], q[0])), v0: r05(Math.min(a[1], q[1])), v1: r05(Math.max(a[1], q[1])), why: 'petlə plankası' }; });
+    delete p._cut; });
   // petlələr və tutacaqlar
   doors.forEach(d => {
     const w = d.dim.w, h = d.dim.h, nH = h <= 1000 ? 2 : h <= 1500 ? 3 : h <= 2000 ? 4 : 5, o = Math.min(S.hingeOffset, h / 4);

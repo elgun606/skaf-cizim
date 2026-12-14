@@ -72,6 +72,17 @@ with sync_playwright() as pw:
         ok(K()['fold'] is False and pg.locator('[data-set="c.corner.cplank"]').count() == 4, tag + 'ayrı qapılara keçmədi / planka seçimi yoxdur')
         pg.click('[data-set="c.corner.cplank"][data-v="70"]'); pg.wait_for_timeout(700)
         ok(K()['cplank'] == 70 and pg.evaluate("Engine.build(__skaf.P().cabinets[__skaf.ui().cab],__skaf.S()).parts.filter(p=>/Künc planka/.test(p.name)).length") == 2, tag + 'künc planka qoyulmadı')
+        # hər qapının petlə tərəfi: dəyişəndə petlə plankası da yerini dəyişir
+        pg.click('[data-set="c.corner.cplank"][data-v="0"]'); pg.wait_for_timeout(700)
+        bq = "Engine.build(__skaf.P().cabinets[__skaf.ui().cab],__skaf.S()).parts.filter(p=>p.hingeBoard).map(p=>p.name).sort().join('|')"
+        ok(pg.locator('[data-act=cHinge][data-w=A]').count() >= 2 and pg.locator('[data-act=cHinge][data-w=B]').count() >= 2, tag + 'qapıların petlə tərəfi seçimi yoxdur')
+        pg.click('[data-act=cHinge][data-w=A][data-i="0"][data-v=c]'); pg.wait_for_timeout(700)
+        pg.click('[data-act=cHinge][data-w=B][data-i="0"][data-v=o]'); pg.wait_for_timeout(700)
+        ok(K()['hA'][:1] == 'c' and K()['hB'][:1] == 'o' and 'Petlə plankası (A qanadı)' in pg.evaluate(bq), tag + 'A küncdən: planka A qanadında olmalıdır (%s, %s)' % (K().get('hA'), pg.evaluate(bq)))
+        pg.click('[data-act=cHinge][data-w=A][data-i="0"][data-v=o]'); pg.wait_for_timeout(700)
+        pg.click('[data-act=cHinge][data-w=B][data-i="0"][data-v=c]'); pg.wait_for_timeout(700)
+        ok(K()['hA'][:1] == 'o' and K()['hB'][:1] == 'c' and 'Petlə plankası (B qanadı)' in pg.evaluate(bq), tag + 'B küncdən: planka B qanadına keçməlidir (%s)' % pg.evaluate(bq))
+        ok(pg.locator('[data-act=cHinge][data-w=B][data-i="0"][data-v=c][aria-pressed=true]').count() == 1, tag + 'seçilmiş petlə tərəfi göstərilmir')
         pg.click('[data-set="c.corner.dmode"][data-v=fold]'); pg.wait_for_timeout(700)
         ok(K()['fold'] is True and pg.locator('[data-set="c.corner.cplank"]').count() == 0, tag + 'qatlanan qapıya qayıtmadı')
         if vw < 1000: pg.evaluate("setTab('3d')"); pg.wait_for_timeout(1500)

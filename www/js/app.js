@@ -2771,18 +2771,35 @@ function secInfo(b, sc) {
   return a.join(' · ');
 }
 // Kombi bölməsi: cihazın ölçüsü/yeri, tüstü borusu, havalandırma, alt boru zonası
+// kombinin yeri: aşağı / orta / yuxarı və ya mm ilə; bölmənin sxemi — altında və üstündə nə qalır
+function kombiPosHTML(c, s, k) {
+  const si = c.sections.indexOf(s); let R = null;
+  try { R = E.kombiRange(c, S, si); } catch (e) { R = null; }
+  if (!R) return '';
+  const near = v => Math.abs(k.y - v) <= 5, H = R.zt - R.zb, pc = v => (100 * v / H).toFixed(1) + '%';
+  const kb = E.clamp(k.y - R.zb, 0, H), kt = E.clamp(k.y + k.H - R.zb, 0, H);
+  const zone = (y0, y1, kind, n, cls) => y1 - y0 < 1 ? '' : `<div class="kz ${cls}" style="bottom:${pc(y0)};height:${pc(y1 - y0)}">${kind === 'none' ? '' : `<b>${n} ${kind === 'drawers' ? 'siyirmə' : 'rəf'}</b>`}</div>`;
+  const ab = k.above === 'drawers' && k.flue === 'top' ? 'shelves' : k.above;
+  return `<div class="line kpos"><span>Kombinin yeri<br><span class="info">${R.ok ? 'altında ' + fmt(Math.max(0, R.below)) + ' mm, üstündə ' + fmt(Math.max(0, R.above)) + ' mm' : 'seçilən siyirmə və rəflər sığmır — sayı azaldın'}</span></span>
+    <div class="seg" role="group" aria-label="Kombinin yeri">${[['low', 'Aşağı'], ['mid', 'Orta'], ['high', 'Yuxarı']].map(([v, l]) => `<button type="button" data-act="kombiPos" data-v="${v}" aria-pressed="${R.ok && near(R[v])}" title="${fmt(R[v])} mm">${l}</button>`).join('')}</div></div>
+    <div class="kmap" aria-hidden="true">${zone(0, Math.max(0, kb - 150), k.below, k.bn, 'kzb')}${zone(Math.max(0, kb - 150), kb, 'none', 0, 'kzc')}<div class="kz kzk" style="bottom:${pc(kb)};height:${pc(kt - kb)}"><b>KOMBİ</b><small>${fmt(k.y)} mm</small></div>${zone(kt, H, ab, k.an, 'kza')}</div>
+    <div class="dims">${stepFld('s.kombi.y', 'Kombinin altı yerdən', k.y, 10, 0, 3000)}</div>`;
+}
 function kombiHTML(c, s) {
   const k = s.kombi, other = c.sections.findIndex(x => x.kombi && x !== s);
-  const sw = `<div class="line"><span>Kombi (qaz qazanı) bu bölmədə${other >= 0 && !k ? `<br><span class="info">indi ${other + 1}-ci bölmədədir — bura köçəcək</span>` : '<br><span class="info">arxa divar açılır, rəf qoyulmur, üstdə boru deşiyi</span>'}</span><button type="button" class="sw" role="switch" aria-checked="${!!k}" data-act="kombiTog" aria-label="Kombi bölməsi"></button></div>`;
+  const sw = `<div class="line"><span>Kombi (qaz qazanı) bu bölmədə${other >= 0 && !k ? `<br><span class="info">indi ${other + 1}-ci bölmədədir — bura köçəcək</span>` : '<br><span class="info">arxa divar açılır, üstdə boru deşiyi; rəf və siyirmə — kombinin altında və üstündə</span>'}</span><button type="button" class="sw" role="switch" aria-checked="${!!k}" data-act="kombiTog" aria-label="Kombi bölməsi"></button></div>`;
   if (!k) return sw;
   const seg = (f, items) => `<div class="seg" role="group">${items.map(([v, l]) => `<button type="button" data-act="kombiSet" data-f="${f}" data-v="${v}" aria-pressed="${k[f] === v}">${l}</button>`).join('')}</div>`;
   return sw + `<div class="card kombibox">
-    <div class="dims">${stepFld('s.kombi.W', 'Kombinin eni', k.W, 10, 250, 900)}${stepFld('s.kombi.H', 'Hündürlüyü', k.H, 10, 300, 1200)}${stepFld('s.kombi.D', 'Dərinliyi', k.D, 10, 150, 700)}${stepFld('s.kombi.y', 'Altı yerdən', k.y, 10, 0, 3000)}</div>
+    ${kombiPosHTML(c, s, k)}
+    <div class="dims">${stepFld('s.kombi.W', 'Kombinin eni', k.W, 10, 250, 900)}${stepFld('s.kombi.H', 'Hündürlüyü', k.H, 10, 300, 1200)}${stepFld('s.kombi.D', 'Dərinliyi', k.D, 10, 150, 700)}</div>
     <div class="line"><span>Tüstü borusu</span>${seg('flue', [['top', 'yuxarı'], ['back', 'divara'], ['none', 'yoxdur']])}</div>
     ${k.flue === 'top' ? `<div class="dims">${stepFld('s.kombi.fd', 'Deşik Ø', k.fd, 5, 40, 300)}${stepFld('s.kombi.fz', 'Borunun mərkəzi divardan', k.fz, 5, 40, 700)}</div>` : ''}
     <div class="line"><span>Qapıda havalandırma<br><span class="info">aşağı və yuxarı barmaqlıq</span></span>${seg('vent', [['grille', 'barmaqlıq'], ['none', 'yoxdur']])}</div>
     <div class="line"><span>Kombinin altında<br><span class="info">borulardan önə qədər, kombidən 150 mm aşağı</span></span>${seg('below', [['none', 'boş'], ['drawers', 'siyirmə'], ['shelves', 'rəf']])}</div>
     ${k.below !== 'none' ? `<div class="line sub"><span>${k.below === 'drawers' ? 'Siyirmə' : 'Rəf'} sayı</span>${stepHTML('s.kombi.bn', k.bn, 1, 1, 8, 'in-s-kombi-bn', 'Say')}</div>` : ''}
+    <div class="line"><span>Kombinin üstündə<br><span class="info">${k.flue === 'top' ? 'boru yuxarı gedir: rəfdə boru deşiyi açılır, siyirmə olmur' : 'kombidən ' + E.kombiTopClr(k) + ' mm yuxarı'}</span></span>${seg('above', k.flue === 'top' ? [['none', 'boş'], ['shelves', 'rəf']] : [['none', 'boş'], ['drawers', 'siyirmə'], ['shelves', 'rəf']])}</div>
+    ${k.above !== 'none' ? `<div class="line sub"><span>${k.above === 'drawers' && k.flue !== 'top' ? 'Siyirmə' : 'Rəf'} sayı (üstdə)</span>${stepHTML('s.kombi.an', k.an, 1, 1, 8, 'in-s-kombi-an', 'Say')}</div>` : ''}
     <div class="dims">${stepFld('s.kombi.pd', 'Alt panel arxadan kəsilsin (borular)', k.pd, 10, 0, 500)}</div>
     <p class="info" style="margin:0">Yanlarda ən azı 50 mm, önündə 20 mm, üstündə 100 mm boşluq yoxlanır. Kombinin pasportundakı ölçüləri yazın.</p>
   </div>`;
@@ -7354,6 +7371,7 @@ async function act(a, t) {
     case 'planRect': p.plan.rect = !p.plan.rect; touchP(); reRoom(); break;
     case 'planWall': ui.pwall = +t.dataset.v; ui.pobj = null; reRoom(); break;
     case 'kombiTog': { const c = C(), s = SC(); if (s.kombi) s.kombi = null; else { c.sections.forEach(x => { x.kombi = null; }); s.kombi = Object.assign({ on: true }, E.KOMBI_DEF); s.mode = 'auto'; s.shelves = 0; s.drawers = 0; s.rod = false; s.items = []; } afterEdit('s.kombi', 'btn'); break; }
+    case 'kombiPos': { const c = C(), s = SC(); if (!s.kombi) break; const R = E.kombiRange(c, S, c.sections.indexOf(s)); if (R) { s.kombi.y = R[t.dataset.v]; afterEdit('s.kombi', 'btn'); } break; }
     case 'kombiSet': { const s = SC(); if (s.kombi) { s.kombi[t.dataset.f] = t.dataset.v; afterEdit('s.kombi', 'btn'); } break; }
     case 'shelfKind': shelfOpts().kind = t.dataset.v; ui.shelfOpen = true; reRoom(); break;
     case 'shelfRep': shelfOpts().replace = t.dataset.v === '1'; ui.shelfOpen = true; reRoom(); break;

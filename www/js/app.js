@@ -4354,10 +4354,26 @@ function stdPut(f, v) {
 }
 
 /* ================= Şablonlar ================= */
+// şablonun hazır rəngi; mətbəx modulu layihədəki mətbəxlə eyni rəngdə olsun
+function tplLook(kind) {
+  const L = E.tplLook(kind); if (!L || !E.kitchenOf({ kind })) return L;
+  const k0 = (P().cabinets || []).find(c => E.kitchenOf(c));
+  return k0 ? { facade: k0.facade, body: k0.body, handle: k0.handle ? E.clone(k0.handle) : null } : L;
+}
+function tplS() { const S2 = E.clone(S); Object.keys(E.PRESETS).forEach(k => { const L = E.tplLook(k); if (L) [L.facade, L.body].forEach(id => id && E.ensureDecor(S2, id)); }); return S2; }
+function newTplCab(kind, S1, name) {
+  const L = tplLook(kind), c = E.newCabinet(kind, S1, name, true);
+  if (L && E.kitchenOf({ kind })) { if (L.facade) c.facade = L.facade; if (L.body) c.body = L.body; if (L.handle) c.handle = E.clone(L.handle); }
+  return E.normCabinet(c, S1);
+}
 function openTpl() {
+  const ST = tplS();
   const card = k => {
-    const pr = E.PRESETS[k], c = E.newCabinet(k, S), b = E.build(c, S);
-    const fp = E.frontPrims(b, { compact: true }), pen = svgPen();
+    const pr = E.PRESETS[k], c = newTplCab(k, ST), b = E.build(c, ST), L = tplLook(k);
+    const mc = id => ((ST.materials || []).find(m => m.id === id) || {}).color;
+    const real = (L || c.gen) && mc(c.body) && mc(c.facade) ? { body: mc(c.body), facade: mc(c.facade), inner: shadeHex(mc(c.body), 0.82) } : null;
+    const fp = E.frontPrims(b, Object.assign({ compact: true }, real ? { real } : {})), pen = svgPen();
+    if (real) fp.prims.forEach(q => { const f = q.fill === 'board' ? real.body : q.fill === 'front' ? real.facade : q.fill === 'inner' ? real.inner : null; if (f) q.fill = f; });
     layoutFront(fp, 150, 110, pen, { compact: true, scale: 0.6 });
     return `<button type="button" class="tpl" data-act="addCab" data-kind="${k}"><div class="th"><svg viewBox="0 0 150 110" aria-hidden="true">${pen.out.join('')}</svg></div><b>${pr.label}</b><span>${pr.desc}${/\d\s*×\s*\d/.test(pr.desc) ? '' : ' · ' + c.W + '×' + c.H + '×' + c.D}</span></button>`;
   };
@@ -7489,8 +7505,10 @@ async function act(a, t) {
     case 'tplGrp': ui.tplGrp = t.dataset.v; openTpl(); { const sb = $('#tplGrid').closest('.sh-b'); if (sb) sb.scrollTop = 0; } break;
     case 'addCab': {
       const kind = t.dataset.kind, pr = E.PRESETS[kind];
-      const c0 = E.newCabinet(kind, S, uniqueName(pr.label));
       // şablonun hazır dekoru materiallar siyahısında yoxdursa — əlavə et
+      const L0 = tplLook(kind), dec0 = L0 ? [L0.facade, L0.body].filter(id => id && E.ensureDecor(S, id)).length : 0;
+      if (dec0) touchS();
+      const c0 = newTplCab(kind, S, uniqueName(pr.label));
       const dec = [c0.facade, c0.body].concat(c0.gen && (c0.gen.v === 'media' || c0.gen.t === 'slat' || c0.gen.t === 'hall') ? [c0.gen.wmat, c0.gen.vmat, c0.gen.bmat, c0.gen.smat] : []).filter(id => E.ensureDecor(S, id)).length; if (dec) touchS();
       const c = dec ? E.normCabinet(Object.assign(c0, { panels: c0.gen ? E.genPanels(c0.gen) : c0.panels }), S) : c0;
       if (E.isCornerKind(kind)) { p.layout = Object.assign({}, p.layout || {}, { type: 'L' }); c.corner.side = (p.layout.side === 'right') ? 'right' : 'left'; p.cabinets.unshift(c); ui.cab = 0; ui.sec = 0; touchP(); mark3D(); closeSheets(); setTab('olcu'); toast(pr.label + ' küncə qoyuldu'); break; }

@@ -1861,6 +1861,21 @@ function setHl(itemId) {
   try { drawFront(); } catch (e) { /* yox */ }
   hl3D();
 }
+// Bir neçə şkaf birlikdə görünəndə (mətbəx, plan): siyahıdan seçilən modul 3D-də başqa rənglə və çərçivə ilə seçilir
+function selHL3D(c) {
+  if (!c || !V.root) return;
+  const T = window.THREE; let grp = null; V.root.traverse(o => { if (!grp && o.userData && o.userData.cabId === c.id) grp = o; }); if (!grp) return;
+  if (!V.selMat) V.selMat = new T.MeshStandardMaterial({ color: new T.Color('#5fa8ff').convertSRGBToLinear(), emissive: new T.Color('#0b3d8c'), emissiveIntensity: 0.45, roughness: 0.55 });
+  grp.traverse(o => { if (o.isMesh && !o.userData.selOrig) { o.userData.selOrig = o.material; o.material = V.selMat; } });
+  grp.updateMatrixWorld(true);
+  const inv = new T.Matrix4().copy(grp.matrixWorld).invert(), bb = new T.Box3();
+  grp.traverse(o => { if (o.isMesh && o.geometry) { o.geometry.computeBoundingBox(); bb.union(o.geometry.boundingBox.clone().applyMatrix4(new T.Matrix4().multiplyMatrices(inv, o.matrixWorld))); } });
+  if (bb.isEmpty()) return;
+  const sz = bb.getSize(new T.Vector3()).addScalar(16), ct = bb.getCenter(new T.Vector3());
+  if (!V.selLine) V.selLine = new T.LineBasicMaterial({ color: new T.Color('#1565ff'), depthTest: false, transparent: true, opacity: 0.95 });
+  const ln = new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(sz.x, sz.y, sz.z)), V.selLine);
+  ln.position.copy(ct); ln.renderOrder = 999; ln.raycast = () => {}; ln.userData.own = true; ln.userData.selBox = true; grp.add(ln);
+}
 function hl3D() {
   if (!V.ok || !V.root) return;
   const T = window.THREE, H = ui.hl, keys = new Set(H ? H.keys : []), rods = H ? H.rods : [];
@@ -5907,6 +5922,7 @@ function rebuild3D(instant) {
   if (planOn) { try { const rg = buildPlanRoom(p.plan, p.room || {}); rg.userData.room = true; V.root.add(rg); } catch (e) { console.warn(e); } }
   if (planOn && ui.dims !== false) { try { V.root.add(ptLines3D(p.plan)); } catch (e) { console.warn(e); } }   // su / qaz / ventilyasiya xətləri — şkafların arxasında qalsa da görünür
   V.scene.add(V.root);
+  if (multi && !ui.all && !V.noRoom && !V.hq && p.cabinets.length > 1) { try { selHL3D(p.cabinets[ui.cab]); } catch (e) { console.warn(e); } }
   if (ui.hl || ui.part) { try { hl3D(); } catch (e) { /* yox */ } }
   const box = new T.Box3().setFromObject(V.root), ctr = box.getCenter(new T.Vector3()), size = box.getSize(new T.Vector3());
   V.root.position.x -= ctr.x; V.root.position.z -= ctr.z;

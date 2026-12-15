@@ -4960,7 +4960,11 @@ function catHTML() {
   return `<h3>Laminat kataloqu</h3>${catBar()}<p class="info" style="margin:0">${(() => { const C0 = E.DECOR_CATS.find(c => c.id === decCat()); return C0 && C0.site ? esc(C0.name + ' (' + C0.site + ') — ' + C0.note) + '. Rəngə toxunun — materiallara əlavə olunur, qiymətini aşağıda yazın. Rənglər ekranda fərqli görünə bilər — nümunə ilə yoxlayın.' : 'Proqramın əsas dekorları. Rəngə toxunun — materiallara əlavə olunur.'; })()} Seçilmiş kataloq şkafların rəng seçimində də göstərilir.</p>`
     + grps.map(g => `${g ? `<p class="info" style="margin:6px 0 0"><b>${esc(g)}</b></p>` : ''}<div class="decors" role="group">${L.filter(d => (d.grp || '') === g).map(d => { const on = S.materials.some(m => m.id === d.id); return `<button type="button" class="decor" data-act="catAdd" data-v="${d.id}" aria-pressed="${on}" title="${esc(d.name + (d.tex ? ' · ' + d.tex : '') + (d.srf ? ' · ' + SRF_N[d.srf] : ''))}"><i style="${decorBg(d)}"></i><span>${esc(d.name.replace(/^(Embapanel|LDSP|Kastamonu Evogloss|Kastamonu|Egger) /, ''))}${d.srf && d.srf !== 'B' ? ' <small>' + SRF_N[d.srf] + '</small>' : ''}</span></button>`; }).join('')}</div>`).join('');
 }
-const decorBg = d => { const u = (window.DECOR_TH && window.DECOR_TH[d.id]) || (window.DECOR_IMG && window.DECOR_IMG[d.id]); return u ? `background:${d.color} url(${u}) center/cover` : `background:${d.color}`; };
+// kataloq kafeli: bir faylda (sprite) bütün kataloq — bir sorğu, keşdə qalır; yoxdursa ayrıca kiçik şəkil
+const decorBg = d => { const S2 = window.DECOR_SPR, q = S2 && S2.map[d.id], f = q && S2.files[q[0]];
+  if (f) { const [u, c, r] = f, px = c > 1 ? q[1] / (c - 1) * 100 : 0, py = r > 1 ? q[2] / (r - 1) * 100 : 0; return `background:${d.color} url(${u}) ${+px.toFixed(3)}% ${+py.toFixed(3)}%/${c * 100}% ${r * 100}% no-repeat`; }
+  return decorBg0(d); };
+const decorBg0 = d => { const u = (window.DECOR_TH && window.DECOR_TH[d.id]) || (window.DECOR_IMG && window.DECOR_IMG[d.id]); return u ? `background:${d.color} url(${u}) center/cover` : `background:${d.color}`; };
 const decorImg = M => M && (M.img || (window.DECOR_IMG && window.DECOR_IMG[M.id])) || '';
 function surfMat(M, kind, dir) { return decorImg(M) ? photoMat(M) : M && M.grain ? woodMat(M.color, dir || 'v') : matFor(M ? M.color : '#dddddd', kind || 'body'); }
 // dekorun fotosu → real ölçüdə tekstura (UV = mm / 900; şəkil «tmm» mm enindədir)

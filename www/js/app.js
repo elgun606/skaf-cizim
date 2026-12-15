@@ -3902,7 +3902,7 @@ function renderKesim() {
       if (ui.byCab && r.ci !== lastCi) { lastCi = r.ci; const c = p.cabinets[r.ci]; pre = `<tr class="cabh"><td colspan="6">Ş${r.ci + 1} · ${esc(c ? c.name : '')}</td></tr>`; }
       const refs = !ui.byCab && p.cabinets.length > 1 ? Object.keys(r.cabs).map(ci => 'Ş' + (+ci + 1) + (r.cabs[ci] > 1 ? '×' + r.cabs[ci] : '')).join(', ') : '';
       const dr = opsItems(r.ops);
-      return pre + `<tr${dr.length ? ' class="has-dr"' : ''}><td class="no"><span class="nob">${r.no}</span></td><td class="nm"><b>${esc(r.name)}</b>${isShaped(r) ? ' <span class="shtag">forma — eskizə bax</span>' : ''}${refs ? `<span>${refs}</span>` : ''}<span class="edm">Kromka: ${esc(edgeHuman(r.edges).join(' · '))}</span></td><td class="sz"><span class="szp">${fmt(r.cL)} <i>×</i> ${fmt(r.cW)}</span></td><td class="q${r.qty > 1 ? ' qm' : ''}"><b>${r.qty}</b></td><td class="ed">${edgeCell(r.edges)}</td><td class="dr">${dr.length ? drillHTML(dr) : '<span class="mut">—</span>'}</td></tr>${dr.length ? `<tr class="drrow"><td></td><td colspan="4">${drillHTML(dr)}</td></tr>` : ''}`;
+      return pre + `<tr${dr.length ? ' class="has-dr"' : ''}><td class="no"><span class="nob">${r.no}</span></td><td class="nm"><b>${esc(r.name)}</b>${isShaped(r) ? ' <span class="shtag">forma — eskizə bax</span>' : ''}${refs ? `<span>${refs}</span>` : ''}<span class="edm">Kromka: ${esc(edgeHuman(r.edges).join(' · '))}</span></td><td class="sz"><button type="button" class="szp szed" data-act="cutEd" data-v="${r.no}" title="Kəsim ölçüsünü dəyiş">${fmt(r.cL)} <i>×</i> ${fmt(r.cW)} <span class="szi">✎</span></button>${r.ovFrom ? `<span class="ovtag">dəyişdirilib · layihədə ${fmt(r.ovFrom.L)}×${fmt(r.ovFrom.W)}</span>` : ''}</td><td class="q${r.qty > 1 ? ' qm' : ''}"><b>${r.qty}</b></td><td class="ed">${edgeCell(r.edges)}</td><td class="dr">${dr.length ? drillHTML(dr) : '<span class="mut">—</span>'}</td></tr>${dr.length ? `<tr class="drrow"><td></td><td colspan="4">${drillHTML(dr)}</td></tr>` : ''}`;
     }).join('');
     return `<div class="mhead mhy"><h2><i class="sw8" style="background:${esc(M.color)}"></i>${esc(M.name)}<span>${fmt(M.t)} mm</span></h2><span>${g.count} detal · ${dec(g.area, 2)} m² · ${sheetsOf(n)} list${M.grain ? ' · tekstura boyunca' : ''}</span></div>
       <div class="scroll"><table class="cut cutE"><thead><tr><th class="c">№</th><th>Detal</th><th>Ölçü (U × E)</th><th class="c">Say</th><th>Kromka</th><th class="dr">Deşmə</th></tr></thead><tbody>${rows}</tbody></table></div>${shapeCards(g)}`;
@@ -4118,7 +4118,7 @@ function renderXerite() {
       ${L.over.length ? `<div class="warn">Diqqət: ${[...new Set(L.over.map(x => x.no))].join(', ')} №-li parça lövhənin işçi sahəsindən böyükdür, xəritəyə düşmür. Ölçünü, kənar təmizləməni və ya lövhə ölçüsünü yoxlayın (birləşdirmə lazımdır).</div>` : ''}
       <div class="xboards">${L.boards.map((b, bi) => `<figure class="xfig" data-g="${gi}" data-b="${bi}"></figure>`).join('')}</div>`;
     }).join('')}
-    <p class="info">Parçanı sürüşdürün: kənara və digər parçalara avtomatik yapışır, mişar qalınlığı qədər boşluq saxlanılır. Üst-üstə düşən yerə qoymaq olmur. Çevirmə icazəsi varsa, parçaya iki dəfə toxunub 90° çevirin. Rəqəm — kəsim siyahısındakı detal nömrəsidir. <b>Asan kəsim</b>də eyni ölçülü parçalar bir zolaqda, eyni istiqamətdə düzülür: qırmızı qırıq xətt — 1-ci kəsik (lövhəni zolaqlara bölür), sonra zolaq parçalara kəsilir. Lövhə sayı «Maksimum qənaət»dən çox olmur.</p>`;
+    <p class="info"><b>Parçaya bir dəfə toxunun — kəsim ölçüsünü (uzunluq × en) dəyişə bilərsiniz.</b> Parçanı sürüşdürün: kənara və digər parçalara avtomatik yapışır, mişar qalınlığı qədər boşluq saxlanılır. Üst-üstə düşən yerə qoymaq olmur. Çevirmə icazəsi varsa, parçaya iki dəfə toxunub 90° çevirin. Rəqəm — kəsim siyahısındakı detal nömrəsidir. <b>Asan kəsim</b>də eyni ölçülü parçalar bir zolaqda, eyni istiqamətdə düzülür: qırmızı qırıq xətt — 1-ci kəsik (lövhəni zolaqlara bölür), sonra zolaq parçalara kəsilir. Lövhə sayı «Maksimum qənaət»dən çox olmur.</p>`;
   const relay = (msg) => { if (anyMan && !confirm(msg)) { renderXerite(); return; } reNest(true); renderXerite(); };
   const num = (id, lo, hi) => Math.max(lo, Math.min(hi, parseFloat(String($(id).value).replace(',', '.')) || 0));
   $('#xKerf').onchange = () => { o.kerf = num('#xKerf', 0, 50); saveLocal(); relay('Əl ilə düzəlişlər silinib avtomatik yenidən yerləşdirilsin?'); };
@@ -4192,8 +4192,8 @@ function bindMapDrag() {
     d.g.style.cursor = 'grab';
     // iki toxunuş (və ya iki klik) — 90° çevir
     const now = Date.now(), id = d.gi + ':' + d.bi + ':' + d.pi;
-    if (mapTap && mapTap.id === id && now - mapTap.t < 400) { mapTap = null; xRotate(d.gi, d.bi, d.pi); }
-    else mapTap = { id, t: now };
+    if (mapTap && mapTap.id === id && now - mapTap.t < 400) { clearTimeout(mapTap.tm); mapTap = null; xRotate(d.gi, d.bi, d.pi); }
+    else { if (mapTap) clearTimeout(mapTap.tm); const no = d.p.n; mapTap = { id, t: now, tm: setTimeout(() => { if (mapTap && mapTap.id === id) { mapTap = null; cutEdOpen(no); } }, 420) }; }
   };
   wrap.addEventListener('pointerup', up);
   wrap.addEventListener('pointercancel', () => { if (mapDrag) { mapDrag = null; renderXerite(); } });
@@ -5043,6 +5043,42 @@ function decModalRender() {
 function decOpenModal(t) { const cur = t.dataset.cur || '', inCat = (E.DECOR_CATS.find(c => c.id === decCat()) || { list: [] }).list.some(d => d.id === cur);
   Object.assign(DP, { a: t.dataset.a, k: t.dataset.k || '', cur, q: '', grp: '', tab: inCat || E.decorById(cur) ? '' : 'mine' }); decModalRender(); const b = $('#decModal .dm-body'); b.scrollTop = 0;
   const on = b.querySelector('.decor[aria-pressed="true"]'); if (on) on.scrollIntoView({ block: 'center' }); }
+// Kəsim ölçüsünü dəyişmək (kəsim siyahısı və xəritədən): yalnız kəsim / xəritə / hesab üçün; 3D və şkafın ölçüsü dəyişmir
+function cutRowByNo(no) { for (const g of calc().cut.groups) { const r = g.rows.find(x => x.no === no); if (r) return { g, r }; } return null; }
+function cutEdOpen(no) {
+  const f = cutRowByNo(+no); if (!f) return; const { g, r } = f;
+  let m = $('#cutEd'); if (m) m.remove();
+  m = document.createElement('div'); m.id = 'cutEd'; m.className = 'dmodal cuted'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', 'Detalın kəsim ölçüsü');
+  m.dataset.key = r.ovKey; m.dataset.no = r.no;
+  const o0 = r.ovFrom || { L: r.cL, W: r.cW };
+  m.innerHTML = `<div class="dm-bg" data-act="cutEdClose"></div><div class="dm-box"><div class="dm-h"><b>№${r.no} · ${esc(r.name)}</b><button type="button" class="iconbtn" data-act="cutEdClose" aria-label="Bağla">✕</button></div>
+    <div class="dm-body"><p class="info" style="margin:0 0 8px">${esc(g.mat.name)} · ${fmt(g.mat.t)} mm · ${r.qty} ədəd · list ${fmt(g.mat.L)} × ${fmt(g.mat.W)}</p>
+    <p style="margin:0 0 10px">İndiki kəsim ölçüsü: <b>${fmt(r.cL)} × ${fmt(r.cW)}</b> mm${r.ovFrom ? ` <span class="info">(layihədən: ${fmt(o0.L)} × ${fmt(o0.W)})</span>` : ''}</p>
+    <div class="grid2"><label class="fld"><span>Uzunluq (U), mm</span><input class="inp num" id="cutEdL" type="number" inputmode="decimal" min="10" max="6000" step="0.5" value="${r.cL}"></label>
+    <label class="fld"><span>En (E), mm</span><input class="inp num" id="cutEdW" type="number" inputmode="decimal" min="10" max="6000" step="0.5" value="${r.cW}"></label></div>
+    <p class="info" style="margin:8px 0">Yeni ölçü bu detalın hamısına (${r.qty} əd.) kəsim siyahısında, xəritədə, kromka və hesabda tətbiq olunur. Şkafın 3D modeli və ölçüləri dəyişmir.</p>
+    <p class="info" id="cutEdMsg" style="margin:0 0 8px;color:#b42318"></p>
+    <div class="row"><button type="button" class="btn pri" data-act="cutEdSave">Yadda saxla</button>${r.ovFrom ? `<button type="button" class="btn" data-act="cutEdReset">↺ Layihədəki ölçüyə qaytar (${fmt(o0.L)} × ${fmt(o0.W)})</button>` : ''}<button type="button" class="btn ghost" data-act="cutEdClose">Bağla</button></div></div></div>`;
+  document.body.appendChild(m);
+  const i = $('#cutEdL'); i.focus(); i.select();
+  m.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); cutEdSave(); } if (e.key === 'Escape') cutEdClose(); });
+}
+function cutEdClose() { const m = $('#cutEd'); if (m) m.remove(); }
+function cutEdApply(key, v) {
+  const p = P(); if (!key) return;
+  if (v) p.cutOv = Object.assign({}, p.cutOv, { [key]: v }); else if (p.cutOv) { delete p.cutOv[key]; if (!Object.keys(p.cutOv).length) delete p.cutOv; }
+  cutEdClose(); touchP(); reNest(true);
+  if (ui.tab === 'xerite') renderXerite(); else if (ui.tab === 'kesim') renderKesim(); else renderAll();
+}
+function cutEdSave() {
+  const m = $('#cutEd'); if (!m) return;
+  const rd = id => parseFloat(String($(id).value).replace(',', '.')), L = rd('#cutEdL'), W = rd('#cutEdW'), f = cutRowByNo(+m.dataset.no), M = f && f.g.mat, msg = $('#cutEdMsg');
+  if (!(L >= 10 && W >= 10 && L <= 6000 && W <= 6000)) { msg.textContent = 'Ölçü 10–6000 mm arasında olmalıdır.'; return; }
+  if (M && !((L <= M.L && W <= M.W) || (!M.grain && L <= M.W && W <= M.L))) { msg.textContent = `Bu ölçü listdən (${fmt(M.L)} × ${fmt(M.W)}) böyükdür — xəritəyə düşməyəcək. Yenə də saxlamaq üçün bir daha basın.`; if (m.dataset.warned !== L + 'x' + W) { m.dataset.warned = L + 'x' + W; return; } }
+  const o0 = f && (f.r.ovFrom || { L: f.r.cL, W: f.r.cW }), r5 = v => Math.round(v * 2) / 2;
+  cutEdApply(m.dataset.key, o0 && r5(L) === o0.L && r5(W) === o0.W ? null : { L: r5(L), W: r5(W) });
+  toast('Kəsim ölçüsü yeniləndi: ' + fmt(r5(L)) + ' × ' + fmt(r5(W)) + ' mm');
+}
 function decClose() { const m = $('#decModal'); if (m) m.remove(); }
 // kataloq kafeli: bir faylda (sprite) bütün kataloq — bir sorğu, keşdə qalır; yoxdursa ayrıca kiçik şəkil
 const decorBg = d => { const S2 = window.DECOR_SPR, q = S2 && S2.map[d.id], f = q && S2.files[q[0]];
@@ -8135,6 +8171,10 @@ async function act(a, t) {
     case 'matSet': { const c = C(), f = (t.dataset.k || '').replace(/^c\./, ''); if (!c || (f !== 'body' && f !== 'facade')) break; if (E.ensureDecor(S, t.dataset.v)) touchS(); c[f] = t.dataset.v; const pj = P(); pj.cabinets[ui.cab] = E.normCabinet(c, S); touchP(); mark3D(); renderCabArea(); renderTop(); break; }
     case 'decMine': DP.tab = 'mine'; break;
     case 'decClose': decClose(); break;
+    case 'cutEd': cutEdOpen(t.dataset.v); break;
+    case 'cutEdClose': cutEdClose(); break;
+    case 'cutEdSave': cutEdSave(); break;
+    case 'cutEdReset': { const m = $('#cutEd'); if (m) { cutEdApply(m.dataset.key, null); toast('Layihədəki ölçüyə qaytarıldı'); } break; }
     case 'decGrp': DP.grp = t.dataset.v; break;
     case 'decCat': { S.decCat = t.dataset.v; touchS(); const keep = sel => { const e = $(sel); return e ? [e, e.scrollTop] : null; }, ks = [keep('#setBody'), keep('#shKit .sh-b'), keep('#shSettings .sbody')]; const sc = window.scrollY;
       if (!$('#shSettings').hidden) renderSettings(); else if (!$('#shKit').hidden) renderKit(); else renderAll(); ks.forEach(k => { if (k) k[0].scrollTop = k[1]; }); window.scrollTo(0, sc); break; }

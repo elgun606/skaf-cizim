@@ -231,14 +231,16 @@ for (let it = 0; it < Math.min(N / 5, 800); it++) {
   // qapı/siyirmə fasadları: material (MDF) və «xonça» CNC naxışı — bütün nümunələrdə
   gen.dmat = pick(['', '', '', 'mdf-paint', 'mdf-membran', 'mdf-membran-ceviz', 'ldsp-walnut']); if (gen.dmat) E.ensureDecor(S, gen.dmat);
   if (rnd() < 0.45) { gen.dsty = 'xonca'; gen.dpat = pick(E.CNC.map(x => x.id)); gen.df = pick([0, 0, 40, 80, 150, 300]); gen.gold = rnd() < 0.5; }
-  const kind = { tv: 'tvstand', table: 'table', rec: 'reception', loft: 'loft', desk: 'deskLam', slat: 'slatWall', hall: 'hallClassic' }[t];
+  const kind = { tv: 'tvstand', table: 'table', rec: 'reception', loft: 'loft', desk: 'deskLam', slat: 'slatWall', hall: 'hallClassic', van: 'vanFloat' }[t];
+  if (t === 'van') { Object.assign(gen, { mt: pick(Object.keys(E.VAN_MT)), fr: pick(Object.keys(E.VAN_FR)), nd: pick([1, 2, 3]), nc: pick([0, 0, 1, 2, 3]), sh: pick(Object.keys(E.VAN_SH)), stk: pick(Object.keys(E.VAN_TOP)), stc: pick(Object.keys(E.VAN_STONE)), ap: pick([0, 0, 60, 120, 200]), bsh: pick([0, 0, 100]), bt: pick(Object.keys(E.VAN_BT)), bs: pick(Object.keys(E.VAN_BS)), nb: pick([1, 2]), fc: pick(['deck', 'wall']), mir: pick(Object.keys(E.VAN_MIR)), sd: pick(Object.keys(E.VAN_SD)), sp: pick(['L', 'R']), sw: pick([250, 300, 400, 500]), lh: pick([150, 250, 350]), H: Math.round(200 + rnd() * 600), W: Math.round(500 + rnd() * 1500) });
+    Object.assign(gen, E.vanNorm(gen, S, v)); }
   if (t === 'hall') { ['ldsp-walnut', 'ldsp-sonoma', 'ldsp-grey', 'ldsp-craft', 'ldsp-black'].forEach(id => E.ensureDecor(S, id)); gen.cw = gen.W; gen.W = Math.round(gen.W * (0.7 + rnd() * 0.8)); gen.top = pick([0, 0, 300, 450, 600]); gen.cols = gen.cols.map(q => Object.assign({}, q, rnd() < 0.3 ? { k: pick(['wd', 'nic', 'drw', 'opn']), back: pick(['plain', 'slat', 'soft', 'groove']), bb: pick(['drw', 'door', 'open', 'cons', 'none']), uc: pick([0, 0, 300, 500]), n: pick([1, 2, 3]), bd: pick([0, 200, 400]), sh: rnd() < 0.5 } : {})); }
   const c0 = E.newCabinet(kind, S); c0.gen = gen; c0.panels = E.genPanels(gen);
   const cfg = { gen: t + '/' + v, W: gen.W, H: gen.H, D: gen.D, n: gen.n, prof: gen.prof, sfit: gen.sfit, fr: JSON.stringify(gen.fr), cover: gen.cover, cprof: gen.cprof, fix: gen.fix, bsc: gen.bsc, ssc: gen.ssc, cb: (gen.cb || []).length };
   let c, b; try { c = E.normCabinet(c0, S); b = E.build(c, S); E.cutList({ cabinets: [c] }, S); E.frontPrims(b, {}); } catch (e) { note('nümunə: xəta', e.message, cfg); continue; }
   const wood = b.parts.filter(p => !p.metal && !p.leg && p.box), met = b.parts.filter(p => p.metal && !p.metal.brace);
   b.parts.forEach(p => { if (!(p.L > 0 && p.Wd > 0)) note('nümunə: sıfır ölçü', p.name + ' ' + p.L + '×' + p.Wd, cfg); });
-  { const cfgF = Object.assign({ dmat: gen.dmat, dsty: gen.dsty, dpat: gen.dpat, df: gen.df, gold: gen.gold }, cfg), isFac = q => q.shape === 'rect' && q.orient === 'front' && (q.hw === 'door' || q.hw === 'drawer' || /^(Dolab qapısı|Qapı \d+|Siyirmə fasadı)$/.test(q.name));
+  { const cfgF = Object.assign({ dmat: gen.dmat, dsty: gen.dsty, dpat: gen.dpat, df: gen.df, gold: gen.gold }, cfg), isFac = q => q.shape === 'rect' && q.orient === 'front' && (q.hw === 'door' || q.hw === 'drawer' || /^(Dolab qapısı|Qapı \d+|Siyirmə fasadı)$/.test(q.name) || (t === 'van' && !!q.fac));
     let area = 0, pat = 0;
     c.panels.forEach(q => { const p = b.parts.find(x => x.key === 'fp:' + q.id); if (!p) return; const fac = isFac(q);
       // giriş dolabı: CNC ayrı-ayrı qapılarda / arxalıqda ola bilər — yalnız sahənin hesabla uyğunluğu yoxlanır
@@ -250,10 +252,10 @@ for (let it = 0; it < Math.min(N / 5, 800); it++) {
       if (gen.dmat && p.matId !== gen.dmat) note('fasad: seçilən material tətbiq olunmayıb', q.name + ' ' + p.matId, cfgF);
       if (/^mdf/.test(gen.dmat || '') && p.ops && p.ops.contour) note('fasad: MDF-də kromka sayılıb', q.name, cfgF);
       const cn = p.ops && p.ops.cnc;
-      if (gen.dsty === 'xonca') { if (!cn) { if (!b.warn.some(w => w.startsWith(q.name + ': fasad CNC'))) note('fasad: xonça naxışı yoxdur', q.name, cfgF); return; }
+      if (gen.dsty === 'xonca') { if (!cn) { if (q.dst) return; if (!b.warn.some(w => w.startsWith(q.name + ': fasad CNC'))) note('fasad: xonça naxışı yoxdur', q.name, cfgF); return; }
         if (cn.p !== gen.dpat) note('fasad: naxış növü səhv', cn.p + ' ≠ ' + gen.dpat, cfgF);
         if (!!cn.gold !== !!gen.gold) note('fasad: patina səhv', q.name, cfgF);
-        const sx = p.box.sx, sy = p.box.sy, lines = cn.p === 'lineH' || cn.p === 'lineV';
+        const sx = p.box.sx, sy = p.box.sy, lines = E.CNC_LINES.includes(cn.p);
         if (!lines && (cn.f > (Math.min(sx, sy) - 80) / 2 + 0.5 || cn.f < 15)) note('fasad: naxış kənar məsafəsi sığmır', cn.f + ' / ' + Math.round(sx) + '×' + Math.round(sy), cfgF);
         if (!lines && (gen.df || 0) > 0 && cn.f !== Math.min(gen.df, Math.floor((Math.min(sx, sy) - 80) / 2))) note('fasad: seçilən kənar məsafəsi tutulmayıb', cn.f + ' ≠ ' + gen.df, cfgF);
         if (E.cncPaths(cn, sx, sy).some(pp => pp.pts.some(([u, w]) => u < -0.5 || w < -0.5 || u > sx + 0.5 || w > sy + 0.5))) note('fasad: naxış fasaddan çıxır', q.name + ' ' + cn.p, cfgF);

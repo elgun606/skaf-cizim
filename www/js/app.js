@@ -3291,7 +3291,7 @@ function slatHTML(c) {
     <div class="fld"><span>Reykaların rəngi<br><span class="info">indi: ${esc(E.matById(S, g.wmat).name)}</span></span>${sw('wmat', g.wmat)}</div>`;
 }
 function genThumb(g, v) {
-  const c = E.normCabinet({ kind: 'free', panels: E.genPanels(Object.assign({}, g, g.t === 'hall' ? E.GEN.hall.vdef[v] : {}, { v })) }, S), b = E.build(c, S), fp = E.frontPrims(b, { compact: true }), pen = svgPen();
+  const c = E.normCabinet({ kind: 'free', panels: E.genPanels(Object.assign({}, g, g.t === 'hall' || g.t === 'van' ? E.GEN[g.t].vdef[v] : {}, { v })) }, S), b = E.build(c, S), fp = E.frontPrims(b, { compact: true }), pen = svgPen();
   layoutFront(fp, 120, 92, pen, { compact: true, scale: 0.5 });
   return `<svg viewBox="0 0 120 92" width="120" height="92" aria-hidden="true">${pen.out.join('')}</svg>`;
 }
@@ -3359,10 +3359,51 @@ function hallHTML(c) {
     <div class="fld"><span>Fasad rəngi (qapılar, siyirmələr)<br><span class="info">indi: ${esc(E.matById(S, c.facade).name)}</span></span>${catBar()}<div class="decors" role="group">${decList().map(d2 => `<button type="button" class="decor" data-act="loftDecor" data-v="${d2.id}" aria-pressed="${c.facade === d2.id}" title="${esc(d2.name)}"><i style="${decorBg(d2)}"></i><span>${esc(d2.name.replace(/^LDSP /, ''))}</span></button>`).join('')}</div></div>
     <div class="fld"><span>Korpus rəngi<br><span class="info">indi: ${esc(E.matById(S, c.body).name)}</span></span>${catBar()}<div class="decors" role="group">${decList().map(d2 => `<button type="button" class="decor" data-act="deskBody" data-v="${d2.id}" aria-pressed="${c.body === d2.id}" title="${esc(d2.name)}"><i style="${decorBg(d2)}"></i><span>${esc(d2.name.replace(/^LDSP /, ''))}</span></button>`).join('')}</div></div>`;
 }
+// Moydadır: ölçülər, montaj, tumba, üstlük (daş), çanaq, kran, güzgü, yan şkaf
+function vanHTML(c) {
+  const g = c.gen, G = E.vanGeo(Object.assign({}, g, E.vanNorm(g, S, g.v)));
+  const sg = (k, items, cur, vt) => `<div class="seg" role="group" style="flex-wrap:wrap">${items.map(([v, l]) => `<button type="button" data-set="c.gen.${k}" data-v="${v}"${vt ? ` data-vt="${vt}"` : ''} aria-pressed="${String(cur) === String(v)}">${l}</button>`).join('')}</div>`;
+  const ent = o => Object.entries(o).map(([k, v]) => [k, Array.isArray(v) ? v[0] : typeof v === 'object' ? v.name : v]);
+  const box = (title, info, body) => `<div class="fld"><span>${title}${info ? `<br><span class="info">${info}</span>` : ''}</span>${body}</div>`;
+  const tg = (k, on, lab) => `<div class="line"><span>${lab}</span><button type="button" class="sw" role="switch" aria-checked="${!!on}" data-toggle="c.gen.${k}" aria-label="${esc(lab)}"></button></div>`;
+  const stones = `<div class="seg" role="group" style="flex-wrap:wrap">${Object.entries(E.VAN_STONE).map(([k, s]) => `<button type="button" data-set="c.gen.stc" data-v="${k}" aria-pressed="${g.stc === k}" title="${esc(s[0])}"><i style="display:inline-block;width:16px;height:16px;border-radius:4px;vertical-align:-3px;margin-right:4px;border:1px solid #0002;background:linear-gradient(135deg,${s[1]} 40%,${s[2] || s[1]} 48%,${s[1]} 56%)"></i>${esc(s[0].replace(/ \(.*\)/, ''))}</button>`).join('')}</div>`;
+  const dec = (act, cur) => `${catBar()}<div class="decors" role="group">${decList().map(d2 => `<button type="button" class="decor" data-act="${act}" data-v="${d2.id}" aria-pressed="${cur === d2.id}" title="${esc(d2.name)}"><i style="${decorBg(d2)}"></i><span>${esc(d2.name.replace(/^LDSP /, ''))}</span></button>`).join('')}</div>`;
+  const hasBox = g.fr !== 'none', tt = g.tt || E.VAN_TOP[g.stk].t;
+  return `<div class="dims">${stepFld('c.gen.W', 'Eni (üstlük)', g.W, 10, 400, 2400)}${stepFld('c.gen.D', 'Dərinliyi', g.D, 10, 300, 650)}${hasBox || g.mt === 'frame' ? stepFld('c.gen.H', g.mt === 'frame' ? 'Asma siyirmənin hündürlüyü' : 'Tumbanın hündürlüyü', g.H, 10, 120, 900) : ''}
+      ${g.mt === 'legs' ? stepFld('c.gen.lh', 'Ayağın hündürlüyü', g.lh, 10, 80, 700) : g.mt === 'plinth' ? stepFld('c.gen.pl', 'Sokol', g.pl, 10, 40, 200) : stepFld('c.gen.TH', 'Üstlüyün yerdən hündürlüyü', g.TH, 10, 600, 1000)}</div>
+    <p class="info" style="margin:0">Üstlük yerdən ${fmt(Math.round(G.TH))} mm${G.TH < 780 || G.TH > 920 ? ' — adətən 820–900 mm olur' : ''}. Çanaq, kran, güzgü 3D-də görünür; hesabda daş m², deşiklər və çanaq ayrıca sətirdir.</p>
+    ${box('Montaj', '', sg('mt', ent(E.VAN_MT), g.mt))}
+    ${g.mt === 'legs' ? box('Ayaq', '', sg('leg', [['taper', 'Konus'], ['round', 'Dairəvi'], ['square', 'Kvadrat'], ['hairpin', 'Hairpin'], ['cabriole', 'Ceyran (klassik)']], g.leg) + sg('lf', [['gold', 'Qızılı'], ['black', 'Qara'], ['chrome', 'Xrom'], ['brass', 'Latun'], ['oak', 'Palıd']], g.lf)) : ''}
+    ${g.mt === 'frame' ? box('Konsolun rəngi', '20×20 profil, altda rəf, önündə dəsmal borusu', sg('mf', [['black', 'Qara'], ['gold', 'Qızılı'], ['brass', 'Latun'], ['chrome', 'Xrom'], ['white', 'Ağ']], g.mf)) : ''}
+    ${box('Tumba', '', sg('fr', ent(E.VAN_FR).filter(([k]) => g.mt !== 'frame' || k === 'drw' || k === 'none'), g.fr))}
+    ${g.fr === 'drw' || g.fr === 'drwOpen' ? box('Siyirmə sayı (hündürlüyə)', '', sg('nd', [[1, '1'], [2, '2'], [3, '3']], g.nd, 'int')) : ''}
+    ${hasBox && g.fr !== 'open' ? box('Bölmə sayı (enə)', '0 — özü seçir', sg('nc', [[0, 'Avto'], [1, '1'], [2, '2'], [3, '3'], [4, '4']], g.nc, 'int')) : ''}
+    ${hasBox && g.mt !== 'frame' ? box('Üstlüyün forması', 'yumru uclarda açıq yarımdairə rəflər', sg('sh', ent(E.VAN_SH), g.sh)) : ''}
+    <div class="tvmp"><b>Üstlük (daş)</b>
+      ${box('Material', '', sg('stk', ent(E.VAN_TOP), g.stk))}
+      ${box('Rəng, damar', '', stones)}
+      <div class="dims">${stepFld('c.gen.tt', 'Qalınlıq (0 — standart ' + tt + ')', g.tt, 1, 0, 60)}${g.sh === 'rect' || !hasBox ? stepFld('c.gen.ap', 'Ön bort (0 — yoxdur)', g.ap, 10, 0, 300) : ''}${stepFld('c.gen.bsh', 'Arxa bort (0 — yoxdur)', g.bsh, 10, 0, 300)}</div>
+      ${g.ap ? '<p class="info" style="margin:0">Bort: ön və yan kənar 45° birləşir (qalın daş görüntüsü).</p>' : ''}</div>
+    <div class="tvmp"><b>Çanaq və kran</b>
+      ${box('Çanaq', '', sg('bt', ent(E.VAN_BT), g.bt))}
+      ${box('Forma', '', sg('bs', ent(E.VAN_BS), g.bs))}
+      ${g.bt !== 'integ' ? box('Rəng', '', sg('bc', ent(E.VAN_BC).filter(([k]) => k !== 'stone'), g.bc)) : ''}
+      ${g.W >= 1100 ? box('Çanaq sayı', '', sg('nb', [[1, '1'], [2, '2']], g.nb, 'int')) : ''}
+      ${box('Kran', '', sg('fc', ent(E.VAN_FC), g.fc) + sg('ff', [['chrome', 'Xrom'], ['black', 'Qara'], ['gold', 'Qızılı'], ['brass', 'Latun'], ['graphite', 'Qrafit']], g.ff))}</div>
+    <div class="tvmp"><b>Güzgü və işıq</b>
+      ${box('Güzgü', '', sg('mir', ent(E.VAN_MIR), g.mir))}
+      ${g.mir !== 'none' ? tg('mled', g.mled, 'Güzgünün arxasında LED (halo)') : ''}${hasBox ? tg('led', g.led, 'Tumbanın altında LED zolaq') : ''}</div>
+    ${g.mt !== 'frame' ? `<div class="tvmp"><b>Yan şkaf</b>
+      ${box('Növü', 'üstlüyün altında və ya yanında hündür penal', sg('sd', ent(E.VAN_SD), g.sd))}
+      ${g.sd !== 'none' ? box('Tərəf', '', sg('sp', [['L', 'Sol'], ['R', 'Sağ']], g.sp)) + `<div class="dims">${stepFld('c.gen.sw', 'Eni', g.sw, 10, 200, 800)}${/^tall/.test(g.sd) ? stepFld('c.gen.th2', 'Penalın hündürlüyü', g.th2, 10, 900, 2400) : ''}</div>` : ''}</div>` : ''}
+    ${hasBox ? box('Fasad üslubu', 'CNC xonça naxışı qapı və siyirmələrdə', sg('dsty', [['flat', 'Düz'], ['xonca', 'Xonça (CNC)']], g.dsty || 'flat')) + (g.dsty === 'xonca' ? sg('dpat', [['reedFull', 'Daraq'], ['ribs', 'Rif'], ['arch', 'Tağ'], ['wave', 'Dalğa'], ['chevron', 'Ziqzaq'], ['grid', 'Kvadrat'], ['circle', 'Dairə'], ['neoRound', 'Klassik']], g.dpat) : '') : ''}
+    <div class="fld"><span>Fasad rəngi<br><span class="info">indi: ${esc(E.matById(S, c.facade).name)}</span></span>${dec('loftDecor', c.facade)}</div>
+    <div class="fld"><span>Korpus rəngi<br><span class="info">indi: ${esc(E.matById(S, c.body).name)}</span></span>${dec('deskBody', c.body)}</div>`;
+}
 function genHTML(c) {
   const g = c.gen, G = E.GEN[g.t];
   return `<div class="genbox"><b>${G.label}: nümunə seçin</b><div class="gens" role="group">${Object.keys(G.v).map(v => `<button type="button" class="gen" data-act="genV" data-v="${v}" aria-pressed="${g.v === v}">${genThumb(g, v)}<span>${esc(G.v[v])}</span></button>`).join('')}</div>
-    ${g.t === 'hall' ? hallHTML(c) : g.t === 'slat' ? slatHTML(c) : g.t === 'tv' && g.v === 'sym' ? tvSymHTML(c) : g.t === 'tv' && g.v === 'media' ? tvMediaHTML(c) : `<div class="dims">${stepFld('c.gen.W', g.t === 'desk' && (g.v === 'lamL' || g.v === 'mL') ? 'En (divar boyu)' : 'En', g.W, 10, 300, 6000)}${stepFld('c.gen.H', (g.t === 'tv' || g.t === 'loft') && g.v === 'wall' ? 'Rəflərin hündürlüyü' : g.t === 'desk' ? 'Masanın hündürlüyü' : 'Hündürlük', g.H, 10, 150, 2600)}${stepFld('c.gen.D', 'Dərinlik', g.D, 10, 150, 2000)}</div>`}
+    ${g.t === 'van' ? vanHTML(c) : g.t === 'hall' ? hallHTML(c) : g.t === 'slat' ? slatHTML(c) : g.t === 'tv' && g.v === 'sym' ? tvSymHTML(c) : g.t === 'tv' && g.v === 'media' ? tvMediaHTML(c) : `<div class="dims">${stepFld('c.gen.W', g.t === 'desk' && (g.v === 'lamL' || g.v === 'mL') ? 'En (divar boyu)' : 'En', g.W, 10, 300, 6000)}${stepFld('c.gen.H', (g.t === 'tv' || g.t === 'loft') && g.v === 'wall' ? 'Rəflərin hündürlüyü' : g.t === 'desk' ? 'Masanın hündürlüyü' : 'Hündürlük', g.H, 10, 150, 2600)}${stepFld('c.gen.D', 'Dərinlik', g.D, 10, 150, 2000)}</div>`}
     ${g.t === 'desk' ? deskOptsHTML(c) : ''}
     ${g.t === 'loft' ? `${['hall', 'tetris', 'honey', 'stepcab', 'slatstep'].includes(g.v) ? '' : `<div class="dims">${stepFld('c.gen.n', g.v === 'hanger' ? 'Rəf sayı (asılqanlı: 2)' : 'Rəf sayı (üst səth daxil)', g.n, 1, 2, 10).replace('>mm<', '>əd.<')}</div>`}${loftGapsHTML(c)}
       ${(() => { const sg = (k, items, cur) => `<div class="seg" role="group" style="flex-wrap:wrap">${items.map(([v, l]) => `<button type="button" data-set="c.gen.${k}" data-v="${v}" aria-pressed="${String(cur) === String(v)}">${l}</button>`).join('')}</div>`;
@@ -5249,6 +5290,7 @@ function freeMesh(p, mat) {
     geo.rotateX(-Math.PI / 2); geo.translate(0, v0, 0);
   } else {
     F.loop.forEach(([u, v], i) => { if (i) sh.lineTo(u, v); else sh.moveTo(u, v); });
+    (F.holes || []).forEach(h => { const hp = new T.Path(); h.forEach(([u, v], i) => { if (i) hp.lineTo(u, v); else hp.moveTo(u, v); }); sh.holes.push(hp); });   // daş üstlükdə çanaq və kran deşikləri
     geo = new T.ExtrudeGeometry(sh, { depth: F.depth, bevelEnabled: false, curveSegments: 1 });
     geo.translate(0, 0, -F.depth / 2);
   }
@@ -5307,6 +5349,94 @@ function kapp3D(g, q) {
     else { box(w, 40, d, cx, y + 20, z + d / 2, C0, mk); box(w * 0.7, ch - 40, d * 0.75, cx, y + 40 + (ch - 40) / 2, z + d * 0.375, C0, mk); }
   }
 }
+/* ================= Moydadır: daş üstlük, çanaq, kran, güzgü (3D) ================= */
+// daş teksturası: əsas rəng, yumşaq ləkələr, damarlar (travertin — laylar, beton — xırda nöqtələr); 1 təkrar ≈ 1800 mm
+function stoneMat(st) {
+  const key = 'stone:' + st.c + ':' + st.k; if (matCache.has(key)) return matCache.get(key);
+  const T = window.THREE, info = makeTex(key, (x, N, r) => {
+    x.fillStyle = st.col; x.fillRect(0, 0, N, N);
+    const dark = parseInt(st.col.slice(1, 3), 16) < 110;
+    for (let i = 0; i < 60; i++) { const gx = r() * N, gy = r() * N, g2 = x.createRadialGradient(gx, gy, 0, gx, gy, 30 + r() * 140); const c0 = dark ? '255,255,255' : '90,85,80'; g2.addColorStop(0, `rgba(${c0},${0.03 + r() * 0.05})`); g2.addColorStop(1, `rgba(${c0},0)`); x.fillStyle = g2; x.fillRect(0, 0, N, N); }
+    if (st.c === 'travertine') { for (let i = 0; i < 70; i++) { const y = r() * N; x.strokeStyle = `rgba(120,95,60,${0.08 + r() * 0.2})`; x.lineWidth = 0.6 + r() * 3; x.beginPath(); x.moveTo(0, y); for (let s = 0; s <= N; s += 32) x.lineTo(s, y + Math.sin(s / 60 + i) * 3 * r()); x.stroke(); }
+      for (let i = 0; i < 160; i++) { x.fillStyle = `rgba(110,90,60,${0.1 + r() * 0.2})`; x.fillRect(r() * N, r() * N, 2 + r() * 12, 1 + r() * 2.5); } }
+    else if (st.c === 'concrete') { for (let i = 0; i < 2400; i++) { x.fillStyle = `rgba(${r() < 0.5 ? '255,255,255' : '40,40,40'},${r() * 0.09})`; const s = 1 + r() * 4; x.fillRect(r() * N, r() * N, s, s); } }
+    if (st.vein) { x.lineCap = 'round'; x.lineJoin = 'round'; const vc = st.vein, rgb = [1, 3, 5].map(i => parseInt(vc.slice(i, i + 2), 16)).join(',');
+      const nV = st.c === 'statuario' ? 7 : st.c === 'calacatta' ? 9 : 14;
+      for (let v = 0; v < nV; v++) { let px = r() * N, py = r() * N, ang = (r() - 0.5) * 1.2 + (r() < 0.5 ? 0 : Math.PI);
+        const main = r() < 0.4, wd = main ? 2 + r() * (st.c === 'statuario' ? 7 : 4) : 0.5 + r() * 1.5;
+        for (let s = 0; s < 22; s++) { const nx = px + Math.cos(ang) * 30, ny = py + Math.sin(ang) * 30; ang += (r() - 0.5) * 0.9;
+          x.strokeStyle = `rgba(${rgb},${(main ? 0.35 : 0.18) + r() * 0.3})`; x.lineWidth = wd * (0.5 + r()); x.beginPath(); x.moveTo(px, py); x.quadraticCurveTo((px + nx) / 2 + (r() - 0.5) * 14, (py + ny) / 2 + (r() - 0.5) * 14, nx, ny); x.stroke();
+          if (r() < 0.12) { x.lineWidth = wd * 0.4; x.beginPath(); x.moveTo(nx, ny); x.lineTo(nx + (r() - 0.5) * 90, ny + (r() - 0.5) * 90); x.stroke(); }
+          px = (nx + N) % N; py = (ny + N) % N; } } }
+  }, 1800, 1800);
+  const t = info.tex.clone(); t.needsUpdate = true; t.repeat.set(0.5, 0.5);
+  const m = new T.MeshStandardMaterial({ map: t, roughness: st.k === 'kgr' ? 0.32 : 0.22, metalness: 0, envMapIntensity: 0.7 }); matCache.set(key, m); return m;
+}
+// çanaq: dairəvi / oval — tornalanmış kasa (oval — z üzrə sıxılır), düzbucaqlı / kvadrat — divarları və dibi
+function basinMesh(p, stoneP) {
+  const T = window.THREE, B = p.basin, F = p.free, w = B.w, d = B.d, h = B.h, gr = new T.Group();
+  const col = B.col || '#f6f6f3', dark = parseInt(col.slice(1, 3), 16) < 90;
+  const mat = stoneP ? stoneMat(stoneP.stone) : new T.MeshStandardMaterial({ color: new T.Color(col).convertSRGBToLinear(), roughness: dark ? 0.55 : 0.12, metalness: 0, envMapIntensity: 0.8, side: T.DoubleSide });
+  if (!stoneP) mat.userData.own = true;
+  const add = (geo, m) => { const ms = new T.Mesh(geo, m); ms.castShadow = true; ms.receiveShadow = true; ms.userData.own = true; ms.userData.pkey = p.key; gr.add(ms); return ms; };
+  const wall = B.bt === 'vessel' ? 7 : 6;
+  if (B.bs === 'round' || B.bs === 'oval') {
+    const r = w / 2, pts = B.bt === 'vessel' ? [[0, 0], [r * 0.42, 0], [r * 0.6, h * 0.08], [r * 0.84, h * 0.34], [r * 0.97, h * 0.72], [r, h], [r - wall, h], [r * 0.95 - wall, h * 0.72], [r * 0.82 - wall, h * 0.36], [r * 0.58 - wall, h * 0.14], [0, h * 0.1]]
+      : [[0, 0], [r * 0.5, 0], [r * 0.78, h * 0.2], [r * 0.95, h * 0.6], [r, h], [r - wall, h], [r * 0.93 - wall, h * 0.6], [r * 0.75 - wall, h * 0.22], [r * 0.48 - wall, wall], [0, wall]];
+    const geo = new T.LatheGeometry(pts.map(([a, b]) => new T.Vector2(Math.max(0, a), b)), 48); geo.scale(1, 1, d / w); geo.translate(0, -h / 2, 0);
+    if (stoneP) woodUV(geo, 'x'); add(geo, mat);
+  } else {
+    const rr = (W2, D2, R) => { const s = new T.Shape(), x0 = -W2 / 2, y0 = -D2 / 2; R = Math.min(R, W2 / 2 - 1, D2 / 2 - 1);
+      s.moveTo(x0 + R, y0); s.lineTo(x0 + W2 - R, y0); s.absarc(x0 + W2 - R, y0 + R, R, -Math.PI / 2, 0); s.lineTo(x0 + W2, y0 + D2 - R); s.absarc(x0 + W2 - R, y0 + D2 - R, R, 0, Math.PI / 2);
+      s.lineTo(x0 + R, y0 + D2); s.absarc(x0 + R, y0 + D2 - R, R, Math.PI / 2, Math.PI); s.lineTo(x0, y0 + R); s.absarc(x0 + R, y0 + R, R, Math.PI, Math.PI * 1.5); return s; };
+    const R0 = Math.min(40, w / 4, d / 4), outer = rr(w, d, R0), inner = rr(w - 2 * wall, d - 2 * wall, Math.max(2, R0 - wall));
+    const hp = new T.Path(inner.getPoints(8).reverse()); outer.holes.push(hp);
+    const wg = new T.ExtrudeGeometry(outer, { depth: h, bevelEnabled: false, curveSegments: 8 }); wg.rotateX(-Math.PI / 2); wg.translate(0, -h / 2, 0); if (stoneP) woodUV(wg, 'x'); add(wg, mat);
+    const bg = new T.ExtrudeGeometry(rr(w - 2 * wall + 1, d - 2 * wall + 1, Math.max(2, R0 - wall)), { depth: wall, bevelEnabled: false, curveSegments: 8 }); bg.rotateX(-Math.PI / 2); bg.translate(0, -h / 2, 0); if (stoneP) woodUV(bg, 'x'); add(bg, mat);
+  }
+  // drenaj qapağı
+  const dr = add(new T.CylinderGeometry(19, 19, 3, 20), metalMat('chrome')); dr.position.set(0, -h / 2 + (B.bt === 'vessel' ? h * 0.1 : wall) + 1.5, 0);
+  gr.position.set(F.c.x, F.c.y, F.c.z); return gr;
+}
+// güzgü: mühit əksi zəif olan səhnədə də açıq görünsün — yumşaq diaqonal əks (kanvas)
+function vanMirrorMat() {
+  if (matCache.has('vanMirror')) return matCache.get('vanMirror');
+  const T = window.THREE, info = makeTex('vanMirror', (x, N) => { const g2 = x.createLinearGradient(0, N, N, 0); g2.addColorStop(0, '#9fadb6'); g2.addColorStop(0.45, '#dfe7ec'); g2.addColorStop(0.55, '#f4f8fa'); g2.addColorStop(1, '#b4c1c9'); x.fillStyle = g2; x.fillRect(0, 0, N, N); }, 1200, 1200);
+  const t = info.tex.clone(); t.needsUpdate = true; t.wrapS = t.wrapT = T.ClampToEdgeWrapping;
+  const m = new T.MeshStandardMaterial({ map: t, metalness: 0.15, roughness: 0.08, envMapIntensity: 1.2 }); m.userData.vanMirror = true; matCache.set('vanMirror', m); return m;
+}
+// kran, güzgü, dəsmal borusu, LED zolaq — konstruksiyanın koordinatında (b.origin çıxılır)
+function vanDeco3D(g, b) {
+  const T = window.THREE, o = b.origin || { x: 0, y: 0, z: 0 };
+  const add = (geo, m, x, y, z, grp) => { const ms = new T.Mesh(geo, m); ms.position.set(x, y, z); ms.castShadow = true; ms.userData.own = true; ms.userData.deco = true; (grp || g).add(ms); return ms; };
+  const grpAt = (x, y, z) => { const q = new T.Group(); q.position.set(x - o.x, y - o.y, z - o.z); q.userData.deco = true; g.add(q); return q; };
+  const shapeOf = (sh, w, h, inflate) => { const s = new T.Shape(), a = inflate || 0, W2 = w / 2 + a, H2 = h / 2 + a;
+    if (sh === 'round') { s.absarc(0, 0, W2, 0, Math.PI * 2, false); return s; }
+    if (sh === 'arch') { s.moveTo(-W2, -H2); s.lineTo(W2, -H2); s.lineTo(W2, H2 - W2); s.absarc(0, H2 - W2, W2, 0, Math.PI, false); s.lineTo(-W2, -H2); return s; }
+    if (sh === 'pill') { s.moveTo(-W2, -H2 + W2); s.absarc(0, -H2 + W2, W2, Math.PI, Math.PI * 2, false); s.lineTo(W2, H2 - W2); s.absarc(0, H2 - W2, W2, 0, Math.PI, false); s.lineTo(-W2, -H2 + W2); return s; }
+    const R = 20 + a; s.moveTo(-W2 + R, -H2); s.lineTo(W2 - R, -H2); s.absarc(W2 - R, -H2 + R, R, -Math.PI / 2, 0); s.lineTo(W2, H2 - R); s.absarc(W2 - R, H2 - R, R, 0, Math.PI / 2); s.lineTo(-W2 + R, H2); s.absarc(-W2 + R, H2 - R, R, Math.PI / 2, Math.PI); s.lineTo(-W2, -H2 + R); s.absarc(-W2 + R, -H2 + R, R, Math.PI, Math.PI * 1.5); return s; };
+  E.vanDeco(b.cab.gen).forEach(d => {
+    const fm = metalMat(d.fin || 'chrome');
+    if (d.t === 'faucet') { const q = grpAt(d.x, d.y, d.z);
+      if (d.ft === 'wall') { const pl = add(new T.CylinderGeometry(32, 32, 8, 24), fm, 0, 0, 4, q); pl.rotation.x = Math.PI / 2;
+        const sp = add(new T.CylinderGeometry(11, 11, d.reach, 16), fm, 0, 0, d.reach / 2, q); sp.rotation.x = Math.PI / 2;
+        add(new T.BoxGeometry(10, 10, 60), fm, 0, 70, 34, q); const kn = add(new T.CylinderGeometry(22, 22, 14, 20), fm, 0, 70, 8, q); kn.rotation.x = Math.PI / 2; }
+      else { const Hh = d.ft === 'tall' ? 290 : 170;
+        add(new T.CylinderGeometry(24, 26, 16, 24), fm, 0, 8, 0, q); add(new T.CylinderGeometry(15, 15, Hh, 20), fm, 0, Hh / 2 + 16, 0, q);
+        const sp = add(new T.CylinderGeometry(11, 11, d.reach, 16), fm, 0, Hh + 6, d.reach / 2, q); sp.rotation.x = Math.PI / 2;
+        add(new T.CylinderGeometry(9, 11, 24, 14), fm, 0, Hh - 6, d.reach - 6, q);
+        const lv = add(new T.BoxGeometry(9, 9, 70), fm, 0, Hh - 40, -32, q); lv.rotation.x = -0.35; }
+    } else if (d.t === 'mirror') { const q = grpAt(d.x, d.y + d.h / 2, d.z);
+      const mg = new T.ExtrudeGeometry(shapeOf(d.sh, d.w, d.h), { depth: 5, bevelEnabled: false, curveSegments: 40 }); { mg.computeBoundingBox(); const bb = mg.boundingBox, P2 = mg.attributes.position, uv = new Float32Array(P2.count * 2); for (let i = 0; i < P2.count; i++) { uv[i * 2] = (P2.getX(i) - bb.min.x) / (bb.max.x - bb.min.x); uv[i * 2 + 1] = (P2.getY(i) - bb.min.y) / (bb.max.y - bb.min.y); } mg.setAttribute('uv', new T.BufferAttribute(uv, 2)); }
+      add(mg, vanMirrorMat(), 0, 0, 2, q);
+      if (d.led) { const hm = new T.MeshBasicMaterial({ color: 0xfff3d6, transparent: true, opacity: 0.55 }); hm.userData.own = true; add(new T.ShapeGeometry(shapeOf(d.sh, d.w, d.h, 28), 40), hm, 0, 0, 0.6, q); }
+      else if (d.sh !== 'rect') add(new T.ExtrudeGeometry(shapeOf(d.sh, d.w, d.h, 7), { depth: 4, bevelEnabled: false, curveSegments: 40 }), metalMat(b.cab.gen.ff || 'black'), 0, 0, 0, q);
+    } else if (d.t === 'bar') { const q = grpAt((d.x0 + d.x1) / 2, d.y, d.z), L = d.x1 - d.x0;
+      const r = add(new T.CylinderGeometry(9, 9, L - 40, 16), fm, 0, 0, 0, q); r.rotation.z = Math.PI / 2;
+      [-1, 1].forEach(s => { const a = add(new T.CylinderGeometry(7, 7, 40, 12), fm, s * (L / 2 - 20), 0, -20, q); a.rotation.x = Math.PI / 2; });
+    } else if (d.t === 'led') { const lm = new T.MeshBasicMaterial({ color: 0xfff1cf }); lm.userData.own = true; const q = grpAt((d.x0 + d.x1) / 2, d.y, d.z); add(new T.BoxGeometry(d.x1 - d.x0, 3, 10), lm, 0, 0, 0, q); }
+  });
+}
 // Dəhliz dolabı: asılqan borusu (xrom), qarmaqlar (tutacaq rəngində), nişdə güzgü — yalnız görüntü, hesab engine-dədir
 function hallDeco3D(g, b) {
   const T = window.THREE, o = b.origin || { x: 0, y: 0, z: 0 }, hf = (b.cab.handle && E.LEG_FIN[b.cab.handle.fin]) ? b.cab.handle.fin : 'black';
@@ -5329,6 +5459,8 @@ function cabGroup(b, withDims) {
     const bx = p.box;
     if (p.hidden) return;
     if (p.soft) { g.add(softMesh(p)); return; }
+    if (p.stone) { g.add(freeMesh(p, stoneMat(p.stone))); return; }
+    if (p.basin) { g.add(basinMesh(p, p.basin.bt === 'integ' ? b.parts.find(q => q.stone && q.free && q.free.plane === 'xz') : null)); return; }
     if (p.leg) { const m = legMesh(p.leg.style, p.leg.h, p.leg.d, p.leg.fin, b.mats.body.color); m.position.set(p.free.c.x, p.free.c.y - p.leg.h / 2, p.free.c.z); m.rotation.y = p.free.rot; m.traverse(o => { if (o.isMesh) o.userData.pkey = p.key; }); g.add(m); return; }
     if (p.metal) { const mm = metalMat(p.metal.fin);
       if (p.metal.brace) { const F = p.free, pr = E.METAL_BY[p.metal.prof] || {}, grp = new T.Group();
@@ -5483,6 +5615,7 @@ function cabGroup(b, withDims) {
   }
   Object.values(drawers).forEach(dg => { const d = V.dyn.find(x => x.o === dg); if (d) d.depth = dg.userData.depth || 300; });
   if (b.isFree && b.cab && b.cab.gen && b.cab.gen.t === 'hall') { try { hallDeco3D(g, b); } catch (e) { console.warn(e); } }
+  if (b.isFree && b.cab && b.cab.gen && b.cab.gen.t === 'van') { try { vanDeco3D(g, b); } catch (e) { console.warn(e); } }
   if (withDims) dims3D(g, b, withDims);
   if (ui.cbPick && b.cab && b.cab.id === ui.cbPick.cab) {
     const A = ui.cbPick.A, geo = new T.SphereGeometry(16, 14, 10), nm = new T.MeshBasicMaterial({ color: '#2f6bff', depthTest: false, transparent: true, opacity: 0.8 });
@@ -7836,6 +7969,7 @@ async function act(a, t) {
     case 'liveOpen': case 'liveClose': case 'liveSetup': case 'liveSetupX': case 'liveSave': case 'liveStart': case 'liveEnd': case 'liveMute': case 'liveCopy': case 'liveWa': case 'liveShare': case 'liveHPlay': case 'lgJoin': case 'lgJoinMute': case 'lgMic': case 'lgFollow': case 'lgPlay': liveAct(a); break;
     case 'deskBody': { const c = C(); if (c) { if (E.ensureDecor(S, t.dataset.v)) touchS(); c.body = t.dataset.v; const pj = P(); pj.cabinets[ui.cab] = E.normCabinet(c, S); touchP(); mark3D(); renderCabArea(); renderTop(); } break; }
     case 'genV': { const c = C(); if (c && c.gen) { const G = E.GEN[c.gen.t], was = c.gen.v; c.gen.v = t.dataset.v; if (c.gen.t === 'tv' && (was === 'media' || was === 'sym') && c.gen.v !== 'media' && c.gen.v !== 'sym') Object.assign(c.gen, G.def); Object.assign(c.gen, E.clone((G.vdef || {})[t.dataset.v] || {}));
+      if (c.gen.t === 'van') { const T = E.VAN_TPL[c.gen.v] || E.VAN_TPL.float; ['facade', 'body'].forEach((k, i) => { if (E.ensureDecor(S, T[i])) touchS(); c[k] = T[i]; }); c.handle = E.clone(T[2]); }
       if (c.gen.t === 'hall') { const T = E.HALL_TPL[c.gen.v] || {}; ['facade', 'body'].forEach(k => { if (T[k]) { E.ensureDecor(S, T[k]); c[k] = T[k]; } }); if (T.handle) c.handle = E.clone(T.handle); delete c.gen.cw; }
       if (c.gen.v === 'media' || c.gen.t === 'hall') { let ch = false; [c.gen.wmat, c.gen.vmat, c.gen.bmat, c.gen.smat].forEach(id => { if (id && E.ensureDecor(S, id)) ch = true; }); if (ch) touchS(); } regenFree(); } break; }
     case 'hallFab': { const c = C(); if (c && c.gen && (t.dataset.f === 'ft' || t.dataset.f === 'fc')) { c.gen[t.dataset.f] = t.dataset.v; regenFree(); } break; }

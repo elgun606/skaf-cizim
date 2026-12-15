@@ -562,9 +562,11 @@ function allHTML() {
   const fs = [...new Set(hcab.map(c => E.normHandle(c.handle).fin || ''))], fcur = fs.length === 1 ? fs[0] : '';
   let h = `<div class="card allbox"><div class="allhead"><b>Bütün şkaflar</b><span class="info">${cabs.length} şkaf · burada dəyişən hər şey hamısına tətbiq olunur. Bir şkafın öz ayarları üçün onu siyahıdan və ya 3D-də seçin.</span></div>
     <h3 class="kith">Material</h3>
-    <label class="fld"><span>Korpus</span><select class="inp" data-all="body">${opt(allVal(c => c.body))}</select></label>
-    <label class="fld"><span>Fasad və qapılar</span><select class="inp" data-all="facade">${opt(allVal(c => c.facade))}</select></label>
-    <label class="fld"><span>Arxa divar və siyirmə dibi</span><select class="inp" data-all="back">${opt(allVal(c => c.back))}</select></label>
+    ${allMatHTML('body', 'Korpus (içi, yanlar)', allVal(c => c.body), opt)}
+    ${allMatHTML('facade', 'Fasad və qapılar', allVal(c => c.facade), opt)}
+    <details class="mpall"><summary>Arxa divar və siyirmə dibi</summary><label class="fld"><span>Arxa divar və siyirmə dibi</span><select class="inp" data-all="back">${opt(allVal(c => c.back))}</select></label></details>
+    ${(() => { const wts = cabs.filter(c => c.worktop && c.worktop.on); if (!wts.length) return ''; const cur = (() => { const u = [...new Set(wts.map(c => c.worktop.col))]; return u.length === 1 ? u[0] : ''; })();
+      return `<h3 class="kith">Dəzgah (iş səthi)</h3><div class="fld"><span>Dəzgahın rəngi<br><span class="info">${wts.length} alt modulun səthi birlikdə dəyişir</span></span><div class="decors wtcols" role="group" aria-label="Dəzgahın rəngi">${E.KIT_WT.map(([v, l]) => `<button type="button" class="decor" data-all="wt" data-v="${v}" aria-pressed="${cur === v}"><i style="background:${v}"></i><span>${l}</span></button>`).join('')}</div></div>`; })()}
     <h3 class="kith">Tutacaq</h3>
     <label class="fld"><span>Model</span><select class="inp" data-all="handle">${hcur ? '' : '<option value="" selected>— qarışıq —</option>'}<option value="none"${hcur === 'none' ? ' selected' : ''}>Bas-aç (tutacaqsız)</option>${E.HANDLES.map(x => `<option value="${esc(x.id)}"${x.id === hcur ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
     ${hcur !== 'none' ? `<div class="fld"><span>Rəngi</span>${seg('fin', fcur, E.FINISHES.map(f => [f.id, f.name]))}</div>` : ''}
@@ -584,8 +586,14 @@ function allHTML() {
   if (kit) ['fridge', 'ovenTall', 'mwTall', 'penal', 'mwUpper', 'hob', 'hood', 'sink', 'dw', 'wm'].forEach(role => { const i = cabs.findIndex(c => E.kitRoleOf(c) === role); if (i >= 0) h += kitModHTML(cabs[i], i); });
   return h;
 }
+function allMatHTML(k, label, cur, opt) {
+  return `<div class="fld allmat"><span>${label}</span>${cur === undefined ? '<span class="info">şkaflarda fərqli rənglər var — seçdiyiniz hamısına tətbiq olunacaq</span>' : ''}${decPick('allMat', cur || '', k)}
+    <details class="mpall"><summary>Bütün materiallar (siyahı, qalınlıq)</summary><select class="inp" data-all="${k}" aria-label="${label}">${opt(cur)}</select></details></div>`;
+}
 function allSet(k, v) {
   const p = P(); if (v === '') return;
+  if (k === 'wt') { if (!/^#[0-9a-f]{6}$/i.test(v)) return; let n = 0; p.cabinets.forEach(c => { if (c.worktop) { c.worktop.col = v; n++; } }); if (p.kit && p.kit.col) p.kit.col.wt = v;
+    const nm = (E.KIT_WT.find(x => x[0] === v) || [, ''])[1]; toast('Dəzgahın rəngi: ' + nm + (n ? ' (' + n + ' modul)' : '')); touchP(); renderOlcu(); mark3D(); renderTop(); return; }
   if (k === 'body' || k === 'facade' || k === 'back') { p.cabinets.forEach(c => { if (!E.isFreeKind(c.kind)) c[k] = v; }); toast('Bütün şkaflarda dəyişdi: ' + E.matById(S, v).name); }
   else if (k === 'handle' || k === 'fin') {
     const pushAnt = p.kit && p.kit.ant && p.kit.ant.handle === 'push';
@@ -3065,7 +3073,7 @@ function renderCons() {
     ${c.worktop ? grp('wt', 'Mətbəx səthi (stoleşnitsa)', `
     ${c.worktop ? `<div class="fld"><div class="line"><span>Səth var</span><button type="button" class="sw" role="switch" aria-checked="${c.worktop.on}" data-toggle="c.worktop.on" aria-label="Səth var"></button></div>
       ${c.worktop.on ? `<div class="grid2"><label class="fld"><span>Qalınlıq</span>${mmIn('c.worktop.t', c.worktop.t, 10, 60, 'in-wt-t', 'mm', 'Səth qalınlığı')}</label><label class="fld"><span>Öndən çıxıntı</span>${mmIn('c.worktop.over', c.worktop.over, 0, 60, 'in-wt-o', 'mm', 'Öndən çıxıntı')}</label></div>
-      <div class="seg" role="group" style="flex-wrap:wrap">${[['#d9d4cb', 'Açıq daş'], ['#f2f0ec', 'Ağ'], ['#3a3b3d', 'Qara daş'], ['#b48a5f', 'Palıd'], ['#7d6a58', 'Qoz']].map(([v, l]) => `<button type="button" data-set="c.worktop.col" data-v="${v}" aria-pressed="${c.worktop.col === v}">${l}</button>`).join('')}</div>` : ''}</div>` : ''}
+      <div class="decors wtcols" role="group" aria-label="Səthin rəngi">${E.KIT_WT.map(([v, l]) => `<button type="button" class="decor" data-set="c.worktop.col" data-v="${v}" aria-pressed="${c.worktop.col === v}"><i style="background:${v}"></i><span>${l}</span></button>`).join('')}</div>` : ''}</div>` : ''}
     `) : ''}
     ${grp('join', 'Yığım üsulu', `
     <div class="fld"><span>Yığım üsulu</span><div class="seg" role="group" style="flex-wrap:wrap"><button type="button" data-set="c.join" data-v="" aria-pressed="${!c.join}">Ümumi (${E.JOINS[S.join].short})</button>${Object.keys(E.JOINS).map(j => `<button type="button" data-set="c.join" data-v="${j}" aria-pressed="${c.join === j}">${E.JOINS[j].name}</button>`).join('')}</div></div>
@@ -8223,6 +8231,7 @@ async function act(a, t) {
     case 'redo': histGo(1); break;
     case 'decOpen': decOpenModal(t); break;
     case 'matSet': { const c = C(), f = (t.dataset.k || '').replace(/^c\./, ''); if (!c || (f !== 'body' && f !== 'facade')) break; if (E.ensureDecor(S, t.dataset.v)) touchS(); c[f] = t.dataset.v; const pj = P(); pj.cabinets[ui.cab] = E.normCabinet(c, S); touchP(); mark3D(); renderCabArea(); renderTop(); break; }
+    case 'allMat': { const k = t.dataset.k, v = t.dataset.v || ''; if (!/^(body|facade)$/.test(k) || !v) break; if (E.ensureDecor(S, v)) touchS(); allSet(k, v); break; }
     case 'kSet': { const k = t.dataset.k, v = t.dataset.v || ''; if (!/^(fp\.mat|pm\.matId)$/.test(k)) break; if (v && !['body', 'facade', 'back'].includes(v) && E.ensureDecor(S, v)) touchS();
       if (k === 'pm.matId') { const m0 = target('pm'); if (!m0) break; if (v) m0.matId = v; else delete m0.matId; } else setPath(k, v || 'body');
       afterEdit(k, 'btn'); break; }

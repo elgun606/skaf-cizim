@@ -5233,7 +5233,7 @@ const WT_TYPES = {
 };
 const WT_PROPS = { water: 'Suya davamlı', heat: 'İstiyə davamlı', scratch: 'Cızılmaya davamlı', stain: 'Ləkə tutmur' };
 function wtPrice(S, k) { const T = WT_TYPES[k] || WT_TYPES.lam38, ov = (S.wtPrices || {})[k]; return typeof ov === 'number' && ov >= 0 ? ov : k === 'lam38' && S.hw && typeof S.hw.worktopM === 'number' ? S.hw.worktopM : T.price; }
-const KIT_WT = [['#d9d4cb', 'Açıq daş'], ['#f2f0ec', 'Ağ'], ['#3a3b3d', 'Qara daş'], ['#9b9a95', 'Beton'], ['#b48a5f', 'Palıd'], ['#7d6a58', 'Qoz']];
+const KIT_WT = [['#d9d4cb', 'Açıq daş'], ['#f2f0ec', 'Ağ'], ['#ecebe7', 'Carrara mərmər'], ['#e8dcc7', 'Krem'], ['#d9c8ab', 'Travertin'], ['#9b9a95', 'Beton'], ['#5a5c5f', 'Tünd boz'], ['#3a3b3d', 'Qara daş'], ['#1e1e20', 'Nero qara'], ['#b48a5f', 'Palıd'], ['#7d6a58', 'Qoz']];
 const KIT_DEF = { shape: 'line', walls: [0], runs: [], wt: 870, baseD: 580, upper: { on: true, H: 720, gap: 550, D: 320 },
   sink: { W: 780, at: -1 }, dw: 450, wm: { type: 'none', W: 600, H: 850 }, hob: { W: 600, gas: true, at: -1 },
   oven: { place: 'hob', W: 595, H: 595, D: 560 }, mw: { place: 'none', W: 595, H: 380, D: 400 },

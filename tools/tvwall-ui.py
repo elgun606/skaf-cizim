@@ -31,7 +31,7 @@ with sync_playwright() as pw:
     pg.click('[data-toggle="c.gen.vit"]'); pg.wait_for_timeout(400)
     pg.click('[data-set="c.gen.side"][data-v="L"]'); pg.wait_for_timeout(400); s = pg.evaluate(st)
     ok(s['penX'] < 600 and s['reyX'] > 3000, 'sol tərəf: penal solda, reyka sağda olmalıdır: %s' % s)
-    pg.click('[data-act="tvmMat"][data-k="wmat"][data-v="ldsp-walnut"]'); pg.wait_for_timeout(400); s = pg.evaluate(st)
+    pg.click('[data-act="decOpen"][data-a="tvmMat"][data-k="wmat"]'); pg.click('#decModal [data-act="decCat"][data-v="std"]'); pg.wait_for_timeout(300); pg.click('#decModal [data-act="tvmMat"][data-k="wmat"][data-v="ldsp-walnut"]'); pg.wait_for_timeout(400); s = pg.evaluate(st)
     ok(s['wmat'] == 'ldsp-walnut', 'taxta rəngi dəyişmədi: %s' % s['wmat'])
     hw = pg.evaluate("(()=>{const p=__skaf.P(),S=__skaf.S(),cut=Engine.cutList(p,S),co=Engine.costing(p,S,cut,Engine.nestAll(cut,S));return co.hwl.map(l=>l.name+'|'+l.q)})()")
     ok(any(x.startswith('LED') for x in hw), 'LED hesabda yoxdur: %s' % hw)
@@ -85,7 +85,7 @@ with sync_playwright() as pw:
     ok(pg.evaluate("__skaf.C().panels.find(p=>/^Reyka 1$/.test(p.name)).h") == 2700, 'reyka yuxarıya qədər qayıtmadı')
     pg.click('[data-toggle="c.gen.back"]'); pg.wait_for_timeout(400); s = pg.evaluate(sl)
     ok(s['back'] == 0, 'arxalıq söndürülmədi: %s' % s)
-    pg.click('[data-act="tvmMat"][data-k="wmat"][data-v="ldsp-walnut"]'); pg.wait_for_timeout(400); s = pg.evaluate(sl)
+    pg.click('[data-act="decOpen"][data-a="tvmMat"][data-k="wmat"]'); pg.click('#decModal [data-act="decCat"][data-v="std"]'); pg.wait_for_timeout(300); pg.click('#decModal [data-act="tvmMat"][data-k="wmat"][data-v="ldsp-walnut"]'); pg.wait_for_timeout(400); s = pg.evaluate(sl)
     ok(s['mat'] == 'ldsp-walnut', 'reyka rəngi dəyişmədi: %s' % s)
     pg.screenshot(path=SHOT + '/slat-1.png')
     # simmetrik TV divarı

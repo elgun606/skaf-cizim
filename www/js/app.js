@@ -1702,7 +1702,9 @@ function drag3DStart(e) {
     const inv = grp ? new T.Matrix4().copy(grp.matrixWorld).invert() : new T.Matrix4();
     const fp = C().panels.find(x => 'fp:' + x.id === ui.part); if (!fp) return;
     const plane = new T.Plane().setFromNormalAndCoplanarPoint(new T.Vector3(0, 1, 0), hit.point);
-    fDrag = { fpMove: true, id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, plane, inv, p0: hit.point.clone().applyMatrix4(inv), x0: fp.x, z0: fp.z, fid: fp.id };
+    fDrag = { fpMove: true, id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, plane, inv, p0: hit.point.clone().applyMatrix4(inv), x0: fp.x, z0: fp.z, fid: fp.id, t0: Date.now(), ready: false };
+    // təsadüfən yerindən oynamasın: detal yalnız barmaq bir az (≈0,4 s) saxlanandan sonra sürüşür
+    { const d0 = fDrag; d0.tm = setTimeout(() => { if (fDrag === d0 && !d0.moved) { d0.ready = true; try { navigator.vibrate && navigator.vibrate(15); } catch (er) { } toast(fp.name + ': indi sürüşdürə bilərsiniz'); } }, FP_HOLD); }
     return;
   }
   if (ui.part && /^a?part:/.test(ui.part) && !$('#shPart').hidden && V.ok && V.root) {
@@ -1740,12 +1742,16 @@ function drag3DStart(e) {
   dragStart(e, ui.part);
   if (fDrag) fDrag.plane = new T.Plane().setFromNormalAndCoplanarPoint(n, hit.point);
 }
+const FP_HOLD = 400;
 function fpDragMove(e) {
   const d = fDrag;
-  if (!d.moved) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) return; d.moved = true; V.tap = null; }
+  if (!d.moved) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) return;
+    if (!d.ready) { clearTimeout(d.tm); fDrag = null; toast('Detalı yerindən oynatmaq üçün üstündə barmağı bir az saxlayın, sonra sürüşdürün'); return; }
+    d.moved = true; V.tap = null; }
   e.preventDefault();
   const pt = ray3D(e, d.plane); if (!pt) return;
   const q = pt.applyMatrix4(d.inv), fp = (C().panels || []).find(x => x.id === d.fid); if (!fp) return;
+  if (Math.abs(q.x - d.p0.x) > 3000 || Math.abs(q.z - d.p0.z) > 1500) return;   // maili baxışda şüa uzağa düşür — sıçrayış olmasın
   fp.x = Math.round(d.x0 + q.x - d.p0.x); fp.z = Math.round(d.z0 + q.z - d.p0.z);
   toast(fp.name + ': X ' + fmt(fp.x) + ' · Z ' + fmt(fp.z) + ' mm');
   if (d.raf) return;
@@ -1765,7 +1771,7 @@ function sideDragMove(e) {
 }
 function dragEnd(e) {
   const d = fDrag; if (!d || (e && e.pointerId !== d.id)) return;
-  fDrag = null; $('#front').classList.remove('dragging');
+  fDrag = null; $('#front').classList.remove('dragging'); if (d.tm) clearTimeout(d.tm);
   if (!d.moved) return;
   if (d.part) { if (d.raf) cancelAnimationFrame(d.raf); frontDragged = Date.now(); afterEdit('s.w', 'btn'); renderSecEd(); drawFront(); hl3D(); return; }
   if (d.fpMove) { if (d.raf) cancelAnimationFrame(d.raf); afterEdit('fp.x', 'btn'); return; }

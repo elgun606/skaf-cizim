@@ -2865,11 +2865,26 @@ function renderDoor(info) {
   const seg = (k, val, items) => `<div class="seg" role="group">${items.map(([v, l]) => `<button type="button" data-set="${k}" data-v="${v}" aria-pressed="${String(val) === String(v)}">${l}</button>`).join('')}</div>`;
   if (p.kupe) {
     $('#partTitle').textContent = p.name;
-    const fill = m.fill || 'ldsp', mt = m.matId ? E.matById(S, m.matId) : b.mats.facade;
+    const ins = m.ins || 'one', two = ins !== 'one';
+    const fillSide = (sfx, lbl, fill, mtv, glv, mid) => {
+      const mt = mid ? E.matById(S, mid) || b.mats.facade : b.mats.facade;
+      let h = `<div class="fld"><span>${lbl}</span>${seg('pm.fill' + sfx, fill, Object.entries(E.KUPE_FILL))}</div>`;
+      if (fill === 'ldsp') h += matPickHTML('pm.matId' + sfx, mid || b.mats.facade.id, [['', 'Şkafın fasadı', !mid]], `<select class="inp" id="in-pm-mat${sfx}" data-k="pm.matId${sfx}">${matOpts(mid, b.mats.facade)}</select>`) + (!sfx && mt.grain ? `<div class="fld"><span>Tekstura istiqaməti</span>${seg('pm.grain', m.grain || 'v', [['v', 'Şaquli ↕'], ['h', 'Üfüqi ↔']])}</div>` : '');
+      else if (fill === 'mirror') h += `<div class="fld"><span>Güzgünün tonu</span>${seg('pm.mt' + sfx, mtv || '', Object.entries(E.KUPE_MT))}</div>`;
+      else h += `<div class="fld"><span>Şüşənin növü</span><div class="seg" role="group" style="flex-wrap:wrap">${E.GLASS_TYPES.filter(g => g[0] !== 'mirror').map(([v, l]) => `<button type="button" data-set="pm.glass${sfx}" data-v="${v}" aria-pressed="${(glv || 'clear') === v}">${l}</button>`).join('')}</div></div>`;
+      return h;
+    };
+    const kpc = c.kpc || '';
     el.innerHTML = `<div class="pinfo">Qapı ölçüsü <b class="num">${fmt(p.w)} × ${fmt(p.h)}</b> mm · profil sistemi üçün</div>
-      <div class="fld"><span>Doldurma</span>${seg('pm.fill', fill, [['ldsp', 'LDSP'], ['mirror', 'Güzgü'], ['glass', 'Şüşə']])}</div>
-      ${fill === 'ldsp' ? `${matPickHTML('pm.matId', m.matId || b.mats.facade.id, [['', 'Şkafın fasadı', !m.matId]], `<select class="inp" id="in-pm-mat" data-k="pm.matId">${matOpts(m.matId, b.mats.facade)}</select>`)}${mt.grain ? `<div class="fld"><span>Tekstura istiqaməti</span>${seg('pm.grain', m.grain || 'v', [['v', 'Şaquli ↕'], ['h', 'Üfüqi ↔']])}</div>` : ''}` : `<p class="info">Doldurma ölçüsü təxminən ${fmt(p.w - S.aluDeduct)} × ${fmt(p.h - S.aluDeduct)} mm — dəqiq ölçünü profil sisteminə görə yoxlayın.</p>`}
-      <div class="row"><button type="button" class="btn" data-act="doorApplyAll">Bütün kupe qapılarına tətbiq et</button></div>`;
+      <h4 class="ph4" data-tl="Görünüş">Görünüş</h4>
+      <div class="fld"><span>Qapının bölgüsü</span><div class="seg" role="group" style="flex-wrap:wrap">${Object.entries(E.KUPE_INS).map(([v, q]) => `<button type="button" data-set="pm.ins" data-v="${v}" aria-pressed="${ins === v}">${q[0]}</button>`).join('')}</div></div>
+      ${fillSide('', two ? 'Əsas hissələr (A)' : 'Doldurma', m.fill || 'ldsp', m.mt, m.glass, m.matId)}
+      ${two ? fillSide('2', 'İkinci hissələr (B)', m.fill2 || 'mirror', m.mt2, m.glass2, m.matId2) : ''}
+      <p class="info">Doldurma ölçüsü təxminən ${fmt(p.w - S.aluDeduct)} × ${fmt(p.h - S.aluDeduct)} mm${two ? ' (hissələrə bölünür, aralarında impost)' : ''} — dəqiq ölçünü profil sisteminə görə yoxlayın.</p>
+      <h4 class="ph4" data-tl="Profil">Profil (bütün kupe qapıları)</h4>
+      <div class="fld"><span>Profilin rəngi</span><div class="fins" role="group"><button type="button" class="fin" data-set="c.kpc" data-v="" aria-pressed="${!kpc}"><i style="background:#ccc"></i>Adi</button>${E.PROF_COLORS.map(([v, n, c0]) => `<button type="button" class="fin" data-set="c.kpc" data-v="${v}" aria-pressed="${kpc === v}"><i style="background:${c0}"></i>${n}</button>`).join('')}</div></div>
+      ${kpc ? `<div class="fld"><span>Profilin eni</span><div class="seg" role="group"><button type="button" data-set="c.kpw" data-v="20" data-vt="int" aria-pressed="${(c.kpw || 20) === 20}">Nazik 20 mm</button><button type="button" data-set="c.kpw" data-v="45" data-vt="int" aria-pressed="${c.kpw === 45}">Enli 45 mm</button></div></div>` : ''}
+      <div class="row keep"><button type="button" class="btn" data-act="doorApplyAll">Bütün kupe qapılarına tətbiq et</button></div>`;
     return;
   }
   $('#partTitle').textContent = p.name + ' · bölmə ' + (p.sec + 1);
@@ -4709,7 +4724,7 @@ function tplLook(kind) {
   const k0 = (P().cabinets || []).find(c => E.kitchenOf(c));
   return k0 ? { facade: k0.facade, body: k0.body, handle: k0.handle ? E.clone(k0.handle) : null } : L;
 }
-function tplS() { const S2 = E.clone(S); Object.keys(E.PRESETS).forEach(k => { const L = E.tplLook(k); if (L) [L.facade, L.body].forEach(id => id && E.ensureDecor(S2, id)); }); return S2; }
+function tplS() { const S2 = E.clone(S); Object.keys(E.PRESETS).forEach(k => { const L = E.tplLook(k); if (L) [L.facade, L.body].forEach(id => id && E.ensureDecor(S2, id)); if (/^kp/.test(k)) E.tplDecors(k, E.newCabinet(k, S2, '', true)).forEach(id => E.ensureDecor(S2, id)); }); return S2; }
 function newTplCab(kind, S1, name) {
   const L = tplLook(kind), c = E.newCabinet(kind, S1, name, true);
   if (L && E.kitchenOf({ kind })) { if (L.facade) c.facade = L.facade; if (L.body) c.body = L.body; if (L.handle) c.handle = E.clone(L.handle); }
@@ -5575,6 +5590,15 @@ function glassMatFor(kind, col) {
   matCache.set(key, m);
   return m;
 }
+// kupe hissəsi: güzgü (gümüşü / bürünc / qrafit tonlu) və ya şüşə (növünə görə)
+function kupeGlassMat(q) {
+  if (q.f !== 'mirror') return glassMatFor(q.gl || 'clear');
+  // kupe güzgüsü: tam metal güzgü qarşısındakı tünd fonu əks etdirib qara görünür — bir az öz işığı və yumşaq əks
+  const mt = q.mt || '', key = 'kmir-' + mt; if (matCache.has(key)) return matCache.get(key);
+  const T = window.THREE, hex = mt === 'bronze' ? '#c29a74' : mt === 'graphite' ? '#7d838a' : '#dfe6ec', col = new T.Color(hex).convertSRGBToLinear();
+  const m = new T.MeshStandardMaterial({ color: col, metalness: 0.8, roughness: 0.16, envMapIntensity: 1.5, emissive: col.clone().multiplyScalar(mt === 'graphite' ? 0.12 : 0.2) });
+  matCache.set(key, m); return m;
+}
 function glassDoor(p) {
   const T = window.THREE, bx = p.box, gobj = new T.Group(), o = p.order || {};
   const gmat = glassMatFor(o.glass || 'clear', o.gcol);
@@ -5993,16 +6017,32 @@ function cabGroup(b, withDims) {
   if (b.kupe.length) {
     const km = new T.MeshStandardMaterial({ color: new T.Color(b.mats.facade.color).convertSRGBToLinear(), roughness: 0.6, transparent: true, opacity: 1 });
     b.kupe.forEach(k => {
-      const special = k.fill !== 'ldsp' ? glassMatFor(k.fill === 'mirror' ? 'mirror' : 'clear') : null;
-      // laminat kupe qapı: dekorun özü (foto/tekstura) — qapı gizlədiləndə şəffaflaşır deyə ayrıca nüsxə
-      const KM = k.matId ? E.matById(S, k.matId) : b.mats.facade;
-      const kmat = special ? km : (() => { const m0 = surfMat(KM, 'body', 'v').clone(); m0.transparent = true; m0.opacity = 1; return m0; })();
-      const mesh = boxMesh(k.w, k.h, 20, kmat, special ? undefined : 'y');
-      if (special) { const inner = new T.Mesh(new T.BoxGeometry(k.w - 40, k.h - 40, 22), special); inner.userData.own = true; mesh.add(inner); }
-      const zc = b.D - b.zone * (k.track ? 0.72 : 0.36);
-      mesh.position.set(k.x + k.w / 2, k.y + k.h / 2, zc);
-      g.add(mesh);
-      V.dyn.push({ k: 'kupe', o: mesh, mat: kmat, cur: 1, tg: 1 });
+      const sg = k.seg || [{ y: 0, h: k.h, f: k.fill, mt: '', gl: 'clear', matId: k.matId }];
+      // köhnə görünüş: bütöv qapı, profil fasad rəngində — dəyişmir
+      if (sg.length === 1 && !k.pc) {
+        const special = k.fill !== 'ldsp' ? kupeGlassMat(sg[0]) : null;
+        // laminat kupe qapı: dekorun özü (foto/tekstura) — qapı gizlədiləndə şəffaflaşır deyə ayrıca nüsxə
+        const KM = k.matId ? E.matById(S, k.matId) : b.mats.facade;
+        const kmat = special ? km : (() => { const m0 = surfMat(KM, 'body', 'v').clone(); m0.transparent = true; m0.opacity = 1; return m0; })();
+        const mesh = boxMesh(k.w, k.h, 20, kmat, special ? undefined : 'y');
+        if (special) { const inner = new T.Mesh(new T.BoxGeometry(k.w - 40, k.h - 40, 22), special); inner.userData.own = true; mesh.add(inner); }
+        mesh.position.set(k.x + k.w / 2, k.y + k.h / 2, b.D - b.zone * (k.track ? 0.72 : 0.36));
+        g.add(mesh); V.dyn.push({ k: 'kupe', o: mesh, mat: kmat, cur: 1, tg: 1 }); return;
+      }
+      // kombinə qapı: hissələr (LDSP / güzgü / şüşə) + profil çərçivəsi və aralarında arakəsmə (impost)
+      const grp = new T.Group(), own = [], pw = k.pw === 45 ? 45 : 20, ip = 10;
+      const pm = (() => { const m0 = (k.pc ? matFor((E.PROF_COLORS.find(q => q[0] === k.pc) || E.PROF_COLORS[0])[2], 'metal') : km).clone(); m0.transparent = true; own.push(m0); return m0; })();
+      const add = (w, h, d, m, x, y, z, ax) => { const ms = boxMesh(w, h, d, m, ax); ms.position.set(x, y, z || 0); grp.add(ms); return ms; };
+      sg.forEach((q, i) => { const y0 = q.y + (i ? ip / 2 : pw), y1 = q.y + q.h - (i < sg.length - 1 ? ip / 2 : pw), h = y1 - y0, cy = -k.h / 2 + (y0 + y1) / 2;
+        if (h <= 2) return;
+        if (q.f === 'ldsp') { const KM = q.matId ? E.matById(S, q.matId) : b.mats.facade, m0 = surfMat(KM, 'body', 'v').clone(); m0.transparent = true; own.push(m0); add(k.w - 2 * pw + 4, h, 16, m0, 0, cy, 0, 'y'); }
+        else add(k.w - 2 * pw + 4, h, 6, kupeGlassMat(q), 0, cy, 0);
+        if (i) add(k.w - 2 * pw, ip, 22, pm, 0, -k.h / 2 + q.y, 0); });
+      add(pw, k.h, 24, pm, -k.w / 2 + pw / 2, 0, 0); add(pw, k.h, 24, pm, k.w / 2 - pw / 2, 0, 0);
+      add(k.w - 2 * pw, pw, 22, pm, 0, -k.h / 2 + pw / 2, 0); add(k.w - 2 * pw, pw, 22, pm, 0, k.h / 2 - pw / 2, 0);
+      grp.traverse(o => { if (o.isMesh) o.userData.own = true; });
+      grp.position.set(k.x + k.w / 2, k.y + k.h / 2, b.D - b.zone * (k.track ? 0.72 : 0.36));
+      g.add(grp); V.dyn.push({ k: 'kupe', o: grp, mat: own[0], mats: own, cur: 1, tg: 1 });
     });
   }
   Object.values(drawers).forEach(dg => { const d = V.dyn.find(x => x.o === dg); if (d) d.depth = dg.userData.depth || 300; });
@@ -6080,7 +6120,7 @@ function disposeRoot() {
   if (!V.root) return;
   V.scene.remove(V.root);
   V.root.traverse(o => { if (o.userData && o.userData.own && o.geometry) o.geometry.dispose(); if (o.isMesh && o.geometry && o.geometry.type === 'CylinderGeometry') o.geometry.dispose(); if (o.isLine && !o.isLineSegments && o.geometry) o.geometry.dispose(); if (o.material && o.material.userData && o.material.userData.own) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
-  V.dyn.forEach(d => { if (d.k === 'kupe' && d.mat && d.mat.dispose) d.mat.dispose(); });
+  V.dyn.forEach(d => { if (d.k === 'kupe') (d.mats || [d.mat]).forEach(m => { if (m && m.dispose) m.dispose(); }); });
   V.root = null; V.dyn = []; V.labels = [];
   $('#vlabels').innerHTML = '';
 }
@@ -6191,7 +6231,7 @@ function applyDyn(d) {
     else if (d.fold === 'main') d.o.rotation.y = d.sign * 1.75 * Math.max(0, (d.cur / 1.75 - 0.45) / 0.55);
     else d.o.rotation.y = d.sign * d.cur; }
   else if (d.k === 'drawer') d.o.position.z = d.cur;
-  else if (d.k === 'kupe') { d.mat.opacity = d.cur; d.mat.transparent = d.cur < 0.99; d.mat.depthWrite = d.cur > 0.5; }
+  else if (d.k === 'kupe') (d.mats || [d.mat]).forEach(m => { m.opacity = d.cur; m.transparent = d.cur < 0.99; m.depthWrite = d.cur > 0.5; });
 }
 function stepDyn() {
   let moving = false;
@@ -8121,7 +8161,7 @@ async function act(a, t) {
       const L0 = tplLook(kind), dec0 = L0 ? [L0.facade, L0.body].filter(id => id && E.ensureDecor(S, id)).length : 0;
       if (dec0) touchS();
       const c0 = newTplCab(kind, S, uniqueName(pr.label));
-      const dec = [c0.facade, c0.body].concat(c0.gen && (c0.gen.v === 'media' || c0.gen.t === 'slat' || c0.gen.t === 'hall') ? [c0.gen.wmat, c0.gen.vmat, c0.gen.bmat, c0.gen.smat] : []).filter(id => E.ensureDecor(S, id)).length; if (dec) touchS();
+      const dec = [c0.facade, c0.body].concat(E.tplDecors(kind, c0), c0.gen && (c0.gen.v === 'media' || c0.gen.t === 'slat' || c0.gen.t === 'hall') ? [c0.gen.wmat, c0.gen.vmat, c0.gen.bmat, c0.gen.smat] : []).filter(id => E.ensureDecor(S, id)).length; if (dec) touchS();
       const c = dec ? E.normCabinet(Object.assign(c0, { panels: c0.gen ? E.genPanels(c0.gen) : c0.panels }), S) : c0;
       if (E.isCornerKind(kind)) { p.layout = Object.assign({}, p.layout || {}, { type: 'L' }); c.corner.side = (p.layout.side === 'right') ? 'right' : 'left'; p.cabinets.unshift(c); ui.cab = 0; ui.sec = 0; touchP(); mark3D(); closeSheets(); setTab('olcu'); toast(pr.label + ' küncə qoyuldu'); break; }
       if (p.plan && p.plan.on) { c.pw = Math.min(ui.pwall | 0, p.plan.walls.length - 1); if (c.elev > 0 && E.kitchenOf(c) === 'wall') c.elev = p.plan.upY; }
@@ -8385,7 +8425,7 @@ async function act(a, t) {
       const c = C(), src = (c.mods || {})[ui.part] || {};
       const keys = info.p.kupe ? info.b.kupe.map(k => k.key) : info.b.doorsInfo.map(d => d.key);
       c.mods = c.mods || {};
-      keys.forEach(k => { if (k === ui.part) return; const m = c.mods[k] || (c.mods[k] = {}); ['style', 'matId', 'grain', 'glass', 'frame', 'fill', 'cnc'].forEach(f => { if (src[f] !== undefined) m[f] = src[f]; else delete m[f]; }); });
+      keys.forEach(k => { if (k === ui.part) return; const m = c.mods[k] || (c.mods[k] = {}); ['style', 'matId', 'grain', 'glass', 'frame', 'fill', 'cnc', 'fill2', 'ins', 'glass2', 'mt', 'mt2', 'matId2'].forEach(f => { if (src[f] !== undefined) m[f] = src[f]; else delete m[f]; }); });
       afterEdit('pm.all', 'btn'); toast(keys.length + ' qapıya tətbiq edildi');
       break;
     }
@@ -8443,8 +8483,8 @@ async function act(a, t) {
     case 'decOpen': decOpenModal(t); break;
     case 'matSet': { const c = C(), f = (t.dataset.k || '').replace(/^c\./, ''); if (!c || (f !== 'body' && f !== 'facade')) break; if (E.ensureDecor(S, t.dataset.v)) touchS(); c[f] = t.dataset.v; const pj = P(); pj.cabinets[ui.cab] = E.normCabinet(c, S); touchP(); mark3D(); renderCabArea(); renderTop(); break; }
     case 'allMat': { const k = t.dataset.k, v = t.dataset.v || ''; if (!/^(body|facade)$/.test(k) || !v) break; if (E.ensureDecor(S, v)) touchS(); allSet(k, v); break; }
-    case 'kSet': { const k = t.dataset.k, v = t.dataset.v || ''; if (!/^(fp\.mat|pm\.matId)$/.test(k)) break; if (v && !['body', 'facade', 'back'].includes(v) && E.ensureDecor(S, v)) touchS();
-      if (k === 'pm.matId') { const m0 = target('pm'); if (!m0) break; if (v) m0.matId = v; else delete m0.matId; } else setPath(k, v || 'body');
+    case 'kSet': { const k = t.dataset.k, v = t.dataset.v || ''; if (!/^(fp\.mat|pm\.matId2?)$/.test(k)) break; if (v && !['body', 'facade', 'back'].includes(v) && E.ensureDecor(S, v)) touchS();
+      if (k === 'pm.matId' || k === 'pm.matId2') { const m0 = target('pm'), f = k.slice(3); if (!m0) break; if (v) m0[f] = v; else delete m0[f]; } else setPath(k, v || 'body');
       afterEdit(k, 'btn'); break; }
     case 'decMine': DP.tab = 'mine'; break;
     case 'decClose': decClose(); break;

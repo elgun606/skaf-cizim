@@ -4321,6 +4321,8 @@ function buildFree(cab, S) {
     const us = loop.map(q => q[0]), vs = loop.map(q => q[1]);
     if (curve) { L = (fp.R2 - t / 2) * rad(fp.ang); Wd = fp.h; }
     else { L = Math.max(...us) - Math.min(...us); Wd = Math.max(...vs) - Math.min(...vs); }
+    // düzbucaqlı panel: uzunluq (U) — uzun tərəf; damarlı lövhədə damar uzun tərəf boyunca gedir (yan, reyka, hündür qapı — şaquli)
+    if (fp.shape === 'rect' && !(fp.r > 0) && !(fp.cn > 0) && Wd > L) { const q = L; L = Wd; Wd = q; }
     const eth = fp.edge === -1 ? S.edge.front : fp.edge;
     const clen = curve ? 2 * L : polyLen(loop, true);
     const kind = { rect: fp.r > 0 ? 'yumru künclü R' + fmt(fp.r) : '', circle: 'dairə Ø' + fmt(fp.w), oval: 'oval ' + fmt(fp.w) + '×' + fmt(fp.h), dshape: 'yarımoval ' + fmt(fp.w) + '×' + fmt(fp.h),

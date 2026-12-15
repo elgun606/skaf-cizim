@@ -4099,6 +4099,25 @@ function xBoardSvg(L, b, gi, bi, W, sz) {
   { const cuts = s.match(/<line class="xcut"[^>]*\/>/g) || []; if (cuts.length) s = s.replace(/<line class="xcut"[^>]*\/>/g, '') + cuts.join(''); }
   return { svg: s + '</svg>', fr };
 }
+// list işçi sahəsinə sığmayan parçalar: hansı, nə ölçüdə, niyə; bir toxunuşla düzəliş (listi böyüt / kənar təmizləməni sıfırla)
+function xOverFix(L) {
+  const M = L.mat, c = xCfg(M), t = c.trim, seen = new Set(), list = [];
+  L.over.forEach(x => { if (!seen.has(x.no)) { seen.add(x.no); list.push({ no: x.no, w: x.w, h: x.h, name: x.name || L.names[x.no] || '', n: L.over.filter(y => y.no === x.no).length }); } });
+  const fits = (p, bw, bh, tt) => (p.w <= bw - 2 * tt && p.h <= bh - 2 * tt) || (c.rot && p.h <= bw - 2 * tt && p.w <= bh - 2 * tt);
+  list.forEach(p => { p.grainOnly = !c.rot && M.grain && ((p.h <= M.L - 2 * t && p.w <= M.W - 2 * t)); });   // çevrilsə sığardı — damar mane olur
+  let nL = M.L, nW = M.W;
+  list.forEach(p => { if (p.grainOnly || fits(p, nL, nW, t)) return;
+    const a1 = [Math.max(nL, p.w + 2 * t), Math.max(nW, p.h + 2 * t)], a2 = c.rot ? [Math.max(nL, p.h + 2 * t), Math.max(nW, p.w + 2 * t)] : null;
+    [nL, nW] = a2 && a2[0] * a2[1] < a1[0] * a1[1] ? a2 : a1; });
+  return { list, t, rot: c.rot, nL: Math.ceil(nL), nW: Math.ceil(nW), ok: nL <= 6000 && nW <= 3000 && (nL > M.L || nW > M.W), trim0: t > 0 && list.every(p => fits(p, M.L, M.W, 0)) };
+}
+function xOverHTML(L, gi) {
+  const M = L.mat, f = xOverFix(L);
+  return `<div class="warn xover"><div><b>Diqqət: ${f.list.length} parça listə sığmır, xəritəyə düşmür.</b> List ${fmt(M.L)} × ${fmt(M.W)} mm, kənardan ${fmt(f.t)} mm təmizləmə ilə işçi sahə <b>${fmt(M.L - 2 * f.t)} × ${fmt(M.W - 2 * f.t)}</b> mm${M.grain ? '; teksturalı material — parça damar boyunca qalır, çevrilmir' : !f.rot ? '; parçaları çevirmək bağlıdır' : ''}.
+    <ul>${f.list.map(p => `<li>№${p.no} ${esc(p.name)} — <b>${fmt(p.w)} × ${fmt(p.h)}</b>${p.n > 1 ? ' (' + p.n + ' əd.)' : ''}${p.grainOnly ? ' <span class="mut">— çevrilsə sığır, amma damar (tekstura) istiqaməti mane olur: detalda damar istiqamətini dəyişin</span>' : ''}</li>`).join('')}</ul>
+    <div class="row">${f.ok ? `<button type="button" class="btn pri xofix" data-g="${gi}" data-l="${f.nL}" data-w="${f.nW}">Listi ${fmt(f.nL)} × ${fmt(f.nW)} et</button>` : ''}${f.trim0 ? `<button type="button" class="btn xotrim">Kənar təmizləməni 0 et</button>` : ''}</div>
+    ${!f.ok && f.list.some(p => !p.grainOnly) ? '<p class="info" style="margin:4px 0 0">Bu ölçüdə list yoxdur — parçanı bölmək (birləşdirmə) və ya ölçüsünü «Kəsim» bölməsində dəyişmək lazımdır.</p>' : ''}</div></div>`;
+}
 let xlBusy = false;
 const XLIST = [[2800, 2070], [2750, 1830], [2440, 1830], [2440, 1220]];   // tez seçim: yayılmış list ölçüləri
 function renderXerite() {
@@ -4130,7 +4149,7 @@ function renderXerite() {
       return `<div class="mhead"><h2><i class="sw8" style="background:${esc(M.color)}"></i>${esc(M.name)}<span>${fmt(M.L)} × ${fmt(M.W)}</span></h2><span>${sh} lövhə · istifadə ${sh ? Math.round(used / (M.L * M.W * sh) * 100) : 0}%${L.manual ? ' · <b>əl ilə</b>' : L.easy ? ` · ${L.easy.strips} zolaq, ${L.easy.setups} mişar ayarı` : ''}</span></div>
       <div class="xlist" data-mid="${esc(M.id)}"><span>List ölçüsü:</span><input class="inp num xlL" type="number" inputmode="numeric" min="300" max="6000" step="1" value="${M.L}" aria-label="${esc(M.name)} — list uzunluğu"><i>×</i><input class="inp num xlW" type="number" inputmode="numeric" min="300" max="3000" step="1" value="${M.W}" aria-label="${esc(M.name)} — list eni"><span class="mut">mm</span>${XLIST.map(([l, w]) => `<button type="button" class="btn ghost xlp" data-l="${l}" data-w="${w}" aria-pressed="${M.L === l && M.W === w}">${fmt(l)}×${fmt(w)}</button>`).join('')}</div>
       <div class="xleg">${Object.keys(sz).sort((a, b) => sz[a] - sz[b]).map(k => `<span><i style="background:${XCOL[sz[k] % XCOL.length]}"></i>${k} <b>(${cnt[k]})</b></span>`).join('')}</div>
-      ${L.over.length ? `<div class="warn">Diqqət: ${[...new Set(L.over.map(x => x.no))].join(', ')} №-li parça lövhənin işçi sahəsindən böyükdür, xəritəyə düşmür. Ölçünü, kənar təmizləməni və ya lövhə ölçüsünü yoxlayın (birləşdirmə lazımdır).</div>` : ''}
+      ${L.over.length ? xOverHTML(L, gi) : ''}
       <div class="xboards">${L.boards.map((b, bi) => `<figure class="xfig" data-g="${gi}" data-b="${bi}"></figure>`).join('')}</div>`;
     }).join('')}
     <p class="info"><b>Parçaya bir dəfə toxunun — kəsim ölçüsünü (uzunluq × en) dəyişə bilərsiniz.</b> Parçanı sürüşdürün: kənara və digər parçalara avtomatik yapışır, mişar qalınlığı qədər boşluq saxlanılır. Üst-üstə düşən yerə qoymaq olmur. Çevirmə icazəsi varsa, parçaya iki dəfə toxunub 90° çevirin. Rəqəm — kəsim siyahısındakı detal nömrəsidir. <b>Asan kəsim</b>də eyni ölçülü parçalar bir zolaqda, eyni istiqamətdə düzülür: qırmızı qırıq xətt — 1-ci kəsik (lövhəni zolaqlara bölür), sonra zolaq parçalara kəsilir. Lövhə sayı «Maksimum qənaət»dən çox olmur.</p>`;
@@ -4152,6 +4171,8 @@ function renderXerite() {
     try { if (Object.keys(sv).length) localStorage.setItem(xKey(), JSON.stringify(sv)); else localStorage.removeItem(xKey()); } catch (e) { }
     touchS(); xlBusy = true; try { renderXerite(); } finally { xlBusy = false; } toast(m.name + ': list ' + fmt(L) + ' × ' + fmt(W) + ' mm');
   };
+  $$('.xofix', el).forEach(b => { b.onclick = () => setList(mapLay[+b.dataset.g].mat.id, +b.dataset.l, +b.dataset.w); });
+  $$('.xotrim', el).forEach(b => { b.onclick = () => { $('#xTrim').value = 0; $('#xTrim').onchange(); }; });
   $$('.xlist', el).forEach(r => {
     const mid = r.dataset.mid, rd = c => parseFloat(String(r.querySelector(c).value).replace(',', '.'));
     const go = () => setList(mid, rd('.xlL'), rd('.xlW'));   // iki xana: sətirdən çıxanda və ya Enter ilə tətbiq olunur (uzunluqdan enə keçəndə yenilənmir)

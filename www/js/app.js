@@ -1680,38 +1680,83 @@ function tap3D(e) {
 }
 // ── Metr (ruletka): 3D-də iki nöqtə arasındakı məsafə. Nöqtə detalın küncünə / kənarına yapışır ──
 function measToggle(on) {
-  ui.meas = on === undefined ? !ui.meas : !!on; V.measA = null;
+  ui.meas = on === undefined ? !ui.meas : !!on; V.measA = null; V.measH = null; V.measLast = null;
   if (ui.meas) { ui.cbPick = null; pickBar(); if (ui.part) { ui.part = null; ui.hl = null; closeSheets(); try { hl3D(); } catch (e) { /* yox */ } } }
   measBar(); measDraw(); render3DTools();
 }
-function measSnap(e, hit) {
-  const T = window.THREE, el = V.r.domElement, rc = el.getBoundingClientRect(), o = hit.object;
-  const scr = w => { const v = w.clone().project(V.cam); return [(v.x * 0.5 + 0.5) * rc.width + rc.left, (-v.y * 0.5 + 0.5) * rc.height + rc.top]; };
-  if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
-  const bb = o.geometry.boundingBox, inv = new T.Matrix4().copy(o.matrixWorld).invert(), lp = hit.point.clone().applyMatrix4(inv);
-  const X = [bb.min.x, bb.max.x], Y = [bb.min.y, bb.max.y], Z = [bb.min.z, bb.max.z], cl = (v, a, b) => Math.max(a, Math.min(b, v));
-  const cand = [];
-  for (let i = 0; i < 8; i++) cand.push([new T.Vector3(X[i & 1], Y[i >> 1 & 1], Z[i >> 2 & 1]), 0]);   // künclər — üstünlük
-  for (let i = 0; i < 4; i++) { const j = i & 1, k = i >> 1 & 1;   // 12 kənar: toxunulan yerin kənara ən yaxın nöqtəsi
-    cand.push([new T.Vector3(cl(lp.x, X[0], X[1]), Y[j], Z[k]), 1], [new T.Vector3(X[j], cl(lp.y, Y[0], Y[1]), Z[k]), 1], [new T.Vector3(X[j], Y[k], cl(lp.z, Z[0], Z[1])), 1]); }
-  let best = null, bd = 1e9;
-  cand.forEach(([q, k]) => { const w = q.clone().applyMatrix4(o.matrixWorld), s2 = scr(w), d = Math.hypot(s2[0] - e.clientX, s2[1] - e.clientY) + (k ? 6 : 0); if (d < bd) { bd = d; best = w; } });
-  const w = bd < 24 ? best : hit.point.clone();
-  const loc = V.root.worldToLocal(w.clone());
-  return { p: [Math.round(loc.x * 2) / 2, Math.round(loc.y * 2) / 2, Math.round(loc.z * 2) / 2], snap: bd < 24 };
+// Nöqtə seçimi: 1) şkafın ümumi küncləri, 2) detalların küncləri, 3) kənarlar, 4) sərbəst nöqtə. Görünməyən (arxada qalan) nöqtələr seçilmir.
+function measObjs() {
+  const out = [], skip = o => { for (let x = o; x; x = x.parent) if (x.visible === false || (x.userData && (x.userData.meas || x.userData.room))) return true; return false; };
+  V.root.traverse(o => { if (!o.isMesh || !o.geometry || skip(o)) return; if (o.material && o.material.transparent && o.material.opacity < 0.5) return; out.push(o); });
+  return out;
 }
-function measTap(e) {
-  const T = window.THREE, el = V.r.domElement, rc = el.getBoundingClientRect();
+function measPick(e) {
+  const T = window.THREE, el = V.r.domElement, rc = el.getBoundingClientRect(), touch = e.pointerType === 'touch' || e.pointerType === 'pen';
   const m = new T.Vector2(((e.clientX - rc.left) / rc.width) * 2 - 1, -((e.clientY - rc.top) / rc.height) * 2 + 1);
   const ray = new T.Raycaster(); ray.setFromCamera(m, V.cam);
-  const vis = o => { for (let x = o; x; x = x.parent) if (x.visible === false || (x.userData && x.userData.meas)) return false; return true; };
-  const hit = ray.intersectObject(V.root, true).find(h => h.object.isMesh && h.object.geometry && vis(h.object) && !(h.object.userData && h.object.userData.room && !h.object.userData.pkey) && !(h.object.material && h.object.material.transparent && h.object.material.opacity < 0.5));
-  if (!hit) { toast('Detalın üstünə toxunun'); return; }
-  const q = measSnap(e, hit);
+  const objs = measObjs(), hits = ray.intersectObjects(objs, false), hit = hits[0];
+  const loc = w => { const q = V.root.worldToLocal(w.clone()); return [Math.round(q.x * 2) / 2, Math.round(q.y * 2) / 2, Math.round(q.z * 2) / 2]; };
+  if (ui.measFree) return hit ? { p: loc(hit.point), kind: 'free', w: hit.point.clone() } : null;
+  V.root.updateMatrixWorld(true);
+  const camP = V.cam.position.clone();
+  const scr = w => { const v = w.clone().project(V.cam); return v.z > 1 ? null : [(v.x * 0.5 + 0.5) * rc.width + rc.left, (-v.y * 0.5 + 0.5) * rc.height + rc.top]; };
+  // görünürmü: kameradan nöqtəyə gedən şüa yolda başqa səthə dəyməməlidir
+  // tol: şkafın ümumi küncü dəzgahın çıxıntısı kimi az örtülsə də (≤ 60 mm) seçilə bilir
+  const seen = (w, tol) => { const dir = w.clone().sub(camP), d = dir.length(); const r2 = new T.Raycaster(camP, dir.normalize(), 0, d); const h = r2.intersectObjects(objs, false)[0]; return !h || h.distance >= d - Math.max(tol || 3, d * 0.0015); };
+  const boxOf = o => { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); return o.geometry.boundingBox; };
+  const corners = (bb, mw) => { const r = []; for (let i = 0; i < 8; i++) r.push(new T.Vector3(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z).applyMatrix4(mw)); return r; };
+  // şkafların ümumi qutuları (yalnız detallar: ölçü xətləri, etiketlər daxil deyil)
+  const cabs = new Map();
+  objs.forEach(o => { let g = null; for (let x = o; x; x = x.parent) if (x.userData && x.userData.cabId !== undefined) g = x; if (!g || !o.userData.pkey) return;   // ən xarici şkaf qrupu (qapı alt-qrupları deyil)
+    const inv = cabs.has(g) ? cabs.get(g).inv : new T.Matrix4().copy(g.matrixWorld).invert(); if (!cabs.has(g)) cabs.set(g, { inv, bb: new T.Box3() });
+    cabs.get(g).bb.union(boxOf(o).clone().applyMatrix4(new T.Matrix4().multiplyMatrices(inv, o.matrixWorld))); });
+  const R1 = touch ? 44 : 26, R2 = touch ? 24 : 14, RE = touch ? 24 : 14, cand = [];
+  cabs.forEach((c, g) => corners(c.bb, g.matrixWorld).forEach(w => cand.push({ w, kind: 'cab', bonus: 16, R: R1 })));
+  objs.forEach(o => { if (!o.userData.pkey && !o.userData.pacc && o.geometry.type !== 'BoxGeometry') return; const bb = boxOf(o), sz = bb.getSize(new T.Vector3()); if (Math.min(sz.x, sz.y, sz.z) < 0.5 && Math.max(sz.x, sz.y, sz.z) < 40) return; corners(bb, o.matrixWorld).forEach(w => cand.push({ w, kind: 'corner', bonus: 0, R: R2 })); });   // dəzgah, sokol və s. də
+  // toxunulan səthdən xeyli arxada olan nöqtələr cəzalanır — barmağın altındakı ön tərəf üstündür
+  const hd = hit ? hit.distance : 0, depthPen = w => hd ? Math.max(0, w.distanceTo(camP) - hd) / hd * 260 : 0;
+  const near = [];
+  cand.forEach(c => { const s2 = scr(c.w); if (!s2) return; const d = Math.hypot(s2[0] - e.clientX, s2[1] - e.clientY); if (d <= c.R) near.push(Object.assign(c, { d, sc: d - c.bonus + depthPen(c.w) })); });
+  near.sort((a, b) => a.sc - b.sc);
+  let bc = null;
+  for (let i = 0, n = 0; i < near.length && n < 14; i++) { const c = near[i]; if (i && near[i - 1].w.distanceTo(c.w) < 0.5) continue; n++; if (seen(c.w, c.kind === 'cab' ? 60 : 3)) { bc = c; break; } }
+  if (bc && bc.kind === 'cab') return { p: loc(bc.w), kind: 'cab', w: bc.w };
+  // kənarlar: əvvəl şkafın ümumi kənarları, sonra toxunulan detalın kənarları
+  const EDG = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+  let best = null, bd = 1e9, bk = 0, be = null;
+  const edges = (C8, pri) => EDG.forEach(([i, j]) => { const A = C8[i], B = C8[j], sa = scr(A), sb = scr(B); if (!sa || !sb) return;
+    const vx = sb[0] - sa[0], vy = sb[1] - sa[1], L2 = vx * vx + vy * vy; if (L2 < 4) return;
+    const t = Math.max(0, Math.min(1, ((e.clientX - sa[0]) * vx + (e.clientY - sa[1]) * vy) / L2)), d = Math.hypot(sa[0] + vx * t - e.clientX, sa[1] + vy * t - e.clientY);
+    const w = A.clone().lerp(B, t), sc = d - pri + depthPen(w);
+    if (d <= RE && sc < bd && seen(w)) { bd = sc; best = w; bk = d; be = [A, B]; } });
+  cabs.forEach((c, g) => edges(corners(c.bb, g.matrixWorld), 6));
+  if (hit) edges(corners(boxOf(hit.object), hit.object.matrixWorld), 0);
+  // detalın küncü kənardan üstündür, əgər kənardan çox uzaqda deyilsə
+  if (bc && (!best || bc.d <= bk + 10)) return { p: loc(bc.w), kind: 'corner', w: bc.w };
+  if (best) return { p: loc(best), kind: 'edge', w: best, e: be.map(w => { const q = V.root.worldToLocal(w.clone()); return [q.x, q.y, q.z]; }) };
+  if (!hit) return null;
+  return { p: loc(hit.point), kind: 'free', w: hit.point.clone() };
+}
+const MEAS_KIND = { cab: 'şkafın küncü', corner: 'detalın küncü', edge: 'kənar', free: 'sərbəst nöqtə' };
+function measTap(e) {
+  const q = measPick(e);
+  if (!q) { toast('Detalın üstünə toxunun'); return; }
   if (!V.measA) { V.measA = q; try { navigator.vibrate && navigator.vibrate(10); } catch (er) { /* yox */ } }
-  else { const a = V.measA.p, b = q.p; if (Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) < 0.5) { toast('İkinci nöqtə birinci ilə eynidir'); return; }
-    V.meas = (V.meas || []).concat([{ a, b }]).slice(-12); V.measA = null; }
-  measBar(); measDraw();
+  else { let a = V.measA.p.slice(), b = q.p.slice();
+    // kənar nöqtəsi öz kənarı boyunca qarşı nöqtənin tam qarşısına sürüşür — ölçü kənara perpendikulyar olur
+    const onEdge = (E2, p0) => { const d = [0, 1, 2].map(k => E2[1][k] - E2[0][k]), L2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2]; if (L2 < 1) return null;
+      const t = Math.max(0, Math.min(1, ((p0[0] - E2[0][0]) * d[0] + (p0[1] - E2[0][1]) * d[1] + (p0[2] - E2[0][2]) * d[2]) / L2)); return [0, 1, 2].map(k => Math.round((E2[0][k] + d[k] * t) * 2) / 2); };
+    if (!ui.measFree) { if (q.kind === 'edge' && q.e) b = onEdge(q.e, a) || b; else if (V.measA.kind === 'edge' && V.measA.e) a = onEdge(V.measA.e, b) || a; }
+    // kənar / sərbəst nöqtədə xətt oxa düzlənir (az çəpliyi düzəldir); künclər dəqiq qalır
+    if (!ui.measFree && (q.kind === 'edge' || q.kind === 'free' || V.measA.kind === 'edge' || V.measA.kind === 'free')) { const d = [0, 1, 2].map(k => b[k] - a[k]), L = Math.hypot(...d), big = Math.max(...d.map(Math.abs));
+      [0, 1, 2].forEach(k => { if (Math.abs(d[k]) !== big && Math.abs(d[k]) < Math.max(15, L * 0.07)) b[k] = a[k]; }); }
+    if (Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) < 0.5) { toast('İkinci nöqtə birinci ilə eynidir'); return; }
+    V.meas = (V.meas || []).concat([{ a, b, ka: V.measA.kind, kb: q.kind }]).slice(-12); V.measA = null; }
+  V.measLast = q.kind; measBar(); measDraw();
+}
+function measHover(e) {
+  if (!ui.meas || !V.ok || !V.root || e.pointerType === 'touch' || e.buttons) return;
+  if (V.measHv) return; V.measHv = requestAnimationFrame(() => { V.measHv = 0; const q = (() => { try { return measPick(e); } catch (er) { return null; } })(); V.measH = q; measDraw(); });
 }
 const measLen = m => Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1], m.b[2] - m.a[2]);
 function measTxt(m) { const r = v => fmt(Math.round(Math.abs(v) * 2) / 2), d = [m.b[0] - m.a[0], m.b[1] - m.a[1], m.b[2] - m.a[2]], parts = [];
@@ -1723,8 +1768,9 @@ function measBar() {
   if (!bar) { bar = document.createElement('div'); bar.className = 'measbar'; v.appendChild(bar); }
   { const tb = v.querySelector('.vtools'); bar.style.top = ((tb ? tb.offsetTop + tb.offsetHeight : 0) + 8) + 'px'; }
   const L = V.meas || [], last = L[L.length - 1], t = last && measTxt(last);
-  bar.innerHTML = `<span>📏 ${V.measA ? '<b>2-ci nöqtə:</b> ölçünün bitdiyi yerə toxunun' : last ? `<b class="measv">${t.L} mm</b>${t.ax ? ` <small>(${t.ax})</small>` : ''} — yenisi üçün 1-ci nöqtəyə toxunun` : '<b>1-ci nöqtə:</b> ölçünün başladığı yerə toxunun (künc və kənara özü yapışır)'}</span>`
-    + `<span class="row" style="gap:6px;flex-wrap:nowrap">${L.length || V.measA ? '<button type="button" class="btn ghost" data-act="measClear">Sil</button>' : ''}<button type="button" class="btn" data-act="measOff">Bağla</button></span>`;
+  const kd = V.measLast ? ` <small class="meask">· ${MEAS_KIND[V.measLast]}</small>` : '';
+  bar.innerHTML = `<span>📏 ${V.measA ? '<b>2-ci nöqtə:</b> bitdiyi yerə toxunun' + kd : last ? `<b class="measv">${t.L} mm</b>${t.ax ? ` <small>(${t.ax})</small>` : ''}${kd}` : `<b>1-ci nöqtə:</b> ${ui.measFree ? 'istədiyiniz dəqiq yerə toxunun' : 'küncə yaxın toxunun — özü küncə yapışır'}`}</span>`
+    + `<span class="row" style="gap:6px;flex-wrap:nowrap"><button type="button" class="btn ghost measfree" data-act="measFree" aria-pressed="${!!ui.measFree}" title="Künclərə yapışmadan dəqiq nöqtə">${ui.measFree ? '🎯 Sərbəst' : '📐 Künc'}</button>${L.length || V.measA ? '<button type="button" class="btn ghost" data-act="measUndo">Geri</button><button type="button" class="btn ghost" data-act="measClear">Sil</button>' : ''}<button type="button" class="btn" data-act="measOff">Bağla</button></span>`;
 }
 function measDraw(inRebuild) {
   if (!V.ok || !V.root) return;
@@ -1742,6 +1788,9 @@ function measDraw(inRebuild) {
     V.labels.push({ el, g, meas: true, p: new T.Vector3((m.a[0] + m.b[0]) / 2, (m.a[1] + m.b[1]) / 2, (m.a[2] + m.b[2]) / 2), pri: 0 });
   });
   if (V.measA) dot(V.measA.p, V.measDotA);
+  if (V.measH) { if (!V.measRing) V.measRing = { cab: new T.MeshBasicMaterial({ color: new T.Color('#16a34a'), depthTest: false, transparent: true, opacity: 0.9 }), corner: new T.MeshBasicMaterial({ color: new T.Color('#16a34a'), depthTest: false, transparent: true, opacity: 0.7 }), edge: new T.MeshBasicMaterial({ color: new T.Color('#f59e0b'), depthTest: false, transparent: true, opacity: 0.8 }), free: new T.MeshBasicMaterial({ color: new T.Color('#6b7280'), depthTest: false, transparent: true, opacity: 0.6 }) };
+    const hm = new T.Mesh(new T.SphereGeometry(V.measH.kind === 'free' ? 6 : 12, 14, 10), V.measRing[V.measH.kind]); hm.position.set(...V.measH.p); hm.renderOrder = 1002; hm.raycast = () => {}; g.add(hm);
+    if (V.measA) { const l = new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(...V.measA.p), new T.Vector3(...V.measH.p)]), V.measMat); l.renderOrder = 1000; l.raycast = () => {}; g.add(l); } }
   if (!inRebuild) { V.dirty = true; kick(); }
 }
 function tapSel(hit) {
@@ -5270,6 +5319,7 @@ function init3D() {
     // seçilmiş detalı 3D-də də yuxarı-aşağı sürüşdür — OrbitControls-dan əvvəl tutulur
     r.domElement.addEventListener('pointerdown', drag3DStart, true);
     r.domElement.addEventListener('pointerup', tap3D);
+    r.domElement.addEventListener('pointermove', measHover); r.domElement.addEventListener('pointerleave', () => { if (V.measH) { V.measH = null; measDraw(); } });
     V.ctl = new T.OrbitControls(V.cam, r.domElement);
     V.ctl.enableDamping = true; V.ctl.dampingFactor = 0.12; V.ctl.screenSpacePanning = true;
     V.ctl.maxPolarAngle = Math.PI * 0.5; V.ctl.minDistance = 250; V.ctl.maxDistance = 40000;
@@ -8348,7 +8398,9 @@ async function act(a, t) {
     case 'view-iso': if (LIVE_Q && !VIEW_Q) { LV.follow = false; liveBar(); } if (V.ok) fitCam('iso'); break;
     case 'measure': measToggle(); break;
     case 'measOff': measToggle(false); break;
-    case 'measClear': V.meas = []; V.measA = null; measBar(); measDraw(); break;
+    case 'measFree': ui.measFree = !ui.measFree; V.measH = null; measBar(); measDraw(); toast(ui.measFree ? 'Sərbəst nöqtə: toxunduğunuz yer olduğu kimi götürülür' : 'Künc rejimi: nöqtə künc və kənarlara yapışır'); break;
+    case 'measUndo': if (V.measA) V.measA = null; else if (V.meas && V.meas.length) V.meas = V.meas.slice(0, -1); V.measLast = null; measBar(); measDraw(); break;
+    case 'measClear': V.meas = []; V.measA = null; V.measLast = null; measBar(); measDraw(); break;
     case 'toggle-dims': ui.dims = !ui.dims; saveLocal(); render3DTools(); if (V.ok) rebuild3D(true); break;
   }
 }

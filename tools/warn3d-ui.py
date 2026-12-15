@@ -25,7 +25,7 @@ with sync_playwright() as pw:
         mk = pg.locator('#vlabels .vwarn:visible')
         ok(mk.count() == len(W) and mk.count() >= 2, tag + '3D-də işarələr görünmür: %d / %d' % (mk.count(), len(W)))
         ok(pg.locator('#vlabels .vwarn.err').count() >= 1, tag + 'qırmızı (ciddi) işarə yoxdur')
-        bt = pg.inner_text('#warn3dBtn'); ok('⚠' in bt and any(ch.isdigit() for ch in bt), tag + 'alətlər sırasında say yoxdur: ' + bt)
+        bt = pg.inner_text('#warn3dBtn'); ok(any(ch.isdigit() for ch in bt) and pg.locator('#warn3dBtn.bad .cnt').count() == 1, tag + 'alətlər sırasında say yoxdur: ' + bt)
         if touch: pg.screenshot(path=os.path.join(os.environ.get('SHOT_DIR', '/tmp'), 'warn3d.png'))
         # işarənin yeri: dərinlik xətası asılqanın üstündə (şkafın içində), işarə ekranda şkafın daxilində
         # dərinlik xətasının işarəsinə toxun → izah + «Dərinliyi 580 mm et»

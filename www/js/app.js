@@ -4087,6 +4087,8 @@ function xBoardSvg(L, b, gi, bi, W, sz) {
   { const cuts = s.match(/<line class="xcut"[^>]*\/>/g) || []; if (cuts.length) s = s.replace(/<line class="xcut"[^>]*\/>/g, '') + cuts.join(''); }
   return { svg: s + '</svg>', fr };
 }
+let xlBusy = false;
+const XLIST = [[2800, 2070], [2750, 1830], [2440, 1830], [2440, 1220]];   // tez seçim: yayılmış list ölçüləri
 function renderXerite() {
   const p = P(), el = $('#xeriteWrap');
   if (!p.cabinets.length) { el.innerHTML = '<h1 class="h">Kəsim xəritəsi</h1>' + emptyHTML(); return; }
@@ -4114,6 +4116,7 @@ function renderXerite() {
       const M = L.mat, sh = L.boards.length, used = L.boards.reduce((a, b) => a + b.pieces.reduce((q, x) => q + x.w * x.h, 0), 0);
       const sz = xColors(L), cnt = {}; L.boards.forEach(b => b.pieces.forEach(x => { const k = xSzKey(x); cnt[k] = (cnt[k] || 0) + 1; }));
       return `<div class="mhead"><h2><i class="sw8" style="background:${esc(M.color)}"></i>${esc(M.name)}<span>${fmt(M.L)} × ${fmt(M.W)}</span></h2><span>${sh} lövhə · istifadə ${sh ? Math.round(used / (M.L * M.W * sh) * 100) : 0}%${L.manual ? ' · <b>əl ilə</b>' : L.easy ? ` · ${L.easy.strips} zolaq, ${L.easy.setups} mişar ayarı` : ''}</span></div>
+      <div class="xlist" data-mid="${esc(M.id)}"><span>List ölçüsü:</span><input class="inp num xlL" type="number" inputmode="numeric" min="300" max="6000" step="1" value="${M.L}" aria-label="${esc(M.name)} — list uzunluğu"><i>×</i><input class="inp num xlW" type="number" inputmode="numeric" min="300" max="3000" step="1" value="${M.W}" aria-label="${esc(M.name)} — list eni"><span class="mut">mm</span>${XLIST.map(([l, w]) => `<button type="button" class="btn ghost xlp" data-l="${l}" data-w="${w}" aria-pressed="${M.L === l && M.W === w}">${fmt(l)}×${fmt(w)}</button>`).join('')}</div>
       <div class="xleg">${Object.keys(sz).sort((a, b) => sz[a] - sz[b]).map(k => `<span><i style="background:${XCOL[sz[k] % XCOL.length]}"></i>${k} <b>(${cnt[k]})</b></span>`).join('')}</div>
       ${L.over.length ? `<div class="warn">Diqqət: ${[...new Set(L.over.map(x => x.no))].join(', ')} №-li parça lövhənin işçi sahəsindən böyükdür, xəritəyə düşmür. Ölçünü, kənar təmizləməni və ya lövhə ölçüsünü yoxlayın (birləşdirmə lazımdır).</div>` : ''}
       <div class="xboards">${L.boards.map((b, bi) => `<figure class="xfig" data-g="${gi}" data-b="${bi}"></figure>`).join('')}</div>`;
@@ -4126,6 +4129,24 @@ function renderXerite() {
   $('#xMode').onchange = () => { o.mode = $('#xMode').value; saveLocal(); relay('Əl ilə düzəlişlər silinib avtomatik yenidən yerləşdirilsin?'); };
   $('#xYon').onchange = () => { o.yon = $('#xYon').value; saveLocal(); relay('Əl ilə düzəlişlər silinib avtomatik yenidən yerləşdirilsin?'); };
   $('#xRot').onchange = () => { o.rot = $('#xRot').checked; saveLocal(); relay('Əl ilə düzəlişlər silinib avtomatik yenidən yerləşdirilsin?'); };
+  // list ölçüsü (materialın ayarı): dəyişəndə bu materialın xəritəsi yenidən qurulur
+  const setList = (mid, L, W) => {
+    const m = S.materials.find(x => x.id === mid); if (!m) return;
+    L = Math.round(Math.max(300, Math.min(6000, L || m.L))); W = Math.round(Math.max(300, Math.min(3000, W || m.W)));
+    if (L === m.L && W === m.W) return;
+    const sv = xLoad();
+    if (sv[mid] && !confirm('Bu materialda əl ilə düzəlişlər var — list ölçüsü dəyişəndə silinib avtomatik yerləşdiriləcək. Davam edilsin?')) { renderXerite(); return; }
+    m.L = L; m.W = W; delete sv[mid];
+    try { if (Object.keys(sv).length) localStorage.setItem(xKey(), JSON.stringify(sv)); else localStorage.removeItem(xKey()); } catch (e) { }
+    touchS(); xlBusy = true; try { renderXerite(); } finally { xlBusy = false; } toast(m.name + ': list ' + fmt(L) + ' × ' + fmt(W) + ' mm');
+  };
+  $$('.xlist', el).forEach(r => {
+    const mid = r.dataset.mid, rd = c => parseFloat(String(r.querySelector(c).value).replace(',', '.'));
+    const go = () => setList(mid, rd('.xlL'), rd('.xlW'));   // iki xana: sətirdən çıxanda və ya Enter ilə tətbiq olunur (uzunluqdan enə keçəndə yenilənmir)
+    r.addEventListener('focusout', e => { if (!xlBusy && r.isConnected && !r.contains(e.relatedTarget)) go(); });   // yenidən çəkiləndə köhnə sətrin fokus itkisi sayılmır
+    r.querySelectorAll('input').forEach(i => { i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } }; });
+    r.querySelectorAll('.xlp').forEach(b => { b.onclick = () => setList(mid, +b.dataset.l, +b.dataset.w); });
+  });
   $('#xTex').onchange = () => { o.tex = $('#xTex').checked; saveLocal(); drawMaps(); };
   $('#xTexDir').onchange = () => { o.texdir = $('#xTexDir').value; saveLocal(); drawMaps(); };
   drawMaps();

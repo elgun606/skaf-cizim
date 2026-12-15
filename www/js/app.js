@@ -1453,6 +1453,9 @@ function ptLines3D(pl) {
     const lb = label(P0.l, P0.c); lb.position.set(bx, Hh - 90, bz); g.add(lb); });
   g.userData.ptl = true; return g;
 }
+// Otağın divarı / döşəməsi şkafın arxası və ayaqları ilə eyni müstəvidədir — ekran kartı hansını önə çəkəcəyini seçə bilmir və
+// səth damalı sayrışır (z-fighting, xüsusən iPad-də). Otaq səthləri dərinlikdə azca «arxaya» itələnir: şkaf həmişə önə çıxır.
+function roomBehind(rg) { rg.traverse(o => { if (!o.isMesh || !o.material) return; (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.polygonOffset = true; m.polygonOffsetFactor = 2; m.polygonOffsetUnits = 4; m.needsUpdate = true; }); }); }
 function buildPlanRoom(pl, RM) {
   const T = window.THREE, g = new T.Group(), G = E.planGeom(pl), Hh = pl.H, on = !!RM.on;
   const std = (hex, rough, metal, extra) => { const m = Object.assign(new T.MeshStandardMaterial({ color: new T.Color(hex).convertSRGBToLinear(), roughness: rough === undefined ? 0.8 : rough, metalness: metal || 0 }), extra || {}); m.userData.own = true; return m; };
@@ -6102,7 +6105,7 @@ function rebuild3D(instant) {
   if (multi && planOn && (p.ktac || p.klight)) ['tac', 'light'].forEach(md => { try { const K = E.kitchenStrips(p, S, md); (K ? K.pieces : []).forEach(pc => { const c0 = p.cabinets[pc.ci], M = E.matById(S, K.mat === 'body' ? c0.body : c0.facade);
       const m = new T.Mesh(new T.BoxGeometry(pc.len, pc.h, pc.t), matFor(M.color, 'body')); m.position.set((pc.a[0] + pc.b[0]) / 2, pc.y + pc.h / 2, (pc.a[1] + pc.b[1]) / 2); m.rotation.y = pc.rot; m.castShadow = true; m.userData.own = true; m.userData.kdecor = md; V.root.add(m);
       if (md === 'light') { const led = new T.Mesh(new T.BoxGeometry(Math.max(1, pc.len - 20), 4, 10), new T.MeshBasicMaterial({ color: 0xfff3c4 })); led.position.copy(m.position); led.position.y = pc.y + 2; led.rotation.y = pc.rot; led.translateZ(-pc.t / 2 - 8); V.root.add(led); } }); } catch (e) { console.warn(e); } });
-  if (planOn) { try { const rg = buildPlanRoom(p.plan, p.room || {}); rg.userData.room = true; V.root.add(rg); } catch (e) { console.warn(e); } }
+  if (planOn) { try { const rg = buildPlanRoom(p.plan, p.room || {}); rg.userData.room = true; roomBehind(rg); V.root.add(rg); } catch (e) { console.warn(e); } }
   if (planOn && ui.dims !== false) { try { V.root.add(ptLines3D(p.plan)); } catch (e) { console.warn(e); } }   // su / qaz / ventilyasiya xətləri — şkafların arxasında qalsa da görünür
   V.scene.add(V.root);
   if (multi && !ui.all && !V.noRoom && !V.hq && p.cabinets.length > 1) { try { selHL3D(p.cabinets[ui.cab]); } catch (e) { console.warn(e); } }
@@ -6113,7 +6116,7 @@ function rebuild3D(instant) {
   const box = new T.Box3().setFromObject(V.root), ctr = box.getCenter(new T.Vector3()), size = box.getSize(new T.Vector3());
   V.root.position.x -= ctr.x; V.root.position.z -= ctr.z;
   const RM = p.room || {}, roomOn = !!RM.on && !V.noRoom && !planOn;
-  if (roomOn) { try { const rg = buildRoom(box, multi ? E.computeLayout(p, S) : null, RM); rg.userData.room = true; V.root.add(rg); } catch (e) { console.warn(e); } }
+  if (roomOn) { try { const rg = buildRoom(box, multi ? E.computeLayout(p, S) : null, RM); rg.userData.room = true; roomBehind(rg); V.root.add(rg); } catch (e) { console.warn(e); } }
   setShadows(roomOn || planOn, box);
   // döşəmə: kölgə və tor
   V.floor = new T.Group();
@@ -6151,7 +6154,7 @@ function fitCam(view, noShift, goalOverride) {
   let dist = Math.max(800, size.length() * 1.6);
   for (let it = 0; it < 8; it++) {
     V.cam.position.copy(ctr).addScaledVector(dir, dist);
-    V.cam.near = Math.max(5, dist / 80); V.cam.far = dist * 30;
+    V.cam.near = Math.max(5, dist / 40); V.cam.far = dist * 30;
     V.cam.lookAt(ctr); V.cam.updateProjectionMatrix(); V.cam.updateMatrixWorld(true);
     let m = 0;
     pts.forEach(q => { const v = q.clone().project(V.cam); m = Math.max(m, Math.abs(v.x), Math.abs(v.y)); });
@@ -8736,7 +8739,7 @@ function liveLerp() {
   if (d < 0.5) return false;
   const k = d > 60000 ? 1 : 0.22;
   p.set(p.x + (c[0] - p.x) * k, p.y + (c[1] - p.y) * k, p.z + (c[2] - p.z) * k); t.set(t.x + (c[3] - t.x) * k, t.y + (c[4] - t.y) * k, t.z + (c[5] - t.z) * k);
-  const dist = Math.max(1, p.distanceTo(t)); V.cam.near = Math.max(5, dist / 80); V.cam.far = dist * 30; V.cam.updateProjectionMatrix();
+  const dist = Math.max(1, p.distanceTo(t)); V.cam.near = Math.max(5, dist / 40); V.cam.far = dist * 30; V.cam.updateProjectionMatrix();
   return true;
 }
 function liveBar() {

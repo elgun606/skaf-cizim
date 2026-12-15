@@ -8362,7 +8362,7 @@ async function act(a, t) {
           g.gmode = 'custom'; g.gaps = L.gaps.slice(0, -1).map(x => Math.round(x)); if (g.v === 'cabinet') g.ch = g.gaps[0] || 0; }
         else g.gmode = 'eq'; regenFree(); } break; }
     case 'genDmat': { const c = C(); if (c && c.gen) { const id = t.dataset.v; if (id && E.ensureDecor(S, id)) touchS(); c.gen.dmat = id; regenFree(); } break; }
-    case 'vwPick': { const no = +t.dataset.v; if (VIEW_Q && no && no !== VW.no && !VW.busy) viewLoad(no); break; }
+    case 'vwPick': { const no = +t.dataset.v; if (VIEW_Q && no >= 0 && no !== VW.no && !VW.busy) viewLoad(no); break; }
     case 'liveOpen': case 'liveClose': case 'liveSetup': case 'liveSetupX': case 'liveSave': case 'liveStart': case 'liveEnd': case 'liveMute': case 'liveCopy': case 'liveWa': case 'liveShare': case 'liveHPlay': case 'lgJoin': case 'lgJoinMute': case 'lgMic': case 'lgFollow': case 'lgPlay': liveAct(a); break;
     case 'deskBody': { const c = C(); if (c) { if (E.ensureDecor(S, t.dataset.v)) touchS(); c.body = t.dataset.v; const pj = P(); pj.cabinets[ui.cab] = E.normCabinet(c, S); touchP(); mark3D(); renderCabArea(); renderTop(); } break; }
     case 'genV': { const c = C(); if (c && c.gen) { const G = E.GEN[c.gen.t], was = c.gen.v; c.gen.v = t.dataset.v; if (c.gen.t === 'tv' && (was === 'media' || was === 'sym') && c.gen.v !== 'media' && c.gen.v !== 'sym') Object.assign(c.gen, G.def); Object.assign(c.gen, E.clone((G.vdef || {})[t.dataset.v] || {}));

@@ -14,6 +14,7 @@ try:
     with sync_playwright() as pw:
         br = pw.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/google-chrome'), args=['--allow-file-access-from-files', '--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'])
         for vw in ({'width': 400, 'height': 800}, {'width': 1300, 'height': 900}):
+            env.sql("USE axt; DROP TABLE IF EXISTS skaf_bulud")  # hər dövr təmiz cihaz + təmiz server buludu
             ctx = br.new_context(viewport=vw)
             pg = ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('dialog', lambda d: d.accept())
             pg.route('**/fonts.g*/**', lambda r: r.abort())
@@ -42,6 +43,7 @@ try:
             ok(pg.locator('#shCust .erpvars').is_visible(), 'menyudan variantlar açılmadı')
             ctx.close()
         # --- ERP-dən gəlməyən layihə: tətbiqdən ERP-də yeni sifariş
+        env.sql("USE axt; DROP TABLE IF EXISTS skaf_bulud")
         ctx = br.new_context(viewport={'width': 400, 'height': 800})
         pg = ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('dialog', lambda d: d.accept())
         pg.route('**/fonts.g*/**', lambda r: r.abort())

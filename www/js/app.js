@@ -103,14 +103,16 @@ function touchS() { S.updated = Date.now(); Cloud.sDirty = true; REV++; mapNests
 /* ================= Bulud (db) ================= */
 const Cloud = { col: null, ready: false, ro: false, dirty: new Set(), sDirty: false, busy: false, t: 0, state: 'local' };
 const SYNC_TXT = {
-  local: 'Layihələr bu cihazda saxlanılır — vaxtaşırı Ayarlardan «Yedək faylı» götürün.',
+  local: 'Layihələr yalnız bu cihazda saxlanılır — bütün cihazlarda görünsün deyə Ayarlarda ERP ünvanını və açarını yazın.',
   connecting: 'Bulud ilə əlaqə qurulur…',
   waiting: 'Bulud hələ cavab vermir — dəyişikliklər bu cihazda saxlanılır.',
   cloud: 'Layihələr hesabınızda saxlanılır və bütün cihazlarınızda görünür.',
+  erp: 'Layihələr ERP serverində saxlanılır — bütün kompyuter və telefonlarda eynidir.',
   readonly: 'Bu görünüşdə yazmaq icazəsi yoxdur — dəyişikliklər yalnız bu cihazda qalır.',
   error: 'Bulud ilə əlaqə kəsildi — dəyişikliklər bu cihazda saxlanılır.',
 };
 function setSync(s) {
+  if (s === 'cloud' && Cloud.erp) s = 'erp';
   Cloud.state = s;
   const el = $('#sync'); el.dataset.s = s; el.setAttribute('aria-label', SYNC_TXT[s]); el.title = SYNC_TXT[s];
   $$('.syncNote').forEach(n => { n.textContent = SYNC_TXT[s]; });
@@ -118,7 +120,7 @@ function setSync(s) {
 async function initCloud() {
   if (LIVE_Q) return;
   const cl = window.claude;
-  if (!cl || typeof cl.use !== 'function') { setSync('local'); return; }
+  if (!cl || typeof cl.use !== 'function') { initErpCloud(); return; }
   setSync('connecting');
   let db = null, user = null;
   try { [db, user] = await Promise.all([cl.use('db'), cl.use('user')]); } catch (e) { db = null; }
@@ -157,8 +159,10 @@ function onSnap(snap) {
     } else if (lp && (lp.updated || 0) > ru && authoritative && !lp.sample) Cloud.dirty.add(pid);
   });
   if (authoritative) {
-    projects.forEach((p, pid) => { if (!remote.has(pid) && !p.sample) Cloud.dirty.add(pid); });
-    if (!sSeen && S.updated) Cloud.sDirty = true;
+    if (!snap.partial) {   // tam siyahı: serverdə olmayan yerli layihələr yuxarı göndərilir
+      projects.forEach((p, pid) => { if (!remote.has(pid) && !p.sample) Cloud.dirty.add(pid); });
+      if (!sSeen && S.updated) Cloud.sDirty = true;
+    }
     if (!Cloud.ready) {
       Cloud.ready = true;
       const real = live().filter(p => !p.sample);
@@ -168,6 +172,45 @@ function onSnap(snap) {
     scheduleFlush();
   }
   if (changed) { REV++; ensureCur(); saveLocal(); renderAll(); }
+}
+/* ===== ERP serveri bulud kimi: Claude buludu yoxdursa layihələr və ayarlar ERP-də (skaf_api.php?a=cloud) saxlanılır.
+   İlk dəfə hamısı gəlir və bu cihazdakı layihələr yuxarı göndərilir, sonra hər 15 saniyədə (və pəncərəyə qayıdanda) yalnız dəyişənlər. ===== */
+const ERPC = { seq: 0, full: true, t: 0, busy: false };
+function initErpCloud() {
+  const c = erpCfg();
+  if (!c.url || !c.key) { Cloud.erp = false; setSync('local'); return; }
+  if (Cloud.erp) { ERPC.full = true; erpCloudPull(); return; }
+  Cloud.erp = true; Cloud.ready = false; Cloud.ro = false; ERPC.full = true; ERPC.seq = 0;
+  Cloud.col = { doc: id => ({ set: body => erpCloudPut(id, body) }) };
+  setSync('connecting');
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && Cloud.erp) erpCloudPull(); });
+  window.addEventListener('online', () => { if (Cloud.erp) { erpCloudPull(); scheduleFlush(); } });
+  erpCloudPull();
+}
+function erpPollSoon(ms) { clearTimeout(ERPC.t); ERPC.t = setTimeout(erpCloudPull, ms); }
+async function erpCloudPull() {
+  if (!Cloud.erp || ERPC.busy) return;
+  if (document.hidden && Cloud.ready) { erpPollSoon(15000); return; }
+  ERPC.busy = true;
+  const full = ERPC.full || !Cloud.ready;
+  try {
+    const j = await erpFetch('?a=cloud&since=' + (full ? 0 : ERPC.seq));
+    ERPC.seq = +j.seq || ERPC.seq; ERPC.full = false;
+    const docs = (j.docs || []).map(d => ({ id: d.id, data: () => d.id === 'settings' ? { s: d.data, updated: d.updated } : d.deleted ? { deleted: true, updated: d.updated } : { p: d.data, updated: d.updated } }));
+    onSnap({ docs, metadata: { fromCache: false }, partial: !full });
+    erpPollSoon(15000);
+  } catch (e) {
+    setSync(Cloud.ready ? 'error' : 'waiting'); erpPollSoon(Cloud.ready ? 20000 : 8000);
+  } finally { ERPC.busy = false; }
+}
+async function erpCloudPut(id, body) {
+  const doc = { id, updated: +body.updated || Date.now(), deleted: !!body.deleted };
+  if (!doc.deleted) doc.data = id === 'settings' ? body.s : body.p;
+  let j;
+  try { j = await erpFetch('?a=cloud', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ docs: [doc], dev: (navigator.platform || '').slice(0, 30) }) }); }
+  catch (e) { const er = new Error(e.message); er.code = /böyük|413/.test(e.message) ? 'quota_exceeded' : 'net'; throw er; }
+  if ((j.bad || []).includes(id)) { const er = new Error('ERP sənədi qəbul etmədi'); er.code = 'quota_exceeded'; throw er; }
+  if ((j.older || []).includes(id)) { ERPC.full = true; erpPollSoon(500); }   // serverdə daha yeni nüsxə var — onu götür
 }
 function scheduleFlush() { if (!Cloud.col || !Cloud.ready || Cloud.ro) return; clearTimeout(Cloud.t); Cloud.t = setTimeout(flush, 1200); }
 async function flush() {
@@ -193,7 +236,7 @@ async function flush() {
     failed = true;
     const code = e && e.code;
     if (code === 'invalid_argument') { Cloud.ro = true; setSync('readonly'); }
-    else if (code === 'quota_exceeded') { setSync('error'); toast('Bulud yaddaşı doludur — köhnə layihələri silin.'); }
+    else if (code === 'quota_exceeded') { setSync('error'); toast(Cloud.erp ? 'Layihə serverə yazılmadı: çox böyükdür (4 MB-dan artıq). Şəkilləri azaldın.' : 'Bulud yaddaşı doludur — köhnə layihələri silin.'); }
     else { setSync('error'); setTimeout(scheduleFlush, 4000 + Math.random() * 3000); }
   } finally { Cloud.busy = false; }
   if (!failed && (Cloud.dirty.size || Cloud.sDirty)) scheduleFlush();
@@ -2737,6 +2780,7 @@ function recover(e, where) {
   } catch (x) { logErr(x, 'recover'); }
 }
 function installGuards() {
+  window.__skafCloud = { Cloud, projects, live, touchP, touchS, pull: () => erpCloudPull(), init: () => initErpCloud() };
   window.__skaf = { viewError, renderAll, openPart: k => openPart(k), logErr, V: () => V, P: () => P(), ui: () => ui, C: () => C(), S: () => S, pts: () => PTS, map: () => mapLay, asmPages: () => buildAsmPages(), erpSend: () => erpSend(), front: () => ({ k: frontK, ox: frontOX, x0: frontX0, oy: frontOY, fh: frontFH }) };
   window.addEventListener('error', ev => recover(ev.error || ev.message, 'error'));
   window.addEventListener('unhandledrejection', ev => recover(ev.reason, 'promise'));
@@ -8615,7 +8659,7 @@ function bind() {
   document.addEventListener('change', e => {
     const t = e.target;
     if (t.id === 'fileIn') { importFile(t.files && t.files[0]); t.value = ''; return; }
-    if (t.dataset && t.dataset.erp) { const c = erpCfg(); c[t.dataset.erp] = t.dataset.erp === 'url' ? erpBase(t.value) : t.value.trim(); LS.set(ERPK, c); return; }
+    if (t.dataset && t.dataset.erp) { const c = erpCfg(); c[t.dataset.erp] = t.dataset.erp === 'url' ? erpBase(t.value) : t.value.trim(); LS.set(ERPK, c); if (c.url && c.key && !LIVE_Q && !(window.claude && typeof window.claude.use === 'function')) { clearTimeout(ERPC.ti); ERPC.ti = setTimeout(initErpCloud, 600); } return; }
     if (t.id === 'std-kind') { ui.stdKind = t.value; renderSettings(); return; }
     if (t.dataset && t.dataset.std) {
       const f = t.dataset.std, raw = String(t.value).trim();

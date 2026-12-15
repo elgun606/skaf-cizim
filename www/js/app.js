@@ -1710,12 +1710,16 @@ function measPick(e) {
   const corners = (bb, mw) => { const r = []; for (let i = 0; i < 8; i++) r.push(new T.Vector3(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z).applyMatrix4(mw)); return r; };
   // şkafların ümumi qutuları (yalnız detallar: ölçü xətləri, etiketlər daxil deyil)
   const cabs = new Map();
+  // xırda furnitura: iki ölçüsü 45 mm-dən kiçik (tutacaq, çəngəl, boru, reyka, ayaq) — künc kimi götürülmür, şkafın qutusunu böyütmür
+  const small = o => { const z = boxOf(o).getSize(new T.Vector3()), d = [z.x, z.y, z.z].sort((a, b) => a - b); return d[1] < 45; };
   objs.forEach(o => { let g = null; for (let x = o; x; x = x.parent) if (x.userData && x.userData.cabId !== undefined) g = x; if (!g || !o.userData.pkey) return;   // ən xarici şkaf qrupu (qapı alt-qrupları deyil)
-    const inv = cabs.has(g) ? cabs.get(g).inv : new T.Matrix4().copy(g.matrixWorld).invert(); if (!cabs.has(g)) cabs.set(g, { inv, bb: new T.Box3() });
-    cabs.get(g).bb.union(boxOf(o).clone().applyMatrix4(new T.Matrix4().multiplyMatrices(inv, o.matrixWorld))); });
-  const R1 = touch ? 44 : 26, R2 = touch ? 24 : 14, RE = touch ? 24 : 14, cand = [];
-  cabs.forEach((c, g) => corners(c.bb, g.matrixWorld).forEach(w => cand.push({ w, kind: 'cab', bonus: 16, R: R1 })));
-  objs.forEach(o => { if (!o.userData.pkey && !o.userData.pacc && o.geometry.type !== 'BoxGeometry') return; const bb = boxOf(o), sz = bb.getSize(new T.Vector3()); if (Math.min(sz.x, sz.y, sz.z) < 0.5 && Math.max(sz.x, sz.y, sz.z) < 40) return; corners(bb, o.matrixWorld).forEach(w => cand.push({ w, kind: 'corner', bonus: 0, R: R2 })); });   // dəzgah, sokol və s. də
+    const inv = cabs.has(g) ? cabs.get(g).inv : new T.Matrix4().copy(g.matrixWorld).invert(); if (!cabs.has(g)) cabs.set(g, { inv, bb: new T.Box3(), low: Infinity });
+    const lb = boxOf(o).clone().applyMatrix4(new T.Matrix4().multiplyMatrices(inv, o.matrixWorld)), cb = cabs.get(g);
+    if (small(o)) cb.low = Math.min(cb.low, lb.min.y); else cb.bb.union(lb); });
+  cabs.forEach(c => { if (!c.bb.isEmpty() && c.low < c.bb.min.y) c.bb.min.y = c.low; });   // ayaqlar: hündürlük döşəməyə qədər
+  const R1 = touch ? 56 : 28, R2 = touch ? 24 : 14, RE = touch ? 24 : 14, cand = [];
+  cabs.forEach((c, g) => { if (!c.bb.isEmpty()) corners(c.bb, g.matrixWorld).forEach(w => cand.push({ w, kind: 'cab', bonus: 16, R: R1 })); });
+  objs.forEach(o => { if (!o.userData.pkey && !o.userData.pacc && o.geometry.type !== 'BoxGeometry') return; if (small(o)) return; const bb = boxOf(o); corners(bb, o.matrixWorld).forEach(w => cand.push({ w, kind: 'corner', bonus: 0, R: R2 })); });   // dəzgah, sokol və s. də
   // toxunulan səthdən xeyli arxada olan nöqtələr cəzalanır — barmağın altındakı ön tərəf üstündür
   const hd = hit ? hit.distance : 0, depthPen = w => hd ? Math.max(0, w.distanceTo(camP) - hd) / hd * 260 : 0;
   const near = [];
@@ -1732,8 +1736,8 @@ function measPick(e) {
     const t = Math.max(0, Math.min(1, ((e.clientX - sa[0]) * vx + (e.clientY - sa[1]) * vy) / L2)), d = Math.hypot(sa[0] + vx * t - e.clientX, sa[1] + vy * t - e.clientY);
     const w = A.clone().lerp(B, t), sc = d - pri + depthPen(w);
     if (d <= RE && sc < bd && seen(w)) { bd = sc; best = w; bk = d; be = [A, B]; } });
-  cabs.forEach((c, g) => edges(corners(c.bb, g.matrixWorld), 6));
-  if (hit) edges(corners(boxOf(hit.object), hit.object.matrixWorld), 0);
+  cabs.forEach((c, g) => { if (!c.bb.isEmpty()) edges(corners(c.bb, g.matrixWorld), 6); });
+  if (hit && !small(hit.object)) edges(corners(boxOf(hit.object), hit.object.matrixWorld), 0);
   // detalın küncü kənardan üstündür, əgər kənardan çox uzaqda deyilsə
   if (bc && (!best || bc.d <= bk + 10)) return { p: loc(bc.w), kind: 'corner', w: bc.w };
   if (best) return { p: loc(best), kind: 'edge', w: best, e: be.map(w => { const q = V.root.worldToLocal(w.clone()); return [q.x, q.y, q.z]; }) };
@@ -1772,8 +1776,10 @@ function measBar() {
   { const tb = v.querySelector('.vtools'); bar.style.top = ((tb ? tb.offsetTop + tb.offsetHeight : 0) + 8) + 'px'; }
   const L = V.meas || [], last = L[L.length - 1], t = last && measTxt(last);
   const kd = V.measLast ? ` <small class="meask">· ${MEAS_KIND[V.measLast]}</small>` : '';
-  bar.innerHTML = `<span>📏 ${V.measA ? '<b>2-ci nöqtə:</b> bitdiyi yerə toxunun' + kd : last ? `<b class="measv">${t.L} mm</b>${t.ax ? ` <small>(${t.ax})</small>` : ''}${kd}` : `<b>1-ci nöqtə:</b> ${ui.measFree ? 'istədiyiniz dəqiq yerə toxunun' : 'küncə yaxın toxunun — özü küncə yapışır'}`}</span>`
-    + `<span class="row" style="gap:6px;flex-wrap:nowrap"><button type="button" class="btn ghost measfree" data-act="measFree" aria-pressed="${!!ui.measFree}" title="Künclərə yapışmadan dəqiq nöqtə">${ui.measFree ? '🎯 Sərbəst' : '📐 Künc'}</button>${L.length || V.measA ? '<button type="button" class="btn ghost" data-act="measUndo">Geri</button><button type="button" class="btn ghost" data-act="measClear">Sil</button>' : ''}<button type="button" class="btn" data-act="measOff">Bağla</button></span>`;
+  // dar ekranda (telefon) panel tək sətir qalır: izah qısalır, düymələr ikon olur — şkafın künclərini örtməsin
+  const B = (act, ic, txt, cls, extra) => `<button type="button" class="btn ${cls || 'ghost'}" data-act="${act}" aria-label="${txt}" title="${txt}"${extra || ''}><span class="mi">${ic}</span><span class="ml">${ic} ${txt}</span></button>`;
+  bar.innerHTML = `<span>📏 ${V.measA ? '<b>2-ci nöqtə</b><span class="ml">: bitdiyi yerə toxunun</span>' + kd : last ? `<b class="measv">${t.L} mm</b>${t.ax ? ` <small class="ml">(${t.ax})</small>` : ''}${kd}` : `<b>1-ci nöqtə</b><span class="ml">: ${ui.measFree ? 'istədiyiniz dəqiq yerə toxunun' : 'küncə yaxın toxunun — özü küncə yapışır'}</span>`}</span>`
+    + `<span class="row" style="gap:6px;flex-wrap:nowrap">${B('measFree', ui.measFree ? '🎯' : '📐', ui.measFree ? 'Sərbəst' : 'Künc', 'ghost measfree', ` aria-pressed="${!!ui.measFree}"`)}${L.length || V.measA ? B('measUndo', '↶', 'Geri') + B('measClear', '🗑', 'Sil') : ''}${B('measOff', '✕', 'Bağla', ' ')}</span>`;
 }
 function measDraw(inRebuild) {
   if (!V.ok || !V.root) return;
@@ -5452,7 +5458,7 @@ function render3DTools() {
   $('#scopeSeg').hidden = p.cabinets.length < 2 && !(p.plan && p.plan.on && p.cabinets.length);
   $$('[data-door]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.door === ui.door)));
   $$('[data-scope]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.scope === ui.scope)));
-  $('#dimsBtn').setAttribute('aria-pressed', String(ui.dims)); if ($('#measBtn')) $('#measBtn').setAttribute('aria-pressed', String(!!ui.meas)); { const wb = $('#warn3dBtn'); if (wb) { const n = V.warnN || 0, on = ui.warn3d !== false; wb.setAttribute('aria-pressed', String(on)); wb.classList.toggle('bad', on && n > 0); wb.innerHTML = on ? (n ? '⚠ ' + n : '✓ Səhv yoxdur') : '⚠ Yoxla'; } }
+  $('#dimsBtn').setAttribute('aria-pressed', String(ui.dims)); if ($('#measBtn')) $('#measBtn').setAttribute('aria-pressed', String(!!ui.meas)); { const wb = $('#warn3dBtn'); if (wb) { const n = V.warnN || 0, on = ui.warn3d !== false; wb.setAttribute('aria-pressed', String(on)); wb.classList.toggle('bad', on && n > 0); wb.innerHTML = on ? (n ? '⚠ ' + n : '✓ Səhvsiz') : '⚠ Yoxla'; wb.title = on ? (n ? n + ' xəbərdarlıq — işarələri gizlətmək üçün toxunun' : 'Məntiqi səhv tapılmadı') : 'Səhvləri 3D-də göstər'; } }
   $('#roomBtn').setAttribute('aria-pressed', String(!!(p.room && p.room.on)));
   $('#vinfo').innerHTML = c ? (ui.scope === 'all' && p.cabinets.length > 1 ? `${p.cabinets.length} şkaf ${p.plan && p.plan.on ? 'ölçülmüş otaqda' : E.computeLayout(p, S).isL ? 'L-forma düzülüb' : 'yan-yana'}` : `${esc(c.name)} · <b>${fmt(c.W)} × ${fmt(c.H)} × ${fmt(c.D)}</b> mm`) : '';
 }

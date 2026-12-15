@@ -12,7 +12,7 @@ with sync_playwright() as pw:
     pg.route('**/fonts.g*/**', lambda r: r.abort())
     pg.goto('file://' + ROOT + '/www/index.html'); pg.wait_for_timeout(1500)
     pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(1500)
-    kinds = pg.evaluate("Object.keys(Engine.HALL_KIND)")
+    kinds = pg.evaluate("Object.keys(Engine.HALL_KIND).filter(k=>/^hall/.test(k))")
     ok(len(kinds) == 9, 'şablon sayı %d' % len(kinds))
     pg.evaluate("openTpl()"); pg.wait_for_timeout(400)
     pg.evaluate("document.querySelector('[data-act=\"tplGrp\"][data-v=\"hall\"]') && document.querySelector('[data-act=\"tplGrp\"][data-v=\"hall\"]').click()"); pg.wait_for_timeout(400)

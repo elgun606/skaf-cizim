@@ -69,7 +69,7 @@ function saveNow() {
   LS.set(K.p, [...projects.values()]); LS.set(K.s, S);
   histSoon();
   const m = document.getElementById('main');
-  LS.set(K.u, { tab: ui.tab, cur: ui.cur, cab: ui.cab, sec: ui.sec, byCab: ui.byCab, door: ui.door, scope: ui.scope, dims: ui.dims, filter: ui.filter, openCust: ui.openCust, openCons: ui.openCons, openNiche: ui.openNiche, openRoom: ui.openRoom, pdims: ui.pdims, pane: ui.pane, ptab: ui.ptab, pick: ui.pick, consOpen: ui.consOpen, mapOpts: ui.mapOpts, skMetal: ui.skMetal, kit: ui.kit,
+  LS.set(K.u, { warn3d: ui.warn3d, tab: ui.tab, cur: ui.cur, cab: ui.cab, sec: ui.sec, byCab: ui.byCab, door: ui.door, scope: ui.scope, dims: ui.dims, filter: ui.filter, openCust: ui.openCust, openCons: ui.openCons, openNiche: ui.openNiche, openRoom: ui.openRoom, pdims: ui.pdims, pane: ui.pane, ptab: ui.ptab, pick: ui.pick, consOpen: ui.consOpen, mapOpts: ui.mapOpts, skMetal: ui.skMetal, kit: ui.kit,
     part: $('#shPart') && !$('#shPart').hidden ? ui.part : null, scroll: m ? m.scrollTop : 0 });
 }
 function saveLocal() { clearTimeout(tSave); tSave = setTimeout(saveNow, 250); }
@@ -1792,6 +1792,70 @@ function measDraw(inRebuild) {
     const hm = new T.Mesh(new T.SphereGeometry(V.measH.kind === 'free' ? 6 : 12, 14, 10), V.measRing[V.measH.kind]); hm.position.set(...V.measH.p); hm.renderOrder = 1002; hm.raycast = () => {}; g.add(hm);
     if (V.measA) { const l = new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(...V.measA.p), new T.Vector3(...V.measH.p)]), V.measMat); l.renderOrder = 1000; l.raycast = () => {}; g.add(l); } }
   if (!inRebuild) { V.dirty = true; kick(); }
+}
+// ── Şkafdakı səhvlər 3D-də: qırmızı «!» işarəsi səhvin olduğu yerdə; toxunanda izah və düzəliş ──
+const DFIX_LBL = { hingeN: 'Petlə sayını artır', hingeAuto: 'Petlələri avtomatik yerləşdir', hingePos: 'Petləni rəfdən uzaqlaşdır', resetSize: 'Avtomatik ölçüyə qaytar', style: 'Görünüşü uyğunlaşdır', cncF: 'Xonça kənarını uyğunlaşdır', lock: 'Uyğun kilid seç', lockAuto: 'Kilidi tutacaqdan uzaqlaşdır', profW: 'Nazik profil seç', handleH: 'Qısa tutacaq seç' };
+function warnCollect(B3) {
+  const p = P(), G = new Map();
+  const put = (i, anchor, at, item) => { const k = i + '|' + anchor; if (!G.has(k)) G.set(k, { i, cid: p.cabinets[i].id, at, items: [] }); const g = G.get(k); if (!g.items.some(x => x.msg === item.msg)) g.items.push(item); };
+  // işarə detalın yuxarı-sağ küncünə yaxın — detalın ortasına toxunmaq (qapını açmaq, redaktə) mane olmasın
+  const partAt = (b, key) => { const q = key && b.parts.find(x => x.key === key); return q && q.box ? [q.box.x + q.box.sx - Math.min(70, q.box.sx * 0.22), q.box.y + q.box.sy - Math.min(70, q.box.sy * 0.18), q.box.z + q.box.sz + 2] : null; };
+  const cabAt = b => [b.W / 2, b.H - 60, (b.D || 0) + 2];
+  let DC = []; try { DC = E.doorCheck(p, S); } catch (e) { /* yox */ }
+  const CL = colList();
+  B3.forEach(({ i, c, b }) => {
+    if (!b || !b.parts) return;
+    // 1) konstruktiv yoxlama
+    E.logicIssues(c, b, S).forEach(x => put(i, x.anchor || 'cab', x.at, { lvl: x.lvl, msg: x.msg, key: x.key, fixes: x.fix ? [Object.assign({ src: 'logic' }, x.fix)] : [] }));
+    // 2) qurulma xəbərdarlıqları (bölmə / detal adı ilə)
+    // yumşaq qeydlər (qeyri-standart ölçü) və qapı yoxlamasında onsuz da olanlar burada göstərilmir
+    (b.warn || []).filter(w => !/qeyri-standartdır|hündürlük adətən|standart həddə gətirildi|^Qapı eni|tutacağı fasaddan uzundur/.test(w)).forEach(w => { const m = /^Bölmə (\d+)/.exec(w), sc = m && b.secs && b.secs[+m[1] - 1];
+      const pt = !sc && b.parts.find(q => q.box && q.name && w.startsWith(q.name + ':'));
+      const at = sc ? [sc.x0 + sc.w / 2, ((b.innerBot || 0) + (b.mainTop || b.H)) / 2, (b.D || 0) + 2] : pt ? partAt(b, pt.key) || cabAt(b) : cabAt(b);
+      put(i, sc ? 'sec' + sc.i : pt ? 'p' + pt.key : 'cab', at, { lvl: 'warn', msg: w, key: pt ? pt.key : null, sec: sc ? sc.i : null, fixes: [] }); });
+    // 3) qapılar (petlə, ölçü, xonça, kilid, tutacaq)
+    DC.filter(d => d.ci === i).forEach(d => d.issues.filter(x => x.lvl !== 'info').forEach(x => { const k = d.key || d.pkey;
+      put(i, 'd' + (k || d.di), partAt(b, k) || cabAt(b), { lvl: x.lvl === 'err' ? 'err' : 'warn', msg: d.name + ': ' + x.msg, key: k, fixes: x.fix && d.key ? [{ src: 'door', id: drId(d), f: x.fix, label: DFIX_LBL[x.fix.t] || 'Düzəlt' }] : [] }); }));
+    // 4) açılış: qapı / siyirmə divara və ya başqa şkafa dəyir
+    CL.forEach((w, k) => { if (w.i !== i) return; put(i, 'd' + (w.key || 'col'), partAt(b, w.key) || cabAt(b), { lvl: 'err', msg: w.msg.replace(/^№\d+ «[^»]*»: /, ''), key: w.key,
+      fixes: (w.kind === 'door' ? [{ src: 'col', k, how: 'flip', label: 'Petləni o biri tərəfə keçir' }] : []).concat([{ src: 'col', k, how: 'plank', label: 'Yanına 50 mm planka' }]) }); });
+  });
+  return [...G.values()].map(g => Object.assign(g, { lvl: g.items.some(x => x.lvl === 'err') ? 'err' : 'warn' }));
+}
+function warn3D(B3) {
+  const T = window.THREE, L = warnCollect(B3); V.warnG = L; V.warnN = L.reduce((n, g) => n + g.items.length, 0);
+  L.forEach((w, k) => { const it = B3.find(x => x.i === w.i); if (!it) return;
+    const el = document.createElement('button'); el.type = 'button'; el.className = 'vwarn' + (w.lvl === 'err' ? ' err' : ''); el.dataset.act = 'warnPop'; el.dataset.w = k;
+    el.setAttribute('aria-label', 'Xəbərdarlıq: ' + w.items[0].msg); el.innerHTML = '!' + (w.items.length > 1 ? '<small>' + w.items.length + '</small>' : '');
+    $('#vlabels').appendChild(el); V.labels.push({ el, g: it.g, p: new T.Vector3(...w.at), pri: -1, warn: true }); });
+  render3DTools();
+}
+function warnPop(k) {
+  const w = V.warnG && V.warnG[k], v = $('#viewer'); if (!w || !v) return;
+  let el = $('#warnPop'); if (!el) { el = document.createElement('div'); el.id = 'warnPop'; el.className = 'warnpop'; el.setAttribute('role', 'dialog'); v.appendChild(el); }
+  const tb = v.querySelector('.vtools'); el.style.top = ((tb ? tb.offsetTop + tb.offsetHeight : 0) + 8) + 'px';
+  const c = P().cabinets[w.i];
+  el.innerHTML = `<div class="wph"><b>⚠ ${esc(c ? c.name : '')}</b><button type="button" class="btn ghost" data-act="warnClose" aria-label="Bağla">✕</button></div>`
+    + w.items.map((x, j) => `<div class="wpi wpi-${x.lvl}"><p>${x.lvl === 'err' ? '🔴' : '🟠'} ${esc(x.msg)}</p><div class="row" style="gap:6px;flex-wrap:wrap">${x.fixes.map((f, fi) => `<button type="button" class="btn pri" data-act="warnFix" data-w="${k}" data-j="${j}" data-f="${fi}">🔧 ${esc(f.label)}</button>`).join('')}<button type="button" class="btn ghost" data-act="warnGo" data-w="${k}" data-j="${j}">${x.key ? 'Detalı aç' : 'Şkafı aç'}</button></div></div>`).join('');
+}
+function warnFix(k, j, fi) {
+  const w = V.warnG && V.warnG[k], x = w && w.items[j], f = x && x.fixes[fi]; if (!f) return;
+  const p = P(), i = p.cabinets.findIndex(c => c.id === w.cid); if (i < 0) return;
+  const wp = $('#warnPop'); if (wp) wp.remove();
+  if (f.src === 'logic') {
+    if (f.t === 'split') { ui.all = false; ui.cab = i; ensureCur(); const b = E.build(C(), S), sc = b.secs[f.si]; if (sc) splitSection(f.si, sc.x0 + sc.w / 2); }
+    else { const c = p.cabinets[i]; if (f.t === 'D') c.D = f.v; else if (f.t === 'shelves' && c.sections[f.si]) c.sections[f.si].shelves = f.n;
+      p.cabinets[i] = E.normCabinet(c, S); touchP(); mark3D(); safeAll([renderChips, renderCabArea, renderTop, renderWarn]); toast('Düzəldildi'); }
+  } else if (f.src === 'door') { const d = drFind(f.id); if (d) { drMod([d], m => drApplyFix(m, f.f, d)); toast('Düzəldildi'); } }
+  else if (f.src === 'col') colFix(f.k, f.how);
+  mark3D();
+}
+function warnGo(k, j) {
+  const w = V.warnG && V.warnG[k], x = w && w.items[j]; if (!w) return;
+  const i = P().cabinets.findIndex(c => c.id === w.cid); if (i < 0) return;
+  const wp = $('#warnPop'); if (wp) wp.remove();
+  ui.all = false; ui.cab = i; if (x && x.sec != null) ui.sec = x.sec; ensureCur(); renderChips(); renderCabArea(); mark3D(); render3DTools();
+  if (x && x.key) setTimeout(() => openPart(x.key), 30); else if (!window.matchMedia('(min-width: 1000px)').matches) setTab('olcu');
 }
 function tapSel(hit) {
   let cid = null; for (let x = hit.object; x; x = x.parent) if (x.userData && x.userData.cabId !== undefined) cid = x.userData.cabId;
@@ -5385,7 +5449,7 @@ function render3DTools() {
   $('#scopeSeg').hidden = p.cabinets.length < 2 && !(p.plan && p.plan.on && p.cabinets.length);
   $$('[data-door]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.door === ui.door)));
   $$('[data-scope]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.scope === ui.scope)));
-  $('#dimsBtn').setAttribute('aria-pressed', String(ui.dims)); if ($('#measBtn')) $('#measBtn').setAttribute('aria-pressed', String(!!ui.meas));
+  $('#dimsBtn').setAttribute('aria-pressed', String(ui.dims)); if ($('#measBtn')) $('#measBtn').setAttribute('aria-pressed', String(!!ui.meas)); { const wb = $('#warn3dBtn'); if (wb) { const n = V.warnN || 0, on = ui.warn3d !== false; wb.setAttribute('aria-pressed', String(on)); wb.classList.toggle('bad', on && n > 0); wb.innerHTML = on ? (n ? '⚠ ' + n : '✓ Səhv yoxdur') : '⚠ Yoxla'; } }
   $('#roomBtn').setAttribute('aria-pressed', String(!!(p.room && p.room.on)));
   $('#vinfo').innerHTML = c ? (ui.scope === 'all' && p.cabinets.length > 1 ? `${p.cabinets.length} şkaf ${p.plan && p.plan.on ? 'ölçülmüş otaqda' : E.computeLayout(p, S).isL ? 'L-forma düzülüb' : 'yan-yana'}` : `${esc(c.name)} · <b>${fmt(c.W)} × ${fmt(c.H)} × ${fmt(c.D)}</b> mm`) : '';
 }
@@ -6023,9 +6087,10 @@ function rebuild3D(instant) {
   const idx = !p.cabinets.length ? [] : multi ? p.cabinets.map((c, i) => i) : [ui.cab];
   V.root = new T.Group();
   const LY = multi ? E.computeLayout(p, S) : null;
+  const B3 = [];
   idx.forEach(i => {
     const c = p.cabinets[i], b = E.build(c, S);
-    const g = cabGroup(b, ui.dims ? (multi ? 'brief' : 'full') : false);
+    const g = cabGroup(b, ui.dims ? (multi ? 'brief' : 'full') : false); B3.push({ i, c, b, g });
     if (multi) { const it = LY.items.find(x => x.i === i); if (it) { g.position.set(it.x, c.elev, it.z); g.rotation.y = it.rot; } }
     V.root.add(g);
   });
@@ -6044,6 +6109,7 @@ function rebuild3D(instant) {
   if (ui.hl || ui.part) { try { hl3D(); } catch (e) { /* yox */ } }
   { const mk = p.id + '|' + idx.join(','); if (V.measKey !== mk && !V.noRoom && !V.hq) { V.measKey = mk; V.meas = []; V.measA = null; } }
   if (!V.noRoom && !V.hq) { try { measDraw(true); } catch (e) { console.warn(e); } }
+  { const wp = $('#warnPop'); if (wp) wp.remove(); V.warnG = []; V.warnN = 0; if (!V.noRoom && !V.hq && !ui.meas && ui.warn3d !== false) { try { warn3D(B3); } catch (e) { console.warn(e); } } }
   const box = new T.Box3().setFromObject(V.root), ctr = box.getCenter(new T.Vector3()), size = box.getSize(new T.Vector3());
   V.root.position.x -= ctr.x; V.root.position.z -= ctr.z;
   const RM = p.room || {}, roomOn = !!RM.on && !V.noRoom && !planOn;
@@ -6149,7 +6215,7 @@ function updateLabels() {
     const x = (v.x * 0.5 + 0.5) * w, y = (-v.y * 0.5 + 0.5) * h;
     if (!l.sz) { l.el.style.display = ''; l.sz = [l.el.offsetWidth || 40, l.el.offsetHeight || 20]; }
     const r = [x - l.sz[0] / 2 - 2, y - l.sz[1] / 2 - 2, x + l.sz[0] / 2 + 2, y + l.sz[1] / 2 + 2];
-    if (placed.some(o => r[0] < o[2] && r[2] > o[0] && r[1] < o[3] && r[3] > o[1])) { l.el.style.display = 'none'; return; }
+    if (!l.warn && placed.some(o => r[0] < o[2] && r[2] > o[0] && r[1] < o[3] && r[3] > o[1])) { l.el.style.display = 'none'; return; }
     placed.push(r);
     l.el.style.display = '';
     l.el.style.transform = `translate(${x}px, ${y}px) translate(-50%,-50%)`;
@@ -8396,6 +8462,11 @@ async function act(a, t) {
     case 'dlg': closeDialog(JSON.parse($('#dlg').dataset.vals || '[]')[+t.dataset.i]); break;
     case 'view-front': if (LIVE_Q && !VIEW_Q) { LV.follow = false; liveBar(); } if (V.ok) fitCam('front'); break;
     case 'view-iso': if (LIVE_Q && !VIEW_Q) { LV.follow = false; liveBar(); } if (V.ok) fitCam('iso'); break;
+    case 'warnPop': warnPop(+t.dataset.w); break;
+    case 'warnClose': { const wp = $('#warnPop'); if (wp) wp.remove(); break; }
+    case 'warnFix': warnFix(+t.dataset.w, +t.dataset.j, +t.dataset.f); break;
+    case 'warnGo': warnGo(+t.dataset.w, +t.dataset.j); break;
+    case 'warn3d': ui.warn3d = ui.warn3d === false; saveLocal(); if (ui.warn3d === false) toast('Xəbərdarlıq işarələri gizlədildi'); mark3D(); render3DTools(); break;
     case 'measure': measToggle(); break;
     case 'measOff': measToggle(false); break;
     case 'measFree': ui.measFree = !ui.measFree; V.measH = null; measBar(); measDraw(); toast(ui.measFree ? 'Sərbəst nöqtə: toxunduğunuz yer olduğu kimi götürülür' : 'Künc rejimi: nöqtə künc və kənarlara yapışır'); break;

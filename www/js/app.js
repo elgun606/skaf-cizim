@@ -1631,7 +1631,9 @@ function tap3D(e) {
   const hit = pick3D(e);
   // iki dəfə toxunmaq: qapı açılır / bağlanır (siyirmə çıxır / girir). Qapıya bir toxunuş 300 ms gözləyir — ikinci gəlsə redaktor açılmır
   const lt = V.lastTap, now = Date.now();
-  if (hit && lt && now - lt.t < 450 && Math.hypot(e.clientX - lt.x, e.clientY - lt.y) < 40 && dynToggle(hit.object)) { clearTimeout(lt.tm); V.lastTap = null; return; }
+  if (hit && lt && now - lt.t < 450 && Math.hypot(e.clientX - lt.x, e.clientY - lt.y) < 40 && dynToggle(hit.object)) { clearTimeout(lt.tm); V.lastTap = null;
+    const d0 = dynOf(hit.object); if (d0 && d0.tg > 0.01 && ui.door !== 'open') toast((d0.k === 'drawer' ? 'Siyirmə çıxdı' : 'Qapı açıldı') + ' — yalnız 3D baxış; bağlamaq üçün yenə 2 dəfə toxunun və ya «Bağlı»');
+    return; }
   if (hit && dynOf(hit.object)) { clearTimeout(lt && lt.tm); V.lastTap = { x: e.clientX, y: e.clientY, t: now, tm: setTimeout(() => { V.lastTap = null; tapSel(hit); }, 300) }; return; }
   V.lastTap = null;
   if (!hit) { if (P().cabinets.length > 1 && !ui.all) allOn(); return; }   // boş yerə toxunmaq — bütün şkaflar

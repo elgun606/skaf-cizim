@@ -3024,14 +3024,14 @@ function loftBrace(n1, n2) {
   return { q: { f, a: n1.k, b: n2.k, ua: u1, ub: u2, p: 'half' } };
 }
 /* TV divar kompozisiyası: reyka panel + TV arxa paneli (LED) + asma tumba + işıqlı vitrin + qapılı penal — hamısı ölçüyə görə yenidən qurulur */
-const TVM_DEF = { sw: 600, rw: 40, rg: 20, tl: 2600, th: 400, ty: 150, nd: 3, ph: 1200, py: 720, vw: 350, cw: 350, kd: 400, ns: 5, nc: 4, side: 'R', led: true, slat: true, panel: true, vit: true, col: true, wmat: 'ldsp-artisan', vmat: 'ldsp-black', back: true, bmat: 'ldsp-black', ra: 'c' };
+const TVM_DEF = { sw: 600, rw: 40, rg: 20, tl: 2600, th: 400, ty: 150, nd: 3, ph: 1200, py: 720, vw: 350, cw: 350, kd: 400, ns: 5, nc: 4, side: 'R', led: true, slat: true, panel: true, vit: true, col: true, share: false, wmat: 'ldsp-artisan', vmat: 'ldsp-black', back: true, bmat: 'ldsp-black', ra: 'c' };
 function tvMediaNorm(g0, S) {
   const okM = id => typeof id === 'string' && (!S || S.materials.some(m => m.id === id)), b = (k) => g0[k] === undefined ? TVM_DEF[k] : !!(+g0[k] || g0[k] === true);
   const o = { H: clamp(num(g0.H, 2700), 1500, 3200), sw: clamp(num(g0.sw, TVM_DEF.sw), 200, 1500), rw: clamp(num(g0.rw, TVM_DEF.rw), 20, 120), rg: clamp(num(g0.rg, TVM_DEF.rg), 5, 100),
     tl: clamp(num(g0.tl, TVM_DEF.tl), 600, 6000), th: clamp(num(g0.th, TVM_DEF.th), 200, 800), ty: clamp(num(g0.ty, TVM_DEF.ty), 0, 1200), nd: clamp(int(g0.nd || TVM_DEF.nd), 1, 6),
     ph: clamp(num(g0.ph, TVM_DEF.ph), 300, 2400), py: clamp(num(g0.py, TVM_DEF.py), 0, 2500), vw: clamp(num(g0.vw, TVM_DEF.vw), 200, 1200), cw: clamp(num(g0.cw, TVM_DEF.cw), 200, 1200),
     kd: clamp(num(g0.kd, TVM_DEF.kd), 150, 700), ns: clamp(int(g0.ns === undefined ? TVM_DEF.ns : g0.ns), 0, 10), nc: clamp(int(g0.nc === undefined ? TVM_DEF.nc : g0.nc), 0, 10), side: g0.side === 'L' ? 'L' : 'R',
-    led: b('led'), slat: b('slat'), panel: b('panel'), vit: b('vit'), col: b('col'), wmat: okM(g0.wmat) ? g0.wmat : TVM_DEF.wmat, vmat: okM(g0.vmat) ? g0.vmat : TVM_DEF.vmat };
+    led: b('led'), slat: b('slat'), panel: b('panel'), vit: b('vit'), col: b('col'), share: b('share'), wmat: okM(g0.wmat) ? g0.wmat : TVM_DEF.wmat, vmat: okM(g0.vmat) ? g0.vmat : TVM_DEF.vmat };
   o.dr = tvDoorsNorm(g0.dr, o);
   return Object.assign(o, slatNorm(g0, S));
 }
@@ -3062,29 +3062,32 @@ function tvMediaPanels(g, F) {
     for (let i = 1; i < n; i++) A({ name: 'Tumba arakəsməsi ' + i, shape: 'rect', w: D - 20, h: hb - t, orient: 'side', x: Math.round(x0 + i * dw), y: y0 + t, z: z0 + D / 2 - 10 });
     for (let i = 0; i < n; i++) { const d = tvDoor('Tumba qapısı ' + (i + 1), dr['t' + i] || tvDoorDef('t'), i < n / 2 ? 'L' : 'R', 'facade', x0 + i * dw + dw / 2, y0, dw - 3, hb - 3, z0 + D + t / 2, g); if (d) A(d); } }
   // 4) vitrin: qara karkas, rəflər altından LED
+  // vitrin və penal bitişik (ortaq yan): aradakı iki yan əvəzinə bir; qapılar ortaq yanın yarısını örtür, ümumi en dəyişmir
+  const shr = !!((+g.share || g.share === true) && g.vit && g.col), vdw = shr ? vw - t / 2 - 3 : vw - 3, vcx = shr ? xT + 1.5 + vdw / 2 : xT + vw / 2;
   if (g.vit) { const x0 = xT, xi = vw - 2 * t, n = g.ns;
     A({ name: 'Vitrin sol yan', shape: 'rect', w: kd, h: H, orient: 'side', mat: vm, x: x0 + t / 2, y: 0, z: kd / 2 });
-    A({ name: 'Vitrin sağ yan', shape: 'rect', w: kd, h: H, orient: 'side', mat: vm, x: x0 + vw - t / 2, y: 0, z: kd / 2 });
+    A({ name: shr ? 'Vitrin və penal ortaq yan' : 'Vitrin sağ yan', shape: 'rect', w: kd, h: H, orient: 'side', mat: vm, x: x0 + vw - t / 2, y: 0, z: kd / 2 });
     A({ name: 'Vitrin altı', shape: 'rect', w: xi, h: kd, mat: vm, x: x0 + vw / 2, y: 0, z: kd / 2 });
     A({ name: 'Vitrin üstü', shape: 'rect', w: xi, h: kd, mat: vm, x: x0 + vw / 2, y: H - t, z: kd / 2 });
     A({ name: 'Vitrin arxası', shape: 'rect', w: xi, h: H - 2 * t, orient: 'front', mat: wm, x: x0 + vw / 2, y: t, z: t / 2 });
     const ys = Array.from({ length: n }, (_, i) => Math.round(t + (i + 1) * (H - 2 * t) / (n + 1) - t / 2));
     ys.forEach((y, i) => A({ name: 'Vitrin rəfi ' + (i + 1), shape: 'rect', w: xi - 2, h: kd - t - 20, mat: vm, x: x0 + vw / 2, y, z: t + (kd - t - 20) / 2 }));
     const qv = dr.v || tvDoorDef('v');
-    if (qv.s !== 'none') { const d = tvDoor('Vitrin qapısı', qv, 'L', vm, x0 + vw / 2, 1.5, vw - 3, H - 3, kd + t / 2, g); if (d) A(d); }
-    else { const bnd = tvCells(ys, t, H); for (let j = 0; j <= n; j++) { const d = tvDoor('Vitrin qapısı ' + (j + 1), dr['v' + j], 'L', vm, x0 + vw / 2, bnd[j] + 1.5, vw - 3, bnd[j + 1] - bnd[j] - 3, kd + t / 2, g); if (d) A(d); } } }
+    if (qv.s !== 'none') { const d = tvDoor('Vitrin qapısı', qv, 'L', vm, vcx, 1.5, vdw, H - 3, kd + t / 2, g); if (d) A(d); }
+    else { const bnd = tvCells(ys, t, H); for (let j = 0; j <= n; j++) { const d = tvDoor('Vitrin qapısı ' + (j + 1), dr['v' + j], 'L', vm, vcx, bnd[j] + 1.5, vdw, bnd[j + 1] - bnd[j] - 3, kd + t / 2, g); if (d) A(d); } } }
   // 5) penal: taxta yanlar və hündür qapı, içində rəflər
-  if (g.col) { const x0 = xT + vw, xi = cw - 2 * t, n = g.nc;
-    A({ name: 'Penal sol yan', shape: 'rect', w: kd, h: H, orient: 'side', mat: wm, x: x0 + t / 2, y: 0, z: kd / 2 });
+  if (g.col) { const x0 = xT + vw, xi = cw - 2 * t, n = g.nc, ic = x0 + cw / 2, pdw = shr ? cw + t / 2 - 3 : cw - 3, pcx = shr ? x0 - t / 2 + 1.5 + pdw / 2 : x0 + cw / 2;
+    const pxi = shr ? cw - t : xi, pic = shr ? x0 + (cw - t) / 2 : x0 + cw / 2;
+    if (!shr) A({ name: 'Penal sol yan', shape: 'rect', w: kd, h: H, orient: 'side', mat: wm, x: x0 + t / 2, y: 0, z: kd / 2 });
     A({ name: 'Penal sağ yan', shape: 'rect', w: kd, h: H, orient: 'side', mat: wm, x: x0 + cw - t / 2, y: 0, z: kd / 2 });
-    A({ name: 'Penal altı', shape: 'rect', w: xi, h: kd, x: x0 + cw / 2, y: 0, z: kd / 2 });
-    A({ name: 'Penal üstü', shape: 'rect', w: xi, h: kd, x: x0 + cw / 2, y: H - t, z: kd / 2 });
-    A({ name: 'Penal arxası', shape: 'rect', w: cw - 2, h: H - 2, orient: 'front', mat: 'back', x: x0 + cw / 2, y: 1, z: -t / 2, edge: 0 });
+    A({ name: 'Penal altı', shape: 'rect', w: pxi, h: kd, x: pic, y: 0, z: kd / 2 });
+    A({ name: 'Penal üstü', shape: 'rect', w: pxi, h: kd, x: pic, y: H - t, z: kd / 2 });
+    A({ name: 'Penal arxası', shape: 'rect', w: shr ? cw + t / 2 - 2 : cw - 2, h: H - 2, orient: 'front', mat: 'back', x: shr ? x0 - t / 2 + (cw + t / 2) / 2 : x0 + cw / 2, y: 1, z: -t / 2, edge: 0 });
     const ys = Array.from({ length: n }, (_, i) => Math.round((i + 1) * H / (n + 1)));
-    ys.forEach((y, i) => A({ name: 'Penal rəfi ' + (i + 1), shape: 'rect', w: xi - 2, h: kd - 20, x: x0 + cw / 2, y, z: kd / 2 - 10 }));
+    ys.forEach((y, i) => A({ name: 'Penal rəfi ' + (i + 1), shape: 'rect', w: pxi - 2, h: kd - 20, x: pic, y, z: kd / 2 - 10 }));
     const qp = dr.p || tvDoorDef('p');
-    if (qp.s !== 'none') { const d = tvDoor('Penal qapısı', qp, 'R', wm, x0 + cw / 2, 1.5, cw - 3, H - 3, kd + t / 2, g); if (d) A(d); }
-    else { const bnd = tvCells(ys, t, H); for (let j = 0; j <= n; j++) { const d = tvDoor('Penal qapısı ' + (j + 1), dr['p' + j], 'R', wm, x0 + cw / 2, bnd[j] + 1.5, cw - 3, bnd[j + 1] - bnd[j] - 3, kd + t / 2, g); if (d) A(d); } } }
+    if (qp.s !== 'none') { const d = tvDoor('Penal qapısı', qp, 'R', wm, pcx, 1.5, pdw, H - 3, kd + t / 2, g); if (d) A(d); }
+    else { const bnd = tvCells(ys, t, H); for (let j = 0; j <= n; j++) { const d = tvDoor('Penal qapısı ' + (j + 1), dr['p' + j], 'R', wm, pcx, bnd[j] + 1.5, pdw, bnd[j + 1] - bnd[j] - 3, kd + t / 2, g); if (d) A(d); } } }
   // sol tərəf seçilibsə: güzgü əksi
   if (g.side === 'L') out.forEach(o => { o.x = W - o.x; if (o.hw === 'door') o.hinge = o.hinge === 'L' ? 'R' : 'L'; });
   out.forEach(o => F(o));

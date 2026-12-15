@@ -3618,7 +3618,7 @@ function slatHTML(c) {
     <div class="fld"><span>Reykaların rəngi<br><span class="info">indi: ${esc(E.matById(S, g.wmat).name)}</span></span>${sw('wmat', g.wmat)}</div>`;
 }
 function genThumb(g, v) {
-  const c = E.normCabinet({ kind: 'free', panels: E.genPanels(Object.assign({}, g, g.t === 'hall' || g.t === 'van' ? E.GEN[g.t].vdef[v] : {}, { v })) }, S), b = E.build(c, S), fp = E.frontPrims(b, { compact: true }), pen = svgPen();
+  const c = E.normCabinet({ kind: 'free', panels: E.genPanels(Object.assign({}, g, g.t === 'hall' || g.t === 'van' || g.t === 'tru' ? E.GEN[g.t].vdef[v] : {}, { v })) }, S), b = E.build(c, S), fp = E.frontPrims(b, { compact: true }), pen = svgPen();
   layoutFront(fp, 120, 92, pen, { compact: true, scale: 0.5 });
   return `<svg viewBox="0 0 120 92" width="120" height="92" aria-hidden="true">${pen.out.join('')}</svg>`;
 }
@@ -3727,10 +3727,49 @@ function vanHTML(c) {
     <div class="fld"><span>Fasad rəngi<br><span class="info">indi: ${esc(E.matById(S, c.facade).name)}</span></span>${dec('loftDecor', c.facade)}</div>
     <div class="fld"><span>Korpus rəngi<br><span class="info">indi: ${esc(E.matById(S, c.body).name)}</span></span>${dec('deskBody', c.body)}</div>`;
 }
+// Trümo: ölçülər, montaj, tumbalar, mərkəzi siyirmə, güzgü (lampalar, LED), üst rəflər, penal, pufik
+function truHTML(c) {
+  const g = c.gen, G = E.truGeo(Object.assign({}, g, E.truNorm(g, S, g.v)));
+  const sg = (k, items, cur, vt) => `<div class="seg" role="group" style="flex-wrap:wrap">${items.map(([v, l]) => `<button type="button" data-set="c.gen.${k}" data-v="${v}"${vt ? ` data-vt="${vt}"` : ''} aria-pressed="${String(cur) === String(v)}">${l}</button>`).join('')}</div>`;
+  const ent = o => Object.entries(o);
+  const box = (title, info, body) => `<div class="fld"><span>${title}${info ? `<br><span class="info">${info}</span>` : ''}</span>${body}</div>`;
+  const tg = (k, on, lab) => `<div class="line"><span>${lab}</span><button type="button" class="sw" role="switch" aria-checked="${!!on}" data-toggle="c.gen.${k}" aria-label="${esc(lab.replace(/<[^>]+>/g, ''))}"></button></div>`;
+  const fins = [['gold', 'Qızılı'], ['black', 'Qara'], ['chrome', 'Xrom'], ['brass', 'Latun'], ['white', 'Ağ']];
+  const hasPed = g.ped !== 'none', knee = G.kneeW < 500 || G.kneeH < 580;
+  return `<div class="dims">${stepFld('c.gen.W', 'Eni (üstlük)', g.W, 10, 600, 2400)}${stepFld('c.gen.D', 'Dərinliyi', g.D, 10, 300, 650)}${stepFld('c.gen.TH', 'Üstlüyün hündürlüyü', g.TH, 10, 600, 850)}
+      ${g.mt === 'legs' ? stepFld('c.gen.lh', 'Ayağın hündürlüyü', g.lh, 10, 80, 600) : g.mt === 'floor' ? stepFld('c.gen.pl', 'Sokol', g.pl, 10, 0, 150) : stepFld('c.gen.H', g.mt === 'frame' ? 'Asma tumbanın hündürlüyü' : 'Asma tumbanın hündürlüyü', g.H, 10, 150, 600)}</div>
+    <p class="info" style="margin:0${knee ? ';color:#b3261e' : ''}">Diz yeri: ${fmt(G.kneeW)} mm en × ${fmt(G.kneeH)} mm hündürlük${knee ? ' — oturmaq üçün ən azı 500 × 600 mm lazımdır' : ''}. Güzgü, lampalar, LED 3D-də görünür; güzgü şüşə sifarişinə, lampalar və pufik hesaba düşür.</p>
+    ${box('Montaj', '', sg('mt', ent(E.TRU_MT), g.mt))}
+    ${g.mt === 'legs' ? box('Ayaq', '', sg('leg', [['taper', 'Konus'], ['round', 'Dairəvi'], ['square', 'Kvadrat'], ['hairpin', 'Hairpin'], ['cabriole', 'Ceyran (klassik)'], ['turned', 'Torna']], g.leg) + sg('lf', fins.concat([['oak', 'Palıd']]), g.lf)) : ''}
+    ${g.mt === 'frame' ? box('Karkasın rəngi', '20×20 profil, altda tir', sg('mf', fins, g.mf)) : ''}
+    <div class="tvmp"><b>Tumbalar</b>
+      ${box('Yeri', '', sg('ped', ent(E.TRU_PED), g.ped))}
+      ${hasPed ? box('İçi', '', sg('pk', ent(E.TRU_PK), g.pk)) + `<div class="dims">${stepFld('c.gen.pw', 'Tumbanın eni', g.pw, 10, 250, 600)}</div>` : ''}
+      ${hasPed && g.pk === 'drw' ? box('Siyirmə sayı', '', sg('nd', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']], g.nd, 'int')) : ''}
+      ${g.mt === 'wall' && !hasPed ? '<p class="info" style="margin:0">Tumbasız asma trümo: üstlüyün altında asma siyirmə qutusu.</p>' : tg('cd', g.cd, 'Mərkəzi siyirmə (diz yerinin üstündə)<br><span class="info">zərgərlik, fırça və kosmetika üçün nazik siyirmə</span>')}
+      ${G.cd ? `<div class="dims">${stepFld('c.gen.cdh', 'Mərkəzi siyirmənin hündürlüyü', g.cdh, 5, 80, 200)}</div>` : ''}
+      ${tg('tk', g.tk, 'Qalın üstlük (36 mm görünüş)')}${tg('rad', g.rad, 'Üstlüyün küncləri yumru')}</div>
+    <div class="tvmp"><b>Güzgü və işıq</b>
+      ${box('Güzgü', '', sg('mir', ent(E.TRU_MIR), g.mir))}
+      ${g.mir !== 'none' ? (g.mir !== 'tri' ? box('Bərkidilməsi', 'lövhədə — arxasında fasad rəngində lövhə, çərçivə kimi görünür', sg('mm', ent(E.TRU_MM), g.mm)) : '') + `<div class="dims">${stepFld('c.gen.mw', 'Güzgünün eni (0 — avto)', g.mw, 10, 0, 2000)}${g.mir !== 'round' ? stepFld('c.gen.mh', 'Hündürlüyü (0 — avto)', g.mh, 10, 0, 1600) : ''}</div>`
+        + tg('bulb', g.bulb, 'Hollywood lampaları (güzgünün kənarında)') + tg('mled', g.mled, 'Güzgünün arxasında LED (halo)') + box('Çərçivə, lampa və ayaq metalı', '', sg('ff', fins, g.ff)) : ''}
+      ${tg('led', g.led, 'Üstlüyün altında LED zolaq')}</div>
+    <div class="tvmp"><b>Üstündə rəflər</b>
+      ${box('Növü', 'güzgünün iki yanında', sg('sup', ent(E.TRU_SUP), g.sup))}
+      ${g.sup !== 'none' ? `<div class="dims">${stepFld('c.gen.sw2', 'Eni', g.sw2, 10, 180, 500)}${stepFld('c.gen.sh2', 'Hündürlüyü', g.sh2, 10, 300, 1300)}${stepFld('c.gen.sd2', 'Dərinliyi', g.sd2, 10, 150, 400)}</div>` : ''}</div>
+    <div class="tvmp"><b>Yanında hündür penal</b>
+      ${box('Tərəf', '', sg('tc', ent(E.TRU_TC), g.tc))}
+      ${g.tc !== 'none' ? box('Qapı', 'güzgü qapılı — tam boy güzgü', sg('tk2', ent(E.TRU_TK), g.tk2)) + `<div class="dims">${stepFld('c.gen.tw', 'Eni', g.tw, 10, 300, 700)}${stepFld('c.gen.th2', 'Hündürlüyü', g.th2, 10, 1200, 2600)}</div>` : ''}</div>
+    <div class="tvmp"><b>Pufik</b>${tg('pouf', g.pouf, 'Pufik (diz yerinin altında)')}
+      ${g.pouf ? fabHTML('hallFab', g.ft, g.fc) : ''}</div>
+    ${box('Fasad üslubu', 'CNC xonça naxışı qapı və siyirmələrdə', sg('dsty', [['flat', 'Düz'], ['xonca', 'Xonça (CNC)']], g.dsty || 'flat')) + (g.dsty === 'xonca' ? sg('dpat', [['reedFull', 'Daraq'], ['ribs', 'Rif'], ['arch', 'Tağ'], ['wave', 'Dalğa'], ['chevron', 'Ziqzaq'], ['grid', 'Kvadrat'], ['circle', 'Dairə'], ['neoRound', 'Klassik']], g.dpat) : '')}
+    <div class="fld"><span>Fasad rəngi<br><span class="info">indi: ${esc(E.matById(S, c.facade).name)}</span></span>${decPick('loftDecor', c.facade)}</div>
+    <div class="fld"><span>Korpus və üstlük rəngi<br><span class="info">indi: ${esc(E.matById(S, c.body).name)}</span></span>${decPick('deskBody', c.body)}</div>`;
+}
 function genHTML(c) {
   const g = c.gen, G = E.GEN[g.t];
   return `<div class="genbox"><b>${G.label}: nümunə seçin</b><div class="gens" role="group">${Object.keys(G.v).map(v => `<button type="button" class="gen" data-act="genV" data-v="${v}" aria-pressed="${g.v === v}">${genThumb(g, v)}<span>${esc(G.v[v])}</span></button>`).join('')}</div>
-    ${g.t === 'van' ? vanHTML(c) : g.t === 'hall' ? hallHTML(c) : g.t === 'slat' ? slatHTML(c) : g.t === 'tv' && g.v === 'sym' ? tvSymHTML(c) : g.t === 'tv' && g.v === 'media' ? tvMediaHTML(c) : `<div class="dims">${stepFld('c.gen.W', g.t === 'desk' && (g.v === 'lamL' || g.v === 'mL') ? 'En (divar boyu)' : 'En', g.W, 10, 300, 6000)}${stepFld('c.gen.H', (g.t === 'tv' || g.t === 'loft') && g.v === 'wall' ? 'Rəflərin hündürlüyü' : g.t === 'desk' ? 'Masanın hündürlüyü' : 'Hündürlük', g.H, 10, 150, 2600)}${stepFld('c.gen.D', 'Dərinlik', g.D, 10, 150, 2000)}</div>`}
+    ${g.t === 'van' ? vanHTML(c) : g.t === 'tru' ? truHTML(c) : g.t === 'hall' ? hallHTML(c) : g.t === 'slat' ? slatHTML(c) : g.t === 'tv' && g.v === 'sym' ? tvSymHTML(c) : g.t === 'tv' && g.v === 'media' ? tvMediaHTML(c) : `<div class="dims">${stepFld('c.gen.W', g.t === 'desk' && (g.v === 'lamL' || g.v === 'mL') ? 'En (divar boyu)' : 'En', g.W, 10, 300, 6000)}${stepFld('c.gen.H', (g.t === 'tv' || g.t === 'loft') && g.v === 'wall' ? 'Rəflərin hündürlüyü' : g.t === 'desk' ? 'Masanın hündürlüyü' : 'Hündürlük', g.H, 10, 150, 2600)}${stepFld('c.gen.D', 'Dərinlik', g.D, 10, 150, 2000)}</div>`}
     ${g.t === 'desk' ? deskOptsHTML(c) : ''}
     ${g.t === 'loft' ? `${['hall', 'tetris', 'honey', 'stepcab', 'slatstep'].includes(g.v) ? '' : `<div class="dims">${stepFld('c.gen.n', g.v === 'hanger' ? 'Rəf sayı (asılqanlı: 2)' : 'Rəf sayı (üst səth daxil)', g.n, 1, 2, 10).replace('>mm<', '>əd.<')}</div>`}${loftGapsHTML(c)}
       ${(() => { const sg = (k, items, cur) => `<div class="seg" role="group" style="flex-wrap:wrap">${items.map(([v, l]) => `<button type="button" data-set="c.gen.${k}" data-v="${v}" aria-pressed="${String(cur) === String(v)}">${l}</button>`).join('')}</div>`;
@@ -5637,7 +5676,8 @@ function glassMatFor(kind, col) {
   const key = 'glass-' + kind + (kind === 'lacobel' ? col || '' : '');
   if (matCache.has(key)) return matCache.get(key);
   const T = window.THREE, L = GLASS_LOOK[kind] || GLASS_LOOK.clear;
-  const m = kind === 'mirror' ? new T.MeshStandardMaterial({ color: new T.Color('#e3e8ec').convertSRGBToLinear(), metalness: 0.95, roughness: 0.08 })
+  // güzgü: tam metal material qarşısındakı tünd fonu əks etdirib qara görünürdü — kupe güzgüsü kimi bir az öz işığı (bütün modullarda: qapı, niş, penal)
+  const m = kind === 'mirror' ? (c0 => new T.MeshStandardMaterial({ color: c0, metalness: 0.8, roughness: 0.16, envMapIntensity: 1.5, emissive: c0.clone().multiplyScalar(0.2) }))(new T.Color('#dfe6ec').convertSRGBToLinear())
     : kind === 'lacobel' ? new T.MeshStandardMaterial({ color: new T.Color(col || '#f4f4f0').convertSRGBToLinear(), metalness: 0.1, roughness: 0.12 })
     : new T.MeshStandardMaterial({ color: new T.Color(L[0]).convertSRGBToLinear(), transparent: true, opacity: L[1], roughness: L[2], metalness: 0.05 });
   matCache.set(key, m);
@@ -5884,7 +5924,7 @@ function vanDeco3D(g, b) {
     if (sh === 'arch') { s.moveTo(-W2, -H2); s.lineTo(W2, -H2); s.lineTo(W2, H2 - W2); s.absarc(0, H2 - W2, W2, 0, Math.PI, false); s.lineTo(-W2, -H2); return s; }
     if (sh === 'pill') { s.moveTo(-W2, -H2 + W2); s.absarc(0, -H2 + W2, W2, Math.PI, Math.PI * 2, false); s.lineTo(W2, H2 - W2); s.absarc(0, H2 - W2, W2, 0, Math.PI, false); s.lineTo(-W2, -H2 + W2); return s; }
     const R = 20 + a; s.moveTo(-W2 + R, -H2); s.lineTo(W2 - R, -H2); s.absarc(W2 - R, -H2 + R, R, -Math.PI / 2, 0); s.lineTo(W2, H2 - R); s.absarc(W2 - R, H2 - R, R, 0, Math.PI / 2); s.lineTo(-W2 + R, H2); s.absarc(-W2 + R, H2 - R, R, Math.PI / 2, Math.PI); s.lineTo(-W2, -H2 + R); s.absarc(-W2 + R, -H2 + R, R, Math.PI, Math.PI * 1.5); return s; };
-  E.vanDeco(b.cab.gen).forEach(d => {
+  (b.cab.gen.t === 'tru' ? E.truDeco(b.cab.gen) : E.vanDeco(b.cab.gen)).forEach(d => {
     const fm = metalMat(d.fin || 'chrome');
     if (d.t === 'faucet') { const q = grpAt(d.x, d.y, d.z);
       if (d.ft === 'wall') { const pl = add(new T.CylinderGeometry(32, 32, 8, 24), fm, 0, 0, 4, q); pl.rotation.x = Math.PI / 2;
@@ -5895,7 +5935,9 @@ function vanDeco3D(g, b) {
         const sp = add(new T.CylinderGeometry(11, 11, d.reach, 16), fm, 0, Hh + 6, d.reach / 2, q); sp.rotation.x = Math.PI / 2;
         add(new T.CylinderGeometry(9, 11, 24, 14), fm, 0, Hh - 6, d.reach - 6, q);
         const lv = add(new T.BoxGeometry(9, 9, 70), fm, 0, Hh - 40, -32, q); lv.rotation.x = -0.35; }
-    } else if (d.t === 'mirror') { const q = grpAt(d.x, d.y + d.h / 2, d.z);
+    } else if (d.t === 'bulb') { const q = grpAt(d.x, d.y, d.z), bm = new T.MeshStandardMaterial({ color: 0xfff6e0, emissive: 0xffe2a8, emissiveIntensity: 0.9, roughness: 0.3 }); bm.userData.own = true;
+      const base = add(new T.CylinderGeometry(14, 14, 22, 14), metalMat(b.cab.gen.ff || 'chrome'), 0, 0, -12, q); base.rotation.x = Math.PI / 2; add(new T.SphereGeometry(24, 16, 12), bm, 0, 0, 10, q);
+    } else if (d.t === 'mirror') { const q = grpAt(d.x, d.y + d.h / 2, d.z); if (d.ry) q.rotation.y = d.ry;
       const mg = new T.ExtrudeGeometry(shapeOf(d.sh, d.w, d.h), { depth: 5, bevelEnabled: false, curveSegments: 40 }); { mg.computeBoundingBox(); const bb = mg.boundingBox, P2 = mg.attributes.position, uv = new Float32Array(P2.count * 2); for (let i = 0; i < P2.count; i++) { uv[i * 2] = (P2.getX(i) - bb.min.x) / (bb.max.x - bb.min.x); uv[i * 2 + 1] = (P2.getY(i) - bb.min.y) / (bb.max.y - bb.min.y); } mg.setAttribute('uv', new T.BufferAttribute(uv, 2)); }
       add(mg, vanMirrorMat(), 0, 0, 2, q);
       if (d.led) { const hm = new T.MeshBasicMaterial({ color: 0xfff3d6, transparent: true, opacity: 0.55 }); hm.userData.own = true; add(new T.ShapeGeometry(shapeOf(d.sh, d.w, d.h, 28), 40), hm, 0, 0, 0.6, q); }
@@ -6100,7 +6142,7 @@ function cabGroup(b, withDims) {
   }
   Object.values(drawers).forEach(dg => { const d = V.dyn.find(x => x.o === dg); if (d) d.depth = dg.userData.depth || 300; });
   if (b.isFree && b.cab && b.cab.gen && b.cab.gen.t === 'hall') { try { hallDeco3D(g, b); } catch (e) { console.warn(e); } }
-  if (b.isFree && b.cab && b.cab.gen && b.cab.gen.t === 'van') { try { vanDeco3D(g, b); } catch (e) { console.warn(e); } }
+  if (b.isFree && b.cab && b.cab.gen && (b.cab.gen.t === 'van' || b.cab.gen.t === 'tru')) { try { vanDeco3D(g, b); } catch (e) { console.warn(e); } }
   if (withDims) dims3D(g, b, withDims);
   if (ui.cbPick && b.cab && b.cab.id === ui.cbPick.cab) {
     const A = ui.cbPick.A, geo = new T.SphereGeometry(16, 14, 10), nm = new T.MeshBasicMaterial({ color: '#2f6bff', depthTest: false, transparent: true, opacity: 0.8 });
@@ -8459,7 +8501,7 @@ async function act(a, t) {
     case 'liveOpen': case 'liveClose': case 'liveSetup': case 'liveSetupX': case 'liveSave': case 'liveStart': case 'liveEnd': case 'liveMute': case 'liveCopy': case 'liveWa': case 'liveShare': case 'liveHPlay': case 'lgJoin': case 'lgJoinMute': case 'lgMic': case 'lgFollow': case 'lgPlay': liveAct(a); break;
     case 'deskBody': { const c = C(); if (c) { if (E.ensureDecor(S, t.dataset.v)) touchS(); c.body = t.dataset.v; const pj = P(); pj.cabinets[ui.cab] = E.normCabinet(c, S); touchP(); mark3D(); renderCabArea(); renderTop(); } break; }
     case 'genV': { const c = C(); if (c && c.gen) { const G = E.GEN[c.gen.t], was = c.gen.v; c.gen.v = t.dataset.v; if (c.gen.t === 'tv' && (was === 'media' || was === 'sym') && c.gen.v !== 'media' && c.gen.v !== 'sym') Object.assign(c.gen, G.def); Object.assign(c.gen, E.clone((G.vdef || {})[t.dataset.v] || {}));
-      if (c.gen.t === 'van') { const T = E.VAN_TPL[c.gen.v] || E.VAN_TPL.float; ['facade', 'body'].forEach((k, i) => { if (E.ensureDecor(S, T[i])) touchS(); c[k] = T[i]; }); c.handle = E.clone(T[2]); }
+      if (c.gen.t === 'van' || c.gen.t === 'tru') { const T = c.gen.t === 'tru' ? E.TRU_TPL[c.gen.v] || E.TRU_TPL.classic : E.VAN_TPL[c.gen.v] || E.VAN_TPL.float; ['facade', 'body'].forEach((k, i) => { if (E.ensureDecor(S, T[i])) touchS(); c[k] = T[i]; }); c.handle = E.clone(T[2]); }
       if (c.gen.t === 'hall') { const T = E.HALL_TPL[c.gen.v] || {}; ['facade', 'body'].forEach(k => { if (T[k]) { E.ensureDecor(S, T[k]); c[k] = T[k]; } }); if (T.handle) c.handle = E.clone(T.handle); delete c.gen.cw; }
       if (c.gen.v === 'media' || c.gen.t === 'hall') { let ch = false; [c.gen.wmat, c.gen.vmat, c.gen.bmat, c.gen.smat].forEach(id => { if (id && E.ensureDecor(S, id)) ch = true; }); if (ch) touchS(); } regenFree(); } break; }
     case 'hallFab': { const c = C(); if (c && c.gen && (t.dataset.f === 'ft' || t.dataset.f === 'fc')) { c.gen[t.dataset.f] = t.dataset.v; regenFree(); } break; }

@@ -19,7 +19,7 @@ for (let it = 0; it < 400; it++) {
   try {
     const t0 = Date.now();
     const b = E.build(cn, S);
-    const badPart = b.parts.find(p => !(p.L > 0) || !(p.Wd > 0) || [p.box.x, p.box.y, p.box.z, p.box.sx, p.box.sy, p.box.sz].some(v => !Number.isFinite(v)));
+    const badPart = b.parts.find(p => !(p.L > 0) || !(p.Wd > 0) || (!p.box && !p.hidden) || p.box && [p.box.x, p.box.y, p.box.z, p.box.sx, p.box.sy, p.box.sz].some(v => !Number.isFinite(v)));
     const proj = E.normProject({ cabinets: [cn] }, S);
     const cut = E.cutList(proj, S, false); const nests = E.nestAll(cut, S); const cost = E.costing(proj, S, cut, nests);
     const fp = E.frontPrims(b, { sel: 0 });
@@ -29,6 +29,6 @@ for (let it = 0; it < 400; it++) {
       bad++; if (bad < 6) console.log('BAD', kind, cn.W, cn.H, cn.D, cn.plinth, cn.top, cn.bottom, badPart && [badPart.name, badPart.L, badPart.Wd]);
     }
     n++;
-  } catch (e) { bad++; if (bad < 6) console.log('ERR', kind, e.message, cn.W, cn.H, cn.D); }
+  } catch (e) { bad++; if (bad < 6) console.log("ERR", kind, e.message, cn.W, cn.H, cn.D, (e.stack||"").split("\n").slice(1,3).join(" | ")); }
 }
 console.log('ran', n, 'bad', bad, 'max ms', maxT);

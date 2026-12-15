@@ -2049,7 +2049,7 @@ function thickHTML(p, m, b) {
   const opts = [...new Set([3, 4, 6, 8, 10, 12, 16, 18, 22, 25, 28, 32, 36, 38].filter(v => p.mat === 'back' ? v <= 18 : v >= 10).concat([base.t]))].sort((a2, b2) => a2 - b2);
   return `<h4 class="ph4" data-tl="Qalınlıq">Qalınlıq və material</h4>
     <div class="fld"><span>Qalınlıq</span><div class="seg" role="group" aria-label="Qalınlıq" style="flex-wrap:wrap">${opts.map(v => `<button type="button" data-act="shelfT" data-v="${v}" aria-pressed="${Math.abs(tNow - v) < 0.01}">${fmt(v)}${Math.abs(base.t - v) < 0.01 ? ' (əsas)' : v === 36 && base.t === 18 ? ' (2×18)' : ''}</button>`).join('')}</div></div>
-    <label class="fld"><span>Material</span><select class="inp" id="in-pm-mat" data-k="pm.matId"><option value="">${p.mat === 'back' ? 'Arxalıq' : p.mat === 'facade' ? 'Fasad' : 'Korpus'} materialı (${esc(base.name)}, ${fmt(base.t)} mm)</option>${S.materials.filter(x => p.mat === 'back' ? x.t <= 18 : x.t >= 10).map(x => `<option value="${esc(x.id)}"${m.matId === x.id ? ' selected' : ''}>${esc(x.name)} · ${fmt(x.t)} mm</option>`).join('')}</select></label>
+    ${matPickHTML('pm.matId', m.matId || base.id, [['', (p.mat === 'back' ? 'Arxalıq' : p.mat === 'facade' ? 'Fasad' : 'Korpus') + ' materialı', !m.matId]], `<select class="inp" id="in-pm-mat" data-k="pm.matId"><option value="">${p.mat === 'back' ? 'Arxalıq' : p.mat === 'facade' ? 'Fasad' : 'Korpus'} materialı (${esc(base.name)}, ${fmt(base.t)} mm)</option>${S.materials.filter(x => p.mat === 'back' ? x.t <= 18 : x.t >= 10).map(x => `<option value="${esc(x.id)}"${m.matId === x.id ? ' selected' : ''}>${esc(x.name)} · ${fmt(x.t)} mm</option>`).join('')}</select>`)}
     ${Math.abs(tNow - base.t) > 0.01 ? `<p class="info" style="margin:0">${esc(p.name)} ${fmt(tNow)} mm-dir${tNow === 2 * base.t ? ' (2 lövhə üst-üstə yapışdırılır)' : ''}. Şkafın ölçüsü dəyişmir — detal içəri ${tNow > base.t ? 'qalınlaşır' : 'nazikləşir'}, ona dirənən detallar (yan panel, rəf, alt panel…) avtomatik ${tNow > base.t ? 'qısalır' : 'uzanır'}.</p>` : '<p class="info" style="margin:0">Başqa qalınlıq seçsəniz, şkafın ümumi ölçüsü dəyişmir — detal içəri qalınlaşır, ona dirənən detallar avtomatik qısalır.</p>'}`;
 }
 /* ---------- Çertyojda seçilmiş detalın kənarlarında «+»: toxun — addım qədər (5 sm), çək — istədiyin qədər ---------- */
@@ -2607,7 +2607,7 @@ function renderPartInner() {
       <div class="line"><span>Dərinlik</span>${mmIn('pm.Wd', p.Wd, 30, 1200, 'in-pm-wd', 'mm', 'Dərinlik')}</div>
       <div class="line"><span>Uzunluq</span>${mmIn('pm.L', p.L, 30, 3000, 'in-pm-l', 'mm', 'Uzunluq')}</div>
       <div class="fld"><span>Qalınlıq</span><div class="seg" role="group" aria-label="Rəfin qalınlığı" style="flex-wrap:wrap">${[16, 18, 22, 25, 28, 32, 36, 38].map(v => `<button type="button" data-act="shelfT" data-v="${v}" aria-pressed="${Math.abs(M.t - v) < 0.01}">${v}${v === 36 ? ' (2×18)' : ''}</button>`).join('')}</div></div>
-      <label class="fld"><span>Material</span><select class="inp" id="in-pm-mat" data-k="pm.matId"><option value="">Korpus materialı (${esc(b.mats.body.name)}, ${fmt(b.mats.body.t)} mm)</option>${S.materials.filter(x => x.t >= 10).map(x => `<option value="${esc(x.id)}"${m.matId === x.id ? ' selected' : ''}>${esc(x.name)} · ${fmt(x.t)} mm</option>`).join('')}</select></label>
+      ${matPickHTML('pm.matId', m.matId || b.mats.body.id, [['', 'Korpus materialı', !m.matId]], `<select class="inp" id="in-pm-mat" data-k="pm.matId"><option value="">Korpus materialı (${esc(b.mats.body.name)}, ${fmt(b.mats.body.t)} mm)</option>${S.materials.filter(x => x.t >= 10).map(x => `<option value="${esc(x.id)}"${m.matId === x.id ? ' selected' : ''}>${esc(x.name)} · ${fmt(x.t)} mm</option>`).join('')}</select>`)}
       ${p.thick ? `<p class="info" style="margin:0">Rəf ${fmt(p.thick)} mm-dir — qalınlıq yuxarıya doğru artır, rəfin altı yerində qalır.</p>` : ''}
       ${p.shortL ? `<div class="line sub"><span>Qısa rəfin yeri</span><div class="seg" role="group"><button type="button" data-set="pm.align" data-v="left" aria-pressed="${(m.align || 'left') === 'left'}">Sol</button><button type="button" data-set="pm.align" data-v="center" aria-pressed="${m.align === 'center'}">Orta</button><button type="button" data-set="pm.align" data-v="right" aria-pressed="${m.align === 'right'}">Sağ</button></div></div>` : ''}
       <p class="info">Tam ölçü: ${sc ? fmt(sc.w) : fmt(p.L)} × ${fmt(fullD)} mm. Kiçik yazsanız rəf qısalır — məsələn boru və ya rozetka üçün.</p>` : ''}
@@ -2627,6 +2627,12 @@ function renderPartInner() {
     <div class="row"><button type="button" class="btn" data-act="pmReset">Dəyişiklikləri sıfırla</button>${p.name === 'Rəf' ? `<button type="button" class="btn danger" data-act="partDel">${ICO.trash} Rəfi sil</button>` : ''}${p.xp ? `<button type="button" class="btn danger" data-act="xpDel">${ICO.trash} Paneli sil</button>` : ''}</div>`;
   drawSketch();
 }
+// detalın materialı: rəng kartı (kataloq + axtarış) + son seçilənlər + tez düymələr (korpus / fasad / arxa); tam siyahı açılan bölmədə
+function matPickHTML(k, curId, quick, selHTML) {
+  return `<div class="fld"><span>Material (rəng)</span>${decPick('kSet', curId, k)}
+    ${quick.length ? `<div class="seg mpq" role="group" style="flex-wrap:wrap">${quick.map(([v, l, on]) => `<button type="button" data-act="kSet" data-k="${k}" data-v="${esc(v)}" aria-pressed="${!!on}">${l}</button>`).join('')}</div>` : ''}
+    <details class="mpall"><summary>Bütün materiallar (siyahı, qalınlıq)</summary>${selHTML}</details></div>`;
+}
 function matOpts(sel, def) { return `<option value=""${!sel ? ' selected' : ''}>Şkafın fasadı (${esc(def.name)})</option>` + S.materials.map(mm => `<option value="${esc(mm.id)}"${mm.id === sel ? ' selected' : ''}>${esc(mm.name)} · ${fmt(mm.t)} mm</option>`).join(''); }
 function sizeHTML(p, m, what) {
   const auto = p.auto || { w: p.box.sx, h: p.box.sy };
@@ -2643,7 +2649,7 @@ function renderDoor(info) {
     const fill = m.fill || 'ldsp', mt = m.matId ? E.matById(S, m.matId) : b.mats.facade;
     el.innerHTML = `<div class="pinfo">Qapı ölçüsü <b class="num">${fmt(p.w)} × ${fmt(p.h)}</b> mm · profil sistemi üçün</div>
       <div class="fld"><span>Doldurma</span>${seg('pm.fill', fill, [['ldsp', 'LDSP'], ['mirror', 'Güzgü'], ['glass', 'Şüşə']])}</div>
-      ${fill === 'ldsp' ? `<label class="fld"><span>Material və tekstura</span><select class="inp" id="in-pm-mat" data-k="pm.matId">${matOpts(m.matId, b.mats.facade)}</select></label>${mt.grain ? `<div class="fld"><span>Tekstura istiqaməti</span>${seg('pm.grain', m.grain || 'v', [['v', 'Şaquli ↕'], ['h', 'Üfüqi ↔']])}</div>` : ''}` : `<p class="info">Doldurma ölçüsü təxminən ${fmt(p.w - S.aluDeduct)} × ${fmt(p.h - S.aluDeduct)} mm — dəqiq ölçünü profil sisteminə görə yoxlayın.</p>`}
+      ${fill === 'ldsp' ? `${matPickHTML('pm.matId', m.matId || b.mats.facade.id, [['', 'Şkafın fasadı', !m.matId]], `<select class="inp" id="in-pm-mat" data-k="pm.matId">${matOpts(m.matId, b.mats.facade)}</select>`)}${mt.grain ? `<div class="fld"><span>Tekstura istiqaməti</span>${seg('pm.grain', m.grain || 'v', [['v', 'Şaquli ↕'], ['h', 'Üfüqi ↔']])}</div>` : ''}` : `<p class="info">Doldurma ölçüsü təxminən ${fmt(p.w - S.aluDeduct)} × ${fmt(p.h - S.aluDeduct)} mm — dəqiq ölçünü profil sisteminə görə yoxlayın.</p>`}
       <div class="row"><button type="button" class="btn" data-act="doorApplyAll">Bütün kupe qapılarına tətbiq et</button></div>`;
     return;
   }
@@ -2658,7 +2664,7 @@ function renderDoor(info) {
     ${extHTML(p, m)}
     <h4 class="ph4" data-tl="Görünüş">Görünüş</h4>
     <div class="fld"><span>Qapının növü</span>${seg('pm.style', style, [['flat', 'Düz'], ['cnc', 'Xonça (CNC frez)'], ['glass', 'Şüşə'], ['alu', 'Profil + şüşə']])}</div>
-    ${!glassy ? `<label class="fld"><span>Material və tekstura</span><select class="inp" id="in-pm-mat" data-k="pm.matId">${matOpts(m.matId, b.mats.facade)}</select></label>
+    ${!glassy ? `${matPickHTML('pm.matId', m.matId || b.mats.facade.id, [['', 'Şkafın fasadı', !m.matId]], `<select class="inp" id="in-pm-mat" data-k="pm.matId">${matOpts(m.matId, b.mats.facade)}</select>`)}
       ${mt.grain ? `<div class="fld"><span>Tekstura istiqaməti</span>${seg('pm.grain', m.grain || 'v', [['v', 'Şaquli ↕'], ['h', 'Üfüqi ↔']])}</div>` : '<p class="info" style="margin:0">Teksturalı material (məs. Sonoma palıd) seçsəniz istiqamət də seçiləcək.</p>'}` : ''}
     ${style === 'cnc' ? cncHTML(p, m, mt) : ''}
     ${!glassy ? facColHTML(m, mt) : ''}
@@ -3567,7 +3573,7 @@ function fpEdHTML(c, b, p) {
     ${nf('rot', 'Fırlanma', fp.rot, -360, 360, '°', 'yuxarıdan baxanda')}
     <div class="row">${[-90, -15, 15, 90].map(v => `<button type="button" class="btn ghost" data-act="fpRot" data-v="${v}" style="min-height:34px">${v > 0 ? '+' : '−'}${Math.abs(v)}°</button>`).join('')}</div>
     ${sh === 'soft' ? '<div hidden>' : `<h4 class="ph4" data-tl="Material">Material və kromka</h4>
-    <label class="fld"><span>Material</span><select class="inp" data-k="fp.mat">${mats}</select></label>`}
+    ${matPickHTML('fp.mat', fp.mat === 'body' ? c.body : fp.mat === 'facade' ? c.facade : fp.mat === 'back' ? c.back : fp.mat, [['body', 'Korpus rəngi', fp.mat === 'body'], ['facade', 'Fasad rəngi', fp.mat === 'facade']].concat(fp.mat === 'back' || /arxa/i.test(fp.name) ? [['back', 'Arxa (DVP)', fp.mat === 'back']] : []), `<select class="inp" data-k="fp.mat" aria-label="Material">${mats}</select>`)}`}
     ${fp.orient === 'front' && (fp.mat === 'back' || /arxası/i.test(fp.name)) ? E.hasThickBack(c, S, fp.id) ? `<div class="fld"><span>Laminat arxa necə vurulsun?<br><span class="info">içəridən: yanların, altın və üstün arasına oturur, rəf və arakəsmələr arxa qalınlığı qədər qısa kəsilir; arxadan üstə: bütün qutunu arxadan örtür</span></span><div class="seg" role="group"><button type="button" data-set="c.backIn" data-vt="int" data-v="1" aria-pressed="${c.backIn !== false}">İçəridən</button><button type="button" data-set="c.backIn" data-vt="int" data-v="0" aria-pressed="${c.backIn === false}">Arxadan üstə</button></div></div>` : '' : ''}
     <div class="fld"><span>Kontur kromkası</span><div class="seg" role="group" style="flex-wrap:wrap"><button type="button" data-act="fpSet" data-f="edge" data-v="-1" aria-pressed="${fp.edge === -1}">Ümumi (${ethL(S.edge.front)})</button>${[0].concat(E.EDGE_TH).map(v => `<button type="button" data-act="fpSet" data-f="edge" data-v="${v}" aria-pressed="${fp.edge === v}">${ethL(v)}</button>`).join('')}</div></div>
     ${sh === 'soft' ? '</div>' : ''}
@@ -8190,6 +8196,9 @@ async function act(a, t) {
     case 'redo': histGo(1); break;
     case 'decOpen': decOpenModal(t); break;
     case 'matSet': { const c = C(), f = (t.dataset.k || '').replace(/^c\./, ''); if (!c || (f !== 'body' && f !== 'facade')) break; if (E.ensureDecor(S, t.dataset.v)) touchS(); c[f] = t.dataset.v; const pj = P(); pj.cabinets[ui.cab] = E.normCabinet(c, S); touchP(); mark3D(); renderCabArea(); renderTop(); break; }
+    case 'kSet': { const k = t.dataset.k, v = t.dataset.v || ''; if (!/^(fp\.mat|pm\.matId)$/.test(k)) break; if (v && !['body', 'facade', 'back'].includes(v) && E.ensureDecor(S, v)) touchS();
+      if (k === 'pm.matId') { const m0 = target('pm'); if (!m0) break; if (v) m0.matId = v; else delete m0.matId; } else setPath(k, v || 'body');
+      afterEdit(k, 'btn'); break; }
     case 'decMine': DP.tab = 'mine'; break;
     case 'decClose': decClose(); break;
     case 'cutEd': cutEdOpen(t.dataset.v); break;

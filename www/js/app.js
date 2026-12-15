@@ -872,6 +872,7 @@ function chipDragBind() {
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;   // yazı sahəsində brauzerin öz geri-alması
     if (k === 'z' && !e.shiftKey) { e.preventDefault(); histGo(-1); } else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); histGo(1); } });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#decModal')) { e.stopPropagation(); decClose(); } }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && ui.meas && !$('#decModal')) measToggle(false); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && chipDrag && chipDrag.on) stop(false); });
   // sürüşdürmədən sonra gələn klik şkafı seçməsin
   document.addEventListener('click', e => {
@@ -1665,6 +1666,7 @@ function tap3D(e) {
   if (LIVE_Q) return;
   if (!tp || fDrag || !V.ok || !V.root || Math.hypot(e.clientX - tp.x, e.clientY - tp.y) > 6 || Date.now() - tp.t > 600) return;
   if (ui.cbPick) { pickNode3D(e); return; }
+  if (ui.meas) { measTap(e); return; }
   const hit = pick3D(e);
   // iki dəfə toxunmaq: qapı açılır / bağlanır (siyirmə çıxır / girir). Qapıya bir toxunuş 300 ms gözləyir — ikinci gəlsə redaktor açılmır
   const lt = V.lastTap, now = Date.now();
@@ -1675,6 +1677,72 @@ function tap3D(e) {
   V.lastTap = null;
   if (!hit) { if (P().cabinets.length > 1 && !ui.all) allOn(); return; }   // boş yerə toxunmaq — bütün şkaflar
   tapSel(hit);
+}
+// ── Metr (ruletka): 3D-də iki nöqtə arasındakı məsafə. Nöqtə detalın küncünə / kənarına yapışır ──
+function measToggle(on) {
+  ui.meas = on === undefined ? !ui.meas : !!on; V.measA = null;
+  if (ui.meas) { ui.cbPick = null; pickBar(); if (ui.part) { ui.part = null; ui.hl = null; closeSheets(); try { hl3D(); } catch (e) { /* yox */ } } }
+  measBar(); measDraw(); render3DTools();
+}
+function measSnap(e, hit) {
+  const T = window.THREE, el = V.r.domElement, rc = el.getBoundingClientRect(), o = hit.object;
+  const scr = w => { const v = w.clone().project(V.cam); return [(v.x * 0.5 + 0.5) * rc.width + rc.left, (-v.y * 0.5 + 0.5) * rc.height + rc.top]; };
+  if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+  const bb = o.geometry.boundingBox, inv = new T.Matrix4().copy(o.matrixWorld).invert(), lp = hit.point.clone().applyMatrix4(inv);
+  const X = [bb.min.x, bb.max.x], Y = [bb.min.y, bb.max.y], Z = [bb.min.z, bb.max.z], cl = (v, a, b) => Math.max(a, Math.min(b, v));
+  const cand = [];
+  for (let i = 0; i < 8; i++) cand.push([new T.Vector3(X[i & 1], Y[i >> 1 & 1], Z[i >> 2 & 1]), 0]);   // künclər — üstünlük
+  for (let i = 0; i < 4; i++) { const j = i & 1, k = i >> 1 & 1;   // 12 kənar: toxunulan yerin kənara ən yaxın nöqtəsi
+    cand.push([new T.Vector3(cl(lp.x, X[0], X[1]), Y[j], Z[k]), 1], [new T.Vector3(X[j], cl(lp.y, Y[0], Y[1]), Z[k]), 1], [new T.Vector3(X[j], Y[k], cl(lp.z, Z[0], Z[1])), 1]); }
+  let best = null, bd = 1e9;
+  cand.forEach(([q, k]) => { const w = q.clone().applyMatrix4(o.matrixWorld), s2 = scr(w), d = Math.hypot(s2[0] - e.clientX, s2[1] - e.clientY) + (k ? 6 : 0); if (d < bd) { bd = d; best = w; } });
+  const w = bd < 24 ? best : hit.point.clone();
+  const loc = V.root.worldToLocal(w.clone());
+  return { p: [Math.round(loc.x * 2) / 2, Math.round(loc.y * 2) / 2, Math.round(loc.z * 2) / 2], snap: bd < 24 };
+}
+function measTap(e) {
+  const T = window.THREE, el = V.r.domElement, rc = el.getBoundingClientRect();
+  const m = new T.Vector2(((e.clientX - rc.left) / rc.width) * 2 - 1, -((e.clientY - rc.top) / rc.height) * 2 + 1);
+  const ray = new T.Raycaster(); ray.setFromCamera(m, V.cam);
+  const vis = o => { for (let x = o; x; x = x.parent) if (x.visible === false || (x.userData && x.userData.meas)) return false; return true; };
+  const hit = ray.intersectObject(V.root, true).find(h => h.object.isMesh && h.object.geometry && vis(h.object) && !(h.object.userData && h.object.userData.room && !h.object.userData.pkey) && !(h.object.material && h.object.material.transparent && h.object.material.opacity < 0.5));
+  if (!hit) { toast('Detalın üstünə toxunun'); return; }
+  const q = measSnap(e, hit);
+  if (!V.measA) { V.measA = q; try { navigator.vibrate && navigator.vibrate(10); } catch (er) { /* yox */ } }
+  else { const a = V.measA.p, b = q.p; if (Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) < 0.5) { toast('İkinci nöqtə birinci ilə eynidir'); return; }
+    V.meas = (V.meas || []).concat([{ a, b }]).slice(-12); V.measA = null; }
+  measBar(); measDraw();
+}
+const measLen = m => Math.hypot(m.b[0] - m.a[0], m.b[1] - m.a[1], m.b[2] - m.a[2]);
+function measTxt(m) { const r = v => fmt(Math.round(Math.abs(v) * 2) / 2), d = [m.b[0] - m.a[0], m.b[1] - m.a[1], m.b[2] - m.a[2]], parts = [];
+  if (Math.abs(d[0]) >= 0.5) parts.push('en ' + r(d[0])); if (Math.abs(d[1]) >= 0.5) parts.push('hündürlük ' + r(d[1])); if (Math.abs(d[2]) >= 0.5) parts.push('dərinlik ' + r(d[2]));
+  return { L: fmt(Math.round(measLen(m) * 2) / 2), ax: parts.length > 1 ? parts.join(' · ') : '' }; }
+function measBar() {
+  const v = $('#viewer'); if (!v) return; let bar = v.querySelector('.measbar');
+  if (!ui.meas) { if (bar) bar.remove(); return; }
+  if (!bar) { bar = document.createElement('div'); bar.className = 'measbar'; v.appendChild(bar); }
+  { const tb = v.querySelector('.vtools'); bar.style.top = ((tb ? tb.offsetTop + tb.offsetHeight : 0) + 8) + 'px'; }
+  const L = V.meas || [], last = L[L.length - 1], t = last && measTxt(last);
+  bar.innerHTML = `<span>📏 ${V.measA ? '<b>2-ci nöqtə:</b> ölçünün bitdiyi yerə toxunun' : last ? `<b class="measv">${t.L} mm</b>${t.ax ? ` <small>(${t.ax})</small>` : ''} — yenisi üçün 1-ci nöqtəyə toxunun` : '<b>1-ci nöqtə:</b> ölçünün başladığı yerə toxunun (künc və kənara özü yapışır)'}</span>`
+    + `<span class="row" style="gap:6px;flex-wrap:nowrap">${L.length || V.measA ? '<button type="button" class="btn ghost" data-act="measClear">Sil</button>' : ''}<button type="button" class="btn" data-act="measOff">Bağla</button></span>`;
+}
+function measDraw(inRebuild) {
+  if (!V.ok || !V.root) return;
+  const T = window.THREE;
+  if (V.measG) { V.measG.traverse(o => { if (o.geometry) o.geometry.dispose(); }); if (V.measG.parent) V.measG.parent.remove(V.measG); V.measG = null; }
+  V.labels = V.labels.filter(l => { if (l.meas) { l.el.remove(); return false; } return true; });
+  if (!ui.meas) { if (!inRebuild) kick(); return; }
+  const g = new T.Group(); g.userData.meas = true; g.userData.own = true; V.measG = g; V.root.add(g);
+  if (!V.measMat) { V.measMat = new T.LineBasicMaterial({ color: new T.Color('#e5157a'), depthTest: false, transparent: true }); V.measDot = new T.MeshBasicMaterial({ color: new T.Color('#e5157a'), depthTest: false, transparent: true }); V.measDotA = new T.MeshBasicMaterial({ color: new T.Color('#1565ff'), depthTest: false, transparent: true }); }
+  const R = 9, dot = (p, mt) => { const m = new T.Mesh(new T.SphereGeometry(R, 14, 10), mt); m.position.set(p[0], p[1], p[2]); m.renderOrder = 1001; m.userData.meas = true; m.raycast = () => {}; g.add(m); };
+  (V.meas || []).forEach(m => {
+    const l = new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(...m.a), new T.Vector3(...m.b)]), V.measMat); l.renderOrder = 1000; l.raycast = () => {}; g.add(l);
+    dot(m.a, V.measDot); dot(m.b, V.measDot);
+    const el = document.createElement('div'); el.className = 'vlab vmeas'; el.textContent = measTxt(m).L + ' mm'; $('#vlabels').appendChild(el);
+    V.labels.push({ el, g, meas: true, p: new T.Vector3((m.a[0] + m.b[0]) / 2, (m.a[1] + m.b[1]) / 2, (m.a[2] + m.b[2]) / 2), pri: 0 });
+  });
+  if (V.measA) dot(V.measA.p, V.measDotA);
+  if (!inRebuild) { V.dirty = true; kick(); }
 }
 function tapSel(hit) {
   let cid = null; for (let x = hit.object; x; x = x.parent) if (x.userData && x.userData.cabId !== undefined) cid = x.userData.cabId;
@@ -5267,7 +5335,7 @@ function render3DTools() {
   $('#scopeSeg').hidden = p.cabinets.length < 2 && !(p.plan && p.plan.on && p.cabinets.length);
   $$('[data-door]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.door === ui.door)));
   $$('[data-scope]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.scope === ui.scope)));
-  $('#dimsBtn').setAttribute('aria-pressed', String(ui.dims));
+  $('#dimsBtn').setAttribute('aria-pressed', String(ui.dims)); if ($('#measBtn')) $('#measBtn').setAttribute('aria-pressed', String(!!ui.meas));
   $('#roomBtn').setAttribute('aria-pressed', String(!!(p.room && p.room.on)));
   $('#vinfo').innerHTML = c ? (ui.scope === 'all' && p.cabinets.length > 1 ? `${p.cabinets.length} şkaf ${p.plan && p.plan.on ? 'ölçülmüş otaqda' : E.computeLayout(p, S).isL ? 'L-forma düzülüb' : 'yan-yana'}` : `${esc(c.name)} · <b>${fmt(c.W)} × ${fmt(c.H)} × ${fmt(c.D)}</b> mm`) : '';
 }
@@ -5924,6 +5992,8 @@ function rebuild3D(instant) {
   V.scene.add(V.root);
   if (multi && !ui.all && !V.noRoom && !V.hq && p.cabinets.length > 1) { try { selHL3D(p.cabinets[ui.cab]); } catch (e) { console.warn(e); } }
   if (ui.hl || ui.part) { try { hl3D(); } catch (e) { /* yox */ } }
+  { const mk = p.id + '|' + idx.join(','); if (V.measKey !== mk && !V.noRoom && !V.hq) { V.measKey = mk; V.meas = []; V.measA = null; } }
+  if (!V.noRoom && !V.hq) { try { measDraw(true); } catch (e) { console.warn(e); } }
   const box = new T.Box3().setFromObject(V.root), ctr = box.getCenter(new T.Vector3()), size = box.getSize(new T.Vector3());
   V.root.position.x -= ctr.x; V.root.position.z -= ctr.z;
   const RM = p.room || {}, roomOn = !!RM.on && !V.noRoom && !planOn;
@@ -6023,7 +6093,7 @@ function updateLabels() {
   if (!V.labels.length) return;
   const el = $('#viewer'), w = el.clientWidth, h = el.clientHeight;
   const placed = [];
-  V.labels.slice().sort((a, b) => (a.pri || 1) - (b.pri || 1)).forEach(l => {
+  V.labels.slice().sort((a, b) => (a.pri ?? 1) - (b.pri ?? 1)).forEach(l => {
     const v = l.p.clone().applyMatrix4(l.g.matrixWorld).project(V.cam);
     if (v.z > 1) { l.el.style.display = 'none'; return; }
     const x = (v.x * 0.5 + 0.5) * w, y = (-v.y * 0.5 + 0.5) * h;
@@ -8276,6 +8346,9 @@ async function act(a, t) {
     case 'dlg': closeDialog(JSON.parse($('#dlg').dataset.vals || '[]')[+t.dataset.i]); break;
     case 'view-front': if (LIVE_Q && !VIEW_Q) { LV.follow = false; liveBar(); } if (V.ok) fitCam('front'); break;
     case 'view-iso': if (LIVE_Q && !VIEW_Q) { LV.follow = false; liveBar(); } if (V.ok) fitCam('iso'); break;
+    case 'measure': measToggle(); break;
+    case 'measOff': measToggle(false); break;
+    case 'measClear': V.meas = []; V.measA = null; measBar(); measDraw(); break;
     case 'toggle-dims': ui.dims = !ui.dims; saveLocal(); render3DTools(); if (V.ok) rebuild3D(true); break;
   }
 }

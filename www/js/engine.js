@@ -404,6 +404,7 @@ function normCabinet(c, S) {
   if (!['nail', 'groove'].includes(o.backMount)) delete o.backMount;
   // LDSP arxalıq: 'inset' — yanların arasında (əvvəlki kimi), 'over' — yanların, üstün və altın arxasına vurulur
   if (o.backType !== 'ldsp' || o.backFit !== 'over') delete o.backFit;
+  if ((o.backIn === false || o.backIn === 0 || o.backIn === '0') && Array.isArray(o.panels)) o.backIn = false; else delete o.backIn;   // sərbəst / nümunə şkafı: laminat arxa içəridən (standart) və ya arxadan üstə
   { const q = clamp(int(o.qty, 1), 1, 999); if (q > 1) o.qty = q; else delete o.qty; }
   o.slide = o.slide === 'under' ? 'under' : 'side';
   const mods = {};
@@ -4195,13 +4196,50 @@ function vanStoneOutline(fp) {
   else { for (let i = 0; i <= N; i++) { const a = Math.PI / 2 + Math.PI * i / N; pts.push([-w + R + R * Math.cos(a), R * Math.sin(a)]); } pts.push([w, -h], [w, h]); }
   return pts;
 }
+// Laminat (qalın) arxa divar sərbəst / nümunə şkaflarında: istəyə görə arxadan üstə vurulmur, yanların, altın və üstün ARASINA oturur;
+// içindəki rəf və arakəsmələr arxa qalınlığı qədər qısalır. Ümumi ölçü dəyişmir. Yanlar tapılmasa — arxa olduğu kimi qalır.
+function backInsetFree(cab, S, bodyM, facM, backM) {
+  const list = cab.panels || [];
+  if (cab.backIn === false || !list.length) return list;
+  const tOf = fp => (fp.mat === 'body' ? bodyM : fp.mat === 'facade' ? facM : fp.mat === 'back' ? backM : matById(S, fp.mat)).t;
+  const plain = fp => fp.shape === 'rect' && !(+fp.rot) && !fp.hw && (!fp.tk || fp.tk === 'none');
+  const out = list.map(fp => fp);
+  const ov = (a0, a1, b0, b1) => Math.max(0, Math.min(a1, b1) - Math.max(a0, b0));
+  list.forEach((bp, bi) => {
+    if (!(bp.orient === 'front' && plain(bp) && (bp.mat === 'back' || /arxası/i.test(bp.name)))) return;
+    const tb = tOf(bp); if (tb < 8) return;
+    const bx0 = bp.x - bp.w / 2, bx1 = bp.x + bp.w / 2, by0 = bp.y, by1 = bp.y + bp.h;
+    const sides = list.filter(s => s !== bp && s.orient === 'side' && plain(s) && ov(s.y, s.y + s.h, by0, by1) > 0.5 * bp.h);
+    const near = (s, e) => { const ts = tOf(s); return s.x + ts / 2 >= e - 25 && s.x - ts / 2 <= e + 25; };
+    const Ls = sides.filter(s => near(s, bx0)).sort((p, q) => q.x - p.x)[0], Rs = sides.filter(s => near(s, bx1)).sort((p, q) => p.x - q.x)[0];
+    if (!Ls || !Rs || Ls === Rs) return;
+    const ix0 = Ls.x + tOf(Ls) / 2, ix1 = Rs.x - tOf(Rs) / 2, zr = Math.max(Ls.z - Ls.w / 2, Rs.z - Rs.w / 2);
+    if (ix1 - ix0 < 60 || bp.z > zr + 15) return;
+    if (bp.w <= ix1 - ix0 + 1 && bp.z - tb / 2 >= zr - 0.5) return;   // artıq içəridədir
+    const hz = list.filter(h => h !== bp && h.orient === 'flat' && plain(h) && ov(h.x - h.w / 2, h.x + h.w / 2, ix0, ix1) > 0.5 * (ix1 - ix0));
+    const bot = hz.filter(h => Math.abs(h.y - by0) <= 30).sort((p, q) => q.y - p.y)[0], top = hz.filter(h => Math.abs(h.y + tOf(h) - by1) <= 30 || Math.abs(h.y - by1) <= 30).sort((p, q) => p.y - q.y)[0];
+    const iy0 = bot ? bot.y + tOf(bot) : by0, iy1 = top ? top.y : by1;
+    if (iy1 - iy0 < 60) return;
+    out[bi] = Object.assign({}, bp, { w: r05(ix1 - ix0 - 1), h: r05(iy1 - iy0 - 1), x: (ix0 + ix1) / 2, y: iy0 + 0.5, z: zr + tb / 2, note: 'Laminat arxa — yanların, alt və üstün arasına oturur, konfirmatla bərkidilir' });
+    const zf = zr + tb;
+    list.forEach((p, i) => {
+      if (p === bp || p === Ls || p === Rs || p === bot || p === top || !plain(p) || p.mat === 'back') return;
+      if (p.orient === 'flat' && p.y > iy0 - 1 && p.y < iy1 && p.x > ix0 && p.x < ix1) {
+        const r = p.z - p.h / 2, f = p.z + p.h / 2; if (r < zf && f - zf > 50) out[i] = Object.assign({}, out[i], { h: r05(f - zf), z: (f + zf) / 2 });
+      } else if (p.orient === 'side' && p.x > ix0 && p.x < ix1 && ov(p.y, p.y + p.h, iy0, iy1) > 0) {
+        const r = p.z - p.w / 2, f = p.z + p.w / 2; if (r < zf && f - zf > 50) out[i] = Object.assign({}, out[i], { w: r05(f - zf), z: (f + zf) / 2 });
+      }
+    });
+  });
+  return out;
+}
 function buildFree(cab, S) {
   const warn = [], W1 = m => { if (!warn.includes(m)) warn.push(m); };
   const bodyM = matById(S, cab.body), facM = matById(S, cab.facade), backM = matById(S, cab.back);
   const parts = [], hw = { handleList: {}, pushOpen: 0, cncArea: 0, plinthClips: 0, hingesGlass: 0, hingesAlu: 0, hinges: 0, hingeKinds: { full: 0, half: 0, inset: 0 }, slides: {}, handles: 0, legs: 0, rodLen: 0, rods: 0, supports: 0, confirmat: 0, backScrews: 0, kupeDoors: 0, kupeRail: 0 };
   const rad = d => d * Math.PI / 180;
   const legsPos = [], strips = [];
-  (cab.panels || []).forEach(fp => {
+  backInsetFree(cab, S, bodyM, facM, backM).forEach(fp => {
     if (fp.shape === 'soft') {   // parça: önü fp.w × fp.h, dərinliyi fp.sd; x — mərkəz, y — alt, z — mərkəz
       const w = fp.w, h = fp.h, d = fp.sd, loop = [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]];
       const F = { loop, plane: 'xy', depth: d, c: { x: fp.x, y: fp.y + h / 2, z: fp.z }, rot: rad(fp.rot) };
@@ -7841,7 +7879,8 @@ function erpHesabat(project, S) {
   Object.keys(out.board).forEach(k => { out.board[k] = out.board[k].slice(0, 2); });
   return out;
 }
-const api = { EMBA_DECORS, DECOR_CATS, ALL_DECORS, decorById, TPL_LOOK, tplLook, FAB_TYPES, FAB_COLORS, FAB_BY, SOFT_K, fabPrice, HALL_TPL, HALL_V, HALL_K, HALL_BACK, HALL_BENCH, HALL_COL, HALL_KIND, VAN_V, VAN_TPL, VAN_KIND, VAN_DEF, VAN_STONE, VAN_TOP, VAN_BT, VAN_BS, VAN_BC, VAN_MT, VAN_FR, VAN_SH, VAN_SD, VAN_MIR, VAN_FC, vanNorm, vanGeo, vanBasins, vanDeco, hallCol, hallInfo, hallDeco, hallKeys, kitOpenSides, KTAC_TYPES, kitchenStrips, normKtac, normKlight, doorCheck, doorGroups, doorHingeN, DOOR_KIT, CNC_LINES, CNC_STEP, cncStepOf, GLASS_TYPES, GLASS_NAME, PROF_COLORS, PROF_W, LOCK_TYPES, LOCK_BY, FAC_COLORS, kitMount, WT_TYPES, WT_PROPS, wtPrice, kitCollide, kitCollideFix, HW_ITEMS, HW_BRANDS, hwItem, kitIdeal, kitRules, kitchenVariants, kitFixed, KBASE_ROLES, kitRoleOf, kitModOpts, kitModNoOven, kitchenModRebuild, KMOD_ROLES, kitModGaps, kitModGrow, kitQuickInfo, kitQuick, KQ_ACC, kitchenPlinth, kitchenExt, worktopPlan, computePlanLayout, KAPP, KAPP_COL, KIT_WT, LOFT_SHAPE, loftShape, loftSketchAuto, loftCell, loftCellAt: (c, x, y) => loftSketchOK(c) ? loftCell(loftSk(c), x, y) : null, KIT_DEF, normKitchen, kitchenRoom, kitchenPlan, kitchenApply, loftSketchOK, loftSketchBlank, loftSketchApply, loftSketchHit, loftSketchEdit, freeFrontOff, sketchMove, doorRect, sketchDoorCut, sketchDoorMerge, sketchDoorRemove, skComp, skBoards, extendPart, secToManual, sortSecItems, sketchLine, sketchApply, sketchCell, sketchCellAt, sketchPart, sketchBlank, erpHesabat, KOMBI_DEF, normKombi, kombiRange, kombiShelf, kombiTopClr, SHELF_KINDS, planFreeSegs, shelfFit, planShelfPlan, planShelfFill, ASM_STEPS, assemblyPlan, asmStepOf, ACC, SEC_PRESETS, secPreset, cabCombos, drawerZone, HINGE_ZONE, PLAN_OBJ, PLAN_NAMES, normPlan, planGeom, planClose, planFromPoints, polyHit, MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, TVM_DEF, tvMediaZones, tvMediaLed, TVS_DEF, tvSymZones, tvSymLed, slatSpan, TVD_STY, TVD_OPEN, tvDoorKeys, SLAT_DEF, SLAT_PROF, slatLayout, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
+const hasThickBack = (c, S, fpId) => { if (!Array.isArray(c.panels)) return false; const c2 = Object.assign({}, c); delete c2.backIn; const o = backInsetFree(c2, S, matById(S, c.body), matById(S, c.facade), matById(S, c.back)); return o.some((p, i) => p !== c.panels[i] && /arxa/i.test(p.note || '') && (!fpId || p.id === fpId)); };   // laminat arxa içəri sala bilinərmi
+const api = { hasThickBack, EMBA_DECORS, DECOR_CATS, ALL_DECORS, decorById, TPL_LOOK, tplLook, FAB_TYPES, FAB_COLORS, FAB_BY, SOFT_K, fabPrice, HALL_TPL, HALL_V, HALL_K, HALL_BACK, HALL_BENCH, HALL_COL, HALL_KIND, VAN_V, VAN_TPL, VAN_KIND, VAN_DEF, VAN_STONE, VAN_TOP, VAN_BT, VAN_BS, VAN_BC, VAN_MT, VAN_FR, VAN_SH, VAN_SD, VAN_MIR, VAN_FC, vanNorm, vanGeo, vanBasins, vanDeco, hallCol, hallInfo, hallDeco, hallKeys, kitOpenSides, KTAC_TYPES, kitchenStrips, normKtac, normKlight, doorCheck, doorGroups, doorHingeN, DOOR_KIT, CNC_LINES, CNC_STEP, cncStepOf, GLASS_TYPES, GLASS_NAME, PROF_COLORS, PROF_W, LOCK_TYPES, LOCK_BY, FAC_COLORS, kitMount, WT_TYPES, WT_PROPS, wtPrice, kitCollide, kitCollideFix, HW_ITEMS, HW_BRANDS, hwItem, kitIdeal, kitRules, kitchenVariants, kitFixed, KBASE_ROLES, kitRoleOf, kitModOpts, kitModNoOven, kitchenModRebuild, KMOD_ROLES, kitModGaps, kitModGrow, kitQuickInfo, kitQuick, KQ_ACC, kitchenPlinth, kitchenExt, worktopPlan, computePlanLayout, KAPP, KAPP_COL, KIT_WT, LOFT_SHAPE, loftShape, loftSketchAuto, loftCell, loftCellAt: (c, x, y) => loftSketchOK(c) ? loftCell(loftSk(c), x, y) : null, KIT_DEF, normKitchen, kitchenRoom, kitchenPlan, kitchenApply, loftSketchOK, loftSketchBlank, loftSketchApply, loftSketchHit, loftSketchEdit, freeFrontOff, sketchMove, doorRect, sketchDoorCut, sketchDoorMerge, sketchDoorRemove, skComp, skBoards, extendPart, secToManual, sortSecItems, sketchLine, sketchApply, sketchCell, sketchCellAt, sketchPart, sketchBlank, erpHesabat, KOMBI_DEF, normKombi, kombiRange, kombiShelf, kombiTopClr, SHELF_KINDS, planFreeSegs, shelfFit, planShelfPlan, planShelfFill, ASM_STEPS, assemblyPlan, asmStepOf, ACC, SEC_PRESETS, secPreset, cabCombos, drawerZone, HINGE_ZONE, PLAN_OBJ, PLAN_NAMES, normPlan, planGeom, planClose, planFromPoints, polyHit, MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, TVM_DEF, tvMediaZones, tvMediaLed, TVS_DEF, tvSymZones, tvSymLed, slatSpan, TVD_STY, TVD_OPEN, tvDoorKeys, SLAT_DEF, SLAT_PROF, slatLayout, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
   build, cutList, edgeCode, packMaterial, nestAll, costing, frontPrims, sheetPrims, sampleProject, matById, CAT };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

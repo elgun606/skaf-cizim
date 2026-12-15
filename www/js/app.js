@@ -2516,7 +2516,7 @@ function recover(e, where) {
   } catch (x) { logErr(x, 'recover'); }
 }
 function installGuards() {
-  window.__skaf = { viewError, renderAll, logErr, V: () => V, P: () => P(), ui: () => ui, C: () => C(), S: () => S, pts: () => PTS, map: () => mapLay, asmPages: () => buildAsmPages(), erpSend: () => erpSend(), front: () => ({ k: frontK, ox: frontOX, x0: frontX0, oy: frontOY, fh: frontFH }) };
+  window.__skaf = { viewError, renderAll, openPart: k => openPart(k), logErr, V: () => V, P: () => P(), ui: () => ui, C: () => C(), S: () => S, pts: () => PTS, map: () => mapLay, asmPages: () => buildAsmPages(), erpSend: () => erpSend(), front: () => ({ k: frontK, ox: frontOX, x0: frontX0, oy: frontOY, fh: frontFH }) };
   window.addEventListener('error', ev => recover(ev.error || ev.message, 'error'));
   window.addEventListener('unhandledrejection', ev => recover(ev.reason, 'promise'));
   // bağlananda / arxa plana keçəndə dərhal yadda saxla
@@ -2992,6 +2992,7 @@ function renderCons() {
     el.innerHTML = `<p class="info" style="margin:0">Hər panelin materialını ayrıca seçmək olar. «Korpus» və «Fasad» seçilmiş panellər buradakı materialla kəsilir.</p>
       <div class="fld"><span>Korpus materialı</span>${decPick('matSet', c.body, 'c.body')}</div>
       <div class="fld"><span>Fasad materialı (görünən panellər)</span>${decPick('matSet', c.facade, 'c.facade')}</div>
+      ${E.hasThickBack(c, S) ? `<div class="fld"><span>Laminat arxa necə vurulsun?<br><span class="info">içəridən: yanların, altın və üstün arasına oturur, rəf və arakəsmələr arxa qalınlığı qədər qısa kəsilir; arxadan üstə: bütün qutunu arxadan örtür</span></span><div class="seg" role="group"><button type="button" data-set="c.backIn" data-vt="int" data-v="1" aria-pressed="${c.backIn !== false}">İçəridən</button><button type="button" data-set="c.backIn" data-vt="int" data-v="0" aria-pressed="${c.backIn === false}">Arxadan üstə</button></div></div>` : ''}
       <div class="fld"><span>Yığım üsulu</span><div class="seg" role="group" style="flex-wrap:wrap"><button type="button" data-set="c.join" data-v="" aria-pressed="${!c.join}">Ümumi (${E.JOINS[S.join].short})</button>${Object.keys(E.JOINS).map(j => `<button type="button" data-set="c.join" data-v="${j}" aria-pressed="${c.join === j}">${E.JOINS[j].name}</button>`).join('')}</div></div>
       <div class="row"><button type="button" class="btn" data-act="dupCab">${ICO.copy} Kopyala</button><button type="button" class="btn danger" data-act="delCab">${ICO.trash} Sil</button></div>`;
     $('#consTag').textContent = E.matById(S, c.body).name;
@@ -3186,6 +3187,8 @@ function setFit(f, v) {
 const FP_ICO = {
   soft: '<svg class="ico" viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="9" rx="4"/><path d="M8 13.5h.01M12 13.5h.01M16 13.5h.01" stroke-width="2.5"/></svg>',
   rect: '<svg class="ico" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="1"/></svg>',
+  stone: '<svg class="ico" viewBox="0 0 24 24"><rect x="2" y="9" width="20" height="5" rx="1"/><path d="M6 11l3-1M13 12l4-1"/></svg>',
+  basin: '<svg class="ico" viewBox="0 0 24 24"><path d="M3 9h18l-2 7a3 3 0 0 1-3 2H8a3 3 0 0 1-3-2z"/><path d="M12 5v4"/></svg>',
   circle: '<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>',
   oval: '<svg class="ico" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="10" ry="6"/></svg>',
   dshape: '<svg class="ico" viewBox="0 0 24 24"><path d="M2 8h20a10 9 0 0 1-20 0z"/></svg>',
@@ -3493,7 +3496,7 @@ async function regenFree(force) {
   const pj = P(); pj.cabinets[ui.cab] = E.normCabinet(c, S); touchP(); mark3D(); V.fitKey = ''; renderCabArea(); renderTop(); renderChips();
 }
 function freeDims() { const c = C(), el = $('#freeDims'); if (!c || !el) return; el.textContent = fmt(c.W) + ' × ' + fmt(c.H) + ' × ' + fmt(c.D) + ' mm'; }
-const fpMatName = (c, fp) => fp.mat === 'body' ? 'korpus (' + E.matById(S, c.body).name + ')' : fp.mat === 'facade' ? 'fasad (' + E.matById(S, c.facade).name + ')' : E.matById(S, fp.mat).name;
+const fpMatName = (c, fp) => fp.mat === 'back' ? 'arxa (' + E.matById(S, c.back).name + ')' : fp.mat === 'body' ? 'korpus (' + E.matById(S, c.body).name + ')' : fp.mat === 'facade' ? 'fasad (' + E.matById(S, c.facade).name + ')' : E.matById(S, fp.mat).name;
 function freeEdHTML(c, b) {
   const rows = c.panels.map((fp, i) => { const p = b.parts.find(x => x.fp === fp.id);
     return `<div class="mitem fprow${ui.part === 'fp:' + fp.id ? ' hl' : ''}" data-act="fpOpen" data-v="${fp.id}" role="button" tabindex="0">
@@ -3547,7 +3550,7 @@ function fpEdHTML(c, b, p) {
     + `<div class="seg" role="group" style="flex-wrap:wrap">${Object.keys(E.LEG_FIN).map(k => `<button type="button" data-act="fpSet" data-f="fin" data-v="${k}" aria-pressed="${fp.fin === k}">${E.LEG_FIN[k].name}</button>`).join('')}</div>`
     + nf('h', 'Hündürlük', fp.h, 20, 1200) + nf('w', 'Diametr / en', fp.w, 10, 200);
   else dims = nf('R2', 'Radius (xarici üz)', fp.R2, 60, 6000) + nf('ang', 'Bucaq', fp.ang, 5, 300, '°') + nf('h', 'Hündürlük', fp.h, 20, 3000);
-  const mats = `<option value="body"${fp.mat === 'body' ? ' selected' : ''}>Korpus — ${esc(E.matById(S, c.body).name)}</option><option value="facade"${fp.mat === 'facade' ? ' selected' : ''}>Fasad — ${esc(E.matById(S, c.facade).name)}</option>` + S.materials.map(m => `<option value="${esc(m.id)}"${fp.mat === m.id ? ' selected' : ''}>${esc(m.name)} · ${fmt(m.t)} mm</option>`).join('');
+  const mats = `${fp.mat === 'back' ? `<option value="back" selected>Arxa divar — ${esc(E.matById(S, c.back).name)}</option>` : ''}<option value="body"${fp.mat === 'body' ? ' selected' : ''}>Korpus — ${esc(E.matById(S, c.body).name)}</option><option value="facade"${fp.mat === 'facade' ? ' selected' : ''}>Fasad — ${esc(E.matById(S, c.facade).name)}</option>` + S.materials.map(m => `<option value="${esc(m.id)}"${fp.mat === m.id ? ' selected' : ''}>${esc(m.name)} · ${fmt(m.t)} mm</option>`).join('');
   return `<div class="pinfo" id="fpOut">${fpOutHTML(p)}</div>
     <div class="psk" id="fpSketch"></div>
     <h4 class="ph4" data-tl="Forma">Forma və ölçü</h4>
@@ -3565,6 +3568,7 @@ function fpEdHTML(c, b, p) {
     <div class="row">${[-90, -15, 15, 90].map(v => `<button type="button" class="btn ghost" data-act="fpRot" data-v="${v}" style="min-height:34px">${v > 0 ? '+' : '−'}${Math.abs(v)}°</button>`).join('')}</div>
     ${sh === 'soft' ? '<div hidden>' : `<h4 class="ph4" data-tl="Material">Material və kromka</h4>
     <label class="fld"><span>Material</span><select class="inp" data-k="fp.mat">${mats}</select></label>`}
+    ${fp.orient === 'front' && (fp.mat === 'back' || /arxası/i.test(fp.name)) ? E.hasThickBack(c, S, fp.id) ? `<div class="fld"><span>Laminat arxa necə vurulsun?<br><span class="info">içəridən: yanların, altın və üstün arasına oturur, rəf və arakəsmələr arxa qalınlığı qədər qısa kəsilir; arxadan üstə: bütün qutunu arxadan örtür</span></span><div class="seg" role="group"><button type="button" data-set="c.backIn" data-vt="int" data-v="1" aria-pressed="${c.backIn !== false}">İçəridən</button><button type="button" data-set="c.backIn" data-vt="int" data-v="0" aria-pressed="${c.backIn === false}">Arxadan üstə</button></div></div>` : '' : ''}
     <div class="fld"><span>Kontur kromkası</span><div class="seg" role="group" style="flex-wrap:wrap"><button type="button" data-act="fpSet" data-f="edge" data-v="-1" aria-pressed="${fp.edge === -1}">Ümumi (${ethL(S.edge.front)})</button>${[0].concat(E.EDGE_TH).map(v => `<button type="button" data-act="fpSet" data-f="edge" data-v="${v}" aria-pressed="${fp.edge === v}">${ethL(v)}</button>`).join('')}</div></div>
     ${sh === 'soft' ? '</div>' : ''}
     ${sh === 'rect' && fp.orient === 'flat' ? `<div class="fld"><span>Qalınlaşdırma (2 × qalınlıq)<br><span class="info">masa üstü, rəf: altdan ${fmt(S.thickW || 80)} mm zolaq yapışdırılır</span></span><div class="seg" role="group" style="flex-wrap:wrap">${[['none', 'Yox'], ['front', 'Ön kənar'], ['perim', 'Bütün kənarlar']].map(([k, l]) => `<button type="button" data-act="fpSet" data-f="tk" data-v="${k}" aria-pressed="${fp.tk === k}">${l}</button>`).join('')}</div></div>` : ''}
@@ -7656,7 +7660,7 @@ function parseVal(t, final) {
 function levelOf(k) {
   if (k === 'secs' || /^c\.(corner|doors\.type|antMode|antJoint)/.test(k)) return 'cab';
   if (/^c\.(ltop|abot|antresol)/.test(k)) return 'cons';
-  if (/^c\.(doors|drawerType|slide|plinth|top|bottom|backType|backMount|backFit|trim\.|join|fit|sideOff|obst|worktop)/.test(k)) return 'cons';
+  if (/^c\.(doors|drawerType|slide|plinth|top|bottom|backType|backMount|backFit|backIn|back$|trim\.|join|fit|sideOff|obst|worktop)/.test(k)) return 'cons';
   if (/^s\./.test(k)) return 'sec';
   if (k === 'p.status') return 'status';
   return 'light';

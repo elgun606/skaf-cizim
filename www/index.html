@@ -198,6 +198,8 @@ body.viewguest .vtools [data-scope=one]{display:none}
   <header class="top">
     <button class="iconbtn" id="btnProjects" data-act="openProjects" aria-label="Layihələr"><svg class="ico" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h11"/></svg></button>
     <button type="button" class="ttl" data-act="custOpen" aria-label="Müştəri məlumatını aç"><b id="pTitle">Şkaf Cızım</b><span id="pSub">Yüklənir…</span></button>
+    <button class="iconbtn hist" data-act="undo" id="btnUndo" aria-label="Geri al" title="Geri al (Ctrl+Z)" disabled><svg class="ico" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+    <button class="iconbtn hist" data-act="redo" id="btnRedo" aria-label="İrəli" title="İrəli (Ctrl+Shift+Z)" disabled><svg class="ico" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
     <button class="iconbtn" data-act="shareOpen" id="btnShare" aria-label="Müştəriyə göndər" title="Müştəriyə göndər (eskiz variantları)"><svg class="ico" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button>
     <span class="sync" id="sync" data-s="local" role="img" aria-label="Yalnız bu cihazda saxlanılır"></span>
     <button class="iconbtn" data-act="openSettings" aria-label="Ayarlar"><svg class="ico" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></svg></button>
@@ -630,6 +632,8 @@ body.chipdrag,body.chipdrag *{cursor:grabbing!important}
 .seg button i.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px;border:1px solid rgba(0,0,0,.18)}
 .decors{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}
 .decor{border:1px solid var(--rule);border-radius:10px;background:var(--bg);padding:6px;display:flex;flex-direction:column;gap:4px;align-items:stretch;text-align:left}
+.iconbtn.hist:disabled{opacity:.3}
+@media (max-width:560px){.top{gap:2px;padding:6px 4px}.top .iconbtn{width:36px}.top .iconbtn.hist{width:32px}.top .ttl{padding:4px 4px}}
 .decor i{height:30px;border-radius:6px;border:1px solid rgba(0,0,0,.12)}
 .dpick{display:flex;flex-direction:column;gap:6px}
 .dpcur{display:flex;align-items:center;gap:10px;width:100%;border:1px solid var(--rule);border-radius:12px;background:var(--bg);padding:8px;text-align:left;cursor:pointer;min-height:56px}

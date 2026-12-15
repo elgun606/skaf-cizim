@@ -67,12 +67,37 @@ function saveNow() {
   clearTimeout(tSave);
   if (LIVE_Q) return;
   LS.set(K.p, [...projects.values()]); LS.set(K.s, S);
+  histSoon();
   const m = document.getElementById('main');
   LS.set(K.u, { tab: ui.tab, cur: ui.cur, cab: ui.cab, sec: ui.sec, byCab: ui.byCab, door: ui.door, scope: ui.scope, dims: ui.dims, filter: ui.filter, openCust: ui.openCust, openCons: ui.openCons, openNiche: ui.openNiche, openRoom: ui.openRoom, pdims: ui.pdims, pane: ui.pane, ptab: ui.ptab, pick: ui.pick, consOpen: ui.consOpen, mapOpts: ui.mapOpts, skMetal: ui.skMetal, kit: ui.kit,
     part: $('#shPart') && !$('#shPart').hidden ? ui.part : null, scroll: m ? m.scrollTop : 0 });
 }
 function saveLocal() { clearTimeout(tSave); tSave = setTimeout(saveNow, 250); }
-function touchP(p) { p = p || P(); p.updated = Date.now(); if (p.sample) p.sample = false; Cloud.dirty.add(p.id); REV++; mapNests = null; mapLay = null; saveLocal(); scheduleFlush(); }
+/* ================= Geri / İrəli: layihənin hər dəyişikliyi (şkaf, rəng, ölçü, plan…) yadda qalır ================= */
+const HIST = { pid: null, st: [], i: -1, t: 0, lock: false, MAX: 80 };
+const histKey = p => JSON.stringify(p, (k, v) => k === 'updated' ? undefined : v);
+function histCommit() {
+  clearTimeout(HIST.t); HIST.t = 0; if (LIVE_Q || HIST.lock) return; const p = P(); if (!p) return;
+  if (HIST.pid !== p.id) { HIST.pid = p.id; HIST.st = []; HIST.i = -1; }
+  const j = histKey(p), cur = HIST.st[HIST.i];
+  if (cur && cur.j === j) { cur.cab = ui.cab; cur.sec = ui.sec; return; }
+  HIST.st = HIST.st.slice(0, HIST.i + 1); HIST.st.push({ j, cab: ui.cab, sec: ui.sec });
+  if (HIST.st.length > HIST.MAX) HIST.st.shift(); HIST.i = HIST.st.length - 1; histBtns();
+}
+function histSoon() { if (!HIST.lock) { clearTimeout(HIST.t); HIST.t = setTimeout(histCommit, 400); } }
+function histBtns() { const u = $('#btnUndo'), r = $('#btnRedo'), same = P() && HIST.pid === P().id; if (u) u.disabled = !(same && HIST.i > 0); if (r) r.disabled = !(same && HIST.i < HIST.st.length - 1); }
+function histGo(dir) {
+  if (HIST.t) histCommit();   // yazılmamış son dəyişiklik əvvəlcə yadda qalsın
+  const p = P(); if (!p || HIST.pid !== p.id) return;
+  const n = HIST.i + dir; if (n < 0 || n >= HIST.st.length) { toast(dir < 0 ? 'Geri qaytarılacaq dəyişiklik yoxdur' : 'İrəli dəyişiklik yoxdur'); return; }
+  const s = HIST.st[n], np = E.normProject(JSON.parse(s.j), S);
+  HIST.lock = true;
+  try { HIST.i = n; projects.set(np.id, np); ui.cab = Math.min(s.cab, Math.max(0, np.cabinets.length - 1)); ui.sec = s.sec;
+    try { closeSheets(); } catch (e) { /* yox */ } decClose(); touchP(np); V.fitKey = ''; renderAll(); }
+  finally { HIST.lock = false; }
+  HIST.st[n].j = histKey(P()); histBtns(); toast(dir < 0 ? '↶ Geri qaytarıldı' : '↷ İrəli qaytarıldı');
+}
+function touchP(p) { p = p || P(); p.updated = Date.now(); if (p.sample) p.sample = false; Cloud.dirty.add(p.id); REV++; mapNests = null; mapLay = null; saveLocal(); scheduleFlush(); histSoon(); }
 function touchS() { S.updated = Date.now(); Cloud.sDirty = true; REV++; mapNests = null; mapLay = null; saveLocal(); scheduleFlush(); }
 
 /* ================= Bulud (db) ================= */
@@ -390,6 +415,7 @@ function layoutSheet(sp, Wpx, pen, opt) {
 /* ================= Ümumi render ================= */
 function renderAll() {
   ensureCur();
+  if (P() && HIST.pid !== P().id) histCommit(); histBtns();
   renderTop();
   renderView();
   if (!$('#shProjects').hidden) renderProjects();
@@ -834,6 +860,9 @@ function chipDragBind() {
   document.addEventListener('pointercancel', e => { if (chipDrag && e.pointerId === chipDrag.id) stop(false); });
   document.addEventListener('touchmove', e => { if (chipDrag && chipDrag.on) e.preventDefault(); }, { passive: false });
   document.addEventListener('contextmenu', e => { if (chipDrag && e.target.closest && e.target.closest('#cabChips')) e.preventDefault(); });
+  document.addEventListener('keydown', e => { if (!(e.ctrlKey || e.metaKey) || e.altKey) return; const t = e.target, k = e.key.toLowerCase();
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;   // yazı sahəsində brauzerin öz geri-alması
+    if (k === 'z' && !e.shiftKey) { e.preventDefault(); histGo(-1); } else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); histGo(1); } });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#decModal')) { e.stopPropagation(); decClose(); } }, true);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && chipDrag && chipDrag.on) stop(false); });
   // sürüşdürmədən sonra gələn klik şkafı seçməsin
@@ -8095,6 +8124,8 @@ async function act(a, t) {
       }
       break;
     }
+    case 'undo': histGo(-1); break;
+    case 'redo': histGo(1); break;
     case 'decOpen': decOpenModal(t); break;
     case 'matSet': { const c = C(), f = (t.dataset.k || '').replace(/^c\./, ''); if (!c || (f !== 'body' && f !== 'facade')) break; if (E.ensureDecor(S, t.dataset.v)) touchS(); c[f] = t.dataset.v; const pj = P(); pj.cabinets[ui.cab] = E.normCabinet(c, S); touchP(); mark3D(); renderCabArea(); renderTop(); break; }
     case 'decMine': DP.tab = 'mine'; break;

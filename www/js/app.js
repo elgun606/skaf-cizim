@@ -551,13 +551,15 @@ function antSync(p) {
 }
 // Heç bir şkaf seçilməyəndə (boş yerə toxunanda): bütün şkaflara aid ayarlar; şkaf seçiləndə — onun öz ayarları
 function allOn() { ui.all = true; ui.part = null; ui.hl = null; ui.scope = 'all'; closeSheets(); renderChips(); renderCabArea(); render3DTools(); V.fitKey = ''; mark3D(); saveLocal(); }
-function allVal(get) { const v = P().cabinets.filter(c => !E.isFreeKind(c.kind)).map(get), u = [...new Set(v.map(x => JSON.stringify(x)))]; return u.length === 1 ? v[0] : undefined; }
+// «bütün şkaflar» — dəhliz, qarderob, moydadır, TV, masa, loft da daxil; tutacaq yalnız qapısı/siyirməsi olanlara
+function hasHandles(c) { if (!E.isFreeKind(c.kind)) return true; try { return E.build(c, S).parts.some(p => p.fhw === 'door' || p.fhw === 'drawer'); } catch (e) { return false; } }
+function allVal(get) { const v = P().cabinets.map(get), u = [...new Set(v.map(x => JSON.stringify(x)))]; return u.length === 1 ? v[0] : undefined; }
 function allHTML() {
   const p = P(), cabs = p.cabinets, kit = cabs.some(c => c.kis), ants = cabs.filter(c => E.kitRoleOf(c) === 'ant');
   const opt = (sel) => `${sel === undefined ? '<option value="" selected>— qarışıq —</option>' : ''}${S.materials.map(m => `<option value="${esc(m.id)}"${m.id === sel ? ' selected' : ''}>${esc(m.name)} · ${fmt(m.t)} mm</option>`).join('')}`;
   const seg = (k, cur, items) => `<div class="seg" role="group" style="flex-wrap:wrap">${items.map(([v, l]) => `<button type="button" data-all="${k}" data-v="${v}" aria-pressed="${String(cur) === String(v)}">${l}</button>`).join('')}</div>`;
   const pushAnt = p.kit && p.kit.ant && p.kit.ant.handle === 'push';
-  const hcab = cabs.filter(c => !E.isFreeKind(c.kind) && !(pushAnt && E.kitRoleOf(c) === 'ant'));
+  const hcab = cabs.filter(c => hasHandles(c) && !(pushAnt && E.kitRoleOf(c) === 'ant'));
   const hs = [...new Set(hcab.map(c => { const h = E.normHandle(c.handle); return h.none ? 'none' : h.id; }))], hcur = hs.length === 1 ? hs[0] : '';
   const fs = [...new Set(hcab.map(c => E.normHandle(c.handle).fin || ''))], fcur = fs.length === 1 ? fs[0] : '';
   let h = `<div class="card allbox"><div class="allhead"><b>Bütün şkaflar</b><span class="info">${cabs.length} şkaf · burada dəyişən hər şey hamısına tətbiq olunur. Bir şkafın öz ayarları üçün onu siyahıdan və ya 3D-də seçin.</span></div>
@@ -594,10 +596,10 @@ function allSet(k, v) {
   const p = P(); if (v === '') return;
   if (k === 'wt') { if (!/^#[0-9a-f]{6}$/i.test(v)) return; let n = 0; p.cabinets.forEach(c => { if (c.worktop) { c.worktop.col = v; n++; } }); if (p.kit && p.kit.col) p.kit.col.wt = v;
     const nm = (E.KIT_WT.find(x => x[0] === v) || [, ''])[1]; toast('Dəzgahın rəngi: ' + nm + (n ? ' (' + n + ' modul)' : '')); touchP(); renderOlcu(); mark3D(); renderTop(); return; }
-  if (k === 'body' || k === 'facade' || k === 'back') { p.cabinets.forEach(c => { if (!E.isFreeKind(c.kind)) c[k] = v; }); toast('Bütün şkaflarda dəyişdi: ' + E.matById(S, v).name); }
+  if (k === 'body' || k === 'facade' || k === 'back') { p.cabinets.forEach(c => { c[k] = v; }); toast('Bütün şkaflarda dəyişdi: ' + E.matById(S, v).name); }
   else if (k === 'handle' || k === 'fin') {
     const pushAnt = p.kit && p.kit.ant && p.kit.ant.handle === 'push';
-    p.cabinets.forEach(c => { if (E.isFreeKind(c.kind) || (pushAnt && E.kitRoleOf(c) === 'ant')) return; const h0 = E.normHandle(c.handle);
+    p.cabinets.forEach(c => { if (!hasHandles(c) || (pushAnt && E.kitRoleOf(c) === 'ant')) return; const h0 = E.normHandle(c.handle);
       c.handle = k === 'handle' ? (v === 'none' ? { none: true } : E.normHandle(Object.assign({}, h0.none ? {} : h0, { id: v, none: false }))) : (h0.none ? h0 : E.normHandle(Object.assign({}, h0, { fin: v }))); });
     toast(k === 'handle' ? (v === 'none' ? 'Bütün şkaflar bas-aç oldu' : 'Tutacaq bütün şkaflarda dəyişdi') : 'Tutacağın rəngi dəyişdi');
   } else if (k.startsWith('ant.')) {
@@ -3229,7 +3231,9 @@ function renderCons() {
   const opt = sel => S.materials.map(m => `<option value="${esc(m.id)}"${m.id === sel ? ' selected' : ''}>${esc(m.name)} · ${fmt(m.t)} mm</option>`).join('');
   const seg = (k, val, items, dis, vt) => `<div class="seg" role="group">${items.map(([v, l]) => `<button type="button" data-set="${k}" data-v="${v}"${vt ? ` data-vt="${vt}"` : ''} aria-pressed="${String(val) === String(v)}"${dis && dis(v) ? ' disabled' : ''}>${l}</button>`).join('')}</div>`;
   if (E.isFreeKind(c.kind)) {
-    el.innerHTML = `<p class="info" style="margin:0">Hər panelin materialını ayrıca seçmək olar. «Korpus» və «Fasad» seçilmiş panellər buradakı materialla kəsilir.</p>
+    el.innerHTML = `<label class="fld"><span>Adı</span><input class="inp" id="in-c-name" data-k="c.name" value="${esc(c.name)}" autocomplete="off"></label>
+      <div class="fld"><span>Neçə ədəd <span class="info">(eynisindən)</span></span>${stepHTML('c.qty', c.qty || 1, 1, 1, 999, 'in-c-qty', 'Say')}${(c.qty || 1) > 1 ? `<span class="info">Kəsim, furnitura, qiymət və hesabat ${c.qty} ədəd üçün hesablanır</span>` : ''}</div>
+      <p class="info" style="margin:0">Hər panelin materialını ayrıca seçmək olar. «Korpus» və «Fasad» seçilmiş panellər buradakı materialla kəsilir.</p>
       <div class="fld"><span>Korpus materialı</span>${decPick('matSet', c.body, 'c.body')}</div>
       <div class="fld"><span>Fasad materialı (görünən panellər)</span>${decPick('matSet', c.facade, 'c.facade')}</div>
       ${E.hasThickBack(c, S) ? `<div class="fld"><span>Laminat arxa necə vurulsun?<br><span class="info">içəridən: yanların, altın və üstün arasına oturur, rəf və arakəsmələr arxa qalınlığı qədər qısa kəsilir; arxadan üstə: bütün qutunu arxadan örtür</span></span><div class="seg" role="group"><button type="button" data-set="c.backIn" data-vt="int" data-v="1" aria-pressed="${c.backIn !== false}">İçəridən</button><button type="button" data-set="c.backIn" data-vt="int" data-v="0" aria-pressed="${c.backIn === false}">Arxadan üstə</button></div></div>` : ''}

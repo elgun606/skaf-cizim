@@ -247,7 +247,7 @@ let CC = { key: '', v: null };
 // kəsim siyahısının görünüşü: 'mod' — modullar üzrə, qapılar sonda (standart) | 'cab' — modullar üzrə, qapılar içində | 'all' — birləşdirilmiş
 function cutMode() { return ui.cutView === 'all' ? false : ui.cutView === 'cab' ? true : 'mod'; }
 const CUT_RK = { 1: 'Mətbəxin ümumi detalları (sokol, tac, işıq plankası)', 2: 'Qapılar və fasadlar' };
-function cutCabNm(ci) { const c = P().cabinets[ci]; if (!c) return 'Ş' + (ci + 1); const w = E.cabWhere(c); return 'Ş' + (ci + 1) + ' · ' + c.name + (w && !c.name.toLowerCase().includes(w) ? ' (' + w + ')' : ''); }
+function cutCabNm(ci) { const c = P().cabinets[ci]; if (!c) return 'Ş' + (ci + 1); const w = E.cabWhere(c); const cm = c.W > 0 ? ' · ' + String(Math.round(c.W) / 10).replace('.', ',') + ' sm' : ''; return 'Ş' + (ci + 1) + ' · ' + c.name + (w && !c.name.toLowerCase().includes(w) ? ' (' + w + ')' : '') + cm; }
 // sətrin bölmə başlığı (dəyişəndə) — null: başlıq yoxdur
 function cutSecOf(r, st) { const m = cutMode(); if (!m) return null;
   const k = m === 'mod' && r.rk ? 'rk' + r.rk : 'c' + r.ci; if (k === st.k) return null; st.k = k;

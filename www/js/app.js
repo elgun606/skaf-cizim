@@ -537,7 +537,7 @@ function renderCust() {
 }
 function renderChips() {
   const p = P();
-  $('#cabChips').innerHTML = p.cabinets.map((c, i) => `<span class="chipw"><button type="button" class="chip" data-act="cab" data-i="${i}" aria-pressed="${i === ui.cab && !ui.all}" title="${c.pin ? 'Sabitlənib' : 'Sürüşdürüb yerini dəyişin (Alt + ← / →)'}"><b>${c.pin ? PIN_SVG : ''}${esc(c.name)}</b><span>${fmt(c.W)}×${fmt(c.H)}×${fmt(c.D)}</span></button><button type="button" class="chipx" data-act="delCabI" data-i="${i}" aria-label="${esc(c.name)} — sil" title="Sil">×</button></span>`).join('')
+  $('#cabChips').innerHTML = p.cabinets.map((c, i) => `<span class="chipw${i === ui.cab && !ui.all ? ' sel' : ''}"><button type="button" class="chip" data-act="cab" data-i="${i}" aria-pressed="${i === ui.cab && !ui.all}" title="${c.pin ? 'Sabitlənib' : 'Sürüşdürüb yerini dəyişin (Alt + ← / →)'}"><b>${c.pin ? PIN_SVG : ''}${esc(c.name)}</b><span>${fmt(c.W)}×${fmt(c.H)}×${fmt(c.D)}</span></button>${i === ui.cab && !ui.all ? `<button type="button" class="chipx chipc" data-act="cabCopyI" data-i="${i}" aria-label="${esc(c.name)} — kopyala (variant)" title="Kopyala — variant kimi">${ICO.copy}</button>` : ''}<button type="button" class="chipx" data-act="delCabI" data-i="${i}" aria-label="${esc(c.name)} — sil" title="Sil">×</button></span>`).join('')
     + `<button type="button" class="chip add" data-act="addCabSheet">${ICO.plus} Şkaf</button>`
     + (p.cabinets.length > 1 ? `<button type="button" class="chip allchip" data-all-on="1" aria-pressed="${!!ui.all}"><b>Bütün şkaflar</b><span>${p.cabinets.length} şkaf</span></button>` : '');
   renderKvarSlot();
@@ -8239,7 +8239,28 @@ function setSecCount(n) {
   touchP(); mark3D();
   renderChips(); renderCabArea(); renderTop();
 }
-function cloneCab(c) { const n = E.clone(c); n.id = E.uid(); n.sections.forEach(s => { s.id = E.uid(); }); return n; }
+// kopya: bölmələrin id-ləri yenilənir, bölməyə bağlı dəyişikliklər (qapının güzgüsü, rəngi, petlələri, detalın ölçüsü…) yeni id-lərlə qalır
+function cloneCab(c) { const n = E.clone(c), map = []; n.id = E.uid(); (n.sections || []).forEach(s => { const o = s.id, w = E.uid(); s.id = w; if (o) map.push([o, w]); });
+  const fix = k => map.reduce((a, [o, w]) => a.split(':' + o + ':').join(':' + w + ':').replace(new RegExp(':' + o.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$'), ':' + w), k);
+  if (n.mods && map.length) n.mods = Object.fromEntries(Object.entries(n.mods).map(([k, v]) => [fix(k), v]));
+  return n; }
+// modulu kopyala — variant kimi: dərhal yanında, eyni ölçü və dəyişikliklərlə; adına «variant N» əlavə olunur
+function cabCopy(i) {
+  const p = P(), c0 = p.cabinets[i]; if (!c0) return;
+  const c = cloneCab(c0); delete c.pin; c.name = uniqueName(String(c0.name || 'Şkaf').replace(/ — variant( \d+)?$/, '') + ' — variant');
+  p.cabinets.splice(i + 1, 0, c); ui.all = false; ui.cab = i + 1; ui.sec = 0; ui.part = null;
+  touchP(); ensureCur(); renderOlcu(); mark3D(); render3DTools(); saveLocal(); toast('«' + c0.name + '» kopyalandı — «' + c.name + '» seçildi, dəyişib müqayisə edin');
+}
+async function cabMenu(i) {
+  const p = P(), c = p.cabinets[i]; if (!c) return;
+  const v = await dialog(`<p><b>${esc(c.name)}</b> · ${fmt(c.W)}×${fmt(c.H)}×${fmt(c.D)} mm</p><label class="fld"><span>Adı</span><input class="inp" id="cabMenuName" value="${esc(c.name)}" maxlength="60"></label>
+    <p class="info" style="margin:0">«Kopyala» — eyni modul yanında variant kimi açılır; birini dəyişib o birisi ilə müqayisə edə bilərsiniz.</p>`,
+    [{ label: ICO.copy + ' Kopyala (variant)', v: 'copy', cls: 'pri' }, { label: 'Adı saxla', v: 'name' }, { label: ICO.trash + ' Sil', v: 'del', cls: 'danger' }, { label: 'Bağla', v: 0, cls: 'ghost' }]);
+  const nm = (($('#cabMenuName') || {}).value || '').trim().slice(0, 60);
+  if (v === 'copy') { if (nm && nm !== c.name) c.name = nm; cabCopy(i); return; }
+  if (v === 'name') { if (nm && nm !== c.name) { c.name = nm; touchP(); renderOlcu(); saveLocal(); toast('Ad dəyişdi'); } return; }
+  if (v === 'del') act('delCabI', { dataset: { i: String(i) } });
+}
 function uniqueName(base) {
   const names = new Set(P().cabinets.map(c => c.name));
   if (!names.has(base)) return base;
@@ -8256,7 +8277,8 @@ async function act(a, t) {
     case 'openSettings': openSheet('#shSettings'); break;
     case 'closeSheets': closeSheets(); break;
     case 'tab': setTab(t.dataset.t); break;
-    case 'cab': ui.hl = null; ui.all = false; ui.cab = +t.dataset.i; ui.sec = 0; ensureCur(); renderChips(); renderCabArea(); mark3D(); render3DTools(); saveLocal(); break;
+    case 'cab': if (+t.dataset.i === ui.cab && !ui.all && p.cabinets[ui.cab]) { cabMenu(ui.cab); break; }   // seçilmiş modula yenə toxunanda: kopyala / adını dəyiş / sil
+      ui.hl = null; ui.all = false; ui.cab = +t.dataset.i; ui.sec = 0; ensureCur(); renderChips(); renderCabArea(); mark3D(); render3DTools(); saveLocal(); break;
     case 'addCabSheet': openTpl(); break;
     case 'erpOpen': erpOpenSheet(); break;
     case 'shareOpen': shareOpen(); break;
@@ -8332,7 +8354,8 @@ async function act(a, t) {
       touchP(); mark3D(); closeSheets(); setTab('olcu'); toast(pr.label + ' əlavə edildi' + (p.plan && p.plan.on ? ' — ' + E.PLAN_NAMES[c.pw] + ' divarına' : ''));
       break;
     }
-    case 'dupCab': { ui.all = false; const c = cloneCab(C()); delete c.pin; c.name = uniqueName(C().name); p.cabinets.splice(ui.cab + 1, 0, c); ui.cab++; touchP(); renderOlcu(); mark3D(); toast('Şkaf kopyalandı'); break; }
+    case 'dupCab': cabCopy(ui.cab); break;
+    case 'cabCopyI': cabCopy(+t.dataset.i); break;
     case 'delCabI': {
       const i = +t.dataset.i, cb = p.cabinets[i]; if (!cb) break;
       const ok = await dialog(`<p><b>${esc(cb.name)}</b> (${fmt(cb.W)}×${fmt(cb.H)}×${fmt(cb.D)}) silinsin?</p><p class="info" style="margin:0">Bu şkafın bütün detalları kəsim siyahısından çıxacaq.</p>${cb.pin ? `<p class="warn" style="margin:8px 0 0">Diqqət: bu modul sabitlənib — ${esc(pinWhere(i))}.</p>` : ''}`, [{ label: 'Ləğv et', v: false }, { label: 'OK', v: true, cls: 'pri' }]);

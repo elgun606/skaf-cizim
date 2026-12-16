@@ -2982,6 +2982,7 @@ function renderDoor(info) {
       ${m.glass === 'lacobel' ? `<label class="line"><span>Lakobelin rəngi</span><input type="color" class="inp" style="width:72px;padding:2px" id="in-pm-gcol" data-k="pm.gcol" value="${esc(m.gcol || '#f4f4f0')}"></label>` : ''}
       <p class="info" style="margin:0">${style === 'glass' ? 'Şüşə ölçüsü: ' + fmt(p.box.sx) + ' × ' + fmt(p.box.sy) + ' mm, 4–6 mm bərkidilmiş; şüşə qapı petləsi.' : 'Profil: ' + dec(2 * (p.box.sx + p.box.sy) / 1000, 2) + ' m · şüşə ' + fmt(p.box.sx - S.aluDeduct) + ' × ' + fmt(p.box.sy - S.aluDeduct) + ' mm (sistemə görə yoxlayın).'} LDSP kəsim siyahısına düşmür — «Şüşə və profil sifarişi»ndədir.</p>` : ''}
     <div class="row"><button type="button" class="btn" data-act="doorApplyAll">Növ və materialı bütün qapılara tətbiq et</button></div>
+    ${/^door:[^:]+:(\d+|a):/.test(ui.part) && b.antY !== null && c.doors.type === 'hinged' ? `<div class="row keep"><button type="button" class="btn ghost" data-act="doorRowDel">${p.name === 'Antresol qapısı' ? 'Antresol qapısını sil (əsas qalsın)' : 'Əsas qapını sil (antresol qalsın)'}</button></div>` : ''}
     ${handleHTML(p, 'door', m, info.c)}
     <h4 class="ph4">Petlələr</h4>
     <div class="fld"><span>Açılış (petlə tərəfi)</span>${seg('pm.hside', h.side, [['L', '◧ Solda petlə'], ['R', 'Sağda petlə ◨']])}</div>
@@ -3224,6 +3225,7 @@ function renderSecEd() {
   if (b.isFree) { el.innerHTML = freeEdHTML(c, b); return; }
   if (b.isCorner) { el.innerHTML = cornerEdHTML(c, b); return; }
   const autoDoors = sc.w <= 600 ? 1 : 2;
+  ui.secK = { id: s.id, k: s.doors >= 0 ? s.doors : autoDoors, ant: b.antY !== null };
   const n = c.sections.length;
   el.innerHTML = `${cabCombosHTML(c, b)}
     <div class="row" style="justify-content:space-between;flex-wrap:nowrap">
@@ -3243,7 +3245,8 @@ function renderSecEd() {
     ${s.drawers > 0 ? `<div class="line sub"><span>Bütün bölməni doldursun${(s.rod || s.shelves > 0) ? '<br><span class="info">rəf və asılqan olmadıqda</span>' : ''}</span><button type="button" class="sw" role="switch" aria-checked="${s.fill}" data-toggle="s.fill" aria-label="Bütün bölməni doldursun"${(s.rod || s.shelves > 0) ? ' disabled' : ''}></button></div>
       ${!sc.fill ? `<div class="line sub"><span>Siyirmə hündürlüyü</span>${mmIn('s.dh', s.dh > 0 ? s.dh : S.drawerH, 80, 600, 'in-s-dh', 'mm', 'Siyirmə hündürlüyü')}</div>` : ''}` : ''}
     ${accAddHTML(b, sc)}`}`}
-    ${c.doors.type === 'hinged' ? `<div class="line"><span>Qapı sayı</span><div class="seg" role="group" aria-label="Qapı sayı">${[-1, 0, 1, 2].map(v => `<button type="button" data-set="s.doors" data-v="${v}" data-vt="int" aria-pressed="${s.doors === v}">${v < 0 ? 'Avto · ' + autoDoors : v}</button>`).join('')}</div></div>` : ''}
+    ${c.doors.type === 'hinged' ? `<div class="line"><span>${b.antY !== null ? 'Əsas qapı' : 'Qapı sayı'}</span><div class="seg" role="group" aria-label="Qapı sayı">${[-1, 0, 1, 2].map(v => `<button type="button" data-set="s.doors" data-v="${v}" data-vt="int" aria-pressed="${s.doors === v}">${v < 0 ? 'Avto · ' + autoDoors : v}</button>`).join('')}</div></div>
+      ${b.antY !== null && !Array.isArray(s.dz) ? `<div class="fld"><span>Antresol qapısı <span class="info">— əsas qapıdan ayrıca</span></span><div class="seg" role="group" aria-label="Antresol qapısı">${[-1, 0, 1, 2].map(v => `<button type="button" data-set="s.adoors" data-v="${v}" data-vt="int" aria-pressed="${(s.adoors ?? -1) === v}">${v < 0 ? 'Əsas kimi (standart)' : v === 0 ? 'Yoxdur' : v}</button>`).join('')}</div></div>` : ''}` : ''}
     <div class="info" data-out="secinfo">${secInfo(b, sc)}</div>`;
 }
 // bölmənin hazır düzülüşü: 6 forma kiçik şəkillə; bölməni sola/sağa köçürmək (asılqan o biri tərəfdə olsun)
@@ -8182,7 +8185,8 @@ function afterEdit(k, src) {
   if (/^s\.kombi\.(an|bn|H)$/.test(k) && src !== 'input') kombiFit();
   if (k === 'pm.gzs' || k === 'pm.gz') { const m0 = target('pm'); if (m0) delete m0.gzm; }   // güzgünün yeri dəyişəndə boşluq standarta qayıdır (içəridə — petlə kasası)
   if (k === 'pm.col' && src !== 'btn') { const m0 = target('pm'); if (m0) m0.colName = ''; }   // öz rəngi — RAL adı silinir
-  if (k === 's.doors') { const s0 = SC(); if (s0) delete s0.dz; }   // köhnə «qapı sayı» seçimi eskizdəki qapı yerlərini əvəz edir
+  if (k === 's.doors' || k === 's.adoors') { const s0 = SC(); if (s0) delete s0.dz; }
+  if (k === 's.doors' && ui.secK && SC() && SC().id === ui.secK.id && SC().doors === 0 && !(SC().adoors >= 0) && ui.secK.ant) SC().adoors = ui.secK.k;   // əsas qapı silinəndə antresol qapısı qalır   // köhnə «qapı sayı» seçimi eskizdəki qapı yerlərini əvəz edir
   if (pre === 'sf') { ui.shelfOpen = true; if (src !== 'input') reRoom(); else { const o = $('[data-out=shelfpv]'); if (o) { const b = document.createElement('div'); b.innerHTML = shelfFillHTML(Math.min(ui.pwall | 0, P().plan.walls.length - 1)); const n = b.querySelector('[data-out=shelfpv]'); if (n) o.innerHTML = n.innerHTML; } } return; }
   // rəf sayı / aralıqlar əllə dəyişəndə eskizlə çəkilmiş rəf yerləri buraxılır (yoxsa bu sahələr təsirsiz qalar)
   if (/^c\.gen\.(n|gmode|gaps|y0)\b/.test(k) && C() && C().gen && src !== 'input') delete C().gen.ys;
@@ -8607,6 +8611,16 @@ async function act(a, t) {
     case 'kstd': { const c = C(), f = t.dataset.f; c[f] = +t.dataset.v; afterEdit('c.' + f, 'btn'); renderCabArea(); break; }
     case 'cncMdf': { if (E.ensureDecor(S, 'mdf-membran')) touchS(); const mdf = E.matById(S, 'mdf-membran'); if (mdf) { target('pm').matId = mdf.id; afterEdit('pm.matId', 'btn'); } break; }
     case 'hingeReset': { const m = target('pm'); delete m.hingePos; delete m.hingeN; afterEdit('pm.hingePos', 'btn'); break; }
+    case 'doorRowDel': {   // bölmədə əsas və ya antresol qapısını ayrıca silir — o biri yerində qalır
+      const info = partInfo(); if (!info) break;
+      const c = C(), sid = ui.part.split(':')[1], si = c.sections.findIndex(x => x.id === sid), s0 = c.sections[si]; if (!s0) break;
+      const kAuto = (info.b.secs[si] || {}).w <= 600 ? 1 : 2, kMain = s0.doors >= 0 ? s0.doors : kAuto;
+      if (info.p.name === 'Antresol qapısı') s0.adoors = 0;
+      else { if (!(s0.adoors >= 0)) s0.adoors = kMain; s0.doors = 0; }
+      delete s0.dz; ui.sec = si; closeSheets(); afterEdit('s.adoors', 'btn');
+      toast(info.p.name === 'Antresol qapısı' ? 'Antresol qapısı silindi — bölmədə «Antresol qapısı» seçimindən geri qaytarın' : 'Əsas qapı silindi — bölmədə «Əsas qapı» seçimindən geri qaytarın');
+      break;
+    }
     case 'doorApplyAll': {
       const info = partInfo(); if (!info) break;
       const c = C(), src = (c.mods || {})[ui.part] || {};

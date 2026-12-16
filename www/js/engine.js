@@ -530,6 +530,7 @@ function normCabinet(c, S) {
     r.w = Math.max(0, num(r.w)); r.shelves = clamp(int(r.shelves), 0, 30); r.drawers = clamp(int(r.drawers), 0, 12);
     r.dh = Math.max(0, num(r.dh)); r.fill = !!r.fill; r.rod = !!r.rod; r.gap = clamp(num(r.gap, 350), 100, 1500);
     r.doors = clamp(int(r.doors, -1), -1, 4);
+    r.adoors = clamp(int(r.adoors, -1), -1, 4);   // antresol qapısı: -1 = əsas qapı kimi (standart), 0 = yoxdur
     r.mode = r.mode === 'manual' ? 'manual' : 'auto';
     r.items = (Array.isArray(r.items) ? r.items : []).filter(isObj).slice(0, 40).map(it => ({
       id: it.id || uid(), type: ['shelf', 'drawer', 'rod', 'acc'].includes(it.type) ? it.type : 'shelf',
@@ -1058,6 +1059,7 @@ function build(cab, S) {
     }
     if (isHinged) {
       const k = sc.s.doors >= 0 ? sc.s.doors : (sc.w <= 600 ? 1 : 2);
+      const ka = sc.s.adoors >= 0 ? sc.s.adoors : k;   // antresol qapısı ayrıca seçilir
       const ranges = [];
       if (Array.isArray(sc.s.dz)) sc.s.dz.forEach(z => {
         const ya = clamp(z.y0, yBot, fy1), yb = clamp(z.y1, yBot, fy1);
@@ -1070,15 +1072,15 @@ function build(cab, S) {
         occ.sort((a, c) => a[0] - c[0]).forEach(([a, c]) => { if (a - cur > 100) ranges.push([cur, a, 'Qapı']); cur = Math.max(cur, c); });
         if (mainTopFront - cur > 100) ranges.push([cur, mainTopFront, 'Qapı']);
       }
-      if (k > 0 && antY !== null && !Array.isArray(sc.s.dz)) ranges.push([antSplit, fy1, 'Antresol qapısı']);
-      ranges.forEach(([ya, yb, nm, z], ri) => {
-        const kk = z ? z.k : k, zl = z && z.x0 !== undefined ? z.x0 : xl, zr = z && z.x1 !== undefined ? z.x1 : xr;
+      if (ka > 0 && antY !== null && !Array.isArray(sc.s.dz)) ranges.push([antSplit, fy1, 'Antresol qapısı', null, k > 0 ? null : 'a']);
+      ranges.forEach(([ya, yb, nm, z, rk], ri) => {
+        const kk = z ? z.k : nm === 'Antresol qapısı' ? ka : k, zl = z && z.x0 !== undefined ? z.x0 : xl, zr = z && z.x1 !== undefined ? z.x1 : xr;
         for (let j = 0; j < kk; j++) {
           const span = (zr - zl) / kk;
           const golaTop = GOLA && yb >= mainTopFront - 1 && nm === 'Qapı', dw0 = span - gap, dh0 = yb - ya - gap - (golaTop ? GOLA : 0);   // gola: üst qapı profil qədər qısa
           if (golaTop) hw.golaL = (hw.golaL || 0) + span / 1000;
           const hinge0 = kk === 1 && z && z.h ? z.h : kk === 1 ? ((z && (z.x0 !== undefined || z.x1 !== undefined) ? (zl + zr) / 2 < W / 2 - 0.01 : i < n / 2 - 0.01) ? 'L' : 'R') : (j < kk / 2 ? 'L' : 'R');
-          const dkey = 'door:' + sc.s.id + ':' + (z ? 'z' + z.id : ranges.indexOf(ranges.find(r => r[0] === ya))) + ':' + j, md = MODS[dkey] || {};
+          const dkey = 'door:' + sc.s.id + ':' + (z ? 'z' + z.id : rk || ranges.indexOf(ranges.find(r => r[0] === ya))) + ':' + j, md = MODS[dkey] || {};
           // açılış: qapının öz seçimi (Qapılar rejimi) > şkafın «o biri tərəfə» seçimi > avtomatik
           const hinge = md.hside || (cab.hingeFlip && kk === 1 && !(z && z.h) ? (hinge0 === 'L' ? 'R' : 'L') : hinge0);
           // əl ilə ölçü: petlə tərəfi və alt kənar yerində qalır

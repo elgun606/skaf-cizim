@@ -6467,15 +6467,13 @@ function kitchenCabs0(md, K, o, S) {
   if (md.role === 'ovenTall' || md.role === 'mwTall') {
     c.W = md.W; c.H = K.tallH; c.D = o.baseD; c.backType = 'none';
     const b0 = build(normCabinet(clone(c), S), S), zb = b0.innerBot, zones = [];
-    // cihazların yeri (altı, döşəmədən): standart — duxovka 500, mikrodalğalı onun üstündə (və ya ayrıca penalda 1000); müştəri istəsə — o.oven.y / o.mw.y
+    // cihazların yeri (altı, döşəmədən): standart — duxovka 500, mikrodalğalı onun düz üstündə; ayrıca mikrodalğalı penalında 1000; müştəri istəsə — o.oven.y / o.mw.y (yalnız ayrıca penalda)
     const top = b0.mainTop, room = (top - zb) - 150, t0 = b0.t || 18;
     if (md.role === 'ovenTall') {
       const need = o.oven.H + 5 + t0 + (o.mw.place === 'tall' ? o.mw.H + 10 + t0 : 0);
       const oy = Math.round(clamp((o.oven.y || KIT_OVEN_Y) - t0 - 2, zb + 150, Math.max(zb + 150, zb + room - need)));
       zones.push(R.tallDr ? { h: oy - zb, kind: 'drawers', n: oy - zb > 450 ? 2 : 1 } : { h: oy - zb, kind: 'box', door: true }, { h: o.oven.H + 5, kind: 'niche' });   // penalın altı: siyirmə (ümumi ayarlar)
-      if (o.mw.place === 'tall') { const nx = oy + t0 + o.oven.H + 5 + t0, ms = Math.round(clamp((o.mw.y || 0) - 2, nx, Math.max(nx, zb + room - o.mw.H - 10))), gh = ms - nx - t0;
-        if (gh >= 100) zones.push({ h: gh, kind: 'box', door: true });   // duxovka ilə mikrodalğalının arası — qapılı rəf
-        c.__zm = zones.length; zones.push({ h: o.mw.H + 10, kind: 'niche' }); }
+      if (o.mw.place === 'tall') { c.__zm = zones.length; zones.push({ h: o.mw.H + 10, kind: 'niche' }); }   // mikrodalğalı həmişə duxovkanın düz üstündə (arada yalnız rəf), duxovka ilə birlikdə qalxıb-enir
     } else { const my = Math.round(clamp((o.mw.y || KIT_MW_Y) - t0 - 2, zb + 150, Math.max(zb + 150, zb + room - o.mw.H - 10))); zones.push({ h: my - zb, kind: 'box', door: true }, { h: o.mw.H + 10, kind: 'niche' }); }
     zones.push({ kind: 'box', door: true });
     kitNiche(c, S, zones);

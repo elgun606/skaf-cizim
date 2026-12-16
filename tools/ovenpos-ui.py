@@ -1,4 +1,4 @@
-# Penalda duxovka / mikrodalğalı: standart aşağı (duxovka 500, mikro onun üstündə), penalın redaktorunda müştəriyə görə aşağı-yuxarı; aradakı yer qapılı rəf
+# Penalda duxovka / mikrodalğalı: standart aşağı (duxovka 500, mikro onun düz üstündə — arada siyirmə / qapı yoxdur), penalın redaktorunda müştəriyə görə aşağı-yuxarı
 import os, json
 from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -26,12 +26,14 @@ with sync_playwright() as pw:
             ok(pg.evaluate(APP + "('oven')") == 800, tag + 'duxovka 800-ə qalxmadı: %s' % pg.evaluate(APP + "('oven')"))
             inp = pg.locator('input[data-kmod="oven.y"]'); inp.first.fill('420'); inp.first.dispatch_event('change'); pg.wait_for_timeout(900)
             ok(pg.evaluate(APP + "('oven')") == 420, tag + 'öz ölçü yazılmadı: %s' % pg.evaluate(APP + "('oven')"))
-            b = pg.locator('[data-kmod="mw.y"][data-v="1300"]'); ok(b.count() == 1, tag + 'mikro hündürlüyü düyməsi yoxdur')
-            if b.count(): b.first.scroll_into_view_if_needed(); b.first.click(); pg.wait_for_timeout(900)
-            ok(pg.evaluate(APP + "('mw')") == 1300 and pg.evaluate(APP + "('oven')") == 420, tag + 'mikro 1300-ə qalxmadı: %s / %s' % (pg.evaluate(APP + "('mw')"), pg.evaluate(APP + "('oven')")))
+            ok(pg.locator('[data-kmod="mw.y"]').count() == 0, tag + 'birgə penalda mikro hündürlüyü seçimi qalıb')
+            ok(pg.evaluate(APP + "('mw')") == 420 + 595 + 23, tag + 'mikro duxovka ilə birlikdə enmədi: %s' % pg.evaluate(APP + "('mw')"))
             dz = pg.evaluate("(()=>{const c=__skaf.C();return (c.sections[0].dz||[]).length})()")
-            ok(dz >= 2, tag + 'aradakı qapılı rəf yaranmadı (%d qapı zonası)' % dz)
-            ok(pg.evaluate("__skaf.P().kit.oven.y") == 420 and pg.evaluate("__skaf.P().kit.mw.y") == 1300, tag + 'ayar mətbəx parametrlərində saxlanmadı')
+            ok(dz == 1, tag + 'duxovka ilə mikro arasında qapı / rəf qutusu var (%d qapı zonası)' % dz)
+            pg.evaluate("(()=>{const p=__skaf.P();p.kit.mw.y=1300;})()")
+            b2 = pg.locator('[data-kmod="oven.y"][data-v="600"]'); b2.first.scroll_into_view_if_needed(); b2.first.click(); pg.wait_for_timeout(900)
+            ok(pg.evaluate(APP + "('mw')") == 600 + 595 + 23, tag + 'köhnə mikro ayarı (1300) birgə penalda yenə ara yaradır: %s' % pg.evaluate(APP + "('mw')"))
+            ok(pg.evaluate("__skaf.P().kit.oven.y") == 600, tag + 'ayar mətbəx parametrlərində saxlanmadı')
             pg.screenshot(path=SHOT + '/ovenpos.png')
         else:
             ok(pg.evaluate(APP + "('mw')") == 1000, tag + 'ayrıca mikro standart 1000-də deyil: %s' % pg.evaluate(APP + "('mw')"))

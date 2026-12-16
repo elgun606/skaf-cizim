@@ -381,6 +381,7 @@ function normCabinet(c, S) {
       if (g0.t === 'hall') o.gen = Object.assign(o.gen, hallNorm(g0, S, o.gen.v));
       if (g0.t === 'van') o.gen = Object.assign(o.gen, vanNorm(g0, S, o.gen.v));
       if (g0.t === 'tru') o.gen = Object.assign(o.gen, truNorm(g0, S, o.gen.v));
+      if (g0.t === 'van' || g0.t === 'tru') normGlaze(g0, o.gen);   // qapılara güzgü / pəncərə
       if (g0.t === 'slat') o.gen = Object.assign(o.gen, slatNorm(g0, S), { H: clamp(num(g0.H, 2700), 300, 3200), W: clamp(num(g0.W, 600), 60, 6000) });
       if (g0.t === 'desk') { const okP = id => METAL_BY[id] && !METAL_BY[id].strip && !METAL_BY[id].rod;
         Object.assign(o.gen, { H: clamp(o.gen.H, 450, 1200), D: clamp(o.gen.D, 300, 1200), side: g0.side === 'L' ? 'L' : 'R', nd: clamp(int(g0.nd || 3), 1, 5), tw: clamp(num(g0.tw, 400), 300, 700), L2: clamp(num(g0.L2, 1200), 600, 3000),
@@ -4254,7 +4255,9 @@ function genPanels(g) {
   const P = genPanels0(g);
   P.forEach(p => { if (p.shape !== 'rect' || p.orient !== 'front' || !(p.hw === 'door' || p.hw === 'drawer' || FAC_NAME.test(p.name) || ((g.t === 'van' || g.t === 'tru') && p.fac))) return;
     p.fac = true; if (g.dmat) { p.mat = g.dmat; if (/^mdf/.test(g.dmat)) p.edge = 0; }
-    if (g.dsty === 'xonca' && !p.dst) p.cnc = { p: CNC_IDS.includes(g.dpat) ? g.dpat : 'classic', f: clamp(num(g.df), 0, 300), gold: !!g.gold }; });
+    if (g.dsty === 'xonca' && !p.dst) p.cnc = { p: CNC_IDS.includes(g.dpat) ? g.dpat : 'classic', f: clamp(num(g.df), 0, 300), gold: !!g.gold };
+    // moydadır / trümo: qapılara güzgü (çöldə / içəridə) və ya pəncərə — bütün qapılara birdən
+    if ((g.t === 'van' || g.t === 'tru') && g.gz && p.hw === 'door' && !p.dst) normGlaze(Object.assign({}, g), p); });
   return P;
 }
 function genPanels0(g) {

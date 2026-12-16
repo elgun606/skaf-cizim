@@ -74,5 +74,17 @@ cabs.forEach(c0 => {
   const p = E.build(nc, S).parts.find(q => q.fhw === 'door'); ok(p && p.wins && p.wins.length === 2 && p.wins[0].gl === 'mirror', 'sərbəst panel qapısında pəncərə yoxdur');
   const c2 = E.clone(nc); c2.panels[0].gz = 'mir'; c2.panels[0].gzs = 'in'; delete c2.panels[0].gzn; const p2 = E.build(E.normCabinet(c2, S), S).parts.find(q => q.fhw === 'door'); ok(p2 && p2.mirror && p2.mirror.side === 'in', 'sərbəst panel: içəridə güzgü');
   const c3 = E.clone(nc); c3.panels[0].dst = 'alu'; const n3 = E.normCabinet(c3, S); ok(!n3.panels[0].gz, 'şüşə panel qapıda gz qaldı'); }
+// moydadır / trümo: generatorun «qapılara güzgü / şüşə» seçimi — bütün qapılı şablonlar
+Object.keys(E.VAN_KIND).concat(Object.keys(E.TRU_KIND)).forEach(k => {
+  const c0 = E.normCabinet(E.newCabinet(k, S), S), nd = (c0.panels || []).filter(p => p.hw === 'door' && !p.dst).length;
+  MODS.forEach(m => {
+    const c = E.clone(c0); Object.assign(c.gen, m); let n = E.normCabinet(c, S); n.panels = E.genPanels(n.gen); n = E.normCabinet(n, S);
+    const b = E.build(n, S), G = b.parts.filter(p => (m.gz === 'mir' ? p.mirror : p.wins));
+    ok(G.length === nd, k + ' ' + JSON.stringify(m) + ': ' + G.length + '/' + nd + ' qapı');
+    if (m.gz === 'mir') ok(G.every(p => p.mirror.side === (m.gzs === 'in' ? 'in' : 'out')), k + ': güzgünün tərəfi');
+    if (nd) { const { cost } = ordersOf([n]); ok(cost.hwl.some(h => /qapıya|pəncərəyə/.test(h.name)), k + ': hesabda yoxdur'); }
+  });
+  const c = E.clone(c0); c.gen.gz = 'xx'; ok(!E.normCabinet(c, S).gen.gz, k + ': səhv gz qaldı');
+});
 console.log(bad ? 'güzgü/şüşə: ' + bad + ' problem (' + checks + ' yoxlama)' : 'güzgü/şüşə: problem yoxdur (' + checks + ' yoxlama)');
 process.exit(bad ? 1 : 0);

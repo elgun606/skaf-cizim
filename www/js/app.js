@@ -2913,6 +2913,13 @@ function sizeHTML(p, m, what) {
 }
 // qapıya güzgü (çöldə / içəridə) və ya pəncərə (şüşə / güzgü) — qapı redaktoru və sərbəst panel qapıları üçün ortaq
 // raw — saxlanmış sahələr (mods / panel), pp — qurulmuş detal (ölçülər), B(f, v, label, on, int) — düymə, pre — öz ölçü sahəsinin açarı ('pm' | 'fp')
+// moydadır / trümo: bütün qapılara birdən güzgü və ya pəncərə (generatorun öz seçimi)
+function genGlazeHTML(c) {
+  const g = c.gen, b = E.build(c, S), pp = b.parts.find(p => p.mirror || p.wins);
+  if (!(c.panels || []).some(p => p.hw === 'door' && !p.dst)) return '';
+  const B = (f, v, l, on, int) => `<button type="button" data-set="c.gen.${f}" data-v="${v}"${int ? ' data-vt="int"' : ''} aria-pressed="${on}">${l}</button>`;
+  return `<div class="tvmp genglaze"><b>Qapılara güzgü / şüşə</b>${glazeHTML(g, pp, B, 'c.gen').replace(/^<h4[^>]*>.*?<\/h4>/, '')}</div>`;
+}
 function glazeHTML(raw, pp, B, pre) {
   const G = E.glazeOf(raw), gz = raw.gz || '';
   const sg = (f, items, cur, int) => `<div class="seg" role="group" style="flex-wrap:wrap">${items.map(([v, l]) => B(f, v, l, String(cur) === String(v), int)).join('')}</div>`;
@@ -3760,6 +3767,7 @@ function vanHTML(c) {
       ${g.sd !== 'none' ? box('Tərəf', '', sg('sp', [['L', 'Sol'], ['R', 'Sağ']], g.sp)) + `<div class="dims">${stepFld('c.gen.sw', 'Eni', g.sw, 10, 200, 800)}${/^tall/.test(g.sd) ? stepFld('c.gen.th2', 'Penalın hündürlüyü', g.th2, 10, 900, 2400) : ''}</div>` : ''}</div>` : ''}
     ${hasBox ? box('Fasad üslubu', 'CNC xonça naxışı qapı və siyirmələrdə', sg('dsty', [['flat', 'Düz'], ['xonca', 'Xonça (CNC)']], g.dsty || 'flat')) + (g.dsty === 'xonca' ? sg('dpat', [['reedFull', 'Daraq'], ['ribs', 'Rif'], ['arch', 'Tağ'], ['wave', 'Dalğa'], ['chevron', 'Ziqzaq'], ['grid', 'Kvadrat'], ['circle', 'Dairə'], ['neoRound', 'Klassik']], g.dpat) : '') : ''}
     <div class="fld"><span>Fasad rəngi<br><span class="info">indi: ${esc(E.matById(S, c.facade).name)}</span></span>${dec('loftDecor', c.facade)}</div>
+    ${genGlazeHTML(c)}
     <div class="fld"><span>Korpus rəngi<br><span class="info">indi: ${esc(E.matById(S, c.body).name)}</span></span>${dec('deskBody', c.body)}</div>`;
 }
 // Trümo: ölçülər, montaj, tumbalar, mərkəzi siyirmə, güzgü (lampalar, LED), üst rəflər, penal, pufik
@@ -3799,6 +3807,7 @@ function truHTML(c) {
       ${g.pouf ? fabHTML('hallFab', g.ft, g.fc) : ''}</div>
     ${box('Fasad üslubu', 'CNC xonça naxışı qapı və siyirmələrdə', sg('dsty', [['flat', 'Düz'], ['xonca', 'Xonça (CNC)']], g.dsty || 'flat')) + (g.dsty === 'xonca' ? sg('dpat', [['reedFull', 'Daraq'], ['ribs', 'Rif'], ['arch', 'Tağ'], ['wave', 'Dalğa'], ['chevron', 'Ziqzaq'], ['grid', 'Kvadrat'], ['circle', 'Dairə'], ['neoRound', 'Klassik']], g.dpat) : '')}
     <div class="fld"><span>Fasad rəngi<br><span class="info">indi: ${esc(E.matById(S, c.facade).name)}</span></span>${decPick('loftDecor', c.facade)}</div>
+    ${genGlazeHTML(c)}
     <div class="fld"><span>Korpus və üstlük rəngi<br><span class="info">indi: ${esc(E.matById(S, c.body).name)}</span></span>${decPick('deskBody', c.body)}</div>`;
 }
 function genHTML(c) {
@@ -8183,7 +8192,8 @@ function afterEdit(k, src) {
   const pre = k.split('.')[0];
   if (/^s\.kombi\.(an|bn)$/.test(k)) { const K0 = SC() && SC().kombi; if (K0) delete K0[k === 's.kombi.bn' ? 'bys' : 'ays']; }   // say dəyişəndə rəflər yenə bərabər düzülür
   if (/^s\.kombi\.(an|bn|H)$/.test(k) && src !== 'input') kombiFit();
-  if (k === 'pm.gzs' || k === 'pm.gz') { const m0 = target('pm'); if (m0) delete m0.gzm; }   // güzgünün yeri dəyişəndə boşluq standarta qayıdır (içəridə — petlə kasası)
+  if (k === 'pm.gzs' || k === 'pm.gz') { const m0 = target('pm'); if (m0) delete m0.gzm; }
+  if ((k === 'c.gen.gzs' || k === 'c.gen.gz') && C() && C().gen) delete C().gen.gzm;   // güzgünün yeri dəyişəndə boşluq standarta qayıdır (içəridə — petlə kasası)
   if (k === 'pm.col' && src !== 'btn') { const m0 = target('pm'); if (m0) m0.colName = ''; }   // öz rəngi — RAL adı silinir
   if (k === 's.doors' || k === 's.adoors') { const s0 = SC(); if (s0) delete s0.dz; }
   if (k === 's.doors' && ui.secK && SC() && SC().id === ui.secK.id && SC().doors === 0 && !(SC().adoors >= 0) && ui.secK.ant) SC().adoors = ui.secK.k;   // əsas qapı silinəndə antresol qapısı qalır   // köhnə «qapı sayı» seçimi eskizdəki qapı yerlərini əvəz edir

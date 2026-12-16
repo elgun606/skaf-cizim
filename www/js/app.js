@@ -2911,6 +2911,28 @@ function sizeHTML(p, m, what) {
     <p class="info" style="margin:0">Avtomatik: ${fmt(auto.w)} × ${fmt(auto.h)} mm. ${what === 'Qapı' ? 'Dəyişəndə petlə tərəfi və alt kənar yerində qalır.' : 'Dəyişəndə alt kənar yerində qalır, en ortadan dəyişir.'} Qonşu fasada dəysə xəbərdarlıq çıxacaq.</p>
     ${p.sizeMod ? '<div class="row"><button type="button" class="btn ghost" data-act="sizeAuto">Avtomatik ölçüyə qaytar</button></div>' : ''}`;
 }
+// qapıya güzgü (çöldə / içəridə) və ya pəncərə (şüşə / güzgü) — qapı redaktoru və sərbəst panel qapıları üçün ortaq
+// raw — saxlanmış sahələr (mods / panel), pp — qurulmuş detal (ölçülər), B(f, v, label, on, int) — düymə, pre — öz ölçü sahəsinin açarı ('pm' | 'fp')
+function glazeHTML(raw, pp, B, pre) {
+  const G = E.glazeOf(raw), gz = raw.gz || '';
+  const sg = (f, items, cur, int) => `<div class="seg" role="group" style="flex-wrap:wrap">${items.map(([v, l]) => B(f, v, l, String(cur) === String(v), int)).join('')}</div>`;
+  let h = `<h4 class="ph4" data-tl="Güzgü/şüşə">Güzgü / şüşə</h4><div class="fld"><span>Qapıya əlavə</span>${sg('gz', E.GZ_TYPES, gz)}</div>`;
+  if (!G) return h + `<p class="info" style="margin:0">Güzgünü qapının çölünə və ya içinə yapışdırmaq, ya da qapıda pəncərə açıb şüşə / güzgü yerləşdirmək olar.</p>`;
+  if (G.t === 'mir') {
+    h += `<div class="fld"><span>Güzgü harada</span>${sg('gzs', E.GZ_SIDE, G.side)}</div>
+      <div class="fld"><span>Kənardan boşluq</span>${sg('gzm', G.side === 'in' ? [[E.GZ_IN_MIN, E.GZ_IN_MIN + ' (standart)'], [80, '80'], [100, '100'], [150, '150']] : [[0, 'Tam üz (standart)'], [30, '30'], [50, '50'], [100, '100']], G.m, true)}</div>
+      <div class="line sub"><span>və ya öz ölçünüz</span>${mmIn(pre + '.gzm', G.m, 0, 400, 'in-' + pre + '-gzm', 'mm', 'Güzgünün kənardan boşluğu')}</div>
+      <div class="fld"><span>Güzgünün tonu</span>${sg('gzt', Object.entries(E.KUPE_MT), G.mt)}</div>`;
+    if (pp && pp.mirror) h += `<p class="info" style="margin:0">Güzgü <b class="num">${fmt(pp.mirror.w)} × ${fmt(pp.mirror.h)}</b> mm, qapının ${G.side === 'in' ? 'iç' : 'çöl'} üzünə silikonla yapışdırılır${G.side === 'in' ? ' (petlə kasalarından boşluq qalır)' : ''}. Qapı LDSP kəsim siyahısında qalır, güzgü — «Şüşə və güzgü sifarişi»ndə.</p>`;
+  } else {
+    h += `<div class="fld"><span>Çərçivənin eni</span>${sg('gzf', [[50, '50'], [E.GZ_WIN_F, E.GZ_WIN_F + ' (standart)'], [100, '100'], [150, '150']], G.f, true)}</div>
+      <div class="line sub"><span>və ya öz ölçünüz</span>${mmIn(pre + '.gzf', G.f, 30, 400, 'in-' + pre + '-gzf', 'mm', 'Pəncərə çərçivəsinin eni')}</div>
+      <div class="fld"><span>Pəncərə sayı</span>${sg('gzn', [[1, 'Bir (standart)'], [2, 'İki (üst-üstə)']], G.n, true)}</div>
+      <div class="fld"><span>Pəncərəyə nə qoyulur</span>${sg('gzg', E.GLASS_TYPES, G.gl)}</div>`;
+    if (pp && pp.wins) h += `<p class="info" style="margin:0">Pəncərə ${pp.wins.map(q => `<b class="num">${fmt(q.w)} × ${fmt(q.h)}</b>`).join(' və ')} mm frezlənir (daxili kənar kromkalanır); arxadan ${G.gl === 'mirror' ? 'güzgü' : 'şüşə'} ${fmt(pp.wins[0].gw)} × ${fmt(pp.wins[0].gh)} mm tutqaclarla bərkidilir.</p>`;
+  }
+  return h;
+}
 function renderDoor(info) {
   const { c, b, p } = info, el = $('#partBody'), m = (c.mods || {})[ui.part] || {};
   const seg = (k, val, items) => `<div class="seg" role="group">${items.map(([v, l]) => `<button type="button" data-set="${k}" data-v="${v}" aria-pressed="${String(val) === String(v)}">${l}</button>`).join('')}</div>`;
@@ -2953,6 +2975,7 @@ function renderDoor(info) {
       ${mt.grain ? `<div class="fld"><span>Tekstura istiqaməti</span>${seg('pm.grain', m.grain || 'v', [['v', 'Şaquli ↕'], ['h', 'Üfüqi ↔']])}</div>` : '<p class="info" style="margin:0">Teksturalı material (məs. Sonoma palıd) seçsəniz istiqamət də seçiləcək.</p>'}` : ''}
     ${style === 'cnc' ? cncHTML(p, m, mt) : ''}
     ${!glassy ? facColHTML(m, mt) : ''}
+    ${!glassy ? glazeHTML(m, p, (f, v, l, on, int) => `<button type="button" data-set="pm.${f}" data-v="${v}"${int ? ' data-vt="int"' : ''} aria-pressed="${on}">${l}</button>`, 'pm') : ''}
     ${style === 'alu' ? `<div class="fld"><span>Profilin rəngi</span><div class="fins" role="group">${E.PROF_COLORS.map(([v, n, c0]) => `<button type="button" class="fin" data-set="pm.prof.c" data-v="${v}" aria-pressed="${(m.prof || {}).c === v || (!m.prof && v === 'silver')}"><i style="background:${c0}"></i>${n}</button>`).join('')}</div></div>
       <div class="fld"><span>Profilin eni</span>${seg('pm.prof.w', (m.prof || {}).w === 45 ? 45 : 20, E.PROF_W)}</div>` : ''}
     ${glassy ? `<div class="fld"><span>Şüşə</span>${seg('pm.glass', m.glass || (style === 'glass' ? 'clear' : 'frosted'), E.GLASS_TYPES)}</div>
@@ -3112,8 +3135,12 @@ function drawSketch() {
     const dw = p.box.sx, dh = p.box.sy;
     cncSk = '<path d="' + E.cncPaths(o.cnc, dw, dh).map(pp => 'M' + pp.pts.map(([px, py]) => { const uv = ax.uAx === 'y' ? [py, px] : [px, dh - py]; return f1(X(uv[0])) + ',' + f1(Y(uv[1])); }).join('L') + (pp.closed ? 'Z' : '')).join('') + '" fill="none" stroke="var(--ink)" stroke-width="1" opacity=".75"/>';
   }
+  let gzSk = '';
+  if (p.box && (o.mirror || o.wins)) { const dh = p.box.sy, Rq = (x0, y0, w, h, fill, dash) => '<path d="M' + [[x0, y0], [x0 + w, y0], [x0 + w, y0 + h], [x0, y0 + h]].map(([px, py]) => { const uv = ax.uAx === 'y' ? [py, px] : [px, dh - py]; return f1(X(uv[0])) + ',' + f1(Y(uv[1])); }).join('L') + `Z" fill="${fill}" stroke="var(--ink)" stroke-width="1"${dash ? ' stroke-dasharray="5 3"' : ''}/>`;
+    if (o.mirror) gzSk += Rq(o.mirror.x0, o.mirror.y0, o.mirror.w, o.mirror.h, 'var(--glass)', o.mirror.side === 'in');
+    (o.wins || []).forEach(q => { gzSk += Rq(q.x0, q.y0, q.w, q.h, q.gl === 'mirror' ? 'var(--glass)' : 'var(--bg)'); }); }
   const svg = `<svg width="${Wb}" height="${f1(Hb)}" viewBox="0 0 ${Wb} ${f1(Hb)}" aria-hidden="true">
-    <path d="${path}" fill="${p.style === 'glass' || p.style === 'alu' || (p.fill && p.fill !== 'ldsp') ? 'var(--glass)' : 'var(--board)'}" stroke="var(--ink)" stroke-width="1.2"/>${cncSk}${eL}${holes}${hingeSvg}
+    <path d="${path}" fill="${p.style === 'glass' || p.style === 'alu' || (p.fill && p.fill !== 'ldsp') ? 'var(--glass)' : 'var(--board)'}" stroke="var(--ink)" stroke-width="1.2"/>${cncSk}${gzSk}${eL}${holes}${hingeSvg}
     <text x="${f1((X(0) + X(L)) / 2)}" y="${f1(y0 - 14)}" text-anchor="middle" font-size="13" font-weight="650" fill="var(--ink)" style="font-stretch:88%">${fmt(L)}</text>
     <text x="${f1(X(0) - 14)}" y="${f1((Y(0) + Y(Wd)) / 2)}" text-anchor="middle" font-size="13" font-weight="650" fill="var(--ink)" transform="rotate(-90 ${f1(X(0) - 14)} ${f1((Y(0) + Y(Wd)) / 2)})" style="font-stretch:88%">${fmt(Wd)}</text>
     <text x="${f1(X(L))}" y="${f1(y0 - 14)}" text-anchor="end" font-size="12" fill="var(--mut)">${ax.v0} tərəf ↑</text>
@@ -3542,11 +3569,11 @@ function deskOptsHTML(c) {
 // TV divarında qapılar: hər yuvaya növ (yox, LDSP, xonça, şüşə, alüminium) və açılış; şüşə / profil seçimi
 function tvDoorRows(g, rows) {
   const opt = (items, cur) => items.map(([v, l]) => `<option value="${v}"${String(cur) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('');
-  return `<div class="tvdr">${rows.map(([k, label]) => { const q = (g.dr || {})[k] || { s: 'none', o: '' }, gl = q.s === 'glass' || q.s === 'alu';
+  return `<div class="tvdr">${rows.map(([k, label]) => { const q = (g.dr || {})[k] || { s: 'none', o: '' }, gl = q.s === 'glass' || q.s === 'alu' || q.s === 'win';
     return `<div class="tvdrow${q.s === 'none' ? ' off' : ''}"><span class="tvdl">${label}</span>
       <select class="inp" data-k="c.gen.dr.${k}.s" aria-label="${esc(label)}: qapının növü">${opt(Object.entries(E.TVD_STY), q.s)}</select>
       ${q.s !== 'none' ? `<select class="inp" data-k="c.gen.dr.${k}.o" aria-label="${esc(label)}: açılış">${opt([['', 'Açılış: avtomatik']].concat(Object.entries(E.TVD_OPEN)), q.o)}</select><select class="inp" data-k="c.gen.dr.${k}.hp" aria-label="${esc(label)}: tutacağın yeri">${opt(HP_OPTS.map(([v, l]) => [v, 'Tutacaq: ' + l.toLowerCase()]), q.hp || '')}</select>` : ''}
-      ${gl ? `<select class="inp" data-k="c.gen.dr.${k}.gl" aria-label="${esc(label)}: şüşə">${opt([['', q.s === 'glass' ? 'Şüşə: şəffaf' : 'Şüşə: matlı']].concat(E.GLASS_TYPES), q.gl)}</select>` : ''}
+      ${gl ? `<select class="inp" data-k="c.gen.dr.${k}.gl" aria-label="${esc(label)}: şüşə">${opt([['', q.s === 'alu' ? 'Şüşə: matlı' : 'Şüşə: şəffaf']].concat(E.GLASS_TYPES), q.gl)}</select>` : ''}
       ${q.s === 'alu' ? `<select class="inp" data-k="c.gen.dr.${k}.pc" aria-label="${esc(label)}: profilin rəngi">${opt(E.PROF_COLORS.map(x => [x[0], 'Profil: ' + x[1]]), q.pc)}</select><select class="inp" data-k="c.gen.dr.${k}.pw" aria-label="${esc(label)}: profilin eni">${opt(E.PROF_W.map(x => [x[0], x[1]]), q.pw)}</select>` : ''}</div>`; }).join('')}</div>`;
 }
 function tvDoorsHTML(g, zone) {
@@ -3923,6 +3950,7 @@ function fpDoorHTML(fp) {
   if (dst) h += `<div class="fld"><span>Şüşə</span><div class="seg" role="group" style="flex-wrap:wrap">${E.GLASS_TYPES.map(([v, l]) => b('gl', v, l, fp.gl === v)).join('')}</div></div>`;
   if (dst === 'alu') h += `<div class="fld"><span>Profil</span><div class="seg" role="group" style="flex-wrap:wrap">${E.PROF_COLORS.map(x => b('pfc', x[0], x[1], fp.pfc === x[0])).join('')}</div><div class="seg" role="group" style="flex-wrap:wrap">${E.PROF_W.map(x => b('pfw', x[0], x[1], fp.pfw === x[0])).join('')}</div></div>`;
   if (dst) h += `<p class="info" style="margin:0">LDSP kəsim siyahısına düşmür — «Şüşə və profil sifarişi»ndədir.</p>`;
+  else if (!fp.op && fp.shape === 'rect' && fp.orient === 'front') { const bp = (E.build(C(), S).parts || []).find(q => q.key === 'fp:' + fp.id); h += glazeHTML(fp, bp, (f, v, l, on) => b(f, v, l, on), 'fp'); }
   return h;
 }
 const FP_DEF = { soft: { w: 800, h: 450, sd: 400, sk: 'pouf', ft: 'velur', fc: '#8b8f94' }, tube: { w: 1000, axis: 'y', prof: '25x25', fin: 'black' }, brace: { w: 800, h: 1200, prof: 'Ø8', pat: 'x', fin: 'black', orient: 'front' }, leg: { w: 45, h: 300, leg: 'taper' }, rect: { w: 800, h: 400, r: 0 }, circle: { w: 600, h: 600 }, oval: { w: 1200, h: 700 }, dshape: { w: 1200, h: 600 }, ring: { R1: 600, R2: 900, ang: 90 }, curve: { R2: 900, ang: 90, h: 750 } };
@@ -3948,7 +3976,10 @@ function fpCmd(a, t) {
     if (f === 'hw') { if (x) { fp.hw = x; fp.fac = true; } else { delete fp.hw; delete fp.dst; delete fp.op; } }
     else if (f === 'op') { if (x === 'up' || x === 'down') fp.op = x; else { delete fp.op; fp.hinge = x; } }
     else if (f === 'dst') { if (x) fp.dst = x; else delete fp.dst; }
-    else if (f === 'pfw') fp.pfw = +x; else if (f === 'hp' && !x) delete fp.hp; else fp[f] = x;
+    else if (f === 'pfw') fp.pfw = +x; else if (f === 'hp' && !x) delete fp.hp;
+    else if (f === 'gzm' || f === 'gzf' || f === 'gzn') fp[f] = +x;
+    else if (f === 'gz' || f === 'gzs') { fp[f] = x; delete fp.gzm; }
+    else fp[f] = x;
     afterEdit('fp.' + f, 'btn'); return; }
   if (a === 'fpRot') { let r = (fp.rot || 0) + parseFloat(t.dataset.v); while (r > 180) r -= 360; while (r < -180) r += 360; fp.rot = r; afterEdit('fp.rot', 'btn'); }
 }
@@ -4289,7 +4320,7 @@ function renderKesim() {
       <div><h2 class="h2">Kromka</h2><table><tbody>${edgeRows || '<tr><td>—</td></tr>'}</tbody></table></div>
       <div><h2 class="h2">Furnitura</h2><table><tbody>${hwRows.join('') || '<tr><td>—</td></tr>'}</tbody></table></div>
     </div>
-    ${A.cut.orders.length ? `<h2 class="h2">Şüşə, güzgü və profil sifarişi</h2><div class="scroll"><table><thead><tr><th>Detal</th><th>Növ</th><th class="r">Qapı</th><th class="r">Şüşə</th><th class="r">Profil</th></tr></thead><tbody>${A.cut.orders.map(o => `<tr><td>${esc(o.name)}<br><span class="info">${esc(o.cab)}</span></td><td>${{ glass: 'şüşə qapı', alu: 'profil + şüşə', kupe: 'kupe doldurma' }[o.kind]} · ${GLN[o.glass]}</td><td class="n">${fmt(o.w)} × ${fmt(o.h)}</td><td class="n">${fmt(o.gw)} × ${fmt(o.gh)}</td><td class="n">${o.prof ? dec(o.prof, 2) + ' m' : '—'}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    ${A.cut.orders.length ? `<h2 class="h2">Şüşə, güzgü və profil sifarişi</h2><div class="scroll"><table><thead><tr><th>Detal</th><th>Növ</th><th class="r">Qapı</th><th class="r">Şüşə</th><th class="r">Profil</th></tr></thead><tbody>${A.cut.orders.map(o => `<tr><td>${esc(o.name)}<br><span class="info">${esc(o.cab)}</span></td><td>${{ glass: 'şüşə qapı', alu: 'profil + şüşə', kupe: 'kupe doldurma', mir: 'qapıya yapışdırılır (' + (o.side === 'in' ? 'içəridə' : 'çöldə') + ')', win: 'qapının pəncərəsinə' }[o.kind]} · ${GLN[o.glass] || (E.GLASS_NAME[o.glass] || '').toLowerCase()}${o.gcol ? ' ' + esc(o.gcol) : ''}${o.holes ? ' · ' + o.holes + ' deşik Ø6' : ''}</td><td class="n">${fmt(o.w)} × ${fmt(o.h)}</td><td class="n">${fmt(o.gw)} × ${fmt(o.gh)}</td><td class="n">${o.prof ? dec(o.prof, 2) + ' m' : '—'}</td></tr>`).join('')}</tbody></table></div>` : ''}
     ${kupe ? `<h2 class="h2">Kupe qapıları — profil sifarişi üçün</h2><div class="scroll"><table><thead><tr><th>Şkaf</th><th class="r">Say</th><th class="r">En × hündürlük</th><th class="r">Rels (üst və alt, hərəsi)</th></tr></thead><tbody>${kupe}</tbody></table></div>` : ''}
     <p class="legend">Kromka: U — uzun tərəf, Q — qısa tərəf. Qalın xətt — 1 mm və qalın, nazik xətt — 0,4/0,8 mm kromka. Uzunluq tekstura boyunca götürülür. Kromka metrajına hər kənar üçün ${fmt(S.edge.extra)} mm ehtiyat${S.edge.waste ? ' və ' + fmt(S.edge.waste) + '% itki' : ''} əlavə olunub. ${esc(joinNote(A.cut))}</p>`;
 }
@@ -5724,7 +5755,25 @@ function addLock3D(p, pivot) {
   m.position.set(bx.x + L.u - px, L.v - bx.sy / 2, bx.sz + 3); pivot.add(m);
 }
 // CNC naxışı: qapının ön üzündə 6 mm-lik tünd yiv zolaqları (pivot koordinatlarında)
+// qapıda güzgü (çöldə / içəridə) və pəncərə (çərçivə + arxadan şüşə / güzgü) — pivot koordinatlarında
+function addGlaze3D(p, pivot, baseMat) {
+  if (!p.mirror && !p.wins) return;
+  const T = window.THREE, bx = p.box, pv = pivot.position, X = u => bx.x + u - pv.x, Y = v => bx.y + v - pv.y, Z = z => z - pv.z;
+  const put = (m, x, y, z) => { m.position.set(x, y, z); m.userData.own = true; m.userData.pkey = p.key; pivot.add(m); return m; };
+  if (p.mirror) { const M = p.mirror;
+    put(new T.Mesh(new T.BoxGeometry(M.w, M.h, 4), kupeGlassMat({ f: 'mirror', mt: M.mt })), X(M.x0 + M.w / 2), Y(M.y0 + M.h / 2), Z(M.side === 'in' ? bx.z - 2 : bx.z + bx.sz + 2)); }
+  if (p.wins) {
+    // bütöv qapı gövdəsinin yerinə çərçivə (dikmələr + tirlər), pəncərədə şüşə görünür
+    const empty = new T.BufferGeometry();
+    pivot.children.slice().forEach(ch => ch.traverse(o => { if (o.isMesh || o.isLineSegments) { o.geometry = empty; o.raycast = () => {}; } }));
+    const W = p.wins, f = W[0].x0, cz = Z(bx.z + bx.sz / 2), fr = (x0, y0, w, h) => { if (w > 0.5 && h > 0.5) put(boxMesh(w, h, bx.sz, baseMat), X(x0 + w / 2), Y(y0 + h / 2), cz); };
+    fr(0, 0, f, bx.sy); fr(bx.sx - f, 0, f, bx.sy);
+    let y = 0; W.forEach(q => { fr(f, y, bx.sx - 2 * f, q.y0 - y); y = q.y0 + q.h; }); fr(f, y, bx.sx - 2 * f, bx.sy - y);
+    W.forEach(q => put(new T.Mesh(new T.BoxGeometry(q.gw, q.gh, 4), q.gl === 'mirror' ? kupeGlassMat({ f: 'mirror' }) : glassMatFor(q.gl)), X(q.x0 + q.w / 2), Y(q.y0 + q.h / 2), Z(bx.z + 3)));
+  }
+}
 function addGrooves(p, pivot, baseMat) {
+  addGlaze3D(p, pivot, baseMat);
   if (!p.ops || !p.ops.cnc) return;
   const T = window.THREE, bx = p.box, gw = 3, pos = [];
   const pv = pivot.position, z = bx.z + bx.sz + 0.5 - pv.z;
@@ -7640,6 +7689,8 @@ function drSvg(d, bw, bh) {
   const mt = E.matById(S, d.matId), fill = d.style === 'glass' || d.style === 'alu' ? (d.glass === 'mirror' ? '#cfd8dc' : d.glass === 'lacobel' ? '#3c5068' : '#cfe6ef') : (d.col || mt.color || '#ddd');
   const pc = d.prof ? (E.PROF_COLORS.find(q => q[0] === d.prof.c) || [0, 0, '#aaa'])[2] : null, pw = d.prof ? Math.max(1.5, d.prof.w * k) : 0;
   let s = `<svg width="${bw}" height="${bh}" viewBox="0 0 ${bw} ${bh}" aria-hidden="true"><rect x="${f1(x)}" y="${f1(y)}" width="${f1(w)}" height="${f1(h)}" fill="${fill}" stroke="${pc || 'var(--ink)'}" stroke-width="${pc ? f1(pw) : 1}"/>`;
+  if (d.mirror && d.mirror.side === 'out') s += `<rect x="${f1(x + d.mirror.x0 * k)}" y="${f1(y + h - (d.mirror.y0 + d.mirror.h) * k)}" width="${f1(d.mirror.w * k)}" height="${f1(d.mirror.h * k)}" fill="#cfd8dc" stroke="rgba(0,0,0,.3)" stroke-width=".8"/>`;
+  (d.wins || []).forEach(q => { s += `<rect x="${f1(x + q.x0 * k)}" y="${f1(y + h - (q.y0 + q.h) * k)}" width="${f1(q.w * k)}" height="${f1(q.h * k)}" fill="${q.gl === 'mirror' ? '#cfd8dc' : '#cfe6ef'}" stroke="rgba(0,0,0,.45)" stroke-width=".8"/>`; });
   if (d.cnc) s += `<rect x="${f1(x + w * 0.16)}" y="${f1(y + h * 0.1)}" width="${f1(w * 0.68)}" height="${f1(h * 0.8)}" fill="none" stroke="${d.gold ? '#c9a227' : 'rgba(0,0,0,.35)'}" stroke-width="1"/>`;
   const hx = d.hinge === 'L' ? x + 2.5 : x + w - 2.5;
   if (d.hingeN && !d.lift) d.hingePos.forEach(v => { s += `<circle cx="${f1(hx)}" cy="${f1(y + h - v * k)}" r="1.8" fill="#777"/>`; });
@@ -7651,6 +7702,7 @@ function drDesc(d) {
   const st = { flat: 'Düz', cnc: 'Xonça', glass: 'Şüşə', alu: 'Profil + şüşə' }[d.style] || d.style;
   return [st + (d.cnc ? ' · ' + ((E.CNC.find(x => x.id === d.cnc) || {}).name || d.cnc) + (d.gold ? ' (patina)' : '') : ''),
     d.glass && (d.style === 'glass' || d.style === 'alu') ? E.GLASS_NAME[d.glass] : '', d.prof ? (E.PROF_COLORS.find(q => q[0] === d.prof.c) || [])[1] + ' ' + d.prof.w + ' mm' : '',
+    d.glaze ? (d.glaze.t === 'mir' ? 'güzgü ' + (d.glaze.side === 'in' ? 'içəridə' : 'çöldə') : (d.glaze.n === 2 ? '2 pəncərə' : 'pəncərə') + ' · ' + (E.GLASS_NAME[d.glaze.gl] || '').toLowerCase()) : '',
     d.col ? (d.colName || d.col) : d.mat, d.handle || 'tutacaqsız', d.lock ? (E.LOCK_BY[d.lock] || {}).name : ''].filter(Boolean).join(' · ');
 }
 const DRD_ICO = { err: '⛔', warn: '⚠️', info: 'ℹ️', ok: '✓' };
@@ -7718,6 +7770,7 @@ function drBulkHTML(ed, nSel) {
     ${st === 'glass' || st === 'alu' ? `<div class="fld"><span>Şüşə</span><div class="seg wrap">${E.GLASS_TYPES.map(g => b('drB', 'glass:' + g[0], g[1], gl === g[0])).join('')}</div></div>` : ''}
     ${st === 'alu' ? `<div class="fld"><span>Profil rəngi</span><div class="fins" role="group">${E.PROF_COLORS.map(([id, n, hx]) => `<button type="button" class="fin" data-act="drB" data-v="pc:${id}"><i style="background:${hx}"></i>${esc(n)}</button>`).join('')}</div></div>
       <div class="fld"><span>Profil eni</span><div class="seg">${E.PROF_W.map(([w, n]) => b('drB', 'pw:' + w, n, ed.length && ed.every(d => d.prof && d.prof.w === w))).join('')}</div></div>` : ''}
+    <div class="fld"><span>Güzgü / şüşə</span><div class="seg wrap" role="group">${[['', 'Yoxdur'], ['mir', 'Güzgü çöldə'], ['mirIn', 'Güzgü içəridə'], ['win', 'Pəncərə + şüşə'], ['winM', 'Pəncərə + güzgü']].map(([v, l]) => b('drB', 'gz:' + v, l, ed.length && ed.every(d => (d.glaze ? (d.glaze.t === 'mir' ? (d.glaze.side === 'in' ? 'mirIn' : 'mir') : d.glaze.gl === 'mirror' ? 'winM' : 'win') : '') === v))).join('')}</div></div>
     ${st !== 'glass' && st !== 'alu' ? `<div class="fld"><span>Rəng</span><div class="fins cols" role="group"><button type="button" class="fin" data-act="drB" data-v="col:" aria-pressed="${cl === ''}"><i style="background:#eee"></i>Material</button>${E.FAC_COLORS.map(([c0, n]) => `<button type="button" class="fin" data-act="drB" data-v="col:${c0}" aria-pressed="${cl === c0}" title="${esc(n)}"><i style="background:${c0}"></i>${esc(n.replace(/ \(.*\)/, ''))}</button>`).join('')}</div></div>` : ''}
     <div class="fld"><span>Kənar bandı (4 tərəf)</span><div class="seg">${[0].concat(E.EDGE_TH).map(v => b('drB', 'edge:' + v, v ? String(v).replace('.', ',') + ' mm' : 'Yox', ed.length && ed.every(d => d.edges && d.edges.every(q => q === v)))).join('')}</div></div>
     <div class="fld"><span>Tutacaq</span><div class="seg wrap">${hs.map(([t, n]) => b('drB', 'handle:' + t, n, false)).join('')}${b('drB', 'handle:none', 'Yoxdur (push)', false)}</div></div>
@@ -7745,6 +7798,9 @@ function drApplyFix(m, f, d) {
     case 'lock': m.lock = Object.assign({ y: 0 }, m.lock || {}, { t: f.v }); break;
     case 'lockAuto': if (m.lock) m.lock.y = 0; break;
     case 'cncF': m.cnc = Object.assign({}, m.cnc || {}, { f: f.v }); break;
+    case 'gzm': m.gzm = f.v; break;
+    case 'gzf': m.gzf = f.v; break;
+    case 'handleEdge': { const c = P().cabinets[d.ci]; m.handle = Object.assign({}, E.normHandle(m.handle && !m.handle.none ? m.handle : c.handle, c.handle), { edge: f.v, orient: 'v' }); break; }
     case 'handleH': { const c = P().cabinets[d.ci]; m.handle = Object.assign({}, E.normHandle(m.handle && !m.handle.none ? m.handle : c.handle, c.handle), { orient: 'h' }); break; }
     default: return false;
   }
@@ -7759,6 +7815,9 @@ function drBulk(v) {
       case 'cnc': m.style = 'cnc'; m.cnc = Object.assign({ f: 0, s: 0 }, m.cnc || {}, { p: x }); break;
       case 'gold': m.cnc = Object.assign({ p: 'classic', f: 0, s: 0 }, m.cnc || {}); if (x) m.cnc.gold = true; else delete m.cnc.gold; break;
       case 'glass': m.glass = x; break;
+      case 'gz': ['gz', 'gzs', 'gzm', 'gzt', 'gzf', 'gzg', 'gzn'].forEach(q => delete m[q]); if (!x) break;
+        if (m.style === 'glass' || m.style === 'alu') m.style = 'flat';
+        if (x === 'mir' || x === 'mirIn') { m.gz = 'mir'; if (x === 'mirIn') m.gzs = 'in'; } else { m.gz = 'win'; if (x === 'winM') m.gzg = 'mirror'; } break;
       case 'pc': m.prof = Object.assign({ w: 20 }, m.prof || {}, { c: x }); break;
       case 'pw': m.prof = Object.assign({ c: 'silver' }, m.prof || {}, { w: +x }); break;
       case 'col': if (x) { m.col = x; m.colName = (E.FAC_COLORS.find(q => q[0] === x) || [])[1] || ''; } else { delete m.col; delete m.colName; } break;
@@ -8121,6 +8180,7 @@ function afterEdit(k, src) {
   const pre = k.split('.')[0];
   if (/^s\.kombi\.(an|bn)$/.test(k)) { const K0 = SC() && SC().kombi; if (K0) delete K0[k === 's.kombi.bn' ? 'bys' : 'ays']; }   // say dəyişəndə rəflər yenə bərabər düzülür
   if (/^s\.kombi\.(an|bn|H)$/.test(k) && src !== 'input') kombiFit();
+  if (k === 'pm.gzs' || k === 'pm.gz') { const m0 = target('pm'); if (m0) delete m0.gzm; }   // güzgünün yeri dəyişəndə boşluq standarta qayıdır (içəridə — petlə kasası)
   if (k === 'pm.col' && src !== 'btn') { const m0 = target('pm'); if (m0) m0.colName = ''; }   // öz rəngi — RAL adı silinir
   if (k === 's.doors') { const s0 = SC(); if (s0) delete s0.dz; }   // köhnə «qapı sayı» seçimi eskizdəki qapı yerlərini əvəz edir
   if (pre === 'sf') { ui.shelfOpen = true; if (src !== 'input') reRoom(); else { const o = $('[data-out=shelfpv]'); if (o) { const b = document.createElement('div'); b.innerHTML = shelfFillHTML(Math.min(ui.pwall | 0, P().plan.walls.length - 1)); const n = b.querySelector('[data-out=shelfpv]'); if (n) o.innerHTML = n.innerHTML; } } return; }
@@ -8529,7 +8589,7 @@ async function act(a, t) {
       const c = C(), src = (c.mods || {})[ui.part] || {};
       const keys = info.p.kupe ? info.b.kupe.map(k => k.key) : info.b.doorsInfo.map(d => d.key);
       c.mods = c.mods || {};
-      keys.forEach(k => { if (k === ui.part) return; const m = c.mods[k] || (c.mods[k] = {}); ['style', 'matId', 'grain', 'glass', 'frame', 'fill', 'cnc', 'fill2', 'ins', 'glass2', 'mt', 'mt2', 'matId2'].forEach(f => { if (src[f] !== undefined) m[f] = src[f]; else delete m[f]; }); });
+      keys.forEach(k => { if (k === ui.part) return; const m = c.mods[k] || (c.mods[k] = {}); ['style', 'matId', 'grain', 'glass', 'frame', 'fill', 'cnc', 'fill2', 'ins', 'glass2', 'mt', 'mt2', 'matId2', 'gz', 'gzs', 'gzm', 'gzt', 'gzf', 'gzg', 'gzn'].forEach(f => { if (src[f] !== undefined) m[f] = src[f]; else delete m[f]; }); });
       afterEdit('pm.all', 'btn'); toast(keys.length + ' qapıya tətbiq edildi');
       break;
     }

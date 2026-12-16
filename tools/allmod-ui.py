@@ -20,7 +20,7 @@ with sync_playwright() as pw:
     ok(pg.evaluate("__skaf.P().cabinets.length") == len(kinds), 'modullar əlavə olunmadı: %s' % pg.evaluate("__skaf.P().cabinets.map(c=>c.kind)"))
     pg.evaluate("closeSheets()"); pg.click("[data-tab=olcu]"); pg.wait_for_timeout(300); pg.evaluate("allOn()"); pg.wait_for_timeout(400)
     # fasad / korpus — kataloqdan, hamısına
-    pg.locator('.allbox .allmat [data-act=decOpen][data-k=facade]').click(); pg.wait_for_timeout(400)
+    pg.locator('.allbox .dcol [data-act=decOpen]').click(); pg.wait_for_timeout(400)
     d = pg.locator('#decModal .decor').nth(5); did = d.get_attribute('data-v'); d.click(); pg.wait_for_timeout(600)
     r = json.loads(pg.evaluate("JSON.stringify(__skaf.P().cabinets.map(c=>[c.kind,c.facade]))"))
     ok(all(x[1] == did for x in r), 'fasad hamısına tətbiq olunmadı: %s' % [x for x in r if x[1] != did])

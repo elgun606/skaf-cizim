@@ -67,7 +67,7 @@ with sync_playwright() as pw:
         ok(pg.locator('#kitBody [data-kit="o.extra.sokl"]').count() == 1 and pg.locator('#kitBody [data-kit="o.extra.panel"]').count() == 1 and pg.locator('#kitBody [data-kit="o.extra.fill"]').count() == 1, tag + 'sokol / panel / doldurucu seçimləri yoxdur')
         pg.fill('#kitBody [data-kit="o.extra.sb"]', '60'); pg.locator('#kitBody [data-kit="o.extra.sb"]').dispatch_event('change'); pg.wait_for_timeout(250)
         ok(pg.evaluate("__skaf.ui().kit.o.extra.sb") == 60, tag + 'sokolun girintisi yazılmadı')
-        cl = pg.evaluate("__skaf.ui().kit.o.col"); ok(cl == {'fac': 'ldsp-walnut', 'facU': 'ldsp-grey', 'body': 'ldsp-anthr', 'wt': '#3a3b3d', 'app': 'black'}, tag + 'rənglər yazılmadı: %s' % cl)
+        cl = pg.evaluate("__skaf.ui().kit.o.col"); ok(cl == {'fac': 'ldsp-walnut', 'facU': 'ldsp-grey', 'facT': '', 'body': 'ldsp-anthr', 'wt': '#3a3b3d', 'app': 'black'}, tag + 'rənglər yazılmadı: %s' % cl)
         ok(pg.get_attribute('#kitBody [data-kit="o.col.app"][data-v=black]', 'aria-pressed') == 'true', tag + 'avadanlıq rəngi seçilmiş görünmür')
         # yaddaş: vərəqəni bağlayıb açanda seçimlər qalır
         pg.evaluate("closeSheets()"); pg.evaluate("saveNow()"); pg.wait_for_timeout(200); pg.reload(); pg.wait_for_timeout(1500)

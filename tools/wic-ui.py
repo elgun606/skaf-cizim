@@ -28,6 +28,8 @@ with sync_playwright() as pw:
         o = pg.evaluate(ovl); ok(not o, '%s: toqquşma %s' % (k, o[:3]))
         nd = pg.evaluate("Engine.wicDeco(__skaf.C().gen).filter(d=>d.t==='rod').length")
         ok(nd >= 1 and pg.evaluate(deco) >= nd, '%s: asılqan 3D-də yoxdur' % k)
+        er = pg.evaluate("(__skaf.V().warnG||[]).flatMap(w=>w.items).filter(x=>x.lvl==='err').map(x=>x.msg)")
+        ok(not er, '%s: qırmızı xəbərdarlıq %s' % (k, er[:2]))
         look = pg.evaluate("k=>{const c=__skaf.C(),T=Engine.WIC_TPL[Engine.WIC_KIND[k]];return [c.facade,T[0]]}", k)
         ok(look[0] == look[1], '%s: şablon rəngi tətbiq olunmadı %s' % (k, look))
         if k in shots:

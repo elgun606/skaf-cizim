@@ -3660,7 +3660,7 @@ function slatHTML(c) {
     <div class="fld"><span>Reykaların rəngi<br><span class="info">indi: ${esc(E.matById(S, g.wmat).name)}</span></span>${sw('wmat', g.wmat)}</div>`;
 }
 function genThumb(g, v) {
-  const c = E.normCabinet({ kind: 'free', panels: E.genPanels(Object.assign({}, g, g.t === 'hall' || g.t === 'van' || g.t === 'tru' || g.t === 'lau' || g.t === 'wic' ? E.GEN[g.t].vdef[v] : {}, { v })) }, S), b = E.build(c, S), fp = E.frontPrims(b, { compact: true }), pen = svgPen();
+  const c = E.normCabinet({ kind: 'free', panels: E.genPanels(Object.assign({}, g, g.t === 'hall' || g.t === 'van' || g.t === 'tru' || g.t === 'lau' || g.t === 'wic' || g.t === 'shop' ? E.GEN[g.t].vdef[v] : {}, { v })) }, S), b = E.build(c, S), fp = E.frontPrims(b, { compact: true }), pen = svgPen();
   layoutFront(fp, 120, 92, pen, { compact: true, scale: 0.5 });
   return `<svg viewBox="0 0 120 92" width="120" height="92" aria-hidden="true">${pen.out.join('')}</svg>`;
 }
@@ -3899,10 +3899,66 @@ function wicDeco3D(g, b) {
     else if (d.t === 'iglass') add(new T.BoxGeometry(d.w, 6, d.d), glassMatFor('clear'), 0, -9, 0, q);
   });
 }
+function shopHTML(c) {
+  const g = c.gen, n = E.shopNorm(g, S, g.v), G = E.shopGeo(Object.assign({}, g, n));
+  ['bk', 'lf', 'rt'].forEach(k => { if (!Array.isArray(g[k]) || g[k].length !== n[k].length) g[k] = E.clone(n[k]); });
+  const sg = (k, items, cur) => `<div class="seg" role="group" style="flex-wrap:wrap">${items.map(([v, l]) => `<button type="button" data-set="c.gen.${k}" data-v="${v}" aria-pressed="${String(cur) === String(v)}">${l}</button>`).join('')}</div>`;
+  const ent = o => Object.entries(o);
+  const box = (title, info, body) => `<div class="fld"><span>${title}${info ? `<br><span class="info">${info}</span>` : ''}</span>${body}</div>`;
+  const tg = (k, on, lab) => `<div class="line"><span>${lab}</span><button type="button" class="sw" role="switch" aria-checked="${!!on}" data-toggle="c.gen.${k}" aria-label="${esc(lab.replace(/<[^>]+>/g, ''))}"></button></div>`;
+  const sel = (k, items, cur, lab) => `<select class="inp" data-k="${k}" aria-label="${esc(lab)}">${Object.entries(items).map(([v, l]) => `<option value="${v}"${String(cur) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+  const fins = [['chrome', 'Xrom'], ['black', 'Qara'], ['gold', 'Qızılı'], ['brass', 'Latun'], ['white', 'Ağ']];
+  const has = { bk: n.shp !== 'II', lf: n.shp !== 'I', rt: n.shp === 'U' || n.shp === 'II' };
+  const wallBox = (wk, title) => { if (!has[wk]) return ''; const Wl = G.walls.find(w => w.id === wk), list = n[wk], cwOf = i => Wl ? Wl.cols.filter(q => q.i === i).reduce((a, q) => a + q.x1 - q.x0, 0) : 0, nsub = i => Wl ? Wl.cols.filter(q => q.i === i).length : 1;
+    return `<div class="tvmp"><b>${title}</b>${list.map((q, i) => { const cw = Math.round(cwOf(i)), ns = nsub(i);
+      return `<div class="hallc" style="border-top:1px solid var(--line);padding-top:6px;margin-top:6px"><div class="line"><b>${i + 1}.</b><span class="row" style="gap:4px">
+        <button type="button" class="btn ghost" data-act="wicMv" data-w="${wk}" data-i="${i}" data-v="-1" aria-label="Sola"${i ? '' : ' disabled'}>←</button><button type="button" class="btn ghost" data-act="wicMv" data-w="${wk}" data-i="${i}" data-v="1" aria-label="Sağa"${i < list.length - 1 ? '' : ' disabled'}>→</button>
+        <button type="button" class="btn ghost" data-act="wicDel" data-w="${wk}" data-i="${i}" aria-label="Sütunu sil"${list.length > 1 ? '' : ' disabled'}>✕</button></span></div>
+        ${sel('c.gen.' + wk + '.' + i + '.k', Object.fromEntries(ent(E.SHOP_COL).filter(([k]) => k !== 'cor')), q.k, 'Sütunun növü')}
+        <div class="dims">${stepFld('c.gen.' + wk + '.' + i + '.w', 'Eni (0 — avtomatik)', q.w, 10, 0, 1200)}</div><p class="info" style="margin:0">indi ${ns > 1 ? ns + ' × ' + fmt(Math.round(cw / ns)) : fmt(cw)} mm${ns > 1 ? ' (enli olduğu üçün bölündü)' : ''}</p></div>`; }).join('')}
+      <div class="row" style="flex-wrap:wrap;margin-top:6px"><button type="button" class="btn" data-act="wicAdd" data-w="${wk}"${list.length >= 12 ? ' disabled' : ''}>+ Sütun əlavə et</button></div>
+      ${Wl && Wl.cols.some(q => q.auto) ? '<p class="info" style="margin:0">Küncdə künc rəfi avtomatik qoyulur.</p>' : ''}</div>`; };
+  return `${box('Mağazanın forması', 'rəflər hansı divarlar boyu düzülür', sg('shp', ent(E.WIC_SHP), n.shp))}
+    <div class="dims">${stepFld('c.gen.RW', n.shp === 'II' ? 'Mağazanın eni (divardan divara)' : 'Arxa divarın uzunluğu', n.RW, 10, 1200, 12000)}${stepFld('c.gen.RD', n.shp === 'I' ? 'Otağın dərinliyi (girişə qədər)' : 'Yan divarın uzunluğu', n.RD, 10, 1200, 12000)}
+      ${stepFld('c.gen.H', 'Rəflərin hündürlüyü', n.H, 10, 1800, 3200)}${stepFld('c.gen.D', 'Rəflərin dərinliyi', n.D, 10, 250, 700)}${stepFld('c.gen.pl', 'Sokol', n.pl, 10, 0, 150)}</div>
+    ${wallBox('bk', n.shp === 'I' ? 'Divar boyu sütunlar' : 'Arxa divar')}${wallBox('lf', 'Sol divar')}${wallBox('rt', 'Sağ divar')}
+    <div class="tvmp"><b>Kassa piştaxtası</b>
+      ${box('Növü', '', sg('cnt', ent(E.SHOP_CNT), n.cnt))}
+      ${n.cnt !== 'none' ? box('Yeri', '', sg('cpos', ent(E.SHOP_CPOS).map(([k, l]) => [k, k === 'entr' ? l + ' (standart)' : l]), n.cpos)) + `<div class="dims">${stepFld('c.gen.cw', 'Uzunluğu', n.cw, 10, 800, 3000)}</div>` + (G.cnt ? '' : '<p class="info" style="margin:0">Piştaxta üçün yer çatmır — mağazanı böyüdün və ya qısaldın.</p>') : ''}</div>
+    <div class="tvmp"><b>Ortada adalar</b>
+      ${box('Növü', 'ətrafında 900–1000 mm keçid saxlanılır', sg('isl', ent(E.SHOP_ISL), n.isl))}
+      ${n.isl !== 'none' ? `<div class="dims">${stepFld('c.gen.ni', 'Sayı', n.ni, 1, 1, 6).replace('>mm<', '>əd.<')}${stepFld('c.gen.il', 'Uzunluğu', n.il, 10, 600, 4000)}${stepFld('c.gen.ih', 'Hündürlüyü', n.ih, 10, 700, 1800)}</div>
+        <p class="info" style="margin:0">${G.nIsl ? 'Sığır: ' + G.nIsl + ' ada, hər biri ' + fmt(G.isl[0].w) + ' mm' + (G.isl[0].rot ? ' (girişə doğru düzülüb)' : '') : 'Ada üçün yer çatmır — mağazanı böyüdün.'}</p>` : tg('puf', n.puf, 'Ortada pufiklər (ayaqqabı, geyim üçün)')}</div>
+    <div class="tvmp"><b>Əlavələr</b>
+      ${tg('led', n.led, 'LED işıq (rəflərin yuxarısında, vitrinlərdə)')}${tg('back', n.back, 'Arxa panel<br><span class="info">yoxdursa divar görünür</span>')}
+      ${box('Metal rəngi', 'asılqan borusu, qarmaq, profil', sg('ff', fins, n.ff))}</div>
+    <div class="fld"><span>Fasad rəngi (qapı, siyirmə)<br><span class="info">indi: ${esc(E.matById(S, c.facade).name)}</span></span>${decPick('loftDecor', c.facade)}</div>
+    ${genGlazeHTML(c)}
+    <div class="fld"><span>Korpus rəngi<br><span class="info">indi: ${esc(E.matById(S, c.body).name)}</span></span>${decPick('deskBody', c.body)}</div>`;
+}
+// mağaza: asılqan borusu, ekonom panel yivləri, qarmaqlar, güzgü, LED, şüşə vitrin qutusu — yalnız görüntü
+function shopDeco3D(g, b) {
+  const T = window.THREE, o = b.origin || { x: 0, y: 0, z: 0 }, fin = E.LEG_FIN[b.cab.gen.ff] ? b.cab.gen.ff : 'chrome', fm = metalMat(fin);
+  const grpAt = (d) => { const q = new T.Group(); q.position.set(d.x - o.x, d.y - o.y, d.z - o.z); q.rotation.y = (d.ry || 0) * Math.PI / 180; q.userData.deco = true; g.add(q); return q; };
+  const add = (geo, m, x, y, z, q) => { const ms = new T.Mesh(geo, m); ms.position.set(x, y, z); ms.castShadow = true; ms.userData.own = true; ms.userData.deco = true; q.add(ms); return ms; };
+  const dark = new T.MeshStandardMaterial({ color: 0x3a3a3a, roughness: 0.7 }); dark.userData.own = true;
+  E.shopDeco(b.cab.gen).forEach(d => { const q = grpAt(d);
+    if (d.t === 'rod') { const r = add(new T.CylinderGeometry(12.5, 12.5, d.L - 4, 18), fm, 0, 0, 0, q); r.rotation.z = Math.PI / 2;
+      [-1, 1].forEach(s => { const h = add(new T.CylinderGeometry(22, 22, 6, 18), fm, s * (d.L / 2 - 3), 0, 0, q); h.rotation.z = Math.PI / 2; }); }
+    else if (d.t === 'slat') { for (let y = 100; y < d.h; y += 100) add(new T.BoxGeometry(d.w - 4, 6, 2), dark, 0, y, 0.5, q); }
+    else if (d.t === 'hook') { add(new T.BoxGeometry(30, 14, 6), fm, 0, 0, 3, q); const p = add(new T.CylinderGeometry(3, 3, 200, 8), fm, 0, 4, 106, q); p.rotation.x = Math.PI / 2 - 0.12; }
+    else if (d.t === 'mirror') add(new T.BoxGeometry(d.w, d.h, 5), glassMatFor('mirror'), 0, d.h / 2, 3, q);
+    else if (d.t === 'led') { const lm = new T.MeshBasicMaterial({ color: 0xfff1cf }); lm.userData.own = true; add(new T.BoxGeometry(d.L, 3, 10), lm, 0, 0, 0, q); }
+    else if (d.t === 'vbox') { const gm = glassMatFor('clear'), e = 8;
+      add(new T.BoxGeometry(d.w, 8, d.d), gm, 0, d.h - 4, 0, q);
+      [-1, 1].forEach(s => { add(new T.BoxGeometry(d.w, d.h - 8, 6), gm, 0, (d.h - 8) / 2, s * (d.d / 2 - 3), q); add(new T.BoxGeometry(6, d.h - 8, d.d - 12), gm, s * (d.w / 2 - 3), (d.h - 8) / 2, 0, q); });
+      [[-1, -1], [-1, 1], [1, -1], [1, 1]].forEach(([sx, sz]) => add(new T.BoxGeometry(e, d.h, e), fm, sx * (d.w / 2 - e / 2), d.h / 2, sz * (d.d / 2 - e / 2), q)); }
+  });
+}
 function genHTML(c) {
   const g = c.gen, G = E.GEN[g.t];
   return `<div class="genbox"><b>${G.label}: nümunə seçin</b><div class="gens" role="group">${Object.keys(G.v).map(v => `<button type="button" class="gen" data-act="genV" data-v="${v}" aria-pressed="${g.v === v}">${genThumb(g, v)}<span>${esc(G.v[v])}</span></button>`).join('')}</div>
-    ${g.t === 'van' ? vanHTML(c) : g.t === 'tru' ? truHTML(c) : g.t === 'lau' ? lauHTML(c) : g.t === 'wic' ? wicHTML(c) : g.t === 'hall' ? hallHTML(c) : g.t === 'slat' ? slatHTML(c) : g.t === 'tv' && g.v === 'sym' ? tvSymHTML(c) : g.t === 'tv' && g.v === 'media' ? tvMediaHTML(c) : `<div class="dims">${stepFld('c.gen.W', g.t === 'desk' && (g.v === 'lamL' || g.v === 'mL') ? 'En (divar boyu)' : 'En', g.W, 10, 300, 6000)}${stepFld('c.gen.H', (g.t === 'tv' || g.t === 'loft') && g.v === 'wall' ? 'Rəflərin hündürlüyü' : g.t === 'desk' ? 'Masanın hündürlüyü' : 'Hündürlük', g.H, 10, 150, 2600)}${stepFld('c.gen.D', 'Dərinlik', g.D, 10, 150, 2000)}</div>`}
+    ${g.t === 'van' ? vanHTML(c) : g.t === 'tru' ? truHTML(c) : g.t === 'lau' ? lauHTML(c) : g.t === 'wic' ? wicHTML(c) : g.t === 'shop' ? shopHTML(c) : g.t === 'hall' ? hallHTML(c) : g.t === 'slat' ? slatHTML(c) : g.t === 'tv' && g.v === 'sym' ? tvSymHTML(c) : g.t === 'tv' && g.v === 'media' ? tvMediaHTML(c) : `<div class="dims">${stepFld('c.gen.W', g.t === 'desk' && (g.v === 'lamL' || g.v === 'mL') ? 'En (divar boyu)' : 'En', g.W, 10, 300, 6000)}${stepFld('c.gen.H', (g.t === 'tv' || g.t === 'loft') && g.v === 'wall' ? 'Rəflərin hündürlüyü' : g.t === 'desk' ? 'Masanın hündürlüyü' : 'Hündürlük', g.H, 10, 150, 2600)}${stepFld('c.gen.D', 'Dərinlik', g.D, 10, 150, 2000)}</div>`}
     ${g.t === 'desk' ? deskOptsHTML(c) : ''}
     ${g.t === 'loft' ? `${['hall', 'tetris', 'honey', 'stepcab', 'slatstep'].includes(g.v) ? '' : `<div class="dims">${stepFld('c.gen.n', g.v === 'hanger' ? 'Rəf sayı (asılqanlı: 2)' : 'Rəf sayı (üst səth daxil)', g.n, 1, 2, 10).replace('>mm<', '>əd.<')}</div>`}${loftGapsHTML(c)}
       ${(() => { const sg = (k, items, cur) => `<div class="seg" role="group" style="flex-wrap:wrap">${items.map(([v, l]) => `<button type="button" data-set="c.gen.${k}" data-v="${v}" aria-pressed="${String(cur) === String(v)}">${l}</button>`).join('')}</div>`;
@@ -6330,6 +6386,7 @@ function cabGroup(b, withDims) {
   if (b.isFree && b.cab && b.cab.gen && b.cab.gen.t === 'hall') { try { hallDeco3D(g, b); } catch (e) { console.warn(e); } }
   if (b.isFree && b.cab && b.cab.gen && (b.cab.gen.t === 'van' || b.cab.gen.t === 'tru' || b.cab.gen.t === 'lau')) { try { vanDeco3D(g, b); } catch (e) { console.warn(e); } }
   if (b.isFree && b.cab && b.cab.gen && b.cab.gen.t === 'wic') { try { wicDeco3D(g, b); } catch (e) { console.warn(e); } }
+  if (b.isFree && b.cab && b.cab.gen && b.cab.gen.t === 'shop') { try { shopDeco3D(g, b); } catch (e) { console.warn(e); } }
   if (withDims) dims3D(g, b, withDims);
   if (ui.cbPick && b.cab && b.cab.id === ui.cbPick.cab) {
     const A = ui.cbPick.A, geo = new T.SphereGeometry(16, 14, 10), nm = new T.MeshBasicMaterial({ color: '#2f6bff', depthTest: false, transparent: true, opacity: 0.8 });
@@ -8724,13 +8781,13 @@ async function act(a, t) {
     case 'liveOpen': case 'liveClose': case 'liveSetup': case 'liveSetupX': case 'liveSave': case 'liveStart': case 'liveEnd': case 'liveMute': case 'liveCopy': case 'liveWa': case 'liveShare': case 'liveHPlay': case 'lgJoin': case 'lgJoinMute': case 'lgMic': case 'lgFollow': case 'lgPlay': liveAct(a); break;
     case 'deskBody': { const c = C(); if (c) { if (E.ensureDecor(S, t.dataset.v)) touchS(); c.body = t.dataset.v; const pj = P(); pj.cabinets[ui.cab] = E.normCabinet(c, S); touchP(); mark3D(); renderCabArea(); renderTop(); } break; }
     case 'genV': { const c = C(); if (c && c.gen) { const G = E.GEN[c.gen.t], was = c.gen.v; c.gen.v = t.dataset.v; if (c.gen.t === 'tv' && (was === 'media' || was === 'sym') && c.gen.v !== 'media' && c.gen.v !== 'sym') Object.assign(c.gen, G.def); Object.assign(c.gen, E.clone((G.vdef || {})[t.dataset.v] || {}));
-      if (c.gen.t === 'van' || c.gen.t === 'tru' || c.gen.t === 'lau' || c.gen.t === 'wic') { const T = c.gen.t === 'wic' ? E.WIC_TPL[c.gen.v] || E.WIC_TPL.uClassic : c.gen.t === 'lau' ? E.LAU_TPL[c.gen.v] || E.LAU_TPL.sideL : c.gen.t === 'tru' ? E.TRU_TPL[c.gen.v] || E.TRU_TPL.classic : E.VAN_TPL[c.gen.v] || E.VAN_TPL.float; ['facade', 'body'].forEach((k, i) => { if (E.ensureDecor(S, T[i])) touchS(); c[k] = T[i]; }); c.handle = E.clone(T[2]); }
+      if (c.gen.t === 'van' || c.gen.t === 'tru' || c.gen.t === 'lau' || c.gen.t === 'wic' || c.gen.t === 'shop') { const T = c.gen.t === 'shop' ? E.SHOP_TPL[c.gen.v] || E.SHOP_TPL.clothes : c.gen.t === 'wic' ? E.WIC_TPL[c.gen.v] || E.WIC_TPL.uClassic : c.gen.t === 'lau' ? E.LAU_TPL[c.gen.v] || E.LAU_TPL.sideL : c.gen.t === 'tru' ? E.TRU_TPL[c.gen.v] || E.TRU_TPL.classic : E.VAN_TPL[c.gen.v] || E.VAN_TPL.float; ['facade', 'body'].forEach((k, i) => { if (E.ensureDecor(S, T[i])) touchS(); c[k] = T[i]; }); c.handle = E.clone(T[2]); }
       if (c.gen.t === 'hall') { const T = E.HALL_TPL[c.gen.v] || {}; ['facade', 'body'].forEach(k => { if (T[k]) { E.ensureDecor(S, T[k]); c[k] = T[k]; } }); if (T.handle) c.handle = E.clone(T.handle); delete c.gen.cw; }
       if (c.gen.v === 'media' || c.gen.t === 'hall') { let ch = false; [c.gen.wmat, c.gen.vmat, c.gen.bmat, c.gen.smat].forEach(id => { if (id && E.ensureDecor(S, id)) ch = true; }); if (ch) touchS(); } regenFree(); } break; }
     case 'hallFab': { const c = C(); if (c && c.gen && (t.dataset.f === 'ft' || t.dataset.f === 'fc')) { c.gen[t.dataset.f] = t.dataset.v; regenFree(); } break; }
-    case 'wicAdd': case 'wicDel': case 'wicMv': { const c = C(), wk = t.dataset.w; if (!c || !c.gen || c.gen.t !== 'wic' || !['bk', 'lf', 'rt'].includes(wk)) break;
-      const n = E.wicNorm(c.gen, S, c.gen.v), L = E.clone(n[wk]), i = +t.dataset.i;
-      if (a === 'wicAdd') { if (L.length >= 10) break; L.push({ k: 'shelf', w: 0 }); }
+    case 'wicAdd': case 'wicDel': case 'wicMv': { const c = C(), wk = t.dataset.w; if (!c || !c.gen || (c.gen.t !== 'wic' && c.gen.t !== 'shop') || !['bk', 'lf', 'rt'].includes(wk)) break;
+      const sh = c.gen.t === 'shop', n = sh ? E.shopNorm(c.gen, S, c.gen.v) : E.wicNorm(c.gen, S, c.gen.v), L = E.clone(n[wk]), i = +t.dataset.i;
+      if (a === 'wicAdd') { if (L.length >= (sh ? 12 : 10)) break; L.push({ k: sh ? 'sh' : 'shelf', w: 0 }); }
       else if (a === 'wicDel') { if (L.length < 2) break; L.splice(i, 1); }
       else { const j = i + +t.dataset.v; if (j < 0 || j >= L.length) break; [L[i], L[j]] = [L[j], L[i]]; }
       c.gen[wk] = L; regenFree(); break; }

@@ -626,6 +626,8 @@ function allHTML() {
     ${pushAnt ? '<span class="info">Antresollar bas-aç qalır (antresol ayarı).</span>' : ''}`;
   if (kit) {
     const ao = E.kitModOpts(p, ants[0] || cabs.find(c => c.kis), ui.kit && ui.kit.o);
+    { const bs = cabs.filter(c => E.kitchenOf(c) === 'base' && ['rails', 'between'].includes(c.top) && !E.BTOP_KEEP.includes(E.kitRoleOf(c))), u = [...new Set(bs.map(c => c.top === 'rails' ? 'rails' : 'full'))];
+      if (bs.length) h += `<h3 class="kith">Alt modulların üstü</h3><div class="fld"><span>${bs.length} alt modul<br><span class="info">moyka, plitə və maşın yerləri həmişə plankalı qalır</span></span>${seg('btop', u.length === 1 ? u[0] : '', [['rails', '2 planka (standart)'], ['full', 'Bütöv list']])}</div>`; }
     h += `<h3 class="kith">Antresol</h3>`;
     if (ants.length) h += `<div class="fld"><span>Hündürlük</span>${seg('ant.H', ao.ant.H, [[300, '300'], [350, '350'], [400, '400'], [0, 'Tavana qədər']])}</div>
       <div class="fld"><span>Üst modulların üstündəkilərin dərinliyi</span>${seg('ant.depth', ao.ant.depth, [['upper', 'Üst modullar kimi'], ['tall', 'Penal kimi']])}<span class="info">Penalın üstündəkilər həmişə penal dərinliyindədir.</span></div>
@@ -669,6 +671,10 @@ function allSet(k, v) {
   if (k === 'wt') { if (!/^#[0-9a-f]{6}$/i.test(v)) return; let n = 0; p.cabinets.forEach(c => { if (c.worktop) { c.worktop.col = v; n++; } }); if (p.kit && p.kit.col) p.kit.col.wt = v;
     const nm = (E.KIT_WT.find(x => x[0] === v) || [, ''])[1]; toast('Dəzgahın rəngi: ' + nm + (n ? ' (' + n + ' modul)' : '')); touchP(); renderOlcu(); mark3D(); renderTop(); return; }
   if (k === 'facade') { doorColSet(DCG.g, v); return; }
+  if (k === 'btop') { if (!['rails', 'full'].includes(v)) return; let n = 0;
+    p.cabinets.forEach((c, i) => { if (E.kitchenOf(c) !== 'base' || !['rails', 'between'].includes(c.top) || E.BTOP_KEEP.includes(E.kitRoleOf(c))) return; c.top = v === 'full' ? 'between' : 'rails'; p.cabinets[i] = E.normCabinet(c, S); n++; });
+    if (p.kit) { p.kit.extra = Object.assign({}, p.kit.extra, { btop: v }); }
+    toast('Alt modulların üstü: ' + (v === 'full' ? 'bütöv list' : '2 planka') + ' (' + n + ' modul)'); touchP(); renderOlcu(); mark3D(); renderTop(); return; }
   if (k === 'body' || k === 'back') { p.cabinets.forEach(c => { c[k] = v; }); toast('Bütün şkaflarda dəyişdi: ' + E.matById(S, v).name); }
   else if (k === 'handle' || k === 'fin') {
     const pushAnt = p.kit && p.kit.ant && p.kit.ant.handle === 'push';
@@ -5282,6 +5288,7 @@ function renderKit() {
   <p class="info" style="margin:0">Divar ölçüsü tam yazılır. Divara söykənən ucda bu qədər yer boş saxlanılır, modullar divara dirənmir; boşluq yan planka ilə bağlanır və planka yerində divara uyğun kəsilir. 0 — boşluqsuz.</p>
   ${(() => { const x = o.extra || {}; return `<div class="line"><span>Sokol — divar boyu bir parça<br><span class="info">ayaqların önündə, künc birləşməsi ilə; kəsimə və hesaba düşür</span></span><button type="button" class="sw" role="switch" aria-checked="${x.sokl !== false}" data-kit="o.extra.sokl" data-v="${x.sokl === false}" aria-label="Sokol"></button></div>`
     + (x.sokl !== false ? `<div class="grid3">${num('o.extra.sb', x.sb == null ? 50 : x.sb, 'Qapılardan içəri', 0, 150)}</div><div class="fld"><span>Sokolun materialı</span>${seg('o.extra.pmat', x.pmat || 'facade', [['facade', 'Fasad kimi'], ['body', 'Korpus kimi']])}</div>` : '')
+    + `<div class="fld"><span>Alt modulların üstü<br><span class="info">moyka, plitə və maşın yerləri həmişə plankalı qalır</span></span>${seg('o.extra.btop', x.btop || 'rails', [['rails', '2 planka (standart)'], ['full', 'Bütöv list']])}</div>`
     + `<div class="line"><span>Tac — üst modulların üstündə bir parça<br><span class="info">düz planka, karniz və ya tavana qədər</span></span><button type="button" class="sw" role="switch" aria-checked="${!!x.tac}" data-kit="o.extra.tac" data-v="${!x.tac}" aria-label="Tac"></button></div>`
     + (x.tac ? `<div class="fld"><span>Tacın növü</span>${seg('o.extra.tacType', x.tacType || 'flat', E.KTAC_TYPES)}</div>${(x.tacType || 'flat') !== 'ceil' ? `<div class="grid3">${num('o.extra.tacH', x.tacH || 60, 'Tacın hündürlüyü', 20, 400)}</div>` : ''}` : '')
     + `<div class="line"><span>Üst modulların altında işıq plankası<br><span class="info">LED lenti gizlədir</span></span><button type="button" class="sw" role="switch" aria-checked="${!!x.light}" data-kit="o.extra.light" data-v="${!x.light}" aria-label="İşıq plankası"></button></div>`

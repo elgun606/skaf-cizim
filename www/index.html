@@ -456,6 +456,12 @@ body.chipdrag,body.chipdrag *{cursor:grabbing!important}
   .vtools .vico,.vtools .tgl{height:36px}.vtools .vico{width:34px}.vtools .tgl{padding:0 8px}.vtools .lb{display:none}.vtools .vact{margin-left:auto}.vtools .vact .btn{height:40px;min-height:40px;padding:0 11px;border-radius:11px}}
 @media (max-width:420px){.vtools .vact{gap:6px}.vtools .vact .btn{width:40px;padding:0;justify-content:center}.vtools .vact .btn span{display:none}.vtools .seg button{padding:0 6px}.vtools .tgl{padding:0 7px}}
 .vinfo{position:absolute;left:12px;bottom:10px;font-size:13px;color:var(--mut);background:color-mix(in srgb,var(--bg) 80%,transparent);padding:4px 8px;border-radius:8px;pointer-events:none}
+.vnav{position:absolute;right:10px;bottom:10px;display:flex;gap:4px;padding:4px;border-radius:12px;background:color-mix(in srgb,var(--bg) 85%,transparent);box-shadow:0 1px 4px rgba(0,0,0,.12);z-index:3}
+.vnav button{min-width:40px;height:40px;border:0;border-radius:9px;background:transparent;color:var(--ink);font-size:20px;line-height:1;display:grid;place-items:center;cursor:pointer;touch-action:manipulation}
+.vnav button:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.vnav button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.vnav .ico{width:20px;height:20px}
+@media (max-width:700px){.vnav{bottom:44px;right:8px}.vnav button{min-width:38px}}
 .vinfo b{color:var(--ink);font-stretch:88%;font-variant-numeric:tabular-nums}
 .vmsg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--mut);font-size:15px;pointer-events:none}
 .vlabels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
@@ -620,6 +626,14 @@ body.chipdrag,body.chipdrag *{cursor:grabbing!important}
       <button class="btn" type="button" data-act="roomOpen" title="İnteryer: otaq, divar rəngi, mebel" aria-label="İnteryer"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11V8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3"/><path d="M3 18v-5a2 2 0 0 1 4 0v1h10v-1a2 2 0 0 1 4 0v5zM6 18v2M18 18v2"/></svg><span class="lb">İnteryer</span></button>
       <button class="btn pri" type="button" data-act="doRender" title="Real görünüşlü şəkil (render)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span>Render</span></button>
     </div>
+  </div>
+  <div class="vnav" role="group" aria-label="3D-də hərəkət">
+    <button type="button" class="tgl" data-act="pan3d" id="pan3dBtn" aria-pressed="false" title="Sürüşdürmə rejimi: bir barmaqla (siçanın sol düyməsi ilə) mebeli yana, yuxarı-aşağı çək" aria-label="Sürüşdür"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3"/></svg></button>
+    <button type="button" data-act="nav3d" data-v="L" title="Sola çək" aria-label="Sola">←</button>
+    <button type="button" data-act="nav3d" data-v="R" title="Sağa çək" aria-label="Sağa">→</button>
+    <button type="button" data-act="nav3d" data-v="in" title="Yaxınlaşdır" aria-label="Yaxınlaşdır">+</button>
+    <button type="button" data-act="nav3d" data-v="out" title="Uzaqlaşdır" aria-label="Uzaqlaşdır">−</button>
+    <button type="button" data-act="view-iso" title="Hamısını göstər (görünüşü sıfırla)" aria-label="Hamısını göstər"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
   </div>
   <div class="vinfo" id="vinfo"></div>
   <div class="vmsg" id="vmsg">3D hazırlanır…</div>

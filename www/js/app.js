@@ -5700,6 +5700,10 @@ function init3D() {
     V.ctl.enableDamping = true; V.ctl.dampingFactor = 0.12; V.ctl.screenSpacePanning = true;
     V.ctl.maxPolarAngle = Math.PI * 0.5; V.ctl.minDistance = 250; V.ctl.maxDistance = 40000;
     V.ctl.addEventListener('change', kick); V.ctl.addEventListener('start', kick);
+    // yaxınlaşma kursorun / barmaqların göstərdiyi nöqtəyə; iki barmaqla həm sıxıb-açmaq, həm sürüşdürmək
+    V.ctl.enableZoom = false; V.ctl.mouseButtons.MIDDLE = T.MOUSE.PAN; V.ctl.touches.TWO = -1;
+    r.domElement.addEventListener('wheel', e => { if (!V.ok) return; e.preventDefault(); zoomAt3D(Math.pow(1.0018, e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY), e.clientX, e.clientY); }, { passive: false });
+    nav3DTouch(r.domElement); applyNav3D();
     // real işıq: otaq mühitindən əks (metal, lak, laminat parıltısı) + kino tonlaması
     r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 0.95; r.physicallyCorrectLights = false;
     try { V.scene.environment = envMap(r); } catch (e) { logErr(e, 'env'); }
@@ -5718,6 +5722,43 @@ function init3D() {
     applyTheme3D();
   } catch (e) { V.failed = true; msg3D('Bu cihazda 3D görünüş işləmir (WebGL yoxdur). Ön görünüş «Ölçü» bölməsindədir.'); return false; }
   return true;
+}
+// 3D gəzinti: kursor nöqtəsinə yaxınlaşma, sürüşdürmə rejimi (bir barmaq / sol düymə ilə yana çəkmək), düymələr
+function pt3DAt(cx, cy) {
+  const T = window.THREE, el = V.r.domElement, rc = el.getBoundingClientRect();
+  const m = new T.Vector2(((cx - rc.left) / rc.width) * 2 - 1, -((cy - rc.top) / rc.height) * 2 + 1), ray = new T.Raycaster(); ray.setFromCamera(m, V.cam);
+  const vis = o => { for (let x = o; x; x = x.parent) if (x.visible === false) return false; return true; };
+  const h = V.root ? ray.intersectObject(V.root, true).find(q => q.object.isMesh && vis(q.object) && !(q.object.material && q.object.material.transparent && q.object.material.opacity < 0.3)) : null;
+  if (h) return h.point;
+  const dir = new T.Vector3(); V.cam.getWorldDirection(dir);
+  const pl = new T.Plane().setFromNormalAndCoplanarPoint(dir, V.ctl.target), out = new T.Vector3();
+  return ray.ray.intersectPlane(pl, out) ? out : V.ctl.target.clone();
+}
+function zoomAt3D(f, cx, cy) {
+  if (!V.ok || !V.cam || !(f > 0)) return;
+  const c = V.ctl, P0 = cx == null ? c.target.clone() : pt3DAt(cx, cy), d = V.cam.position.distanceTo(c.target);
+  f = Math.min(Math.max(f, c.minDistance / d), c.maxDistance / d); if (Math.abs(f - 1) < 1e-4) return;
+  V.cam.position.sub(P0).multiplyScalar(f).add(P0); c.target.sub(P0).multiplyScalar(f).add(P0);
+  c.update(); kick();
+}
+function pan3D(dx, dy) {   // ekran pikselləri ilə: kamera və hədəf birlikdə yana / yuxarı çəkilir
+  if (!V.ok) return;
+  const T = window.THREE, el = V.r.domElement, d = V.cam.position.distanceTo(V.ctl.target), k = 2 * d * Math.tan(V.cam.fov * Math.PI / 360) / el.clientHeight;
+  const x = new T.Vector3().setFromMatrixColumn(V.cam.matrix, 0).multiplyScalar(-dx * k), y = new T.Vector3().setFromMatrixColumn(V.cam.matrix, 1).multiplyScalar(dy * k);
+  V.cam.position.add(x).add(y); V.ctl.target.add(x).add(y); V.ctl.update(); kick();
+}
+function nav3DTouch(el) {
+  let t0 = null;
+  const two = e => { const a = e.touches[0], b = e.touches[1]; return { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2, d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) }; };
+  el.addEventListener('touchstart', e => { if (e.touches.length === 2) { t0 = two(e); e.preventDefault(); } else t0 = null; }, { passive: false, capture: true });
+  el.addEventListener('touchmove', e => { if (e.touches.length !== 2 || !t0) return; e.preventDefault(); e.stopImmediatePropagation();
+    const q = two(e); if (q.d > 10 && t0.d > 10) zoomAt3D(t0.d / q.d, q.x, q.y); pan3D(q.x - t0.x, q.y - t0.y); t0 = q; }, { passive: false, capture: true });
+  el.addEventListener('touchend', e => { if (e.touches.length < 2) t0 = null; }, { capture: true });
+}
+function applyNav3D() {
+  if (!V.ctl) return; const T = window.THREE, pan = !!ui.pan3d;
+  V.ctl.mouseButtons.LEFT = pan ? T.MOUSE.PAN : T.MOUSE.ROTATE; V.ctl.mouseButtons.RIGHT = pan ? T.MOUSE.ROTATE : T.MOUSE.PAN; V.ctl.touches.ONE = pan ? T.TOUCH.PAN : T.TOUCH.ROTATE;
+  const b = $('#pan3dBtn'); if (b) b.setAttribute('aria-pressed', String(pan));
 }
 function applyTheme3D() {
   if (!V.ok) return;
@@ -8913,6 +8954,8 @@ async function act(a, t) {
     case 'measFree': ui.measFree = !ui.measFree; V.measH = null; measBar(); measDraw(); toast(ui.measFree ? 'Sərbəst nöqtə: toxunduğunuz yer olduğu kimi götürülür' : 'Künc rejimi: nöqtə künc və kənarlara yapışır'); break;
     case 'measUndo': if (V.measA) V.measA = null; else if (V.meas && V.meas.length) V.meas = V.meas.slice(0, -1); V.measLast = null; measBar(); measDraw(); break;
     case 'measClear': V.meas = []; V.measA = null; V.measLast = null; measBar(); measDraw(); break;
+    case 'pan3d': ui.pan3d = !ui.pan3d; applyNav3D(); toast(ui.pan3d ? 'Sürüşdürmə: bir barmaqla mebeli istədiyiniz tərəfə çəkin. Fırlatmaq üçün düyməni yenidən basın' : 'Fırlatma rejimi'); break;
+    case 'nav3d': { if (!V.ok) break; const v = t.dataset.v, el = V.r.domElement; if (v === 'in') zoomAt3D(0.8); else if (v === 'out') zoomAt3D(1.25); else pan3D((v === 'L' ? -1 : 1) * el.clientWidth * 0.15, 0); break; }
     case 'toggle-dims': ui.dims = !ui.dims; saveLocal(); render3DTools(); if (V.ok) rebuild3D(true); break;
   }
 }

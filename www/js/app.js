@@ -718,7 +718,9 @@ function kitModHTML(c, idx) {
     h += fld('Mikrodalğalı', seg('mw.place', o.mw.place === 'tall' ? 'tall' : 'none', [['none', 'Yoxdur'], ['tall', 'Bu penalda']]));
     if (o.mw.place === 'tall') h += dims('mw', o.mw, [400, 900, 250, 600, 250, 600]);
     h += fld('Duxovkanın altı, yerdən', seg('oven.y', o.oven.y, [[0, 'Standart (' + E.KIT_OVEN_Y + ')'], [400, '400'], [600, '600'], [800, '800 (göz səviyyəsinə yaxın)']])) + row(num('oven.y', o.oven.y, 'və ya öz ölçünüz (0 — standart)', 0, 1400));
-    if (o.mw.place === 'tall') h += `<span class="info">Mikrodalğalı duxovkanın düz üstündədir — arada siyirmə və qapı yoxdur; duxovkanı qaldırıb-endirəndə birlikdə hərəkət edir.</span>`;
+    if (o.mw.place === 'tall') { h += fld('Mikrodalğalı harada', seg('mw.stack', o.mw.stack, [[1, 'Duxovkanın düz üstündə (standart)'], [0, 'Yuxarıda — arada qapılı rəf']]));
+      h += o.mw.stack ? `<span class="info">Arada siyirmə və qapı yoxdur; duxovkanı qaldırıb-endirəndə mikrodalğalı da birlikdə hərəkət edir.</span>`
+        : fld('Mikrodalğalının altı, yerdən', seg('mw.y', o.mw.y, [[0, 'Standart (' + E.KIT_MW_UP + ')'], [1200, '1200'], [1300, '1300'], [1500, '1500']])) + row(num('mw.y', o.mw.y, 'və ya öz ölçünüz (0 — standart)', 0, 1900)); }
   }
   if (role === 'penal') h += row(num('penal.W', o.penal.W, 'Penalın eni', 300, 1000)) + `<span class="info">Bütün əlavə penallar birlikdə dəyişir. Divara sığmasa — yuxarıdakı «Görünüşü dəyişdir»dən variant seçin, düzülüş yeni enlə qurulur.</span>`;
   if (role === 'mwTall' || role === 'mwUpper') h += `<span class="info">Mikrodalğalı</span>` + dims('mw', o.mw, [400, 900, 250, 600, 250, 600]);
@@ -4984,8 +4986,9 @@ function renderKit() {
   ${o.oven.place !== 'none' ? `<div class="grid3">${num('o.oven.W', o.oven.W, 'Duxovkanın eni', 450, 900)}${num('o.oven.H', o.oven.H, 'Hündürlüyü', 350, 900)}${num('o.oven.D', o.oven.D, 'Dərinliyi', 300, 650)}</div>` : ''}
   <div class="fld"><span>Mikrodalğalı</span>${seg('o.mw.place', o.mw.place, [['none', 'Yoxdur'], ['upper', 'Üst modulda'], ['tall', 'Penalda']])}</div>
   ${o.mw.place !== 'none' ? `<div class="grid3">${num('o.mw.W', o.mw.W, 'Mikrodalğalının eni', 400, 900)}${num('o.mw.H', o.mw.H, 'Hündürlüyü', 250, 600)}${num('o.mw.D', o.mw.D, 'Dərinliyi', 250, 600)}</div>` : ''}
-  ${o.oven.place === 'tall' || o.mw.place === 'tall' ? `<div class="grid3">${o.oven.place === 'tall' ? num('o.oven.y', o.oven.y, 'Penalda duxovkanın altı, yerdən (0 — standart ' + E.KIT_OVEN_Y + ')', 0, 1400) : ''}${o.mw.place === 'tall' && o.oven.place !== 'tall' ? num('o.mw.y', o.mw.y, 'Penalda mikrodalğalının altı, yerdən (0 — standart ' + E.KIT_MW_Y + ')', 0, 1900) : ''}</div>
-  <p class="info" style="margin:0">Standart: duxovka döşəmədən ${E.KIT_OVEN_Y} mm${o.mw.place === 'tall' ? (o.oven.place === 'tall' ? ', mikrodalğalı onun düz üstündə — arada siyirmə və qapı olmur, duxovka ilə birlikdə qalxıb-enir' : ', mikrodalğalı ' + E.KIT_MW_Y + ' mm') : ''}. Müştəri istəsə — rəqəmi yazın. Sonradan penalın özündə də dəyişir.</p>` : ''}
+  ${o.oven.place === 'tall' || o.mw.place === 'tall' ? `<div class="grid3">${o.oven.place === 'tall' ? num('o.oven.y', o.oven.y, 'Penalda duxovkanın altı, yerdən (0 — standart ' + E.KIT_OVEN_Y + ')', 0, 1400) : ''}${o.mw.place === 'tall' && (o.oven.place !== 'tall' || !o.mw.stack) ? num('o.mw.y', o.mw.y, 'Penalda mikrodalğalının altı, yerdən (0 — standart ' + (o.oven.place === 'tall' ? E.KIT_MW_UP : E.KIT_MW_Y) + ')', 0, 1900) : ''}</div>
+  ${o.oven.place === 'tall' && o.mw.place === 'tall' ? `<div class="fld"><span>Mikrodalğalı penalda harada</span>${seg('o.mw.stack', o.mw.stack, [[1, 'Duxovkanın düz üstündə (standart)'], [0, 'Yuxarıda — arada qapılı rəf']])}</div>` : ''}
+  <p class="info" style="margin:0">Standart: duxovka döşəmədən ${E.KIT_OVEN_Y} mm${o.mw.place === 'tall' ? (o.oven.place === 'tall' ? (o.mw.stack ? ', mikrodalğalı onun düz üstündə — arada siyirmə və qapı olmur, duxovka ilə birlikdə qalxıb-enir' : ', mikrodalğalı yuxarıda (standart ' + E.KIT_MW_UP + ' mm), arada qapılı rəf') : ', mikrodalğalı ' + E.KIT_MW_Y + ' mm') : ''}. Müştəri istəsə — rəqəmi yazın. Sonradan penalın özündə də dəyişir.</p>` : ''}
   <h4 class="kitsub">Aspirator</h4>
   <div class="fld"><span>Forması</span>${seg('o.hood.type', o.hood.type, [['built', 'Daxili (şkafda, teleskopik)'], ['chimney', 'Divar (günbəz / T)'], ['incline', 'Maili'], ['none', 'Yoxdur']])}</div>
   ${o.hood.type !== 'none' ? `<div class="fld"><span>Eni</span>${seg('o.hood.W', o.hood.W, [[500, '500'], [600, '600'], [900, '900']])}</div>

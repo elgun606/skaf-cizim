@@ -43,7 +43,7 @@ const LIVE_Q = LIVE_Q0 || VIEW_Q;   // müştəri cihazı (canlı və ya eskiz b
 let S = E.normSettings(LIVE_Q ? null : LS.get(K.s));
 const projects = new Map();
 if (!LIVE_Q) (LS.get(K.p) || []).forEach(p => { try { const n = E.normProject(p, S); projects.set(n.id, n); } catch (e) { /* korlanmış qeyd */ } });
-const ui = Object.assign({ tab: 'olcu', cur: null, cab: 0, sec: 0, byCab: false, door: 'closed', scope: 'one', dims: true, filter: 'all', q: '', openCust: false, openCons: false, openNiche: false, openRoom: false }, LIVE_Q ? { tab: '3d', scope: VIEW_Q ? 'all' : 'one' } : LS.get(K.u) || {});
+const ui = Object.assign({ tab: 'olcu', cur: null, cab: 0, sec: 0, byCab: false, cutView: 'mod', door: 'closed', scope: 'one', dims: true, filter: 'all', q: '', openCust: false, openCons: false, openNiche: false, openRoom: false }, LIVE_Q ? { tab: '3d', scope: VIEW_Q ? 'all' : 'one' } : LS.get(K.u) || {});
 ui.q = '';
 let REV = 1;
 
@@ -69,7 +69,7 @@ function saveNow() {
   LS.set(K.p, [...projects.values()]); LS.set(K.s, S);
   histSoon();
   const m = document.getElementById('main');
-  LS.set(K.u, { warn3d: ui.warn3d, tab: ui.tab, cur: ui.cur, cab: ui.cab, sec: ui.sec, byCab: ui.byCab, door: ui.door, scope: ui.scope, dims: ui.dims, filter: ui.filter, openCust: ui.openCust, openCons: ui.openCons, openNiche: ui.openNiche, openRoom: ui.openRoom, pdims: ui.pdims, pane: ui.pane, ptab: ui.ptab, pick: ui.pick, consOpen: ui.consOpen, mapOpts: ui.mapOpts, skMetal: ui.skMetal, kit: ui.kit,
+  LS.set(K.u, { warn3d: ui.warn3d, tab: ui.tab, cur: ui.cur, cab: ui.cab, sec: ui.sec, byCab: ui.byCab, cutView: ui.cutView, door: ui.door, scope: ui.scope, dims: ui.dims, filter: ui.filter, openCust: ui.openCust, openCons: ui.openCons, openNiche: ui.openNiche, openRoom: ui.openRoom, pdims: ui.pdims, pane: ui.pane, ptab: ui.ptab, pick: ui.pick, consOpen: ui.consOpen, mapOpts: ui.mapOpts, skMetal: ui.skMetal, kit: ui.kit,
     part: $('#shPart') && !$('#shPart').hidden ? ui.part : null, scroll: m ? m.scrollTop : 0 });
 }
 function saveLocal() { clearTimeout(tSave); tSave = setTimeout(saveNow, 250); }
@@ -244,11 +244,19 @@ async function flush() {
 
 /* ================= Hesablama keşi ================= */
 let CC = { key: '', v: null };
+// kəsim siyahısının görünüşü: 'mod' — modullar üzrə, qapılar sonda (standart) | 'cab' — modullar üzrə, qapılar içində | 'all' — birləşdirilmiş
+function cutMode() { return ui.cutView === 'all' ? false : ui.cutView === 'cab' ? true : 'mod'; }
+const CUT_RK = { 1: 'Mətbəxin ümumi detalları (sokol, tac, işıq plankası)', 2: 'Qapılar və fasadlar' };
+function cutCabNm(ci) { const c = P().cabinets[ci]; if (!c) return 'Ş' + (ci + 1); const w = E.cabWhere(c); return 'Ş' + (ci + 1) + ' · ' + c.name + (w && !c.name.toLowerCase().includes(w) ? ' (' + w + ')' : ''); }
+// sətrin bölmə başlığı (dəyişəndə) — null: başlıq yoxdur
+function cutSecOf(r, st) { const m = cutMode(); if (!m) return null;
+  const k = m === 'mod' && r.rk ? 'rk' + r.rk : 'c' + r.ci; if (k === st.k) return null; st.k = k;
+  return m === 'mod' && r.rk ? CUT_RK[r.rk] : cutCabNm(r.ci); }
 function calc() {
   const p = P();
-  const key = REV + ':' + ui.cur + ':' + ui.byCab;
+  const key = REV + ':' + ui.cur + ':' + cutMode();
   if (CC.key === key) return CC.v;
-  const cut = E.cutList(p, S, ui.byCab);
+  const cut = E.cutList(p, S, cutMode());
   const nests = E.nestAll(cut, S);
   const cost = E.costing(p, S, cut, nests);
   p.summary = { final: cost.final, parts: cut.total };
@@ -4438,16 +4446,15 @@ function renderKesim() {
   const area = A.cut.groups.reduce((a, g) => a + g.area, 0);
   const ed = A.cut.edges, eks = Object.keys(ed).sort((a, b) => b - a);
   const edgeTot = eks.reduce((a, k) => a + ed[k], 0);
-  let lastCi = -2;
   const tables = A.cut.groups.map((g, gi) => {
-    const M = g.mat, n = A.nests[gi];
-    lastCi = -2;
+    const M = g.mat, n = A.nests[gi], st = { k: '' };
     const rows = g.rows.map(r => {
-      let pre = '';
-      if (ui.byCab && r.ci !== lastCi) { lastCi = r.ci; const c = p.cabinets[r.ci]; pre = `<tr class="cabh"><td colspan="6">Ş${r.ci + 1} · ${esc(c ? c.name : '')}</td></tr>`; }
-      const refs = !ui.byCab && p.cabinets.length > 1 ? Object.keys(r.cabs).map(ci => 'Ş' + (+ci + 1) + (r.cabs[ci] > 1 ? '×' + r.cabs[ci] : '')).join(', ') : '';
+      let pre = ''; const sec = cutSecOf(r, st);
+      if (sec) pre = `<tr class="cabh${r.rk === 2 && cutMode() === 'mod' ? ' cabh-dr' : ''}"><td colspan="6">${esc(sec)}</td></tr>`;
+      const fr = cutMode() === 'mod' && r.rk === 2;
+      const refs = fr ? cutCabNm(r.ci) : !cutMode() && p.cabinets.length > 1 ? Object.keys(r.cabs).map(ci => 'Ş' + (+ci + 1) + (r.cabs[ci] > 1 ? '×' + r.cabs[ci] : '')).join(', ') : '';
       const dr = opsItems(r.ops);
-      return pre + `<tr${dr.length ? ' class="has-dr"' : ''}><td class="no"><span class="nob">${r.no}</span></td><td class="nm"><b>${esc(r.name)}</b>${isShaped(r) ? ' <span class="shtag">forma — eskizə bax</span>' : ''}${refs ? `<span>${refs}</span>` : ''}<span class="edm">Kromka: ${esc(edgeHuman(r.edges).join(' · '))}</span></td><td class="sz"><button type="button" class="szp szed" data-act="cutEd" data-v="${r.no}" title="Kəsim ölçüsünü dəyiş">${fmt(r.cL)} <i>×</i> ${fmt(r.cW)} <span class="szi">✎</span></button>${r.ovFrom ? `<span class="ovtag">dəyişdirilib · layihədə ${fmt(r.ovFrom.L)}×${fmt(r.ovFrom.W)}</span>` : ''}</td><td class="q${r.qty > 1 ? ' qm' : ''}"><b>${r.qty}</b></td><td class="ed">${edgeCell(r.edges)}</td><td class="dr">${dr.length ? drillHTML(dr) : '<span class="mut">—</span>'}</td></tr>${dr.length ? `<tr class="drrow"><td></td><td colspan="4">${drillHTML(dr)}</td></tr>` : ''}`;
+      return pre + `<tr${dr.length ? ' class="has-dr"' : ''}><td class="no"><span class="nob">${r.no}</span></td><td class="nm"><b>${esc(r.name)}</b>${isShaped(r) ? ' <span class="shtag">forma — eskizə bax</span>' : ''}${refs ? `<span${fr ? ' class="drwhere"' : ''}>${fr ? '🚪 ' : ''}${esc(refs)}</span>` : ''}<span class="edm">Kromka: ${esc(edgeHuman(r.edges).join(' · '))}</span></td><td class="sz"><button type="button" class="szp szed" data-act="cutEd" data-v="${r.no}" title="Kəsim ölçüsünü dəyiş">${fmt(r.cL)} <i>×</i> ${fmt(r.cW)} <span class="szi">✎</span></button>${r.ovFrom ? `<span class="ovtag">dəyişdirilib · layihədə ${fmt(r.ovFrom.L)}×${fmt(r.ovFrom.W)}</span>` : ''}</td><td class="q${r.qty > 1 ? ' qm' : ''}"><b>${r.qty}</b></td><td class="ed">${edgeCell(r.edges)}</td><td class="dr">${dr.length ? drillHTML(dr) : '<span class="mut">—</span>'}</td></tr>${dr.length ? `<tr class="drrow"><td></td><td colspan="4">${drillHTML(dr)}</td></tr>` : ''}`;
     }).join('');
     return `<div class="mhead mhy"><h2><i class="sw8" style="background:${esc(M.color)}"></i>${esc(M.name)}<span>${fmt(M.t)} mm</span></h2><span>${g.count} detal · ${dec(g.area, 2)} m² · ${sheetsOf(n)} list${M.grain ? ' · tekstura boyunca' : ''}</span></div>
       <div class="scroll"><table class="cut cutE"><thead><tr><th class="c">№</th><th>Detal</th><th>Ölçü (U × E)</th><th class="c">Say</th><th>Kromka</th><th class="dr">Deşmə</th></tr></thead><tbody>${rows}</tbody></table></div>${shapeCards(g)}`;
@@ -4490,7 +4497,7 @@ function renderKesim() {
       <button type="button" class="btn" data-act="dxf" data-v="parts" title="Hər detalın konturu, deşiklər, petlə kasaları, kanal və CNC frez — laylara bölünüb">${ICO.down} DXF — detallar (CNC)</button>
       <button type="button" class="btn" data-act="dxf" data-v="sheets" title="List xəritəsi: detallar listin üstündə yerləşdirilib">${ICO.down} DXF — list xəritəsi (CNC)</button>
     </div>
-    <div class="row" style="justify-content:space-between"><div class="seg" role="group" aria-label="Siyahının görünüşü"><button type="button" data-act="byCab" data-v="0" aria-pressed="${!ui.byCab}">Birləşdirilmiş</button><button type="button" data-act="byCab" data-v="1" aria-pressed="${ui.byCab}">Şkaflar üzrə</button></div><span class="info">Uzunluq × en, mm${S.edge.sub === 'all' ? ' · bütün kromka çıxılıb' : S.edge.sub === 'thick' ? ' · 1 mm+ kromka çıxılıb' : ' · hazır ölçü'}</span></div>
+    <div class="row" style="justify-content:space-between"><div class="seg wrap" role="group" aria-label="Siyahının görünüşü">${[['mod', 'Modullar, qapılar sonda (standart)'], ['cab', 'Modullar, qapılar içində'], ['all', 'Birləşdirilmiş']].map(([v, l]) => `<button type="button" data-act="cutView" data-v="${v}" aria-pressed="${(ui.cutView || 'mod') === v}">${l}</button>`).join('')}</div><span class="info">Uzunluq × en, mm${S.edge.sub === 'all' ? ' · bütün kromka çıxılıb' : S.edge.sub === 'thick' ? ' · 1 mm+ kromka çıxılıb' : ' · hazır ölçü'}</span></div>
     ${tables}
     ${metalTableHTML(A.cut)}
     ${worktopHTML(A.cost.wtp)}
@@ -7529,11 +7536,11 @@ async function buildShopPdf() {
   A.cut.groups.forEach((g, gi) => {
     addPage(doc);
     pH2(doc, g.mat.name + ', ' + fmt(g.mat.t) + ' mm', g.count + ' detal · ' + dec(g.area, 2) + ' m² · ' + sheetsOf(A.nests[gi]) + ' list');
-    let last = -2;
-    const rows = [];
+    const rows = [], st = { k: '' };
     g.rows.forEach(r => {
-      if (ui.byCab && r.ci !== last) { last = r.ci; rows.push({ section: 'Ş' + (r.ci + 1) + ' · ' + (p.cabinets[r.ci] ? p.cabinets[r.ci].name : '') }); }
-      rows.push([r.no, r.name + (r.ops ? ' · ' + E.opsText(r.ops) : ''), fmt(r.cL), fmt(r.cW), r.qty, r.edges, Object.keys(r.cabs).map(ci => 'Ş' + (+ci + 1) + (r.cabs[ci] > 1 ? '×' + r.cabs[ci] : '')).join(', ')]);
+      const sec = cutSecOf(r, st); if (sec) rows.push({ section: sec });
+      const fr = cutMode() === 'mod' && r.rk === 2;
+      rows.push([r.no, r.name + (fr ? ' — ' + cutCabNm(r.ci) : '') + (r.ops ? ' · ' + E.opsText(r.ops) : ''), fmt(r.cL), fmt(r.cW), r.qty, r.edges, Object.keys(r.cabs).map(ci => 'Ş' + (+ci + 1) + (r.cabs[ci] > 1 ? '×' + r.cabs[ci] : '')).join(', ')]);
     });
     pTable(doc, [{ h: '№', w: 0.06, a: 'r', mut: true }, { h: 'Detal', w: 0.27 }, { h: 'Uzunluq', w: 0.12, a: 'r' }, { h: 'En', w: 0.1, a: 'r' }, { h: 'Say', w: 0.07, a: 'r', b: true }, { h: 'Kromka', w: 0.26, glyph: true }, { h: 'Şkaf', w: 0.12, mut: true }], rows);
     pShapes(doc, g);
@@ -7686,7 +7693,7 @@ function pShapes(doc, g) {
 /* ---------- Yığım təlimatı (usta üçün): addım-addım şəkil + sözlə izah ---------- */
 // Çəkiliş: ön üz düz ölçüdə, dərinlik yuxarı-sağa (kabinet proyeksiyası) — ustanın gözü ilə önündən baxış
 function asmNumMap(ci) {
-  const cut = E.cutList(P(), S, true), rows = [];
+  const cut = E.cutList(P(), S, cutMode() || true), rows = [];
   cut.groups.forEach(g => g.rows.forEach(r => { if (r.ci === ci) rows.push(r); }));
   return p => { const r = rows.find(q => q.name === p.name && Math.abs(q.L - p.L) < 0.6 && Math.abs(q.W - p.Wd) < 0.6) || rows.find(q => q.name === p.name && Math.abs(q.L - p.Wd) < 0.6 && Math.abs(q.W - p.L) < 0.6); return r ? r.no : null; };
 }
@@ -8900,7 +8907,8 @@ async function act(a, t) {
       afterEdit(k, k.startsWith('s.') ? 'btn' : 'step');
       break;
     }
-    case 'byCab': ui.byCab = t.dataset.v === '1'; saveLocal(); renderKesim(); break;
+    case 'byCab': ui.cutView = t.dataset.v === '1' ? 'cab' : 'all'; saveLocal(); renderKesim(); break;
+    case 'cutView': ui.cutView = ['mod', 'cab', 'all'].includes(t.dataset.v) ? t.dataset.v : 'mod'; saveLocal(); renderKesim(); break;
     case 'xRepack': {
       if (mapLay && mapLay.some(L => L.manual) && !confirm('Əl ilə edilən düzəlişlər silinsin və avtomatik yerləşdirilsin?')) break;
       reNest(true); renderXerite(); toast('Avtomatik yerləşdirildi');

@@ -15,7 +15,7 @@ with sync_playwright() as pw:
     pg.evaluate("openTpl()"); pg.wait_for_timeout(500)
     pg.click('.tpl[data-kind="tvWall"]'); pg.wait_for_timeout(800)
     W0 = pg.evaluate("Engine.build(__skaf.C(),__skaf.S()).W")
-    rows = "(()=>{const c=Engine.cutList(__skaf.P(),__skaf.S(),false);return c.groups.flatMap(g=>g.rows.map(r=>({no:r.no,n:r.name,L:r.cL,W:r.cW,q:r.qty,ov:!!r.ovFrom})))})()"
+    rows = "(()=>{const u=__skaf.ui().cutView,c=Engine.cutList(__skaf.P(),__skaf.S(),u==='all'?false:u==='cab'?true:'mod');return c.groups.flatMap(g=>g.rows.map(r=>({no:r.no,n:r.name,L:r.cL,W:r.cW,q:r.qty,ov:!!r.ovFrom})))})()"
     r0 = pg.evaluate(rows); big = max(r0, key=lambda r: r['L'] * r['W'])
     pg.click('[data-tab="kesim"]'); pg.wait_for_timeout(600)
     ok(pg.locator('button.szed').count() == len(r0), 'hər sətirdə ölçü düyməsi olmalıdır')

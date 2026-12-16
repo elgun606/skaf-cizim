@@ -39,7 +39,7 @@ with sync_playwright() as pw:
     hd = pg.evaluate("[...document.querySelectorAll('.cutE')[0].querySelectorAll('thead th')].map(t=>t.textContent).join('|')")
     ok(hd == '№|Detal|Ölçü (U × E)|Say|Kromka|Deşmə', 'başlıq səhv: ' + hd)
     nrows = pg.evaluate("document.querySelectorAll('.cutE tbody tr:not(.cabh):not(.drrow)').length")
-    want = pg.evaluate("Engine.cutList(__skaf.P(),__skaf.S(),__skaf.ui().byCab).groups.reduce((a,g)=>a+g.rows.length,0)")   # cədvəlin özü kimi: şkaflara bölünmüş və ya birləşmiş
+    want = pg.evaluate("Engine.cutList(__skaf.P(),__skaf.S(),(__skaf.ui().cutView==='all'?false:__skaf.ui().cutView==='cab'?true:'mod')).groups.reduce((a,g)=>a+g.rows.length,0)")   # cədvəlin özü kimi: şkaflara bölünmüş və ya birləşmiş
     ok(nrows == want, 'sətir sayı %s ≠ %s' % (nrows, want))
     door = pg.evaluate("(()=>{const r=[...document.querySelectorAll('.cutE tbody tr.has-dr')].find(t=>/Qapı/.test(t.querySelector('td.nm b').textContent));return r?r.querySelector('td.dr').textContent:''})()")
     ok('Petlə Ø35' in door and 'altdan 100' in door and 'Tutacaq' in door and 'soldan' in door, 'qapının deşmə xanası səhv: ' + door[:120])

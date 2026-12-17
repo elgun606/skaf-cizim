@@ -2887,7 +2887,7 @@ function recover(e, where) {
 }
 function installGuards() {
   window.__skafCloud = { Cloud, projects, live, touchP, touchS, pull: () => erpCloudPull(), init: () => initErpCloud() };
-  window.__skaf = { viewError, regen: f => regenFree(f), qr: { cutLabels: () => cutLabels(), show: o => qrShow(o), pdf: (it, sz) => buildLabelPdf(it, sz), parse: s => qrFromText(s), stock: () => qStock(), qlabel: i => qLabelItem(i), reg: () => qRegister(), matches: () => qMatches(), draw: (...a) => drawLabel(...a) }, renderAll, openPart: k => openPart(k), logErr, V: () => V, P: () => P(), ui: () => ui, C: () => C(), S: () => S, pts: () => PTS, map: () => mapLay, asmPages: () => buildAsmPages(), mapPages: async () => (await buildMapPages()).pages.map(c => c.toDataURL('image/jpeg', 0.75)), erpSend: () => erpSend(), front: () => ({ k: frontK, ox: frontOX, x0: frontX0, oy: frontOY, fh: frontFH }) };
+  window.__skaf = { viewError, calc: () => calc(), cutMode: () => cutMode(), regen: f => regenFree(f), qr: { cutLabels: () => cutLabels(), show: o => qrShow(o), pdf: (it, sz) => buildLabelPdf(it, sz), parse: s => qrFromText(s), stock: () => qStock(), qlabel: i => qLabelItem(i), reg: () => qRegister(), matches: () => qMatches(), draw: (...a) => drawLabel(...a) }, renderAll, openPart: k => openPart(k), logErr, V: () => V, P: () => P(), ui: () => ui, C: () => C(), S: () => S, pts: () => PTS, map: () => mapLay, asmPages: () => buildAsmPages(), mapPages: async () => (await buildMapPages()).pages.map(c => c.toDataURL('image/jpeg', 0.75)), erpSend: () => erpSend(), front: () => ({ k: frontK, ox: frontOX, x0: frontX0, oy: frontOY, fh: frontFH }) };
   window.addEventListener('error', ev => recover(ev.error || ev.message, 'error'));
   window.addEventListener('unhandledrejection', ev => recover(ev.reason, 'promise'));
   // bağlananda / arxa plana keçəndə dərhal yadda saxla
@@ -4160,8 +4160,9 @@ async function regenFree(force) {
   const c = C(); if (!c || !c.gen) return;
   if (c.gen.edited && !force) {
     const ok = await dialog('<p>Panellər nümunəyə görə yenidən qurulsun?</p><p class="info" style="margin:0">Panellərin əl ilə dəyişdirilmiş ölçü və yerləri nümunəyə qayıdacaq. Rəng, fasad, tutacaq kimi seçimlər qalır.</p>', [{ label: 'Ləğv et', v: false }, { label: 'Yenidən qur', v: true, cls: 'pri' }]);
-    if (!ok) { renderCabArea(); return; }
+    if (!ok) { if (ui.genPrev) { c.gen = ui.genPrev; touchP(); } ui.genPrev = null; renderCabArea(); toast('Dəyişiklik ləğv edildi — ölçü və kəsim əvvəlki kimi qaldı'); return; }   // yazılan rəqəm qalıb kəsim köhnə qalmasın
   }
+  ui.genPrev = null;
   c.gen.edited = false; c.panels = keepLook(c.panels, E.genPanels(c.gen));
   if (ui.part && ui.part.startsWith('fp:')) closeSheets();
   const pj = P(); pj.cabinets[ui.cab] = E.normCabinet(c, S); touchP(); mark3D(); V.fitKey = ''; renderCabArea(); renderTop(); renderChips();
@@ -9000,7 +9001,8 @@ function target(pre) {
   return null;
 }
 function getPath(k) { const a = k.split('.'); let o = target(a[0]); for (let i = 1; i < a.length && o != null; i++) o = o[a[i]]; return o; }
-function setPath(k, v) { if (k === 'c.W' && !pinOK()) { setTimeout(renderCabArea, 0); return; } const a = k.split('.'); let o = target(a[0]); if (!o) return; for (let i = 1; i < a.length - 1; i++) { if (o[a[i]] == null) o[a[i]] = {}; o = o[a[i]]; } o[a[a.length - 1]] = v; }
+function setPath(k, v) { if (k === 'c.W' && !pinOK()) { setTimeout(renderCabArea, 0); return; } if (k.startsWith('c.gen.') && C() && C().gen && !ui.genPrev) ui.genPrev = E.clone(C().gen);   // «Ləğv et» basılsa köhnə dəyər qayıtsın
+  const a = k.split('.'); let o = target(a[0]); if (!o) return; for (let i = 1; i < a.length - 1; i++) { if (o[a[i]] == null) o[a[i]] = {}; o = o[a[i]]; } o[a[a.length - 1]] = v; }
 function parseVal(t, final) {
   const ty = t.dataset.type || 'text';
   if (ty === 'text') return t.value;

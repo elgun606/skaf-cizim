@@ -1032,6 +1032,8 @@ const stepHTML = (k, v, step, min, max, id, label) => `<div class="step" data-k=
 const METAL_FINS = () => Object.keys(E.LEG_FIN).filter(k => E.LEG_FIN[k].metal || k === 'white');
 const finBtn = (attrs, k, on) => `<button type="button" ${attrs} data-v="${k}" aria-pressed="${on}"><i class="dot" style="background:${E.LEG_FIN[k].color}"></i>${esc(E.LEG_FIN[k].name)}</button>`;
 const wallSeg = (attrs, prof, cur) => { const m = E.METAL_BY[prof] || {}; return `<div class="seg" role="group" style="flex-wrap:wrap"><button type="button" ${attrs} data-vt="num" data-v="0" aria-pressed="${!(cur > 0)}">Standart (${m.s})</button>${E.METAL_WALLS.filter(w => w <= Math.min(m.a, m.b) / 6.5).map(w => `<button type="button" ${attrs} data-vt="num" data-v="${w}" aria-pressed="${+cur === w}">${String(w).replace('.', ',')} mm</button>`).join('')}</div>`; };
+// hər modulun penalı üçün eyni seçim: altında siyirmələr (0 — standart), hündürlüyü
+const penDrwHTML = g => `<div class="fld pendrw"><span>Altında siyirmə<br><span class="info">siyirmələrin üstündə qapı və rəflər qalır</span></span><div class="seg" role="group" style="flex-wrap:wrap">${E.PEN_DRN.map(([v, l]) => `<button type="button" data-set="c.gen.pdn" data-vt="int" data-v="${v}" aria-pressed="${(g.pdn | 0) === v}">${l}</button>`).join('')}</div></div>` + (g.pdn ? `<div class="dims">${stepFld('c.gen.pdh', 'Siyirmənin hündürlüyü', g.pdh || 200, 10, 120, 450)}</div>` : '');
 const stepFld = (k, label, v, step, min, max) => `<div class="fld"><span>${label}<em class="mut" style="font-style:normal">mm</em></span>${stepHTML(k, v, step, min, max, 'in-' + k.replace(/\./g, '-'), label)}</div>`;
 const mmIn = (k, v, min, max, id, unit, label) => `<div class="inpmm" data-u="${unit || 'mm'}"><input class="inp" id="${id}" inputmode="decimal" data-k="${k}" data-type="num" data-min="${min}" data-max="${max}" value="${fin(v)}" aria-label="${esc(label || '')}"></div>`;
 
@@ -3699,7 +3701,7 @@ function tvSymHTML(c) {
     ${part('tow', 'Yan açıq rəflər (işıqlı)', g.tow, `<div class="dims">${stepFld('c.gen.tw', 'Hər birinin eni', g.tw, 10, 300, 1200)}${cnt('ns', 'Rəf sayı', g.ns, 0, 10)}${stepFld('c.gen.ud', 'Dərinlik (rəflər, üst dolab)', g.ud, 10, 200, 600)}</div>${cells('l', g.ns, 'Sol rəflər')}${cells('r', g.ns, 'Sağ rəflər')}`)}
     ${part('top', 'TV-nin üstündə dolab', g.top, `<div class="dims">${stepFld('c.gen.th', 'Hündürlüyü', g.th, 10, 250, 900)}${cnt('nt', 'Qapı sayı', g.nt, 1, 6)}</div><div class="fld"><span>Qapılar</span>${tvDoorRows(g, Array.from({ length: g.nt }, (_, i) => ['u' + i, (i + 1) + '-ci qapı']))}</div>`)}
     ${part('panel', 'TV arxa paneli', g.panel, '')}
-    ${part('out', 'Kənarlarda hündür dolablar', g.out, `<div class="dims">${stepFld('c.gen.oc', 'Hər birinin eni', g.oc, 10, 300, 1000)}${cnt('no', 'İçində rəf sayı', g.no, 0, 10)}</div><div class="fld"><span>Qapılar</span>${tvDoorRows(g, [['oL', 'Sol dolab'], ['oR', 'Sağ dolab']])}</div>`)}
+    ${part('out', 'Kənarlarda hündür dolablar', g.out, `<div class="dims">${stepFld('c.gen.oc', 'Hər birinin eni', g.oc, 10, 300, 1000)}${cnt('no', 'İçində rəf sayı', g.no, 0, 10)}</div>${penDrwHTML(g)}<div class="fld"><span>Qapılar</span>${tvDoorRows(g, [['oL', 'Sol dolab'], ['oR', 'Sağ dolab']])}</div>`)}
     <div class="line"><span>LED işıq<br><span class="info">yan rəflərin altında${led ? ' — ' + String(led).replace('.', ',') + ' m, hesaba düşür' : ''}</span></span><button type="button" class="sw" role="switch" aria-checked="${!!g.led}" data-toggle="c.gen.led" aria-label="LED işıq"></button></div>
     <div class="fld"><span>Rəng (qapılar, TV paneli)<br><span class="info">indi: ${esc(E.matById(S, c.facade).name)}</span></span>${decPick('loftDecor', c.facade)}</div>
     <div class="fld"><span>Korpus rəngi (yanlar, rəflər)<br><span class="info">indi: ${esc(E.matById(S, c.body).name)}</span></span>${decPick('deskBody', c.body)}</div>`;
@@ -3721,7 +3723,7 @@ function tvMediaHTML(c) {
     ${part('panel', 'TV arxa paneli', g.panel, `<div class="dims">${stepFld('c.gen.ph', 'Panelin hündürlüyü', g.ph, 10, 300, 2400)}${stepFld('c.gen.py', 'Döşəmədən aşağı ucu', g.py, 10, 0, 2500)}</div>`)}
     <div class="tvmp"><b>Asma tumba</b><div class="dims">${stepFld('c.gen.tl', 'Tumbanın eni', g.tl, 10, 600, 6000)}${stepFld('c.gen.th', 'Tumbanın hündürlüyü', g.th, 10, 200, 800)}${stepFld('c.gen.D', 'Tumbanın dərinliyi', g.D, 10, 250, 700)}${stepFld('c.gen.ty', 'Döşəmədən hündürlük', g.ty, 10, 0, 1200)}${cnt('nd', 'Bölmə (qapı) sayı', g.nd, 1, 6)}</div>${tvDoorsHTML(g, 't')}</div>
     ${part('vit', 'Vitrin (işıqlı rəflər)', g.vit, `<div class="dims">${stepFld('c.gen.vw', 'Vitrinin eni', g.vw, 10, 200, 1200)}${cnt('ns', 'Rəf sayı', g.ns, 0, 10)}</div>${tvDoorsHTML(g, 'v')}<div class="fld"><span>Vitrinin karkası və rəfləri<br><span class="info">indi: ${esc(E.matById(S, g.vmat).name)}</span></span>${sw('vmat', g.vmat)}</div>`)}
-    ${part('col', 'Penal', g.col, `<div class="dims">${stepFld('c.gen.cw', 'Penalın eni', g.cw, 10, 200, 1200)}${cnt('nc', 'İçində rəf sayı', g.nc, 0, 10)}</div>${tvDoorsHTML(g, 'p')}`)}
+    ${part('col', 'Penal', g.col, `<div class="dims">${stepFld('c.gen.cw', 'Penalın eni', g.cw, 10, 200, 1200)}${cnt('nc', 'İçində rəf sayı', g.nc, 0, 10)}</div>${penDrwHTML(g)}${tvDoorsHTML(g, 'p')}`)}
     ${g.vit || g.col ? `<div class="dims">${stepFld('c.gen.kd', 'Vitrin və penalın dərinliyi', g.kd, 10, 150, 700)}</div>` : ''}
     ${g.vit && g.col ? `<div class="fld"><span>Vitrin və penalın yığılması<br><span class="info">bitişik: aralarında bir ortaq yan — lövhəyə qənaət, aralıq yox; ayrıca: iki qutu, ayrı daşınır və quraşdırılır</span></span>${sg('share', [[0, 'Ayrıca (iki yan)'], [1, 'Bitişik (ortaq yan)']], g.share ? 1 : 0, 'int')}</div>
       ${(() => { const sh = !!g.share, tv = sh ? (g.ctop === 'over' ? 'shOver' : g.ctop || 'in') : (g.ctop === 'shOver' ? 'over' : g.ctop === 'shIn' ? 'in' : g.ctop || 'in'), bv = sh ? (g.cbot === 'under' ? 'shUnder' : g.cbot || 'in') : (g.cbot === 'shUnder' ? 'under' : g.cbot === 'shIn' ? 'in' : g.cbot || 'in');
@@ -3860,7 +3862,7 @@ function vanHTML(c) {
       ${g.mir !== 'none' ? tg('mled', g.mled, 'Güzgünün arxasında LED (halo)') : ''}${hasBox ? tg('led', g.led, 'Tumbanın altında LED zolaq') : ''}</div>
     ${g.mt !== 'frame' ? `<div class="tvmp"><b>Yan şkaf</b>
       ${box('Növü', 'üstlüyün altında və ya yanında hündür penal', sg('sd', ent(E.VAN_SD), g.sd))}
-      ${g.sd !== 'none' ? box('Tərəf', '', sg('sp', [['L', 'Sol'], ['R', 'Sağ']], g.sp)) + `<div class="dims">${stepFld('c.gen.sw', 'Eni', g.sw, 10, 200, 800)}${/^tall/.test(g.sd) ? stepFld('c.gen.th2', 'Penalın hündürlüyü', g.th2, 10, 900, 2400) : ''}</div>` : ''}</div>` : ''}
+      ${g.sd !== 'none' ? box('Tərəf', '', sg('sp', [['L', 'Sol'], ['R', 'Sağ']], g.sp)) + `<div class="dims">${stepFld('c.gen.sw', 'Eni', g.sw, 10, 200, 800)}${/^tall/.test(g.sd) ? stepFld('c.gen.th2', 'Penalın hündürlüyü', g.th2, 10, 900, 2400) : ''}</div>` + (/^tall/.test(g.sd) ? penDrwHTML(g) : '') : ''}</div>` : ''}
     ${hasBox ? box('Fasad üslubu', 'CNC xonça naxışı qapı və siyirmələrdə', sg('dsty', [['flat', 'Düz'], ['xonca', 'Xonça (CNC)']], g.dsty || 'flat')) + (g.dsty === 'xonca' ? sg('dpat', [['reedFull', 'Daraq'], ['ribs', 'Rif'], ['arch', 'Tağ'], ['wave', 'Dalğa'], ['chevron', 'Ziqzaq'], ['grid', 'Kvadrat'], ['circle', 'Dairə'], ['neoRound', 'Klassik']], g.dpat) : '') : ''}
     <div class="fld"><span>Fasad rəngi<br><span class="info">indi: ${esc(E.matById(S, c.facade).name)}</span></span>${dec('loftDecor', c.facade)}</div>
     ${genGlazeHTML(c)}
@@ -3898,7 +3900,7 @@ function truHTML(c) {
       ${g.sup !== 'none' ? `<div class="dims">${stepFld('c.gen.sw2', 'Eni', g.sw2, 10, 180, 500)}${stepFld('c.gen.sh2', 'Hündürlüyü', g.sh2, 10, 300, 1300)}${stepFld('c.gen.sd2', 'Dərinliyi', g.sd2, 10, 150, 400)}</div>` : ''}</div>
     <div class="tvmp"><b>Yanında hündür penal</b>
       ${box('Tərəf', '', sg('tc', ent(E.TRU_TC), g.tc))}
-      ${g.tc !== 'none' ? box('Qapı', 'güzgü qapılı — tam boy güzgü', sg('tk2', ent(E.TRU_TK), g.tk2)) + `<div class="dims">${stepFld('c.gen.tw', 'Eni', g.tw, 10, 300, 700)}${stepFld('c.gen.th2', 'Hündürlüyü', g.th2, 10, 1200, 2600)}</div>` : ''}</div>
+      ${g.tc !== 'none' ? box('Qapı', 'güzgü qapılı — tam boy güzgü', sg('tk2', ent(E.TRU_TK), g.tk2)) + `<div class="dims">${stepFld('c.gen.tw', 'Eni', g.tw, 10, 300, 700)}${stepFld('c.gen.th2', 'Hündürlüyü', g.th2, 10, 1200, 2600)}</div>` + penDrwHTML(g) : ''}</div>
     <div class="tvmp"><b>Pufik</b>${tg('pouf', g.pouf, 'Pufik (diz yerinin altında)')}
       ${g.pouf ? fabHTML('hallFab', g.ft, g.fc) : ''}</div>
     ${box('Fasad üslubu', 'CNC xonça naxışı qapı və siyirmələrdə', sg('dsty', [['flat', 'Düz'], ['xonca', 'Xonça (CNC)']], g.dsty || 'flat')) + (g.dsty === 'xonca' ? sg('dpat', [['reedFull', 'Daraq'], ['ribs', 'Rif'], ['arch', 'Tağ'], ['wave', 'Dalğa'], ['chevron', 'Ziqzaq'], ['grid', 'Kvadrat'], ['circle', 'Dairə'], ['neoRound', 'Klassik']], g.dpat) : '')}
@@ -3936,7 +3938,7 @@ function lauHTML(c) {
       ${box('Metal rəngi', 'bar, quruducu, kran', sg('ff', fins, n.ff))}</div>
     <div class="tvmp"><b>Hündür penal</b>
       ${box('Tərəf', '', sg('tall', ent(E.LAU_TALL), n.tall))}
-      ${n.tall !== 'none' ? box('İçi', '', sg('tk', ent(E.LAU_TK), n.tk)) + `<div class="dims">${stepFld('c.gen.tw', 'Eni', n.tw, 10, 350, 800)}</div>` : ''}</div>
+      ${n.tall !== 'none' ? box('İçi', '', sg('tk', ent(E.LAU_TK), n.tk)) + box('Qapı', '', sg('tdo', ent(E.LAU_TDO), n.tdo)) + `<div class="dims">${stepFld('c.gen.tw', 'Eni', n.tw, 10, 350, 800)}</div>` + penDrwHTML(n) : ''}</div>
     <div class="fld"><span>Fasad rəngi<br><span class="info">indi: ${esc(E.matById(S, c.facade).name)}</span></span>${decPick('loftDecor', c.facade)}</div>
     ${genGlazeHTML(c)}
     <div class="fld"><span>Korpus və üstlük rəngi<br><span class="info">indi: ${esc(E.matById(S, c.body).name)}</span></span>${decPick('deskBody', c.body)}</div>`;

@@ -22,10 +22,16 @@ with sync_playwright() as pw:
     ok(all(i['mod'] and i['cab'] for i in its), 'modulu / şkafı olmayan etiket var: ' + str([i['name'] for i in its if not (i['mod'] and i['cab'])][:5]))
     ok(max(len(i['url']) for i in its) < 600, 'QR linki çox uzundur')
     # hər 5-ci etiketi «oxut»: şkaf açılır, detal narıncı, modul mavi
-    miss = []
+    miss = []; asm_hit = [0, 0]
     for i in its[::5]:
         o = pg.evaluate("u=>__skaf.qr.parse(u)", i['url'])
-        pg.evaluate("o=>__skaf.qr.show(o)", o); pg.wait_for_timeout(250)
+        pg.evaluate("o=>__skaf.qr.show(o)", o); pg.wait_for_timeout(700)
+        av = pg.locator('#asmView')
+        if av.count() == 0: miss.append(i['name'] + ' (yığım səhifəsi açılmadı)'); continue
+        if 'səhifə' in av.inner_text(): asm_hit[0] += 1
+        asm_hit[1] += 1
+        if asm_hit[0] == 1 and not os.path.exists(os.environ.get('SHOT_DIR', '/tmp') + '/asmv.png'): pg.screenshot(path=os.environ.get('SHOT_DIR', '/tmp') + '/asmv.png')
+        pg.click('#asmView [data-act=av3d]'); pg.wait_for_timeout(250)
         q = pg.evaluate("(()=>{const u=__skaf.ui();return u.qr?{part:u.qr.part,mod:u.qr.mod.size,cab:__skaf.C().name}:null})()")
         if not q or q['mod'] < 1: miss.append(i['name']); continue
         card = pg.locator('#qrCard').inner_text()
@@ -33,6 +39,7 @@ with sync_playwright() as pw:
         fills = pg.evaluate("[...document.querySelectorAll('#front [fill],#front [stroke]')].map(e=>(e.getAttribute('fill')||'')+'|'+(e.getAttribute('stroke')||'')).join(' ').toLowerCase()")
         if '#ff5a1f' not in fills and not q['part'].startswith('back:'): miss.append(i['name'] + ' (eskizdə narıncı yoxdur)')   # arxa DVP öndən görünüşdə çəkilmir (3D-də görünür)
     ok(not miss, 'oxudanda tapılmadı: ' + ', '.join(miss[:6]))
+    ok(asm_hit[0] >= asm_hit[1] * 0.7, 'yığım təlimatında detal az tapılır: %d / %d' % tuple(asm_hit)); print('yığım səhifəsində tapıldı: %d / %d' % tuple(asm_hit))
     pg.click('[data-act=qrClose]'); pg.wait_for_timeout(200)
     ok(pg.locator('#qrCard').count() == 0 and pg.evaluate("__skaf.ui().qr") is None, 'kart bağlanmadı')
     # layihə cihazda yoxdursa — yalnız məlumat
@@ -57,7 +64,9 @@ with sync_playwright() as pw:
     # hash ilə açılış (telefon kamerası linki açanda)
     u = its[1]['url']; h = u[u.index('#'):]
     pg.evaluate("h=>{location.hash=h}", h); pg.wait_for_timeout(900)
-    ok(pg.evaluate("!!__skaf.ui().qr") and pg.locator('#qrCard').count() == 1, 'link (#d=) ilə açılanda detal göstərilmədi')
+    ok(pg.locator('#asmView').count() == 1, 'link (#d=) ilə açılanda yığım səhifəsi açılmadı')
+    pg.click('#asmView [data-act=avNext]'); pg.wait_for_timeout(200); pg.click('#asmView [data-act=avClose]'); pg.wait_for_timeout(200)
+    ok(pg.locator('#asmView').count() == 0 and pg.locator('#qrCard').count() == 0, 'yığım səhifəsi bağlanmadı')
     ok('#d=' not in pg.evaluate("location.hash"), 'link ünvan sətrində qaldı')
     pg.screenshot(path=os.environ.get('SHOT_DIR', '/tmp') + '/qr.png')
     ok(not errs, 'JS səhvi: ' + '; '.join(errs[:3]))

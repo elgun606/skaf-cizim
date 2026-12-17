@@ -4759,25 +4759,35 @@ function xSzKey(p) { return Math.min(p.w, p.h) + '×' + Math.max(p.w, p.h); }
 function xColors(L) { const sz = {}; let i = 0; L.boards.forEach(b => b.pieces.forEach(p => { const k = xSzKey(p); if (sz[k] === undefined) sz[k] = i++; })); return sz; }
 // qalıq (boş) düzbucaqlılar — ERP-dəki kimi: ən böyük boş düzbucaqlını tap, çıxar, təkrarla
 function xFree(b, c) {
-  const t = c.trim, kf = c.kerf, xe = new Set([t, c.bw - t]), ye = new Set([t, c.bh - t]);
-  const occ = b.pieces.map(p => ({ x0: p.x, y0: p.y, x1: Math.min(c.bw - t, p.x + p.w + kf), y1: Math.min(c.bh - t, p.y + p.h + kf) }));
-  occ.forEach(o => { [o.x0, o.x1].forEach(v => { if (v > t && v < c.bw - t) xe.add(v); }); [o.y0, o.y1].forEach(v => { if (v > t && v < c.bh - t) ye.add(v); }); });
-  const xs = [...xe].sort((a, q) => a - q), ys = [...ye].sort((a, q) => a - q), nx = xs.length - 1, ny = ys.length - 1;
-  if (nx < 1 || ny < 1) return [];
-  const g = [];
-  for (let j = 0; j < ny; j++) { g[j] = []; for (let i = 0; i < nx; i++) { const cx = (xs[i] + xs[i + 1]) / 2, cy = (ys[j] + ys[j + 1]) / 2; g[j][i] = !occ.some(o => cx > o.x0 && cx < o.x1 && cy > o.y0 && cy < o.y1); } }
-  const out = [];
-  for (let it = 0; it < 8; it++) {
-    let best = null; const hh = new Array(nx).fill(0);
-    for (let j = 0; j < ny; j++) {
-      for (let i = 0; i < nx; i++) hh[i] = g[j][i] ? hh[i] + 1 : 0;
-      for (let a1 = 0; a1 < nx; a1++) { let mh = 1e9; for (let a2 = a1; a2 < nx; a2++) { if (!hh[a2]) break; mh = Math.min(mh, hh[a2]); const top = j - mh + 1, w = xs[a2 + 1] - xs[a1], h = ys[j + 1] - ys[top]; if (Math.min(w, h) >= 80 && (!best || w * h > best.w * best.h)) best = { i0: a1, i1: a2, j0: top, j1: j, x: xs[a1], y: ys[top], w, h }; } }
-    }
-    if (!best || best.w * best.h < 40000) break;
-    out.push(best);
-    for (let jj = best.j0; jj <= best.j1; jj++) for (let ii = best.i0; ii <= best.i1; ii++) g[jj][ii] = false;
-  }
-  return out;
+  // Real kəsim (formatkəsən mişar): lövhə yalnız başdan-başa düz xətlərlə kəsilir. Hər hissə ya tam boşdur (qalıq),
+  // ya da yenidən düz xətlə bölünür. Detalların arasındakı «cib»lər, kəsim xəttini keçən L-formalı yerlər qalıq sayılmır.
+  const t = c.trim, kf = c.kerf, occ = b.pieces.map(p => ({ x0: p.x, y0: p.y, x1: p.x + p.w + kf, y1: p.y + p.h + kf }));
+  const run = first => {
+    const out = [];
+    const rec = (x0, y0, x1, y1, dir, d) => {
+      if (x1 - x0 < 1 || y1 - y0 < 1) return;
+      const ins = occ.filter(o => o.x0 < x1 - 0.5 && o.x1 > x0 + 0.5 && o.y0 < y1 - 0.5 && o.y1 > y0 + 0.5);
+      if (!ins.length) { out.push({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }); return; }
+      if (d > 14) return;
+      for (const dd of [dir, dir === 'x' ? 'y' : 'x']) {
+        const a = dd === 'x' ? 'x' : 'y', lo = dd === 'x' ? x0 : y0, hi = dd === 'x' ? x1 : y1;
+        const cand = new Set(); ins.forEach(o => { [o[a + '0'], Math.min(hi, o[a + '1'])].forEach(v => { if (v > lo + 0.5 && v < hi - 0.5) cand.add(v); }); });
+        const cuts = [...cand].filter(v => !ins.some(o => v > o[a + '0'] + 0.5 && v < o[a + '1'] - 0.5)).sort((m, n) => m - n);
+        if (!cuts.length) continue;
+        const bs = [lo, ...cuts, hi], nd = dd === 'x' ? 'y' : 'x';
+        for (let k = 0; k < bs.length - 1; k++) dd === 'x' ? rec(bs[k], y0, bs[k + 1], y1, nd, d + 1) : rec(x0, bs[k], x1, bs[k + 1], nd, d + 1);
+        return;
+      }
+      // düz xətlə bölünmür: detal bütün hissəni tutur (və ya kəsilməz düzülüş) — qalıq yoxdur
+    };
+    rec(t, t, c.bw - t, c.bh - t, first, 0);
+    return out.filter(f => Math.min(f.w, f.h) >= 80 && f.w * f.h >= 40000);
+  };
+  // birinci kəsiklər zolaqların istiqamətindədir; zolaq yoxdursa (əl ilə düzülüş) ən böyük qalıq verən istiqamət
+  const sd = b.strips && b.strips.length ? (b.strips[0].y !== undefined ? 'y' : 'x') : null;
+  if (sd) return run(sd).sort((m, n) => n.w * n.h - m.w * m.h);
+  const A = run('x'), B = run('y'), mx = r => r.reduce((m, f) => Math.max(m, f.w * f.h), 0);
+  return (mx(A) >= mx(B) ? A : B).sort((m, n) => n.w * n.h - m.w * m.h);
 }
 const xn = v => Math.round(v * 10) / 10;
 function xBoardSvg(L, b, gi, bi, W, sz) {
@@ -4789,7 +4799,8 @@ function xBoardSvg(L, b, gi, bi, W, sz) {
   fr.forEach(f => {
     if (qOk(f)) { const qid = qIdAt(L.mat.id, bi, f);   // anbara düşən qalıq — yaşıl, nömrəsi ilə
       s += `<rect class="xq xqg" x="${f.x}" y="${f.y}" width="${f.w}" height="${f.h}" fill="#bbf7d0" fill-opacity=".7" stroke="#16a34a" stroke-width="${xn(2 / sc)}" stroke-dasharray="${xn(6 / sc)} ${xn(3 / sc)}" style="pointer-events:none"/>`;
-      if (f.w * sc > 50 && f.h * sc > 16) s += `<text x="${f.x + f.w / 2}" y="${f.y + f.h / 2}" font-size="${xn(Math.min(13 / sc, f.h * 0.4))}" text-anchor="middle" dominant-baseline="middle" fill="#166534" font-weight="700" style="pointer-events:none">${qid ? qid + ' · ' : 'qalıq '}${fmt(f.w)}×${fmt(f.h)}</text>`;
+      { const tx = (qid ? qid + ' · ' : 'qalıq ') + fmt(f.w) + '×' + fmt(f.h), vert = f.h > f.w * 1.6, len = vert ? f.h : f.w, th = vert ? f.w : f.h, fs = Math.min(13 / sc, th * 0.4, len * 0.92 / (tx.length * 0.6)), cx = f.x + f.w / 2, cy = f.y + f.h / 2;   // dar qalıqda yazı dik
+        if (fs * sc >= 6) s += `<text x="${cx}" y="${cy}" font-size="${xn(fs)}" text-anchor="middle" dominant-baseline="middle" fill="#166534" font-weight="700"${vert ? ` transform="rotate(-90 ${xn(cx)} ${xn(cy)})"` : ''} style="pointer-events:none">${tx}</text>`; }
       return; }
     s += `<rect class="xq" x="${f.x}" y="${f.y}" width="${f.w}" height="${f.h}" fill="#fff" fill-opacity=".55" stroke="#64748b" stroke-width="${xn(1.5 / sc)}" stroke-dasharray="${xn(4 / sc)} ${xn(4 / sc)}" style="pointer-events:none"/>`;
     if (f.w * sc > 58 && f.h * sc > 16) s += `<text x="${f.x + f.w / 2}" y="${f.y + f.h / 2}" font-size="${xn(Math.min(12 / sc, f.h * 0.4))}" text-anchor="middle" dominant-baseline="middle" fill="#475569" font-style="italic" style="pointer-events:none">qalıq ${fmt(f.w)}×${fmt(f.h)}</text>`;
@@ -7911,6 +7922,7 @@ function asmOffset(bx, dir, W) {
   const sx = dir[0] ? (bx.x + bx.sx / 2 < W / 2 ? -1 : 1) * 260 : 0;
   return [sx, dir[1] * 320, dir[2] * 340];
 }
+let ASM_HL = null;   // QR: yığım təlimatında rənglənəcək detal { key }
 function asmDraw(x, X0, Y0, w, h, b, done, cur, opt) {
   opt = opt || {};
   const D = b.D, kx = 0.36, ky = 0.27, W = b.Wtot || b.W;
@@ -7924,7 +7936,7 @@ function asmDraw(x, X0, Y0, w, h, b, done, cur, opt) {
   const k = Math.min((w - 40) / (mxx - mnx || 1), (h - 40) / (mxy - mny || 1)), ox = X0 + (w - (mxx - mnx) * k) / 2, oy = Y0 + h - (h - (mxy - mny) * k) / 2;
   const S2 = (a, c, d) => { const [u, v] = pr(a, c, d); return [ox + (u - mnx) * k, oy - (v - mny) * k]; };
   const poly = (pts, fill, stroke, lw, dash) => { x.beginPath(); pts.forEach((q, i) => (i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]))); x.closePath(); if (fill) { x.fillStyle = fill; x.fill(); } x.setLineDash(dash || []); x.strokeStyle = stroke; x.lineWidth = lw; x.stroke(); x.setLineDash([]); };
-  const COL = { done: ['#efede7', '#f8f7f3', '#dcd9d1', '#8a8c90', 1.1], cur: ['#ffd24a', '#ffe48c', '#e8b62a', '#1b1c1e', 2.2], rod: ['#b9bec6', '#d4d8dd', '#9ea4ad', '#3d3f44', 1.6] };
+  const COL = { hl: ['#ff6a2b', '#ff9a6b', '#d9480f', '#5a1500', 3.4], done: ['#efede7', '#f8f7f3', '#dcd9d1', '#8a8c90', 1.1], cur: ['#ffd24a', '#ffe48c', '#e8b62a', '#1b1c1e', 2.2], rod: ['#b9bec6', '#d4d8dd', '#9ea4ad', '#3d3f44', 1.6] };
   const box = (bx, st, kind) => {
     const c = kind === 'rod' ? COL.rod : COL[st], x1 = bx.x + bx.sx, y1 = bx.y + bx.sy, z1 = bx.z + bx.sz, dash = kind === 'acc' ? [7, 5] : null;
     if (kind === 'acc') { poly([S2(bx.x, bx.y, z1), S2(x1, bx.y, z1), S2(x1, y1, z1), S2(bx.x, y1, z1)], st === 'cur' ? 'rgba(255,210,74,.35)' : null, c[3], c[4], dash); return; }
@@ -7936,7 +7948,9 @@ function asmDraw(x, X0, Y0, w, h, b, done, cur, opt) {
   items.filter(i => i.st === 'done').sort(order).forEach(i => box(i.bx, 'done', i.o.kind));
   const cs = items.filter(i => i.st === 'cur').sort(order);
   x.save(); if (opt.alpha) x.globalAlpha = opt.alpha;
-  cs.forEach(i => box(i.bx, 'cur', i.o.kind));
+  const isHl = i => ASM_HL && i.o.key && i.o.key === ASM_HL.key;
+  cs.forEach(i => box(i.bx, isHl(i) ? 'hl' : 'cur', i.o.kind));
+  if (ASM_HL && !ASM_HL.cv && cs.some(isHl)) ASM_HL.cv = x.canvas;   // QR ilə axtarılan detal bu səhifədə qoyulur
   x.restore();
   // oxlar: yerindən çıxarılmış detal hara gedir
   cs.forEach(i => {
@@ -7956,7 +7970,7 @@ function asmDraw(x, X0, Y0, w, h, b, done, cur, opt) {
     if (placed.some(q => q.n === n && (opt.uniq || Math.hypot(q.c[0] - c[0], q.c[1] - c[1]) < 60))) return;
     for (let g = 0; g < 6 && placed.some(q => Math.hypot(q.c[0] - c[0], q.c[1] - c[1]) < 2 * r + 4); g++) c[0] += 2 * r + 6;
     placed.push({ n, c });
-    x.beginPath(); x.arc(c[0], c[1], r, 0, 2 * Math.PI); x.fillStyle = '#ffffff'; x.fill(); x.lineWidth = 2.4; x.strokeStyle = '#1b1c1e'; x.stroke();
+    const hh = isHl(i); x.beginPath(); x.arc(c[0], c[1], hh ? r + 7 : r, 0, 2 * Math.PI); x.fillStyle = hh ? '#ff6a2b' : '#ffffff'; x.fill(); x.lineWidth = hh ? 4 : 2.4; x.strokeStyle = '#1b1c1e'; x.stroke();
     x.fillStyle = '#1b1c1e'; x.font = `760 ${String(n).length > 2 ? 15 : 19}px ${FONT}`; x.textAlign = 'center'; x.fillText(String(n), c[0], c[1] + 7); x.textAlign = 'left';
   });
 }
@@ -7998,15 +8012,15 @@ function pAsmCabinet(doc, ci) {
   const done = [];
   plan.steps.forEach((stp, si) => {
     const cur = [];
-    stp.groups.forEach(g => g.parts.forEach(p => cur.push({ box: p.box, no: tag(p), name: p.name })));
+    stp.groups.forEach(g => g.parts.forEach(p => cur.push({ box: p.box, no: tag(p), name: p.name, key: p.key })));
     stp.extra.forEach(e => cur.push({ box: e.box, kind: e.kind, no: '' }));
     const lines = [];
     stp.notes.forEach(n => lines.push({ s: n, b: true }));
-    stp.groups.forEach(g => { const n = tag(g.parts[0]); lines.push({ s: (n !== '' ? '№' + n + '  ' : '') + g.name + ' ' + fmt(g.L) + ' × ' + fmt(g.W) + (g.qty > 1 ? '  × ' + g.qty + ' əd.' : '') + (g.text ? ' — ' + g.text : '') }); });
+    stp.groups.forEach(g => { const n = tag(g.parts[0]); lines.push({ h: !!(ASM_HL && g.parts.some(q => q.key === ASM_HL.key)), s: (n !== '' ? '№' + n + '  ' : '') + g.name + ' ' + fmt(g.L) + ' × ' + fmt(g.W) + (g.qty > 1 ? '  × ' + g.qty + ' əd.' : '') + (g.text ? ' — ' + g.text : '') }); });
     stp.extra.forEach(e => lines.push({ s: e.s }));
     // mətnin hündürlüyü
     let x = doc.ctx; const tw = (PG.w - 2 * PG.m) * 0.45; x.font = `500 23px ${FONT}`;
-    const wrapped = lines.map(l => ({ b: l.b, ls: wrapTxt(x, l.s, tw) }));
+    const wrapped = lines.map(l => ({ b: l.b, h: l.h, ls: wrapTxt(x, l.s, tw) }));
     const textH = wrapped.reduce((a, l) => a + l.ls.length * 32 + 10, 0), drawH = Math.max(560, Math.min(820, textH + 60)), blockH = Math.max(drawH, textH + 70) + 30;
     needH(doc, Math.min(blockH, PG.h - PG.m * 2 - 200));
     const y0 = doc.y, dw = (PG.w - 2 * PG.m) * 0.53;
@@ -8017,7 +8031,7 @@ function pAsmCabinet(doc, ci) {
     x.strokeStyle = '#e4e1d9'; x.lineWidth = 2; x.strokeRect(PG.m, y0 + 60, dw, drawH);
     asmDraw(x, PG.m, y0 + 60, dw, drawH, b, done.slice(), cur, { uniq: cur.length > 10, dir: stp.dir, alpha: stp.id === 'back' ? 0.6 : stp.id === 'doors' ? 0.92 : 0 });
     let ty = y0 + 90; const tx = PG.m + dw + 34;
-    wrapped.forEach(l => { x.font = `${l.b ? 700 : 500} 23px ${FONT}`; x.fillStyle = l.b ? '#8a5a00' : '#1b1c1e'; l.ls.forEach(t => { if (ty > PG.h - PG.m - 40) return; x.fillText(t, tx, ty); ty += 32; }); ty += 10; });
+    wrapped.forEach(l => { if (l.h) { x.fillStyle = '#ffd8c2'; x.fillRect(tx - 8, ty - 25, tw + 16, l.ls.length * 32 + 6); } x.font = `${l.b || l.h ? 700 : 500} 23px ${FONT}`; x.fillStyle = l.h ? '#9a2c00' : l.b ? '#8a5a00' : '#1b1c1e'; l.ls.forEach(t => { if (ty > PG.h - PG.m - 40) return; x.fillText(t, tx, ty); ty += 32; }); ty += 10; });
     doc.y = Math.max(y0 + 60 + drawH, ty) + 34;
     cur.forEach(o => { if (stp.id !== 'doors') done.push(o); });
   });
@@ -8724,7 +8738,24 @@ function qrShow(o) {
     renderAll(); mark3D(); try { render3DTools(); applyMode(false); } catch (e) { /* yox */ }
   }
   qrCard(o, where, !!pr, found);
+  if (found) qrAsmView(o, ui.cab, ui.qr.part, where);   // usta üçün: yığım təlimatının bu detalın qoyulduğu səhifəsi
 }
+// QR → yığım təlimatı (PDF səhifəsi): detal narıncı, nömrəsi böyük narıncı dairədə
+async function qrAsmView(o, ci, key, where) {
+  try { await document.fonts.load(`700 24px "Archivo"`); } catch (e) { /* yox */ }
+  const doc = pdfDoc('Yığım təlimatı'); ASM_HL = { key };
+  try { pAsmCabinet(doc, ci); } catch (e) { console.warn(e); }
+  const cv = ASM_HL.cv; ASM_HL = null;
+  const pg = cv || doc.pages[0]; if (!pg) return;
+  let el = $('#asmView'); if (!el) { el = document.createElement('div'); el.id = 'asmView'; document.body.appendChild(el); }
+  el.innerHTML = `<div class="avBar"><div><b>${o.n ? '№' + esc(String(o.n)) + ' · ' : ''}${esc(o.t || 'Detal')}</b> <span class="info">${esc(where)}${o.m ? ' → ' + esc(o.m) : ''} · ${esc(o.s || '')}</span><div class="info">${cv ? 'Yığım təlimatı, səhifə ' + (doc.pages.indexOf(cv) + 1) + ' / ' + doc.pages.length + ' — detal <b style="color:#d9480f">narıncı</b>, nömrəsi narıncı dairədə' : 'Bu detal yığım addımlarında ayrıca göstərilmir — şkafın ümumi səhifəsi'}</div></div>
+    <div class="avAct"><button type="button" class="btn" data-act="avPrev"${doc.pages.indexOf(pg) > 0 ? '' : ' disabled'}>‹</button><button type="button" class="btn" data-act="avNext"${doc.pages.indexOf(pg) < doc.pages.length - 1 ? '' : ' disabled'}>›</button><button type="button" class="btn" data-act="avZoom">🔍</button><button type="button" class="btn" data-act="av3d">3D</button><button type="button" class="btn pri" data-act="avClose" aria-label="Bağla">✕</button></div></div>
+    <div class="avBody"><img alt="Yığım təlimatı səhifəsi" src="${pg.toDataURL('image/jpeg', 0.86)}"></div>`;
+  el.hidden = false; el._pages = doc.pages; el._i = doc.pages.indexOf(pg);
+}
+function avGo(d) { const el = $('#asmView'); if (!el || !el._pages) return; const n = Math.max(0, Math.min(el._pages.length - 1, el._i + d)); if (n === el._i) return; el._i = n;
+  $('.avBody img', el).src = el._pages[n].toDataURL('image/jpeg', 0.86); $('[data-act=avPrev]', el).disabled = n === 0; $('[data-act=avNext]', el).disabled = n === el._pages.length - 1; $('.avBody', el).scrollTop = 0; }
+function avClose(keep3d) { const el = $('#asmView'); if (el) el.remove(); if (!keep3d) qrClose(); }
 function qrCard(o, where, has, found, extra) {
   let el = $('#qrCard'); if (!el) { el = document.createElement('div'); el.id = 'qrCard'; document.body.appendChild(el); }
   el.dataset.q = o.q || (/^Q-\d+/.exec(o.t || '') || [''])[0];
@@ -9486,6 +9517,11 @@ async function act(a, t) {
     case 'qrScan': qrScan(); break;
     case 'qrClose': qrClose(); break;
     case 'qOpen': qOpen(); break;
+    case 'avClose': avClose(false); break;
+    case 'av3d': avClose(true); break;
+    case 'avPrev': avGo(-1); break;
+    case 'avNext': avGo(1); break;
+    case 'avZoom': { const b = $('#asmView .avBody'); if (b) b.classList.toggle('zoom'); break; }
     case 'qReg': qRegister(); break;
     case 'qUse': case 'qBack': case 'qDel': case 'qLbl': case 'qLblAll': case 'qUsedT': case 'qMinSave': case 'qAdd': qAct(a, t); break;
     case 'lblSize': localStorage.setItem('skaf.lbl', t.dataset.v); $$('#dlgIn [data-act=lblSize]').forEach(b => b.setAttribute('aria-pressed', String(b === t))); break;

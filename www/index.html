@@ -747,6 +747,12 @@ body.chipdrag,body.chipdrag *{cursor:grabbing!important}
 .dlg .in p{margin:0;font-size:16px}
 .dlg textarea{width:100%;min-height:220px;font-size:14px}
 .dlg .row{justify-content:flex-end}
+#asmView{position:fixed;inset:0;z-index:65;background:var(--bg);display:flex;flex-direction:column}
+#asmView .avBar{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;padding:10px 12px;border-bottom:1px solid var(--rule);flex-wrap:wrap}
+#asmView .avAct{display:flex;gap:4px}#asmView .avAct .btn{min-height:40px;padding:4px 12px}
+#asmView .avBody{flex:1;overflow:auto;background:#e9e7e1;padding:8px;-webkit-overflow-scrolling:touch}
+#asmView .avBody img{display:block;width:100%;max-width:900px;margin:0 auto;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+#asmView .avBody.zoom img{width:220%;max-width:none}
 .dlg .in.wide{max-width:820px;max-height:calc(100vh - 32px);overflow:auto;gap:10px}
 .qhead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .qhelp,.qbox,.qfit{border:1px solid var(--rule);border-radius:12px;padding:8px 12px}

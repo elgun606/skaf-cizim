@@ -3173,7 +3173,7 @@ function tvMediaPanels(g, F) {
     for (let i = 0; i < n; i++) { const d = tvDoor('Tumba qapısı ' + (i + 1), dr['t' + i] || tvDoorDef('t'), i < n / 2 ? 'L' : 'R', 'facade', x0 + i * dw + dw / 2, y0, dw - 3, hb - 3, z0 + D + t / 2, g); if (d) A(d); } }
   // 4) vitrin: qara karkas, rəflər altından LED
   // vitrin və penal bitişik (ortaq yan): aradakı iki yan əvəzinə bir; qapılar ortaq yanın yarısını örtür, ümumi en dəyişmir
-  const shr = !!((+g.share || g.share === true) && g.vit && g.col), vdw = shr ? vw - t / 2 - 3 : vw - 3, vcx = shr ? xT + 1.5 + vdw / 2 : xT + vw / 2;
+  const shr = !!((+g.share || g.share === true) && g.vit && g.col), vdw = vw - 3, vcx = xT + vw / 2;   // ortaq yan sərhədin tam ortasındadır: vitrin və penal eyni endə eyni qapı / eyni iç alır
   /* üst və alt panelin yığılması (vitrin + penal): 'in' — hər qutunun üstü yanların arasında (standart), 'over' — yanların üstündə;
      ortaq yanda: 'shIn' — bir ortaq üst panel iki çöl yanın arasında (orta yan altında qurtarır), 'shOver' — bir ortaq panel bütün yanların üstündə. Alt panel də eyni ('under' — yanların altında) */
   const both = g.vit && g.col, tm = !both ? (g.ctop === 'over' || g.ctop === 'shOver' ? 'over' : 'in') : shr ? (g.ctop === 'over' ? 'shOver' : g.ctop) : (/^sh/.test(g.ctop) ? (g.ctop === 'shOver' ? 'over' : 'in') : g.ctop);
@@ -3185,20 +3185,20 @@ function tvMediaPanels(g, F) {
   if (both && shr && /^sh/.test(tm)) { const ins = tm === 'shIn'; A({ name: 'Vitrin və penal ortaq üstü', shape: 'rect', w: xB - xA - (ins ? 2 * t : 0), h: kd, mat: cm, x: (xA + xB) / 2, y: H - t, z: kd / 2 }); }
   if (both && shr && /^sh/.test(bm)) { const ins = bm === 'shIn'; A({ name: 'Vitrin və penal ortaq altı', shape: 'rect', w: xB - xA - (ins ? 2 * t : 0), h: kd, mat: cm, x: (xA + xB) / 2, y: 0, z: kd / 2 }); }
   const ownT = !(both && shr && /^sh/.test(tm)), ownB = !(both && shr && /^sh/.test(bm));
-  if (g.vit) { const x0 = xT, xi = vw - 2 * t, n = g.ns;
+  if (g.vit) { const x0 = xT, xi = shr ? vw - 1.5 * t : vw - 2 * t, n = g.ns, vic = shr ? x0 + t + xi / 2 : x0 + vw / 2;
     A({ name: 'Vitrin sol yan', shape: 'rect', w: kd, h: sideH(false), orient: 'side', mat: vm, x: x0 + t / 2, y: sideY(false), z: kd / 2 });
-    A({ name: shr ? 'Vitrin və penal ortaq yan' : 'Vitrin sağ yan', shape: 'rect', w: kd, h: sideH(shr), orient: 'side', mat: vm, x: x0 + vw - t / 2, y: sideY(shr), z: kd / 2 });
-    if (ownB) A({ name: 'Vitrin altı', shape: 'rect', w: oB ? vw : xi, h: kd, mat: vm, x: x0 + vw / 2, y: 0, z: kd / 2 });
-    if (ownT) A({ name: 'Vitrin üstü', shape: 'rect', w: oT ? vw : xi, h: kd, mat: vm, x: x0 + vw / 2, y: H - t, z: kd / 2 });
-    A({ name: 'Vitrin arxası', shape: 'rect', w: xi, h: H - 2 * t, orient: 'front', mat: wm, x: x0 + vw / 2, y: t, z: t / 2 });
+    A({ name: shr ? 'Vitrin və penal ortaq yan' : 'Vitrin sağ yan', shape: 'rect', w: kd, h: sideH(shr), orient: 'side', mat: vm, x: shr ? x0 + vw : x0 + vw - t / 2, y: sideY(shr), z: kd / 2 });
+    if (ownB) A({ name: 'Vitrin altı', shape: 'rect', w: oB ? vw : xi, h: kd, mat: vm, x: oB ? x0 + vw / 2 : vic, y: 0, z: kd / 2 });
+    if (ownT) A({ name: 'Vitrin üstü', shape: 'rect', w: oT ? vw : xi, h: kd, mat: vm, x: oT ? x0 + vw / 2 : vic, y: H - t, z: kd / 2 });
+    A({ name: 'Vitrin arxası', shape: 'rect', w: xi, h: H - 2 * t, orient: 'front', mat: wm, x: vic, y: t, z: t / 2 });
     const ys = Array.from({ length: n }, (_, i) => Math.round(t + (i + 1) * (H - 2 * t) / (n + 1) - t / 2));
-    ys.forEach((y, i) => A({ name: 'Vitrin rəfi ' + (i + 1), shape: 'rect', w: xi - 2, h: kd - t - 20, mat: vm, x: x0 + vw / 2, y, z: t + (kd - t - 20) / 2 }));
+    ys.forEach((y, i) => A({ name: 'Vitrin rəfi ' + (i + 1), shape: 'rect', w: xi - 2, h: kd - t - 20, mat: vm, x: vic, y, z: t + (kd - t - 20) / 2 }));
     const qv = dr.v || tvDoorDef('v');
     if (qv.s !== 'none') { const d = tvDoor('Vitrin qapısı', qv, 'L', vm, vcx, 1.5, vdw, H - 3, kd + t / 2, g); if (d) A(d); }
     else { const bnd = tvCells(ys, t, H); for (let j = 0; j <= n; j++) { const d = tvDoor('Vitrin qapısı ' + (j + 1), dr['v' + j], 'L', vm, vcx, bnd[j] + 1.5, vdw, bnd[j + 1] - bnd[j] - 3, kd + t / 2, g); if (d) A(d); } } }
   // 5) penal: taxta yanlar və hündür qapı, içində rəflər
-  if (g.col) { const x0 = xT + vw, xi = cw - 2 * t, n = g.nc, ic = x0 + cw / 2, pdw = shr ? cw + t / 2 - 3 : cw - 3, pcx = shr ? x0 - t / 2 + 1.5 + pdw / 2 : x0 + cw / 2;
-    const pxi = shr ? cw - t : xi, pic = shr ? x0 + (cw - t) / 2 : x0 + cw / 2;
+  if (g.col) { const x0 = xT + vw, xi = cw - 2 * t, n = g.nc, ic = x0 + cw / 2, pdw = cw - 3, pcx = x0 + cw / 2;
+    const pxi = shr ? cw - 1.5 * t : xi, pic = shr ? x0 + t / 2 + pxi / 2 : x0 + cw / 2;
     if (!shr) A({ name: 'Penal sol yan', shape: 'rect', w: kd, h: sideH(false), orient: 'side', mat: wm, x: x0 + t / 2, y: sideY(false), z: kd / 2 });
     A({ name: 'Penal sağ yan', shape: 'rect', w: kd, h: sideH(false), orient: 'side', mat: wm, x: x0 + cw - t / 2, y: sideY(false), z: kd / 2 });
     // ortaq yanda ayrı üst/alt yalnız yanların arasında olur (yanların üstündə — bir ortaq lövhə)

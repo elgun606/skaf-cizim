@@ -3140,13 +3140,13 @@ function penalDrw(A, o) {
   A({ name: o.pre + ' ara panel (siyirmələrin üstü)', shape: 'rect', w: Math.round(o.iw), h: d, x: r1(bx), y: Math.round(yS - t), z: d / 2 });
   return yS;
 }
-const TVM_DEF = { sw: 600, rw: 40, rg: 20, tl: 2600, th: 400, ty: 150, nd: 4, ph: 1200, py: 720, vw: 350, cw: 350, kd: 400, bph: 80, ns: 5, nc: 4, side: 'R', led: true, slat: true, panel: true, vit: true, col: true, share: false, wmat: 'ldsp-artisan', vmat: 'ldsp-black', back: true, bmat: 'ldsp-black', ra: 'c' };
+const TVM_DEF = { sw: 600, rw: 40, rg: 20, tl: 2600, th: 400, ty: 150, nd: 4, ph: 1200, py: 720, vw: 350, cw: 350, kd: 400, bph: 80, bpy: 0, ns: 5, nc: 4, side: 'R', led: true, slat: true, panel: true, vit: true, col: true, share: false, wmat: 'ldsp-artisan', vmat: 'ldsp-black', back: true, bmat: 'ldsp-black', ra: 'c' };
 function tvMediaNorm(g0, S) {
   const okM = id => typeof id === 'string' && (!S || S.materials.some(m => m.id === id)), b = (k) => g0[k] === undefined ? TVM_DEF[k] : !!(+g0[k] || g0[k] === true);
   const o = { H: clamp(num(g0.H, 2700), 1500, 3200), sw: clamp(num(g0.sw, TVM_DEF.sw), 200, 1500), rw: clamp(num(g0.rw, TVM_DEF.rw), 20, 120), rg: clamp(num(g0.rg, TVM_DEF.rg), 5, 100),
     tl: clamp(num(g0.tl, TVM_DEF.tl), 600, 6000), th: clamp(num(g0.th, TVM_DEF.th), 200, 800), ty: clamp(num(g0.ty, TVM_DEF.ty), 0, 1200), nd: clamp(int(g0.nd || TVM_DEF.nd), 1, 6),
     ph: clamp(num(g0.ph, TVM_DEF.ph), 300, 2400), py: clamp(num(g0.py, TVM_DEF.py), 0, 2500), vw: clamp(num(g0.vw, TVM_DEF.vw), 200, 1200), cw: clamp(num(g0.cw, TVM_DEF.cw), 200, 1200),
-    kd: clamp(num(g0.kd, TVM_DEF.kd), 150, 700), bph: g0.bph === undefined ? TVM_DEF.bph : clamp(num(g0.bph), 0, 300), ns: clamp(int(g0.ns === undefined ? TVM_DEF.ns : g0.ns), 0, 10), nc: clamp(int(g0.nc === undefined ? TVM_DEF.nc : g0.nc), 0, 10), side: g0.side === 'L' ? 'L' : 'R',
+    kd: clamp(num(g0.kd, TVM_DEF.kd), 150, 700), bph: g0.bph === undefined ? TVM_DEF.bph : clamp(num(g0.bph), 0, 300), bpy: clamp(num(g0.bpy), 0, 3000), ns: clamp(int(g0.ns === undefined ? TVM_DEF.ns : g0.ns), 0, 10), nc: clamp(int(g0.nc === undefined ? TVM_DEF.nc : g0.nc), 0, 10), side: g0.side === 'L' ? 'L' : 'R',
     led: b('led'), slat: b('slat'), panel: b('panel'), vit: b('vit'), col: b('col'), share: b('share'), ctop: ['in', 'over', 'shIn', 'shOver'].includes(g0.ctop) ? g0.ctop : 'in', cbot: ['in', 'under', 'shIn', 'shUnder'].includes(g0.cbot) ? g0.cbot : 'in', wmat: okM(g0.wmat) ? g0.wmat : TVM_DEF.wmat, vmat: okM(g0.vmat) ? g0.vmat : TVM_DEF.vmat };
   o.dr = tvDoorsNorm(g0.dr, o); penDrNorm(g0, o);
   return Object.assign(o, slatNorm(g0, S));
@@ -3179,8 +3179,9 @@ function tvMediaPanels(g, F) {
     A({ name: 'Tumba arxası', shape: 'rect', w: tl, h: hb, orient: 'front', mat: 'back', x: x0 + tl / 2, y: y0, z: z0 + bk / 2, edge: 0 });
     for (let i = 1; i < n; i++) A({ name: 'Tumba arakəsməsi ' + i, shape: 'rect', w: Dc - 20, h: hb - t, orient: 'side', x: Math.round(x0 + i * dw), y: y0 + t, z: zc + (Dc - 20) / 2 });
     // arxada dik planka: tumbanın üstündə, reyka zonasının qurtardığı yerdən vitrin / penala qədər
-    { const px0 = g.slat ? Math.max(x0, sw) : x0, px1 = xT, pz = Math.max(z0, g.panel ? 2 * t : 0), ph2 = g.panel ? Math.min(g.bph, Math.max(0, g.py - (y0 + hb + t) - 2)) : g.bph;
-      if (ph2 >= 30 && px1 - px0 > 100) A({ name: 'Tumba arxası planka', shape: 'rect', w: Math.round(px1 - px0), h: Math.round(ph2), orient: 'front', mat: wm, x: (px0 + px1) / 2, y: y0 + hb + t, z: pz + t / 2, edge: 2 }); }
+    { const px0 = g.slat ? Math.max(x0, sw) : x0, px1 = xT, pz = Math.max(z0, g.panel ? 2 * t : 0), yTop = y0 + hb + t, py2 = Math.min(Math.max(g.bpy || yTop, yTop), H - g.bph),   // bpy: döşəmədən hündürlük (0 — tumbanın üstündə, standart)
+      ph2 = g.panel && py2 < g.py ? Math.min(g.bph, Math.max(0, g.py - py2 - 2)) : g.bph;
+      if (ph2 >= 30 && px1 - px0 > 100) A({ name: 'Tumba arxası planka', shape: 'rect', w: Math.round(px1 - px0), h: Math.round(ph2), orient: 'front', mat: wm, x: (px0 + px1) / 2, y: Math.round(py2), z: pz + t / 2, edge: 2 }); }
     for (let i = 0; i < n; i++) { const d = tvDoor('Tumba qapısı ' + (i + 1), dr['t' + i] || tvDoorDef('t'), i < n / 2 ? 'L' : 'R', 'facade', x0 + i * dw + dw / 2, y0, dw - 3, hb - 3, z0 + D - t / 2, g); if (d) A(d); } }
   // 4) vitrin: qara karkas, rəflər altından LED
   // vitrin və penal bitişik (ortaq yan): aradakı iki yan əvəzinə bir; qapılar ortaq yanın yarısını örtür, ümumi en dəyişmir

@@ -5666,15 +5666,25 @@ function facGroupOf(c) {
   return /penal/i.test(String((c && c.name) || '')) ? 'tall' : 'cab';
 }
 // qrupdakı şkafların fasadı = v; qapıların, siyirmə fasadlarının, dekor panellərin ayrıca rəngi silinir (hamısı eyni olsun)
-function setDoorColor(project, S, grp, v) {
-  const out = { n: 0, doors: 0 }; if (!project || !Array.isArray(project.cabinets) || !(S.materials || []).some(m => m.id === v)) return out;
-  const fk = q => q.group === 'door' || q.group === 'drawer' || q.group === 'trim' || q.name === 'Siyirmə fasadı' || /^side:/.test(q.key || '');
+// opt.deco — dekor yan panellər, plankalar və fasad rəngli digər hissələr də dəyişir; yoxsa (standart) yalnız qapılar və siyirmə üzləri,
+// qalanları köhnə rəngdə saxlanır (yan panel / «bakavin» qapı ilə dəyişmir)
+function setDoorColor(project, S, grp, v, opt) {
+  const out = { n: 0, doors: 0, kept: 0 }; if (!project || !Array.isArray(project.cabinets) || !(S.materials || []).some(m => m.id === v)) return out;
+  const deco = !!(opt && opt.deco), isF = q => q.group === 'door' || q.name === 'Siyirmə fasadı' || (q.group === 'drawer' && q.mat === 'facade'), isD = q => q.group === 'trim' || /^side:/.test(q.key || '');
   project.cabinets.forEach((c, i) => {
     if (grp !== 'all' && facGroupOf(c) !== grp) return;
-    let keys = []; try { keys = build(c, S).parts.filter(q => q.key && fk(q)).map(q => q.key); } catch (e) { /* yox */ }
+    let parts = []; try { parts = build(c, S).parts; } catch (e) { /* yox */ }
+    const F0 = c.facade, M = c.mods || {};
+    parts.filter(q => q.key && (isF(q) || (deco && isD(q)))).forEach(q => { const m = M[q.key]; if (!m) return; if (m.matId || m.col) out.doors++; delete m.matId; delete m.col; delete m.colName; if (!Object.keys(m).length) delete M[q.key]; });
+    // dekor yan panel və plankalar köhnə rəngdə qalır (öz rəngi verilməyibsə)
+    if (!deco && F0 && F0 !== v) parts.filter(q => q.key && isD(q) && q.mat === 'facade' && !q.matId).forEach(q => { M[q.key] = Object.assign({}, M[q.key], { matId: F0 }); out.kept++; });
+    if (Object.keys(M).length) c.mods = M;
     c.facade = v;
-    if (c.mods) keys.forEach(k => { const m = c.mods[k]; if (!m) return; if (m.matId || m.col) out.doors++; delete m.matId; delete m.col; delete m.colName; if (!Object.keys(m).length) delete c.mods[k]; });
-    if (Array.isArray(c.panels)) c.panels.forEach(fp => { if (fp && (fp.fac || fp.hw === 'door' || fp.hw === 'drawer') && fp.mat !== 'facade' && fp.mat !== 'body' && fp.mat !== 'back') { fp.mat = 'facade'; out.doors++; } });
+    if (c.gen && c.gen.dmat) c.gen.dmat = '';
+    if (Array.isArray(c.panels)) c.panels.forEach(fp => { if (!fp) return; const door = fp.fac || fp.hw === 'door' || fp.hw === 'drawer';
+      if (door) { if (fp.mat !== 'facade' && fp.mat !== 'body' && fp.mat !== 'back') { fp.mat = 'facade'; out.doors++; } }
+      else if (deco && fp.facPin) { fp.mat = 'facade'; delete fp.facPin; }
+      else if (fp.mat === 'facade' && !deco && F0 && F0 !== v && (S.materials || []).some(m => m.id === F0)) { fp.mat = F0; fp.facPin = true; out.kept++; } });
     project.cabinets[i] = normCabinet(c, S); out.n++;
   });
   // mətbəx qurucusu yenidən quranda da bu rənglər qalsın

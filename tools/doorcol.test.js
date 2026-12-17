@@ -43,5 +43,16 @@ ok(p.kit.col.facU === Z && p.kit.col.facT === Y && p.kit.col.fac === Y, 'mətbə
   cs.forEach(c => { const g = E.facGroupOf(c), want = g === 'tall' ? Y : g === 'wall' || g === 'ant' ? Z : X; ok(c.facade === want, 'yenidən qurulanda ' + c.name + ' (' + g + ') → ' + c.facade); }); }
 // 5) olmayan material — heç nə dəyişmir
 { const f0 = p.cabinets.map(c => c.facade).join(); E.setDoorColor(p, S, 'all', 'yoxdur-xx'); ok(p.cabinets.map(c => c.facade).join() === f0, 'səhv material tətbiq olundu'); }
+// 6) yan panellər («bakavin») qapı ilə dəyişmir (standart); «dekor da» seçiləndə dəyişir
+{ const c = E.newCabinet('hinged', S); c.facade = X; c.sidePanel = 'both'; c.trim = { l: 50, r: 0, top: 60, mat: 'facade', back: true };
+  const lf = mk('loftCab') || null; let q = E.normProject({ cabinets: [E.normCabinet(c, S)].concat(lf ? [lf] : []) }, S);
+  const loft = 'loftHall'; if (loft) { const L0 = mk(loft); L0.facade = X; q.cabinets.push(E.normCabinet(L0, S)); }
+  const sideM = q2 => q2.cabinets.map(cc => E.build(cc, S).parts.filter(p => /Dekor yan panel|Yan planka|Üst tac planka|Dolab yanı/.test(p.name)).map(p => p.matId || (p.mat === 'facade' ? cc.facade : p.mat))).flat();
+  const s0 = sideM(q); ok(s0.length >= 6 && s0.every(m => m === X), 'yan panellər başlanğıcda: ' + s0);
+  E.setDoorColor(q, S, 'all', Y); q = E.normProject(q, S);
+  ok(sideM(q).every(m => m === X), 'qapı rəngi yan panelləri dəyişdi: ' + sideM(q));
+  ok(E.doorCheck(q, S).every(d => d.matId === Y), 'qapılar dəyişmədi');
+  E.setDoorColor(q, S, 'all', Z, { deco: true }); q = E.normProject(q, S);
+  ok(sideM(q).every(m => m === Z), '«dekor da» seçiləndə yan panellər dəyişmədi: ' + sideM(q)); }
 console.log((bad ? '✗' : '✓') + ' qapı rəngi: ' + checks + ' yoxlama, ' + bad + ' problem (' + p.cabinets.length + ' mebel, ' + pickF.join(',') + ')');
 process.exit(bad ? 1 : 0);

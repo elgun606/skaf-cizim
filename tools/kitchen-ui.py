@@ -61,6 +61,9 @@ with sync_playwright() as pw:
         ok(pg.locator('#kitBody .kittri').count() == 1, tag + 'iş üçbucağı göstərilmir')
         # rənglər: fasad (alt / üst), korpus, səth, avadanlıq
         for path, v in (('o.col.fac', 'ldsp-walnut'), ('o.col.facU', 'ldsp-grey'), ('o.col.body', 'ldsp-anthr'), ('o.col.wt', '#3a3b3d'), ('o.col.app', 'black')):
+            if v.startswith('ldsp'):   # laminat — kataloqdan («Dəyiş»): pəncərə açılır, rəng seçilir
+                ok(pg.locator('#kitBody [data-act=decOpen][data-k="%s"]' % path).count() == 1, tag + 'kataloq düyməsi yoxdur: %s' % path)
+                pg.evaluate("([k,v])=>{const b=document.createElement('button');b.dataset.act='kitDec';b.dataset.k=k;b.dataset.v=v;document.body.appendChild(b);b.click();b.remove()}", [path, v]); pg.wait_for_timeout(300); continue
             loc = pg.locator('#kitBody [data-kit="%s"][data-v="%s"]' % (path, v)); ok(loc.count() == 1, tag + 'rəng seçimi yoxdur: %s=%s' % (path, v))
             if loc.count(): loc.scroll_into_view_if_needed(); loc.click(); pg.wait_for_timeout(200)
         # sokol / dekor panel / doldurucu: açarlar və sokolun girintisi

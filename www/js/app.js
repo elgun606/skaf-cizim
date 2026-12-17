@@ -672,7 +672,7 @@ function asmAllSet(k, v) {
   touchP(); renderOlcu(); mark3D(); renderTop();
 }
 // Qapıların rəngi birdən — bütün mebel növlərində; qrup: hamısı (standart) / alt / üst / antresol / penal / digər
-const DCG = { g: 'all' };
+const DCG = { g: 'all', deco: false };
 function doorColGroups() { const cabs = P().cabinets, n = {}; cabs.forEach(c => { const g = E.facGroupOf(c); n[g] = (n[g] || 0) + 1; }); return E.FAC_GROUPS.filter(([g]) => g === 'all' || n[g]).map(([g, l]) => [g, l, g === 'all' ? cabs.length : n[g]]); }
 function doorColHTML() {
   const gs = doorColGroups(); if (!gs.some(x => x[0] === DCG.g)) DCG.g = 'all';
@@ -681,13 +681,14 @@ function doorColHTML() {
   const opt = `${cur ? '' : '<option value="" selected>— qarışıq —</option>'}${S.materials.map(m => `<option value="${esc(m.id)}"${m.id === cur ? ' selected' : ''}>${esc(m.name)} · ${fmt(m.t)} mm</option>`).join('')}`;
   return `<div class="fld allmat dcol"><span>Qapıların və fasadların rəngi</span>
     ${gs.length > 2 ? `<div class="seg wrap" role="group" aria-label="Hansı qapılar">${gs.map(([g, l, n]) => `<button type="button" data-act="dcolGrp" data-v="${g}" aria-pressed="${DCG.g === g}">${l}${g === 'all' ? ' (standart)' : ''} <small>${n}</small></button>`).join('')}</div>` : ''}
-    <span class="info">${DCG.g === 'all' ? 'bütün mebellərin bütün qapıları, siyirmələri və dekor panelləri birdən' : esc(nm) + ' — yalnız bunların qapıları'}${u.length > 1 ? ' · indi fərqli rənglər var' : ''}. Qapıya ayrıca verilmiş rəng də sıfırlanır.</span>
+    <span class="info">${DCG.g === 'all' ? 'bütün mebellərin bütün qapıları və siyirmə üzləri birdən' : esc(nm) + ' — yalnız bunların qapıları'}${u.length > 1 ? ' · indi fərqli rənglər var' : ''}. Qapıya ayrıca verilmiş rəng də sıfırlanır.</span>
     ${decPick('dcolSet', cur, DCG.g)}
+    <div class="line"><span>Dekor yan panellər və plankalar da<br><span class="info">${DCG.deco ? 'yan panellər (bakavin), nalıçnik və tac da qapı rəngində olur' : 'yan panellər (bakavin), nalıçnik və tac öz rəngində qalır (standart)'}</span></span><button type="button" class="sw" role="switch" aria-checked="${DCG.deco}" data-act="dcolDeco" aria-label="Dekor panellər də"></button></div>
     <details class="mpall"><summary>Bütün materiallar (siyahı, qalınlıq)</summary><select class="inp" data-all="facade" aria-label="Qapıların rəngi">${opt}</select></details></div>`;
 }
 function doorColSet(g, v) {
   if (!v) return; if (E.ensureDecor(S, v)) touchS();
-  const p = P(), r = E.setDoorColor(p, S, g, v); if (!r.n) { toast('Bu qrupda mebel yoxdur'); return; }
+  const p = P(), r = E.setDoorColor(p, S, g, v, { deco: DCG.deco }); if (!r.n) { toast('Bu qrupda mebel yoxdur'); return; }
   const nm = (E.FAC_GROUPS.find(x => x[0] === g) || [, ''])[1];
   toast((g === 'all' ? 'Bütün qapılar' : nm) + ': ' + E.matById(S, v).name + ' (' + r.n + ' mebel' + (r.doors ? ', ' + r.doors + ' ayrıca rəng sıfırlandı' : '') + ')');
   touchP(); renderOlcu(); mark3D(); renderTop(); safeAll([renderChips, renderCabArea, renderWarn]); if ($('#doorsBody') && $('#doorsBody').offsetParent) renderDoors();
@@ -3735,10 +3736,11 @@ function facOptsHTML(c) {
   const g = c.gen; let fac; try { fac = E.genPanels(g).filter(p => p.fac); } catch (e) { fac = []; } if (!fac.length) return '';
   const nD = fac.filter(p => p.hw === 'door' || !/Siyirmə/.test(p.name)).length, nS = fac.length - nD;
   const what = [nD ? nD + ' qapı' : '', nS ? nS + ' siyirmə üzü' : ''].filter(Boolean).join(' + ');
-  const cur = g.dmat ? E.matById(S, g.dmat) : E.matById(S, c.facade), opts = [{ id: '', name: 'Nümunənin rəngi', color: E.matById(S, c.facade).color }].concat(E.MDF_FACADES, E.LDSP_DECORS);
-  const sw = opts.map(d => `<button type="button" class="decor" data-act="genDmat" data-v="${d.id}" aria-pressed="${(g.dmat || '') === d.id}" title="${esc(d.name)}"><i style="${d.id ? decorBg(d) : 'background:' + d.color}"></i><span>${esc(d.name.replace(/^LDSP /, ''))}</span></button>`).join('');
+  const cur = g.dmat ? E.matById(S, g.dmat) : E.matById(S, c.facade);
+  // kataloq (yuxarıdakı rənglər kimi «Dəyiş») + tez seçim: nümunənin rəngi və MDF fasadlar
+  const sw = `${decPick('genDmat', g.dmat || c.facade)}<div class="seg wrap" role="group" aria-label="Tez seçim" style="margin-top:6px"><button type="button" data-act="genDmat" data-v="" aria-pressed="${!g.dmat}">Nümunənin rəngi (standart)</button>${E.MDF_FACADES.map(d => `<button type="button" data-act="genDmat" data-v="${d.id}" aria-pressed="${g.dmat === d.id}">${esc(d.name)}</button>`).join('')}</div>`;
   const big = fac.reduce((a, p) => (p.w * p.h > a.w * a.h ? p : a), fac[0]), pw = big.w, ph = big.h, xon = g.dsty === 'xonca', mdf = /^mdf/.test(cur.id || '');
-  let h = `<div class="fld"><span>Qapı fasadlarının materialı<br><span class="info">${what} · indi: ${esc(cur.name)}${mdf ? ' — kvadrat metrlə hesablanır, kromka yoxdur' : ''}</span></span><div class="decors" role="group">${sw}</div></div>
+  let h = `<div class="fld"><span>Qapı fasadlarının materialı<br><span class="info">${what} · indi: ${esc(cur.name)}${mdf ? ' — kvadrat metrlə hesablanır, kromka yoxdur' : ''}</span></span>${sw}</div>
     <div class="fld"><span>Fasadın üzü</span><div class="seg" role="group"><button type="button" data-set="c.gen.dsty" data-v="flat" aria-pressed="${!xon}">Düz</button><button type="button" data-set="c.gen.dsty" data-v="xonca" aria-pressed="${xon}">Xonça (CNC frez)</button></div></div>`;
   if (xon) {
     const groups = [...new Set(E.CNC.map(x => x.g))];
@@ -5305,7 +5307,7 @@ function renderKit() {
   ${o.gola.up === 'drop' || o.gola.up === 'short' ? `<div class="fld"><span>Qapı korpusdan nə qədər aşağı (mm)</span>${seg('o.gola.ud', o.gola.ud, [[15, '15'], [20, '20'], [25, '25'], [30, '30']])}</div>` : ''}
   <p class="info" style="margin:0">Alt modulların qapı və siyirmə fasadları üstdən ${fmt(o.gola.G)} mm qısa olur: səthin altında L-profil, siyirmələr arasında C-profil (metrlə hesaba düşür). Yan panellərdə profil üçün kəsik — sexdə.</p>` : ''}
   <h4 class="kitsub">Rənglər</h4>
-  ${(() => { const cl = o.col || {}, dec = (path, cur, list, def) => `<div class="decors" role="group">${def ? `<button type="button" class="decor" data-kit="${path}" data-v="" aria-pressed="${!cur}"><i style="background:repeating-linear-gradient(45deg,#fff 0 6px,#e7e5e4 6px 12px)"></i><span>${def}</span></button>` : ''}${list.map(d2 => `<button type="button" class="decor" data-kit="${path}" data-v="${d2.id}" aria-pressed="${cur === d2.id}" title="${esc(d2.name)}"><i style="${decorBg(d2)}"></i><span>${esc(d2.name.replace(/^LDSP |^MDF /, ''))}</span></button>`).join('')}</div>`;
+  ${(() => { const cl = o.col || {}, dec = (path, cur, list, def) => `${decPick('kitDec', cur || '', path)}<div class="seg wrap" role="group" aria-label="Tez seçim" style="margin-top:6px">${def ? `<button type="button" data-kit="${path}" data-v="" aria-pressed="${!cur}">${def}</button>` : ''}${list.filter(d2 => /^mdf/.test(d2.id)).map(d2 => `<button type="button" data-kit="${path}" data-v="${d2.id}" aria-pressed="${cur === d2.id}">${esc(d2.name)}</button>`).join('')}</div>`;
     const facs = decList().concat(E.MDF_FACADES);
     return catBar() + `<div class="fld"><span>Fasad (alt modullar)</span>${dec('o.col.fac', cl.fac, facs, 'Standart')}</div>`
       + (o.penal && o.penal.n || o.fridge ? `<div class="fld"><span>Penalların fasadı</span>${dec('o.col.facT', cl.facT, facs, 'Alt ilə eyni (standart)')}</div>` : '')
@@ -8985,6 +8987,8 @@ async function act(a, t) {
     case 'decOpen': decOpenModal(t); break;
     case 'matSet': { const c = C(), f = (t.dataset.k || '').replace(/^c\./, ''); if (!c || (f !== 'body' && f !== 'facade')) break; if (E.ensureDecor(S, t.dataset.v)) touchS(); c[f] = t.dataset.v; const pj = P(); pj.cabinets[ui.cab] = E.normCabinet(c, S); touchP(); mark3D(); renderCabArea(); renderTop(); break; }
     case 'dcolGrp': DCG.g = t.dataset.v || 'all'; safeAll([renderCabArea]); if ($('#doorsBody') && $('#doorsBody').offsetParent) renderDoors(); break;
+    case 'kitDec': { const v = t.dataset.v || '', k = t.dataset.k || ''; if (!/^o\.col\.(fac|facU|facT|body)$/.test(k) || !v) break; if (E.ensureDecor(S, v)) touchS(); kitSet(k, v); break; }
+    case 'dcolDeco': DCG.deco = !DCG.deco; safeAll([renderCabArea]); if ($('#doorsBody') && $('#doorsBody').offsetParent) renderDoors(); break;
     case 'dcolSet': { const v = t.dataset.v || ''; if (!v) break; doorColSet(t.dataset.k || DCG.g, v); break; }
     case 'allMat': { const k = t.dataset.k, v = t.dataset.v || ''; if (!/^(body|facade)$/.test(k) || !v) break; if (E.ensureDecor(S, v)) touchS(); allSet(k, v); break; }
     case 'kSet': { const k = t.dataset.k, v = t.dataset.v || ''; if (!/^(fp\.mat|pm\.matId2?)$/.test(k)) break; if (v && !['body', 'facade', 'back'].includes(v) && E.ensureDecor(S, v)) touchS();

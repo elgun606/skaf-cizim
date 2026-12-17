@@ -747,6 +747,19 @@ body.chipdrag,body.chipdrag *{cursor:grabbing!important}
 .dlg .in p{margin:0;font-size:16px}
 .dlg textarea{width:100%;min-height:220px;font-size:14px}
 .dlg .row{justify-content:flex-end}
+.dlg .in.wide{max-width:820px;max-height:calc(100vh - 32px);overflow:auto;gap:10px}
+.qhead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.qhelp,.qbox,.qfit{border:1px solid var(--rule);border-radius:12px;padding:8px 12px}
+.qfit{background:#ecfdf3;border-color:#bbf7d0}
+.qhelp summary,.qbox summary,.qfit summary{cursor:pointer}
+.qtools{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.qtools .inp{flex:1;min-width:180px}
+.qchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.qchip{background:var(--surf);border:1px solid var(--rule);border-radius:999px;padding:4px 10px;font-size:13px}
+.qtab{border-top:1px solid var(--rule)}
+.qrow{display:grid;grid-template-columns:72px 1fr auto;gap:2px 10px;align-items:center;padding:8px 2px;border-bottom:1px solid var(--rule);font-size:15px}
+.qrow.used{opacity:.55}.qrow .info{font-size:13px}
+.qa{display:flex;gap:4px;flex-wrap:nowrap}.qa .btn{min-height:36px;padding:4px 10px;font-size:14px}
+.qform{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:8px 0}
+@media (max-width:600px){.qrow{grid-template-columns:64px 1fr}.qa{grid-column:1/-1;justify-content:flex-end}}
 </style>
 <div class="scrim" id="scrim" hidden data-act="closeSheets"></div>
 <aside class="sheet left" id="shProjects" hidden aria-label="Layihələr">

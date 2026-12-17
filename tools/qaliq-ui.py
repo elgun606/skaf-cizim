@@ -31,14 +31,14 @@ with sync_playwright() as pw:
     ok(len(pg.evaluate("__skaf.qr.stock().items.filter(i=>!i.used)")) == g, 'yenidən yazanda qalıqlar ikiqat oldu')
     # anbar pəncərəsi
     pg.locator('[data-act=qOpen]').first.click(); pg.wait_for_timeout(400)
-    ok(pg.locator('#qList .kpi').count() >= 1, 'anbarda material üzrə say yoxdur')
+    ok(pg.locator('#qList .qchip').count() >= 1, 'anbarda material üzrə say yoxdur')
     first = pg.evaluate("__skaf.qr.stock().items.filter(i=>!i.used)[0].id")
-    jc(pg.locator('#qList [data-act=qUse][data-v="%s"]' % first)); pg.wait_for_timeout(300)
+    jc(pg.locator('#qList .qtab [data-act=qUse][data-v="%s"]' % first)); pg.wait_for_timeout(300)
     ok(pg.evaluate("!!__skaf.qr.stock().items.find(i=>i.id==='%s').used" % first), 'istifadə olundu işləmədi')
     pg.fill('#qFlt', first); pg.wait_for_timeout(200)
-    ok(pg.locator('#qList .mitem').count() == 0, 'istifadə olunan qalıq siyahıda qaldı')
+    ok(pg.locator('#qList .qtab .qrow').count() == 0, 'istifadə olunan qalıq siyahıda qaldı')
     jc(pg.locator('#dlgIn [data-act=qUsedT]')); pg.wait_for_timeout(200)
-    ok(pg.locator('#qList .mitem').count() == 1, 'axtarış / istifadə olunanlar işləmir')
+    ok(pg.locator('#qList .qtab .qrow').count() == 1, 'axtarış / istifadə olunanlar işləmir')
     pg.fill('#qFlt', ''); pg.wait_for_timeout(100)
     # əl ilə qalıq
     jc(pg.locator('#dlgIn summary', has_text='Əl ilə')); pg.fill('#qL', '900'); pg.fill('#qW', '350'); pg.fill('#qSrc', 'köhnə sifariş')

@@ -380,6 +380,7 @@ function normCabinet(c, S) {
   if (isFreeKind(o.kind)) {
     if (isObj(o.gen) && GEN[o.gen.t]) { const G = GEN[o.gen.t], g0 = o.gen; o.gen = { t: g0.t, v: G.v[g0.v] ? g0.v : Object.keys(G.v)[0], W: clamp(num(g0.W, G.def.W), 300, 6000), H: clamp(num(g0.H, G.def.H), 150, 2600), D: clamp(num(g0.D, G.def.D), 150, 2000), edited: !!g0.edited,
         dmat: typeof g0.dmat === 'string' && (!S || S.materials.some(m => m.id === g0.dmat)) ? g0.dmat.slice(0, 40) : '', dsty: g0.dsty === 'xonca' ? 'xonca' : 'flat', dpat: CNC_IDS.includes(g0.dpat) ? g0.dpat : 'classic', df: clamp(num(g0.df), 0, 300), gold: !!g0.gold };
+      if (g0.t === 'desk' && o.gen.H < 450) o.gen.H = 450;   // masa 450 mm-dən alçaq olmur (tumba və siyirmələr sığmır)
       if (g0.t === 'tv' && o.gen.v === 'media') o.gen = Object.assign(o.gen, tvMediaNorm(g0, S));
       if (g0.t === 'tv' && o.gen.v === 'sym') o.gen = Object.assign(o.gen, tvSymNorm(g0));
       if (g0.t === 'hall') o.gen = Object.assign(o.gen, hallNorm(g0, S, o.gen.v));
@@ -973,9 +974,11 @@ function build(cab, S) {
       rods.push({ x0: sc.x0, x1: sc.x1, y: rodY, z: backInset + partD / 2, sec: sc.i, clear: rodY - fb });
       hw.rodLen += ws; hw.rods++;
     } else if (N > 0 && zt - fb > 40) {
-      const clear = (zt - fb - N * t) / (N + 1);
-      if (clear < 80) W1(label + ': rəflər çox sıxdır (' + Math.round(clear) + ' mm)');
-      for (let k = 1; k <= N; k++) sc.shelves.push(Math.round(fb + k * clear + (k - 1) * t));
+      const N2 = Math.min(N, Math.max(0, Math.floor((zt - fb - 40) / (t + 40))));   // ən azı 40 mm ara; sığmayan rəf qoyulmur
+      if (N2 < N) W1(label + ': ' + N + ' rəf sığmır — ' + N2 + ' rəf qoyuldu');
+      const clear = (zt - fb - N2 * t) / (N2 + 1);
+      if (clear < 80 && N2) W1(label + ': rəflər çox sıxdır (' + Math.round(clear) + ' mm)');
+      for (let k = 1; k <= N2; k++) sc.shelves.push(Math.round(fb + k * clear + (k - 1) * t));
     }
     }
     sc.shelves.forEach((y, k) => {
@@ -992,6 +995,10 @@ function build(cab, S) {
     const sp = sc.drawers.length && isHinged && !facadeDr && !isKupe ? t : 0, X0 = sc.x0 + sp, WS = ws - 2 * sp;
     if (sc.drawers.length && WS - 2 * sg - 2 * t < 60) {
       W1(label + ': siyirmə üçün bölmə çox dardır — siyirmələr çıxarıldı');
+      sc.drawers = [];
+    }
+    if (sc.drawers.some(d => d.hd < 50)) {   // çox alçaq: siyirmə qutusu (ən azı 60 mm) heç sığmır
+      W1(label + ': siyirmə üçün hündürlük çatmır (' + Math.round(Math.min(...sc.drawers.map(d => d.hd))) + ' mm) — siyirmələr çıxarıldı, sayını azaldın və ya korpusu hündür edin');
       sc.drawers = [];
     }
     if (sc.drawers.length) {
@@ -3163,7 +3170,8 @@ function tvMediaPanels(g, F) {
   }
   // 3) asma tumba: üstü taxta, qapılar fasaddan; reyka zonasına çıxa bilər
   // DVP arxalıq yanların arxasına vurulur (içəriyə salınmır): yanlar, alt və arakəsmələr DVP qalınlığı qədər qısadır, üst (taxta) DVP-nin üstünü də örtür
-  { const tl = Math.min(g.tl, xT), x0 = xT - tl, z0 = g.slat && x0 < sw ? 2 * t : 0, y0 = g.ty, th = g.th, hb = th - t, n = g.nd, dw = tl / n, bk = 3, zc = z0 + bk, Dc = D - bk;
+  { const tl = Math.min(g.tl, xT), x0 = xT - tl, z0 = g.slat && x0 < sw ? (g.back ? t : 0) + (g.rp === 'thick' ? 2 * t : t) : 0,   // reyka zonasında tumba reykanın önündən başlayır (qalın reykada 2 qat)
+    y0 = g.ty, th = g.th, hb = th - t, n = g.nd, dw = tl / n, bk = 3, zc = z0 + bk, Dc = D - bk;
     A({ name: 'Tumba sol yan', shape: 'rect', w: Dc, h: hb, orient: 'side', x: x0 + t / 2, y: y0, z: zc + Dc / 2 });
     A({ name: 'Tumba sağ yan', shape: 'rect', w: Dc, h: hb, orient: 'side', x: xT - t / 2, y: y0, z: zc + Dc / 2 });
     A({ name: 'Tumba altı', shape: 'rect', w: tl - 2 * t, h: Dc, x: x0 + tl / 2, y: y0, z: zc + Dc / 2 });
@@ -3254,6 +3262,11 @@ function tvSymNorm(g0) {
   const b = k => g0[k] === undefined ? TVS_DEF[k] : !!(+g0[k] || g0[k] === true), n = (k, a, z) => clamp(num(g0[k], TVS_DEF[k]), a, z), i = (k, a, z) => clamp(int(g0[k] === undefined ? TVS_DEF[k] : g0[k]), a, z);
   const o = { H: clamp(num(g0.H, 2600), 1500, 3200), W: clamp(num(g0.W, 4200), 1800, 6000), oc: n('oc', 300, 1000), tw: n('tw', 300, 1200), bh: n('bh', 300, 1000), pl: n('pl', 0, 200), ud: n('ud', 200, 600),
     ns: i('ns', 0, 10), th: n('th', 250, 900), nt: i('nt', 1, 6), no: i('no', 0, 10), out: b('out'), tow: b('tow'), top: b('top'), panel: b('panel'), led: b('led') };
+  // orta hissəyə (TV) ən azı 400 mm qalmalıdır: sığmırsa əvvəl yan rəflər, sonra kənar dolablar daralır, yenə çatmırsa ümumi en böyüyür
+  const need = () => 2 * (o.out ? o.oc : 0) + 2 * (o.tow ? o.tw : 0) + 400;
+  if (o.tow && need() > o.W) o.tw = Math.max(300, Math.floor((o.W - 400 - 2 * (o.out ? o.oc : 0)) / 2 / 10) * 10);
+  if (o.out && need() > o.W) o.oc = Math.max(300, Math.floor((o.W - 400 - 2 * (o.tow ? o.tw : 0)) / 2 / 10) * 10);
+  if (need() > o.W) o.W = need();
   o.dr = tvDoorsNorm(g0.dr, Object.assign({ v: 'sym' }, o)); penDrNorm(g0, o);
   return o;
 }
@@ -4805,7 +4818,9 @@ function deskKnee(g) {
     mShelf: W - 2 * ix - tw - a, mPed: W - 2 * ix - 2 * a - tw - 3, mL: Math.max(W, g.D + 400) - g.D - a, mHyb: W - 20 - tw - ix - 60 - a, mHyb2: W - 20 - tw - ix - 60 - a }[g.v] || W;
 }
 function deskPanels(g, F) {
-  const t = 18, v = g.v, W = v === 'lamL' || v === 'mL' ? Math.max(g.W, g.D + 400) : g.W, H = g.H, D = g.D, metal = DESK_METAL.includes(v);
+  const W0 = g.v === 'lamL' || g.v === 'mL' ? Math.max(g.W, g.D + 400) : g.W, kn = deskKnee(g);
+  // tumbalar (ayaqlar) bir-birinə girməsin: diz yeri 100 mm-dən azdırsa masa enlənir (600-dən az olanda onsuz da xəbərdarlıq var)
+  const t = 18, v = g.v, W = kn < 100 ? Math.ceil((W0 - kn + 100) / 10) * 10 : W0, H = Math.max(450, num(g.H)), D = g.D, metal = DESK_METAL.includes(v);
   const tk = g.tk === 'front' || g.tk === 'perim' ? g.tk : 'none', tt = tk === 'none' ? t : 2 * t, yT = H - tt, P = [], add = o => { P.push(o); return o; };
   const mh = clamp(Math.round(yT * 0.42), 200, 420), tw = clamp(num(g.tw, 400), 300, Math.max(300, W - 500)), L2 = Math.max(clamp(num(g.L2, 1200), 600, 3000), D + 300), ht = Math.max(clamp(num(g.ht, 1500), 900, 2600), H + 300);
   const R = (name, w, h, x, y, z, o) => add(Object.assign({ name, shape: 'rect', w, h, x, y, z, mat: 'body', edge: -1 }, o));
@@ -4978,7 +4993,7 @@ function genPanels(g) {
   return P;
 }
 function genPanels0(g) {
-  const W = clamp(num(g.W), 300, 6000), H = clamp(num(g.H), 150, 2600), D = clamp(num(g.D), 150, 2000), v = g.v, t = 18, P = [], rad = d => d * Math.PI / 180;
+  const W = clamp(num(g.W), 300, 6000), H = clamp(num(g.H), g.t === 'desk' ? 450 : 150, 2600), D = clamp(num(g.D), 150, 2000), v = g.v, t = 18, P = [], rad = d => d * Math.PI / 180;
   const F = o => P.push(fpanel(o));
   if (g.t === 'slat') { slatPanels(Object.assign({}, g, slatNorm(g)), 0, clamp(num(g.W), 60, 6000), clamp(num(g.H), 300, 3200), F); return P; }
   if (g.t === 'hall') { hallPanels(Object.assign({}, g, hallNorm(g, null, v)), F); return P; }
@@ -4988,7 +5003,7 @@ function genPanels0(g) {
   if (g.t === 'bed') { bedPanels(Object.assign({}, g, bedNorm(g, null, v)), F); return P; }
   if (g.t === 'wic') { wicPanels(Object.assign({}, g, wicNorm(g, null, v)), F); return P; }
   if (g.t === 'shop') { shopPanels(Object.assign({}, g, shopNorm(g, null, v)), F); return P; }
-  if (g.t === 'tv' && v === 'sym') { tvSymPanels(Object.assign({}, g, { W: clamp(num(g.W), 1800, 6000), H: clamp(num(g.H), 1500, 3200), D }), F); return P; }
+  if (g.t === 'tv' && v === 'sym') { tvSymPanels(Object.assign({}, g, tvSymNorm(g), { D }), F); return P; }
   if (g.t === 'tv' && v === 'media') { tvMediaPanels(Object.assign({}, g, { W, H: clamp(num(g.H), 1500, 3200), D }), F); return P; }
   if (g.t === 'tv') {
     if (v === 'oval' || v === 'arc') {
@@ -6131,7 +6146,9 @@ function buildCorner(cab, S) {
   // rəflər və asılqan
   const rods = [];
   const hatY = yt - 380 - t, hasHat = hatY > yb + 900;
-  const ysFor = n => Array.from({ length: n }, (_, k) => yb + t + inH * (k + 1) / (n + 1) - t / 2);
+  // rəflər sığmırsa (alçaq künc şkafı) — sayı azalır, xəbərdarlıq
+  const ysFor = n0 => { const nMax = Math.max(0, Math.floor(inH / (t + 40)) - 1), n = Math.min(n0, nMax); if (n < n0) W1('Hündürlük azdır: ' + n0 + ' rəf sığmır — ' + n + ' rəf qoyuldu');
+    return Array.from({ length: n }, (_, k) => yb + t + inH * (k + 1) / (n + 1) - t / 2); };
   if (diag) ysFor(K.shelves).forEach(y => { pent('Rəf', y, t, 15); hw.supports += 6; });
   else {
     const zB0 = part ? D + t : D - set;

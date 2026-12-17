@@ -148,7 +148,7 @@ ok(!E.kitchenApply({ cabinets: [], plan: null }, S, { shape: 'line' }).ok, 'plan
 const room = () => ({ cabinets: [], plan: E.kitchenRoom(4600, 3000, 2700) });
 const cabOf = (r, re) => r.project.cabinets.filter(c => re.test(c.name));
 const geo = c => { const b = E.build(c, S), sides = b.parts.filter(p => /Yan/.test(p.name) && p.group !== 'trim'), sh = b.parts.filter(p => /Rəf/.test(p.name)).map(p => p.box.y).sort((x, y) => x - y);
-  return { b, inner: sides.length >= 2 ? Math.max(...sides.map(p => p.box.x)) - Math.min(...sides.map(p => p.box.x + p.box.sx)) : null, sh, bot: b.parts.find(p => p.key === 'bottom'), doors: b.doorsInfo, t: b.t }; };
+  return { b, inner: sides.length >= 2 ? Math.max(...sides.map(p => p.box.x)) - Math.min(...sides.map(p => p.box.x + p.box.sx)) : null, sh, bot: b.parts.find(p => /^bottom(:s0)?$/.test(p.key || '')), doors: b.doorsInfo, t: b.t }; };
 { const r = check(room(), { shape: 'line', walls: [0], fridge: { type: 'built', W: 560, H: 1780, gL: 4, gR: 6, gT: 12, doors: 2 } }, 'quraşdırılan soyuducu'); const c = cabOf(r, /^Soyuducu penalı/)[0], g = c && geo(c);
   ok(c && Math.abs(g.inner - 570) < 0.6, 'penalın daxili eni soyuducu + boşluqlar deyil: ' + (g && g.inner));
   ok(c && Math.abs(g.sh[0] - g.b.innerBot - (1780 + 12)) < 0.6, 'niş hündürlüyü: ' + (g && g.sh[0] - g.b.innerBot));

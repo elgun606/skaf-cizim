@@ -2,7 +2,7 @@
 const assert = require('assert'); const E = require('../www/js/engine.js'); const S = E.normSettings({});
 let n = 0; const ok = (c, m) => { n++; assert.ok(c, m); };
 const mk = (kind, extra) => E.normCabinet(Object.assign(E.newCabinet(kind, S), extra), S);
-const sig = b => b.parts.filter(p => !/^Arxa/.test(p.name) && !/^(side:|aside:|top$|bottom$|ltop$|abot$|lrail:b|arail:b)/.test(p.key || '')).map(p => [p.key, p.name, p.L, p.Wd, p.box && [p.box.x, p.box.y, p.box.z, p.box.sx, p.box.sy, p.box.sz]]);
+const sig = b => b.parts.filter(p => !/^Arxa/.test(p.name) && !/^(side:|aside:|(top|bottom|ltop|abot)(:s\d+)?$|lrail:b|arail:b)/.test(p.key || '')).map(p => [p.key, p.name, p.L, p.Wd, p.box && [p.box.x, p.box.y, p.box.z, p.box.sx, p.box.sy, p.box.sz]]);
 // 1. əvvəlki şkaflar dəyişmir (backFit yoxdur)
 { const a = mk('hinged', { backType: 'ldsp' }), b = mk('hinged', { backType: 'ldsp', backFit: 'inset' });
   ok(!('backFit' in a) && !('backFit' in b), 'yanların arasında — standart, saxlanmır');
@@ -22,7 +22,7 @@ for (const kind of Object.keys(E.PRESETS)) {
     // 4. arxalıq bütün eni və hündürlüyü örtür, heç bir detal onun içinə girmir
     const backs = bo.parts.filter(p => /^Arxa divar/.test(p.name));
     const xs = Math.min(...backs.map(p => p.box.x)), xe = Math.max(...backs.map(p => p.box.x + p.box.sx)), ys = Math.min(...backs.map(p => p.box.y)), ye = Math.max(...backs.map(p => p.box.y + p.box.sy));
-    const carc = bo.parts.filter(p => /^(side:|aside:|top$|bottom$)/.test(p.key || ''));
+    const carc = bo.parts.filter(p => /^(side:|aside:|(top|bottom)(:s\d+)?$)/.test(p.key || ''));
     const cx0 = Math.min(...carc.map(p => p.box.x)), cx1 = Math.max(...carc.map(p => p.box.x + p.box.sx)), cy0 = Math.min(...carc.map(p => p.box.y)), cy1 = Math.max(...carc.map(p => p.box.y + p.box.sy));
     if (!co.sections.some(q => q.kombi)) ok(Math.abs(xs - cx0) < 0.6 && Math.abs(xe - cx1) < 0.6 && ys <= cy0 + 0.6 && Math.abs(ye - cy1) < 0.6, kind + ': arxalıq korpusu örtmür ' + [xs, xe, ys, ye] + ' vs ' + [cx0, cx1, cy0, cy1]);
     ok(backs.every(p => p.box.z === 0 && p.box.sz === t && /üstə/.test(p.name)), kind + ': arxalığın yeri/adı');

@@ -3592,7 +3592,7 @@ function fitHTML(c) {
     <div class="row"><button type="button" class="btn ghost" data-act="fitAll" data-v="over">Hamısı üstündə</button><button type="button" class="btn ghost" data-act="fitAll" data-v="in">Hamısı içində</button></div>
     <p class="info" style="margin:0">Petlə: ${[['full', 'nakladnoy'], ['half', 'yarım-nakladnoy (ümumi arakəsmə)'], ['inset', 'vkladnoy']].filter(([k2]) => hk[k2]).map(([k2, l]) => l + ' ×' + hk[k2]).join(', ') || '—'}. ${on('m') ? 'Arakəsmələr irəli çıxır, qapılar aralarında.' : n > 1 ? 'Qonşu qapılar ümumi arakəsmənin üstünə yarı-yarı oturur.' : ''}</p></div>`;
 }
-const fitKeyOf = k => /^a?side:L$/.test(k || '') ? 'l' : /^a?side:R$/.test(k || '') ? 'r' : k === 'top' || k === 'rail:f' ? 't' : k === 'bottom' ? 'b' : /^a?part:/.test(k || '') ? 'm' : null;
+const fitKeyOf = k0 => { const k = String(k0 || '').replace(/:s\d+$/, ''); return /^a?side:L$/.test(k || '') ? 'l' : /^a?side:R$/.test(k || '') ? 'r' : k === 'top' || k === 'rail:f' ? 't' : k === 'bottom' ? 'b' : /^a?part:/.test(k || '') ? 'm' : null; };
 function fitPartHTML(info) {
   const f = fitKeyOf(info.p.key), c = info.c, b = info.b;
   if (!f || b.isKupe || !b.parts.some(p => p.group === 'door' || p.group === 'drawer')) return '';

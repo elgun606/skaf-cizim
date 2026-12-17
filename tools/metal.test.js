@@ -30,7 +30,7 @@ for (const W of [400, 900, 1000, 1001, 1600, 2000, 2400, 3200]) for (const D of 
   if (lv) ok(rails.filter(p => Math.abs(p.box.y + p.box.sy - P) < 0.01).length === 2 * (nRow - 1) + nRow, tag + ' üst tirlər gövdənin dibinə dəymir');
   for (let i = 0; i < m.length; i++) for (let j = i + 1; j < m.length; j++) if (inter(m[i].box, m[j].box)) { ok(false, tag + ' üst-üstə: ' + m[i].name + ' / ' + m[j].name); i = m.length; break; }
   // gövdə metalın üstündə: alt panel P-dən başlayır, heç bir lövhə metalın içinə girmir
-  const bot = b.parts.find(p => p.key === 'bottom');
+  const bot = b.parts.find(p => /^bottom(:s0)?$/.test(p.key || ''));
   ok(bot && Math.abs(bot.box.y - P) < 0.01, tag + ' alt panel metalın üstündə deyil: ' + (bot && bot.box.y));
   ok(!b.parts.some(p => !p.metal && p.box && p.group !== 'door' && p.box.y < P - 0.01 && p.box.sy > 0), tag + ' lövhə metal hissəyə enir');
   ok(!b.parts.some(p => /^Sokol/.test(p.name)), tag + ' LDSP sokol da qurulub');

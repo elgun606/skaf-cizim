@@ -24,11 +24,11 @@ with sync_playwright() as pw:
         box = pg.locator('.allbox').first
         ok(box.count() == 1, tag + '«Bütün şkaflar» paneli açılmadı')
         ok(box.locator('select[data-all=body]:visible').count() == 0, tag + 'korpus üçün hələ də açıq siyahı (select) görünür')
-        ok(box.locator('.allmat [data-act=decOpen][data-k=body]').count() == 1 and box.locator('.allmat [data-act=decOpen][data-k=facade]').count() == 1, tag + 'korpus/fasad rəng kartı yoxdur')
+        ok(box.locator('.allmat [data-act=decOpen][data-k=body]').count() == 1 and box.locator('.allmat.dcol [data-act=decOpen]').count() == 1, tag + 'korpus/fasad rəng kartı yoxdur')
         wt = box.locator('[data-all=wt]')
         ok(wt.count() >= 8, tag + 'dəzgah rəngləri görünmür: %d' % wt.count())
         # fasadı kataloqdan seç
-        box.locator('.allmat [data-act=decOpen][data-k=facade]').scroll_into_view_if_needed(); box.locator('.allmat [data-act=decOpen][data-k=facade]').click(); pg.wait_for_timeout(400)
+        box.locator('.allmat.dcol [data-act=decOpen]').scroll_into_view_if_needed(); box.locator('.allmat.dcol [data-act=decOpen]').click(); pg.wait_for_timeout(400)
         ok(pg.locator('#decModal').count() == 1, tag + 'rəng kataloqu açılmadı')
         d = pg.locator('#decModal .decor').nth(3); did = d.get_attribute('data-v'); d.click(); pg.wait_for_timeout(500)
         ok(pg.locator('#decModal').count() == 0, tag + 'seçimdən sonra kataloq bağlanmadı')

@@ -2215,7 +2215,7 @@ function sheetPrims(sheet, nest) {
   sheet.placed.forEach(p => {
     P.push({ t: 'rect', x: p.x, y: p.y, w: p.w, h: p.h, fill: 'cat-' + p.cat, stroke: 'line', sw: 0.9 });
     const L = p.rot ? p.h : p.w, Wd = p.rot ? p.w : p.h;
-    P.push({ t: 'label', x: p.x, y: p.y, w: p.w, h: p.h, main: String(p.no), sub: fmt(L) + '×' + fmt(Wd), rot: p.rot });
+    P.push({ t: 'label', x: p.x, y: p.y, w: p.w, h: p.h, main: String(p.no), sub: fmt(L) + '×' + fmt(Wd), rot: p.rot, ew: fmt(p.w), eh: fmt(p.h) });   // ew — üfüqi tərəf, eh — şaquli tərəf (listdə necə durursa)
   });
   if (M.grain) P.push({ t: 'grain', x: M.L - 10, y: 12 });
   return { prims: P, w: M.L, h: M.W };

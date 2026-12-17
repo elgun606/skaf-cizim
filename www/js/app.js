@@ -440,8 +440,18 @@ function layoutSheet(sp, Wpx, pen, opt) {
   sp.prims.forEach(p => {
     if (p.t === 'rect') pen.rect(X(p.x), Y(p.y), p.w * k, p.h * k, Object.assign({}, p, { sw: (p.sw || 1) * s, dash: p.dash && p.dash.map(d => d * s) }));
     else if (p.t === 'label') {
-      const bx = X(p.x), by = Y(p.y), bw = p.w * k, bh = p.h * k, ms = 13 * s, ss = 11.5 * s;
-      const mw = TW(p.main, ms) + 4 * s, sw = TW(p.sub, ss) + 6 * s, cx = bx + bw / 2, cy = by + bh / 2;
+      const bx = X(p.x), by = Y(p.y), bw = p.w * k, bh = p.h * k, cx = bx + bw / 2, cy = by + bh / 2, pad = 2 * s;
+      if (p.ew !== undefined) {   // kəsim xəritəsi: hər tərəfin ölçüsü öz kənarında (yuxarı — en, sol — hündürlük), nömrə ortada
+        const ew = String(p.ew), eh = String(p.eh), ok = e => bw >= TW(ew, e) + 2 * pad && bh >= TW(eh, e) + 2 * pad && bw >= 2.2 * e && bh >= 2.2 * e;
+        let es = 11 * s; while (es > 5.5 * s && !ok(es)) es -= 0.5 * s;
+        const has = ok(es), ox = has ? es + pad : 0, oy = has ? es + pad : 0;
+        if (has) { pen.text(cx, by + pad + es / 2, ew, { size: es, weight: 650, anchor: 'middle', baseline: 'middle' }); pen.text(bx + pad + es / 2, cy, eh, { size: es, weight: 650, anchor: 'middle', baseline: 'middle', rot: -90 }); }
+        const iw = bw - ox, ih = bh - oy, ms = Math.min(13 * s, ih * 0.75, iw / (String(p.main).length * 0.6 + 0.3)), ms2 = Math.min(13 * s, bh * 0.7);
+        if (has && ms < 10 * s && ms2 > ms && bw / 2 + TW(ew, es) / 2 + TW(p.main, ms2) + 4 * pad < bw) { pen.text(bx + bw - pad - TW(p.main, ms2) / 2, cy, p.main, { size: ms2, weight: 750, anchor: 'middle', baseline: 'middle' }); return; }   // nazik detal: nömrə sağda
+        if (ms >= 5 * s) pen.text(bx + ox + iw / 2, by + oy + ih / 2, p.main, { size: ms, weight: 750, anchor: 'middle', baseline: 'middle' });
+        return; }
+      const ms = 13 * s, ss = 11.5 * s;
+      const mw = TW(p.main, ms) + 4 * s, sw = TW(p.sub, ss) + 6 * s;
       if (bw >= mw && bh >= ms + 4 * s) {
         if (bh >= ms + ss + 12 * s && bw >= sw) {
           pen.text(cx, cy - ss * 0.55, p.main, { size: ms, weight: 750, anchor: 'middle', baseline: 'middle' });
@@ -4700,11 +4710,17 @@ function xBoardSvg(L, b, gi, bi, W, sz) {
       : `<line class="xcut" x1="${xn(e)}" y1="${t}" x2="${xn(e)}" y2="${c.bh - t}" stroke="#dc2626" stroke-width="${xn(1.6 / sc)}" stroke-dasharray="${xn(10 / sc)} ${xn(5 / sc)}" style="pointer-events:none"/>`;
   });
   b.pieces.forEach((p, pi) => {
-    const fs = Math.min(13 / sc, p.w * 0.45, p.h * 0.45);
     s += `<g data-pi="${pi}" data-g="${gi}" data-b="${bi}" transform="translate(${p.x},${p.y})" style="cursor:grab"><title>№${p.n} ${esc(L.names[p.n] || '')} — ${fmt(p.w)}×${fmt(p.h)}</title><rect width="${p.w}" height="${p.h}" fill="${XCOL[sz[xSzKey(p)] % XCOL.length]}" stroke="#1e3a8a" stroke-width="${xn(2 / sc)}"/>`;
     if (c.tex) s += `<rect width="${p.w}" height="${p.h}" fill="url(#xtx${gi}_${bi})" style="pointer-events:none"/>`;
-    if (p.w * sc > 16 && p.h * sc > 12) s += `<text x="${p.w / 2}" y="${p.h / 2}" font-size="${xn(fs)}" text-anchor="middle" dominant-baseline="middle" fill="#0f172a" style="pointer-events:none">${p.n}${p.r ? '↻' : ''}</text>`;
-    if (p.w * sc > 70 && p.h * sc > 34) s += `<text x="${p.w / 2}" y="${xn(p.h / 2 + fs * 1.2)}" font-size="${xn(fs * 0.7)}" text-anchor="middle" dominant-baseline="middle" fill="#334155" style="pointer-events:none">${fmt(p.w)}×${fmt(p.h)}</text>`;
+    // ölçülər öz kənarında: yuxarıda — üfüqi tərəf, solda (şaquli yazı) — şaquli tərəf; nömrə qalan yerin ortasında
+    { const ew = fmt(p.w), eh = fmt(p.h), pad = 2 / sc, tw = (t2, f) => String(t2).length * f * 0.58, ok = f => p.w >= tw(ew, f) + 2 * pad && p.h >= tw(eh, f) + 2 * pad && p.w >= 2.2 * f && p.h >= 2.2 * f;
+      let es = 12 / sc; while (es > 6 / sc && !ok(es)) es -= 0.5 / sc;
+      const has = ok(es), ox = has ? es + pad : 0, oy = has ? es + pad : 0, iw = p.w - ox, ih = p.h - oy, lab = p.n + (p.r ? '↻' : ''), ms = Math.min(13 / sc, ih * 0.75, iw / (lab.length * 0.62 + 0.3));
+      if (has) s += `<text x="${xn(p.w / 2)}" y="${xn(pad + es / 2)}" font-size="${xn(es)}" font-weight="600" text-anchor="middle" dominant-baseline="middle" fill="#0f172a" style="pointer-events:none">${ew}</text>`
+        + `<text transform="translate(${xn(pad + es / 2)},${xn(p.h / 2)}) rotate(-90)" font-size="${xn(es)}" font-weight="600" text-anchor="middle" dominant-baseline="middle" fill="#0f172a" style="pointer-events:none">${eh}</text>`;
+      const ms2 = Math.min(13 / sc, p.h * 0.7), thin = has && ms * sc < 10 && ms2 > ms && p.w / 2 + tw(ew, es) / 2 + tw(lab, ms2) + 4 * pad < p.w;   // nazik detal: nömrə sağda, iri
+      if (thin) s += `<text x="${xn(p.w - pad - tw(lab, ms2) / 2)}" y="${xn(p.h / 2)}" font-size="${xn(ms2)}" text-anchor="middle" dominant-baseline="middle" font-weight="700" fill="#0f172a" style="pointer-events:none">${lab}</text>`;
+      else if (ms * sc >= 5) s += `<text x="${xn(ox + iw / 2)}" y="${xn(oy + ih / 2)}" font-size="${xn(ms)}" text-anchor="middle" dominant-baseline="middle" font-weight="700" fill="#0f172a" style="pointer-events:none">${lab}</text>`; }
     s += '</g>';
   });
   { const cuts = s.match(/<line class="xcut"[^>]*\/>/g) || []; if (cuts.length) s = s.replace(/<line class="xcut"[^>]*\/>/g, '') + cuts.join(''); }

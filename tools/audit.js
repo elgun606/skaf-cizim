@@ -231,10 +231,13 @@ for (let it = 0; it < Math.min(N / 5, 800); it++) {
   // qapı/siyirmə fasadları: material (MDF) və «xonça» CNC naxışı — bütün nümunələrdə
   gen.dmat = pick(['', '', '', 'mdf-paint', 'mdf-membran', 'mdf-membran-ceviz', 'ldsp-walnut']); if (gen.dmat) E.ensureDecor(S, gen.dmat);
   if (rnd() < 0.45) { gen.dsty = 'xonca'; gen.dpat = pick(E.CNC.map(x => x.id)); gen.df = pick([0, 0, 40, 80, 150, 300]); gen.gold = rnd() < 0.5; }
-  const kind = { tv: 'tvstand', table: 'table', rec: 'reception', loft: 'loft', desk: 'deskLam', slat: 'slatWall', hall: 'hallClassic', van: 'vanFloat', tru: 'truClassic', lau: 'lauSideL', wic: 'wicUClassic', shop: 'shopClothes' }[t];
+  const kind = { tv: 'tvstand', table: 'table', rec: 'reception', loft: 'loft', desk: 'deskLam', slat: 'slatWall', hall: 'hallClassic', van: 'vanFloat', tru: 'truClassic', lau: 'lauSideL', bed: 'bedClassic', wic: 'wicUClassic', shop: 'shopClothes' }[t];
   if (t === 'shop') { const C = () => Array.from({ length: 1 + Math.floor(rnd() * 5) }, () => ({ k: pick(Object.keys(E.SHOP_COL).filter(k => k !== 'cor')), w: pick([0, 0, 0, 400, 600, 900]) }));
     Object.assign(gen, { shp: pick(Object.keys(E.WIC_SHP)), RW: pick([2000, 4000, 6000, 9000]), RD: pick([2000, 3500, 5000, 7000]), H: pick([2200, 2400, 2800]), D: pick([300, 400, 550]), bk: C(), lf: C(), rt: C(), led: rnd() < 0.5, back: rnd() < 0.5, cnt: pick(Object.keys(E.SHOP_CNT)), cpos: pick(Object.keys(E.SHOP_CPOS)), isl: pick(Object.keys(E.SHOP_ISL)), ni: 1 + Math.floor(rnd() * 3), puf: rnd() < 0.5 });
     Object.assign(gen, E.shopNorm(gen, S, v)); }
+  if (t === 'bed') { Object.assign(gen, { side: pick(Object.keys(E.BED_SIDE)), ty: pick(Object.keys(E.BED_TY)), mt: pick(Object.keys(E.BED_MT)), hb: pick(Object.keys(E.BED_HB)), hbW: pick(Object.keys(E.BED_HBW)), nn: pick([1, 2, 3, 4]),
+    sh: rnd() < 0.4, led: rnd() < 0.4, bed: rnd() < 0.8, bw: pick([900, 1200, 1400, 1600, 1800, 2000]), nw: pick([300, 400, 450, 600, 800]), nh: pick([300, 450, 550, 700, 900]), nd: pick([250, 350, 400, 550]), pl: pick([0, 40, 100]), lh: pick([80, 150, 300]), bh: pick([150, 250, 400, 600]), hbH: pick([700, 1100, 1600, 2400]) });
+    Object.assign(gen, E.bedNorm(gen, S, v)); }
   if (t === 'wic') { const C = () => Array.from({ length: 1 + Math.floor(rnd() * 4) }, () => ({ k: pick(['rod', 'rod2', 'trs', 'shelf', 'drw', 'shoe', 'mir']), w: pick([0, 0, 0, 400, 600, 800, 1100]) }));
     Object.assign(gen, { shp: pick(Object.keys(E.WIC_SHP)), RW: pick([1500, 2000, 2600, 3400, 4500]), RD: pick([1200, 1800, 2400, 3200]), H: pick([2200, 2600, 2800]), D: pick([350, 450, 550, 650]), pl: pick([0, 80, 100]), bk: C(), lf: C(), rt: C(), dr: pick(Object.keys(E.WIC_DR)), led: rnd() < 0.5, back: rnd() < 0.4, isl: pick(Object.keys(E.WIC_ISL)), iw: pick([800, 1200, 1800]), puf: rnd() < 0.5 });
     Object.assign(gen, E.wicNorm(gen, S, v)); }
@@ -253,7 +256,7 @@ for (let it = 0; it < Math.min(N / 5, 800); it++) {
   let c, b; try { c = E.normCabinet(c0, S); b = E.build(c, S); E.cutList({ cabinets: [c] }, S); E.frontPrims(b, {}); } catch (e) { note('nümunə: xəta', e.message, cfg); continue; }
   const wood = b.parts.filter(p => !p.metal && !p.leg && p.box), met = b.parts.filter(p => p.metal && !p.metal.brace);
   b.parts.forEach(p => { if (!(p.L > 0 && p.Wd > 0)) note('nümunə: sıfır ölçü', p.name + ' ' + p.L + '×' + p.Wd, cfg); });
-  { const cfgF = Object.assign({ dmat: gen.dmat, dsty: gen.dsty, dpat: gen.dpat, df: gen.df, gold: gen.gold }, cfg), isFac = q => q.shape === 'rect' && q.orient === 'front' && (q.hw === 'door' || q.hw === 'drawer' || /^(Dolab qapısı|Qapı \d+|Siyirmə fasadı)$/.test(q.name) || ((t === 'van' || t === 'tru' || t === 'lau' || t === 'wic' || t === 'shop') && !!q.fac));
+  { const cfgF = Object.assign({ dmat: gen.dmat, dsty: gen.dsty, dpat: gen.dpat, df: gen.df, gold: gen.gold }, cfg), isFac = q => q.shape === 'rect' && q.orient === 'front' && (q.hw === 'door' || q.hw === 'drawer' || /^(Dolab qapısı|Qapı \d+|Siyirmə fasadı)$/.test(q.name) || ((t === 'van' || t === 'tru' || t === 'lau' || t === 'bed' || t === 'wic' || t === 'shop') && !!q.fac));
     let area = 0, pat = 0;
     c.panels.forEach(q => { const p = b.parts.find(x => x.key === 'fp:' + q.id); if (!p) return; const fac = isFac(q);
       // giriş dolabı: CNC ayrı-ayrı qapılarda / arxalıqda ola bilər — yalnız sahənin hesabla uyğunluğu yoxlanır
@@ -296,9 +299,9 @@ for (let it = 0; it < Math.min(N / 5, 800); it++) {
       if (!(m.ws > 0 && m.ws <= Math.max(M0.s, Math.min(M0.a, M0.b) / 6.5))) note('loft: qalınlıq profilə sığmır', m.prof + '×' + m.ws, cfg); });
     b.parts.filter(p => p.metal && !p.metal.brace && E.METAL_BY[p.metal.prof] && !E.METAL_BY[p.metal.prof].rod && !E.METAL_BY[p.metal.prof].strip).forEach(p => { if (p.metal.ws !== E.metalWall(p.metal.prof, gen.ws)) note('loft: divar qalınlığı', p.name + ' ' + p.metal.prof + ' ' + p.metal.ws + ' ≠ ' + E.metalWall(p.metal.prof, gen.ws), cfg); });
     const pb = Object.values(cut.hw.metalPaintBy || {}).reduce((a2, x) => a2 + x, 0); if (Math.abs(pb - cut.hw.metalPaint) > 0.05) note('loft: boya cəmi', pb + ' ≠ ' + cut.hw.metalPaint, cfg); }
-  // yan örtük: hər rəfin iki yanında üstü rəflə eyni səviyyədə profil, altında da dayaq
+  // yan örtük: hər rəfin iki yanında üstü rəflə eyni səviyyədə profil, altında da dayaq (rəf örtükdən alçaqdırsa örtük döşəməyə dayanır)
   if (!FX && gen.cover && gen.fix !== 'direct' && gen.sfit === 'inside' && v !== 'wall') wood.filter(w => /^(Rəf|Üst səth)$/.test(w.name)).forEach(w => {
-    const top = w.box.y + w.box.sy, side = (x0) => met.some(m => /^Yan örtük/.test(m.name) && Math.abs(m.box.y + m.box.sy - top) <= 0.6 && (Math.abs(m.box.x + m.box.sx - x0) <= 0.6 || Math.abs(m.box.x - x0) <= 0.6));
+    const top = w.box.y + w.box.sy, side = (x0) => met.some(m => /^Yan örtük/.test(m.name) && (Math.abs(m.box.y + m.box.sy - top) <= 0.6 || (m.box.y <= 0.6 && top < m.box.sy && m.box.y + m.box.sy >= top - 0.6)) && (Math.abs(m.box.x + m.box.sx - x0) <= 0.6 || Math.abs(m.box.x - x0) <= 0.6));
     if (!side(w.box.x) || !side(w.box.x + w.box.sx)) note('loft: yan örtük yoxdur / səviyyə tutmur', w.name + ' y=' + w.box.y, cfg); });
   // 3D-də seçilən iki nöqtədən bərkitmə: uclar seçilən nöqtələrə düşməli
   if (v !== 'wall' && !FX) { const N0 = E.loftNodes(c, b); if (N0.length < 8) note('loft: seçim nöqtələri azdır', N0.length, cfg);

@@ -9,7 +9,7 @@ let p = E.normProject({ cabinets: [], plan: E.kitchenRoom(4200, 3200, 2700) }, S
 const r = E.kitchenApply(p, S, { shape: 'L', walls: [0, 1], penal: { n: 1, W: 600, at: 'next' }, ant: { on: true } });
 ok(r.project && r.project.cabinets.length, 'mətbəx qurulmadı'); p = r.project;
 const free = Object.keys(E.PRESETS).filter(k => E.PRESETS[k].free);
-const pickF = ['wic', 'shop', 'hall', 'van', 'tru', 'lau'].map(pre => free.find(k => k.toLowerCase().startsWith(pre))).filter(Boolean);
+const pickF = ['wic', 'shop', 'hall', 'van', 'tru', 'lau', 'bed'].map(pre => free.find(k => k.toLowerCase().startsWith(pre))).filter(Boolean);
 ['hinged', 'kupe'].concat(pickF).forEach(k => { try { if (E.PRESETS[k]) p.cabinets.push(mk(k)); } catch (e) { ok(false, k + ': ' + e.message); } });
 p = E.normProject(p, S);
 const groups = new Set(p.cabinets.map(E.facGroupOf));

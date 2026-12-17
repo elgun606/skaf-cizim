@@ -2887,7 +2887,7 @@ function recover(e, where) {
 }
 function installGuards() {
   window.__skafCloud = { Cloud, projects, live, touchP, touchS, pull: () => erpCloudPull(), init: () => initErpCloud() };
-  window.__skaf = { viewError, calc: () => calc(), cutMode: () => cutMode(), regen: f => regenFree(f), qr: { cutLabels: () => cutLabels(), show: o => qrShow(o), pdf: (it, sz) => buildLabelPdf(it, sz), parse: s => qrFromText(s), stock: () => qStock(), qlabel: i => qLabelItem(i), reg: () => qRegister(), matches: () => qMatches(), draw: (...a) => drawLabel(...a) }, renderAll, openPart: k => openPart(k), logErr, V: () => V, P: () => P(), ui: () => ui, C: () => C(), S: () => S, pts: () => PTS, map: () => mapLay, asmPages: () => buildAsmPages(), mapPages: async () => (await buildMapPages()).pages.map(c => c.toDataURL('image/jpeg', 0.75)), erpSend: () => erpSend(), front: () => ({ k: frontK, ox: frontOX, x0: frontX0, oy: frontOY, fh: frontFH }) };
+  window.__skaf = { viewError, calc: () => calc(), cutMode: () => cutMode(), qsync: f => qSync(f), regen: f => regenFree(f), qr: { cutLabels: () => cutLabels(), show: o => qrShow(o), pdf: (it, sz) => buildLabelPdf(it, sz), parse: s => qrFromText(s), stock: () => qStock(), qlabel: i => qLabelItem(i), reg: () => qRegister(), matches: () => qMatches(), draw: (...a) => drawLabel(...a) }, renderAll, openPart: k => openPart(k), logErr, V: () => V, P: () => P(), ui: () => ui, C: () => C(), S: () => S, pts: () => PTS, map: () => mapLay, asmPages: () => buildAsmPages(), mapPages: async () => (await buildMapPages()).pages.map(c => c.toDataURL('image/jpeg', 0.75)), erpSend: () => erpSend(), front: () => ({ k: frontK, ox: frontOX, x0: frontX0, oy: frontOY, fh: frontFH }) };
   window.addEventListener('error', ev => recover(ev.error || ev.message, 'error'));
   window.addEventListener('unhandledrejection', ev => recover(ev.reason, 'promise'));
   // bağlananda / arxa plana keçəndə dərhal yadda saxla
@@ -4683,7 +4683,11 @@ function mapOpts() {
   o.tex = !!o.tex;
   return o;
 }
-function xCfg(M) { const o = mapOpts(); return { bw: M.L, bh: M.W, kerf: o.kerf, trim: o.trim, rot: o.rot && !M.grain, tex: o.tex || !!M.grain ? (M.grain ? 'h' : o.texdir) : '', yon: o.yon }; }
+// lövhənin ölçüsü: tam list (material) və ya anbardakı qalıq (b.q — kənarı artıq kəsilib, təmizləmə yoxdur)
+function xCfg(M, b) { const o = mapOpts(), q = b && b.q; return { bw: q ? q.L : M.L, bh: q ? q.W : M.W, kerf: o.kerf, trim: q ? 0 : o.trim, rot: o.rot && !M.grain, tex: o.tex || !!M.grain ? (M.grain ? 'h' : o.texdir) : '', yon: o.yon }; }
+const xArea = (L, b) => { const c = xCfg(L.mat, b); return c.bw * c.bh; };
+// lövhənin başlığı: «List 2» və ya «Qalıq Q-0012»
+function xBoardName(L, bi) { const b = L.boards[bi]; if (b && b.q) return 'Qalıq ' + b.q.id; let k = 0; for (let i = 0; i <= bi; i++) if (!(L.boards[i] && L.boards[i].q)) k++; return 'List ' + k; }
 function xKey() { return 'skaf.map.' + P().id; }
 function xLoad() { try { return JSON.parse(localStorage.getItem(xKey()) || 'null') || {}; } catch (e) { return {}; } }
 function xSave() { try { const g = {}; (mapLay || []).forEach(L => { if (L.manual) g[L.mat.id] = L.boards; }); if (Object.keys(g).length) localStorage.setItem(xKey(), JSON.stringify(g)); else localStorage.removeItem(xKey()); } catch (e) { } }
@@ -4707,22 +4711,24 @@ function xAuto(g, n) {
 // əl ilə düzəldilmiş yerləşdirməni layihə dəyişəndə saxla: uyğun parçalar yerində qalır, yeniləri boş yerə düşür
 function xSync(L, saved, g) {
   // uyğunlaşdırma ölçüyə görədir (nömrəyə yox): şkaf əlavə olunanda kəsim nömrələri sürüşür, amma eyni ölçülü parça yerində qalır
-  const c = xCfg(L.mat), over = new Set(L.over.map(o => o.no)), pool = {}, want = [];
+  const c = xCfg(L.mat), over = new Set(L.over.map(o => o.no)), pool = {}, want = [], qIds = new Set(qPool(L.mat).map(i => i.id));
   g.rows.forEach(r => { if (over.has(r.no)) return; for (let k = 0; k < r.qty; k++) { const e = { n: r.no, k, w: r.cL, h: r.cW, used: false }; want.push(e); (pool[r.cL + 'x' + r.cW] || (pool[r.cL + 'x' + r.cW] = [])).push(e); } });
   const take = (w, h) => { const a = pool[w + 'x' + h]; const e = a && a.find(x => !x.used); if (e) e.used = true; return e; };
-  let boards = saved.map(b => ({ pieces: (b.pieces || []).map(q => {
+  // anbardan götürülmüş qalıq artıq yoxdursa (başqa sifarişə gedib, silinib) — o lövhədəki parçalar yenidən yerləşdirilir
+  let boards = saved.filter(b => !b.q || (qIds.has(b.q.id) && qFirstOn())).map(b => ({ q: b.q ? { id: b.q.id, L: +b.q.L, W: +b.q.W } : undefined, pieces: (b.pieces || []).map(q => {
+    const c = xCfg(L.mat, b);
     if (!(q.w > 0 && q.h > 0) || q.x < c.trim - 1e-6 || q.y < c.trim - 1e-6 || q.x + q.w > c.bw - c.trim + 1e-6 || q.y + q.h > c.bh - c.trim + 1e-6) return null;
     let e = take(q.w, q.h), r = 0;
     if (!e && c.rot) { e = take(q.h, q.w); r = 1; }
     return e ? { e, n: e.n, k: e.k, x: q.x, y: q.y, w: q.w, h: q.h, r } : null;
   }).filter(Boolean) }));
   // üst-üstə düşənləri (parametr dəyişibsə) çıxar
-  boards.forEach(b => { const keep = []; b.pieces.forEach(q => { if (xCollides({ pieces: keep }, null, q.x, q.y, q.w, q.h, c.kerf)) q.e.used = false; else keep.push(q); }); b.pieces = keep.map(q => { delete q.e; return q; }); });
+  boards.forEach(b => { if (!b.q) delete b.q; const keep = []; b.pieces.forEach(q => { if (xCollides({ pieces: keep }, null, q.x, q.y, q.w, q.h, c.kerf)) q.e.used = false; else keep.push(q); }); b.pieces = keep.map(q => { delete q.e; return q; }); });
   boards = boards.filter(b => b.pieces.length);
   want.forEach(p => {
     if (p.used) return;
     const ors = [[p.w, p.h]]; if (c.rot && p.w !== p.h) ors.push([p.h, p.w]);
-    for (const b of boards) for (let oi = 0; oi < ors.length; oi++) { const sp = xFindSpot(b, ors[oi][0], ors[oi][1], c); if (sp) { b.pieces.push({ n: p.n, k: p.k, x: sp.x, y: sp.y, w: ors[oi][0], h: ors[oi][1], r: oi }); return; } }
+    for (const b of boards) for (let oi = 0; oi < ors.length; oi++) { const sp = xFindSpot(b, ors[oi][0], ors[oi][1], xCfg(L.mat, b)); if (sp) { b.pieces.push({ n: p.n, k: p.k, x: sp.x, y: sp.y, w: ors[oi][0], h: ors[oi][1], r: oi }); return; } }
     const o0 = ors.find(o => o[0] <= c.bw - 2 * c.trim && o[1] <= c.bh - 2 * c.trim) || ors[0];
     boards.push({ pieces: [{ n: p.n, k: p.k, x: c.trim, y: c.trim, w: o0[0], h: o0[1], r: o0 === ors[0] ? 0 : 1 }] });
   });
@@ -4735,7 +4741,17 @@ function reNest(force) {
     const n = mapNests[gi], L = { mat: n.mat, over: n.over, names: {}, manual: false, easy: n.easy };
     L.info = xInfo(g, A); g.rows.forEach(r => { L.names[r.no] = r.name; });
     const sv = saved[n.mat.id];
-    if (sv && sv.length) { L.boards = xSync(L, sv, g); L.manual = true; } else L.boards = xAuto(g, n);
+    if (sv && sv.length) { L.boards = xSync(L, sv, g); L.manual = true; }
+    else {
+      // əvvəl anbardakı qalıqlar: sığan parçalar qalıqlara düşür, qalanı tam listlərə
+      const qp = qFirstOn() ? qPlace(g, L) : null;
+      if (qp) {
+        const g2 = Object.assign({}, g, { rows: g.rows.map(r => Object.assign({}, r, { qty: r.qty - (qp.taken[r.no] || 0) })).filter(r => r.qty > 0) });
+        const n2 = g2.rows.length ? E.nestAll({ groups: [g2] }, S, { kerf: o.kerf, trim: o.trim, noRotate: !o.rot, dir: o.yon, mode: o.mode })[0] : { sheets: [], easy: null };
+        const rest = xAuto(g2, n2); rest.forEach(b => b.pieces.forEach(pc => { pc.k += qp.taken[pc.n] || 0; }));
+        L.boards = qp.boards.concat(rest); L.easy = n2.easy; mapNests[gi] = Object.assign({}, n, { sheets: n2.sheets, n: n2.sheets.length });
+      } else L.boards = xAuto(g, n);
+    }
     return L;
   });
   if (force) xSave();
@@ -4792,7 +4808,7 @@ function xFree(b, c) {
 }
 const xn = v => Math.round(v * 10) / 10;
 function xBoardSvg(L, b, gi, bi, W, sz) {
-  const c = xCfg(L.mat), sc = W / c.bw, H = Math.round(c.bh * sc), t = c.trim, gsp = 22 / sc;
+  const c = xCfg(L.mat, b), sc = W / c.bw, H = Math.round(c.bh * sc), t = c.trim, gsp = 22 / sc;
   let s = `<svg data-g="${gi}" data-b="${bi}" width="${W}" height="${H}" viewBox="0 0 ${c.bw} ${c.bh}" style="background:#f8fafc;border:2px solid #94a3b8;border-radius:6px;touch-action:none;display:block;max-width:100%">`;
   if (c.tex) s += `<defs><pattern id="xtx${gi}_${bi}" width="${xn(gsp)}" height="${xn(gsp)}" patternUnits="userSpaceOnUse"><g stroke="#7c5a2e" stroke-width="${xn(1.4 / sc)}" opacity=".38">${c.tex === 'h' ? `<line x1="0" y1="${xn(gsp / 2)}" x2="${xn(gsp)}" y2="${xn(gsp / 2)}"/>` : `<line x1="${xn(gsp / 2)}" y1="0" x2="${xn(gsp / 2)}" y2="${xn(gsp)}"/>`}</g></pattern></defs>`;
   s += `<rect x="${t}" y="${t}" width="${c.bw - 2 * t}" height="${c.bh - 2 * t}" fill="${c.tex ? `url(#xtx${gi}_${bi})` : 'none'}" fill-opacity=".5" stroke="#94a3b8" stroke-dasharray="${xn(8 / sc)} ${xn(6 / sc)}" stroke-width="${xn(1.5 / sc)}"/>`;
@@ -4875,6 +4891,7 @@ function renderXerite() {
         <label class="fld"><span>Mişar qalınlığı (mm)</span><input class="inp num" id="xKerf" type="number" inputmode="decimal" min="0" max="50" step="0.5" value="${o.kerf}"></label>
         <label class="fld"><span>Kənardan təmizləmə (mm)</span><input class="inp num" id="xTrim" type="number" inputmode="numeric" min="0" max="200" step="1" value="${o.trim}"></label>
         <label class="fld"><span>Kəsim üsulu</span><select class="inp" id="xMode"><option value="easy"${o.mode === 'easy' ? ' selected' : ''}>Asan kəsim — eyni ölçülər bir zolaqda</option><option value="max"${o.mode === 'max' ? ' selected' : ''}>Maksimum qənaət</option></select></label>
+        <label class="fld"><span>Anbardakı qalıqlar</span><select class="inp" id="xQf"><option value="1"${qFirstOn() ? ' selected' : ''}>Əvvəl qalıqlardan kəs (standart)</option><option value="0"${qFirstOn() ? '' : ' selected'}>Qalıqsız — yalnız tam listlər</option></select></label>
         <label class="fld"><span>Kəsmə istiqaməti</span><select class="inp" id="xYon"><option value=""${o.yon === '' ? ' selected' : ''}>Ən qənaətli (avtomatik)</option><option value="uz"${o.yon === 'uz' ? ' selected' : ''}>Uzunluq istiqaməti</option><option value="en"${o.yon === 'en' ? ' selected' : ''}>Eninə istiqamət</option></select></label>
       </div>
       <div class="xrow" style="gap:14px;align-items:center">
@@ -4891,11 +4908,12 @@ function renderXerite() {
     </div>
     ${xEdgeLegend()}
     ${mapLay.map((L, gi) => {
-      const M = L.mat, sh = L.boards.length, used = L.boards.reduce((a, b) => a + b.pieces.reduce((q, x) => q + x.w * x.h, 0), 0);
+      const M = L.mat, qb = L.boards.filter(b => b.q), sh = L.boards.length - qb.length, used = L.boards.reduce((a, b) => a + b.pieces.reduce((q, x) => q + x.w * x.h, 0), 0), area = L.boards.reduce((a, b) => a + xArea(L, b), 0);
       const sz = xColors(L), cnt = {}; L.boards.forEach(b => b.pieces.forEach(x => { const k = xSzKey(x); cnt[k] = (cnt[k] || 0) + 1; }));
-      return `<div class="mhead"><h2><i class="sw8" style="background:${esc(M.color)}"></i>${esc(M.name)}<span>${fmt(M.L)} × ${fmt(M.W)}</span></h2><span>${sh} lövhə · istifadə ${sh ? Math.round(used / (M.L * M.W * sh) * 100) : 0}%${L.manual ? ' · <b>əl ilə</b>' : L.easy ? ` · ${L.easy.strips} zolaq, ${L.easy.setups} mişar ayarı` : ''}</span></div>
+      return `<div class="mhead"><h2><i class="sw8" style="background:${esc(M.color)}"></i>${esc(M.name)}<span>${fmt(M.L)} × ${fmt(M.W)}</span></h2><span>${sh} list${qb.length ? ' + ' + qb.length + ' qalıq' : ''} · istifadə ${area ? Math.round(used / area * 100) : 0}%${L.manual ? ' · <b>əl ilə</b>' : L.easy ? ` · ${L.easy.strips} zolaq, ${L.easy.setups} mişar ayarı` : ''}</span></div>
       <div class="xlist" data-mid="${esc(M.id)}"><span>List ölçüsü:</span><input class="inp num xlL" type="number" inputmode="numeric" min="300" max="6000" step="1" value="${M.L}" aria-label="${esc(M.name)} — list uzunluğu"><i>×</i><input class="inp num xlW" type="number" inputmode="numeric" min="300" max="3000" step="1" value="${M.W}" aria-label="${esc(M.name)} — list eni"><span class="mut">mm</span>${XLIST.map(([l, w]) => `<button type="button" class="btn ghost xlp" data-l="${l}" data-w="${w}" aria-pressed="${M.L === l && M.W === w}">${fmt(l)}×${fmt(w)}</button>`).join('')}</div>
       <div class="xleg">${Object.keys(sz).sort((a, b) => sz[a] - sz[b]).map(k => `<span><i style="background:${XCOL[sz[k] % XCOL.length]}"></i>${k} <b>(${cnt[k]})</b></span>`).join('')}</div>
+      ${qb.length ? xQUsedHTML(qb) : ''}
       ${L.over.length ? xOverHTML(L, gi) : ''}
       <div class="xboards">${L.boards.map((b, bi) => `<figure class="xfig" data-g="${gi}" data-b="${bi}"></figure>`).join('')}</div>`;
     }).join('')}
@@ -4905,6 +4923,8 @@ function renderXerite() {
   $('#xKerf').onchange = () => { o.kerf = num('#xKerf', 0, 50); saveLocal(); relay('Əl ilə düzəlişlər silinib avtomatik yenidən yerləşdirilsin?'); };
   $('#xTrim').onchange = () => { o.trim = num('#xTrim', 0, 200); saveLocal(); relay('Əl ilə düzəlişlər silinib avtomatik yenidən yerləşdirilsin?'); };
   $('#xMode').onchange = () => { o.mode = $('#xMode').value; saveLocal(); relay('Əl ilə düzəlişlər silinib avtomatik yenidən yerləşdirilsin?'); };
+  $('#xQf').onchange = () => { qStock().first = $('#xQf').value === '1'; touchS(); relay('Əl ilə düzəlişlər silinib avtomatik yenidən yerləşdirilsin?'); };
+  qSync().then(ch => { if (ch && ui.tab === 'xerite') renderXerite(); });
   $('#xYon').onchange = () => { o.yon = $('#xYon').value; saveLocal(); relay('Əl ilə düzəlişlər silinib avtomatik yenidən yerləşdirilsin?'); };
   $('#xRot').onchange = () => { o.rot = $('#xRot').checked; saveLocal(); relay('Əl ilə düzəlişlər silinib avtomatik yenidən yerləşdirilsin?'); };
   // list ölçüsü (materialın ayarı): dəyişəndə bu materialın xəritəsi yenidən qurulur
@@ -4940,17 +4960,19 @@ function drawMaps() {
   $$('.xfig', wrap).forEach(fig => {
     const gi = +fig.dataset.g, bi = +fig.dataset.b, L = mapLay[gi], b = L && L.boards[bi];
     if (!b) return;
-    const W = Math.max(260, Math.min(760, (fig.parentNode.clientWidth || 620) - 4)), sz = xColors(L);
+    const W0 = Math.max(260, Math.min(760, (fig.parentNode.clientWidth || 620) - 4)), sz = xColors(L);
+    const W = b.q ? Math.max(150, Math.round(W0 * b.q.L / L.mat.L)) : W0;   // qalıq list ilə eyni miqyasda
     const { svg, fr } = xBoardSvg(L, b, gi, bi, W, sz), M = L.mat;
     const used = b.pieces.reduce((a, x) => a + x.w * x.h, 0), fa = fr.reduce((a, f) => a + f.w * f.h, 0);
-    fig.innerHTML = `<figcaption><b>Lövhə ${bi + 1}</b> · ${b.pieces.length} parça · istifadə ${Math.round(used / (M.L * M.W) * 100)}%</figcaption>${svg}`
+    fig.classList.toggle('xq', !!b.q);
+    fig.innerHTML = `<figcaption>${b.q ? `<b class="xqb">♻ ${esc(xBoardName(L, bi))}</b> anbardan · ${fmt(b.q.L)}×${fmt(b.q.W)}` : `<b>${xBoardName(L, bi)}</b>`} · ${b.pieces.length} parça · istifadə ${Math.round(used / xArea(L, b) * 100)}%</figcaption>${svg}`
       + (fr.length ? `<div class="xql"><b>Qalıqlar:</b> ${fr.map(f => qOk(f) ? `<b style="color:#166534">${qIdAt(M.id, bi, f) || '▣'} ${fmt(f.w)}×${fmt(f.h)}</b>` : fmt(f.w) + '×' + fmt(f.h)).join(' · ')} <span class="mut">(cəmi ${dec(fa / 1e6, 2)} m²)</span></div>` : '<div class="xql"><b>Qalıq yoxdur</b></div>');
   });
 }
 function xToSvg(svg, e) { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
 function xSnap(v, cands, thr) { let best = v, bd = thr + 1; cands.forEach(cv => { const d = Math.abs(cv - v); if (d < bd) { bd = d; best = cv; } }); return bd <= thr ? best : v; }
 function xRotate(gi, bi, pi) {
-  const L = mapLay[gi], b = L.boards[bi], p = b.pieces[pi], c = xCfg(L.mat);
+  const L = mapLay[gi], b = L.boards[bi], p = b.pieces[pi], c = xCfg(L.mat, b);
   if (!c.rot) { toast(L.mat.grain ? 'Teksturalı materialın parçası çevrilmir.' : 'Çevirmək üçün «Parçaları çevirməyə icazə ver» xanasını işarələyin.'); return; }
   if (p.x + p.h > c.bw - c.trim + 1e-6 || p.y + p.w > c.bh - c.trim + 1e-6 || xCollides(b, p, p.x, p.y, p.h, p.w, c.kerf)) { toast('Çevirmək üçün yer yoxdur.'); return; }
   const w = p.w; p.w = p.h; p.h = w; p.r = p.r ? 0 : 1; L.manual = true; xSave(); renderXerite();
@@ -4969,7 +4991,7 @@ function bindMapDrag() {
   });
   wrap.addEventListener('pointermove', e => {
     const d = mapDrag; if (!d) return;
-    const c = xCfg(d.L.mat), pt = xToSvg(d.svg, e), p = d.p, t = c.trim, kf = c.kerf, k = d.svg.clientWidth / c.bw, thr = 14 / k;
+    const c = xCfg(d.L.mat, d.b), pt = xToSvg(d.svg, e), p = d.p, t = c.trim, kf = c.kerf, k = d.svg.clientWidth / c.bw, thr = 14 / k;
     let nx = pt.x - d.ox, ny = pt.y - d.oy;
     if (Math.abs(nx - d.sx) + Math.abs(ny - d.sy) > 3 / k) d.moved = true;
     if (!d.moved) return;
@@ -8649,7 +8671,7 @@ function cutLabels() {
       const c = cabs[ci], b = c && builds[ci], s0 = r.sample || {}, pp = b && findPart(b, s0.key, r.name, r.L, r.W);
       const mod = c && pp ? partModule(c, pp) : '';
       const o = { p: p.id, c: c ? c.id : '', k: pp ? pp.key : (s0.key || ''), n: r.no, t: r.name, m: mod, s: fmt(r.L) + '×' + fmt(r.W) + '×' + fmt(T) };   // material QR-a yazılmır (etiketdə var) — QR sıx olmasın
-      out.push({ no: r.no, i: pc.k + 1, of: r.qty, name: r.name, mod, cab: c ? 'Ş' + (ci + 1) + ' · ' + c.name : '', L: r.L, W: r.W, T, mat: L.mat.name, edges: (r.edges || [0, 0, 0, 0]).map(x => +x || 0), sheet: 'List ' + (bi + 1) + (it0 => it0 ? ' · ' + it0 : '')(p.customer.name || ''), url: qrUrl(o), cust: p.customer.name || '' });
+      out.push({ no: r.no, i: pc.k + 1, of: r.qty, name: r.name, mod, cab: c ? 'Ş' + (ci + 1) + ' · ' + c.name : '', L: r.L, W: r.W, T, mat: L.mat.name, edges: (r.edges || [0, 0, 0, 0]).map(x => +x || 0), sheet: xBoardName(L, bi) + (it0 => it0 ? ' · ' + it0 : '')(p.customer.name || ''), url: qrUrl(o), cust: p.customer.name || '' });
     }));
   });
   return out;
@@ -8796,27 +8818,95 @@ async function qrScan() {
 // Anbar ayarlarda saxlanır (bulud ilə bütün cihazlarda eyni). İstifadə olunan qalıq QR oxudulub anbardan çıxarılır.
 function qStock() { const q = S.qaliq = S.qaliq || {}; q.seq = q.seq | 0; q.items = q.items || []; q.min = Object.assign({ w: 100, l: 300 }, q.min || {}); return q; }
 const qOk = f => { const m = qStock().min; return Math.min(f.w, f.h) >= m.w && Math.max(f.w, f.h) >= m.l; };
-const qLive = () => qStock().items.filter(i => !i.used);
+const qLive = () => qStock().items.filter(i => !i.used && i.kind !== 'detal');
+const qDetals = () => qStock().items.filter(i => i.kind === 'detal' && !i.used && (+i.qty || 0) > 0);
+const qFirstOn = () => qStock().first !== false;   // standart: kəsimdə əvvəl anbardakı qalıqlar istifadə olunur
+const qNorm = s => String(s || '').toLowerCase().replace(/[^0-9a-zəöüşçğı]+/g, '');
+// bu materialdan anbardakı qalıqlar: başqa sifarişlərdən qalanlar (bu sifarişin öz qalığı yox) və bu sifariş üçün artıq anbardan çıxarılanlar
+function qPool(M) {
+  const p = P(), nm = qNorm(M.name), t = +M.t || 18;
+  return qStock().items.filter(i => i.kind !== 'detal' && i.pid !== p.id && (!i.used || i.usedBy === p.id) && (i.mat === M.id || qNorm(i.matName) === nm) && Math.abs((+i.t || 18) - t) < 0.6 && i.L > 0 && i.W > 0);
+}
+// parçaları əvvəl qalıqlara yerləşdir: böyük parça əvvəl; əvvəl açılmış qalığa, sonra sığan ən kiçik qalığa
+function qPlace(g, L) {
+  const M = L.mat, over = new Set((L.over || []).map(o => o.no));
+  const pool = qPool(M).map(i => ({ b: { q: { id: i.id, L: Math.max(i.L, i.W), W: Math.min(i.L, i.W) }, pieces: [] } })).sort((a, b) => a.b.q.L * a.b.q.W - b.b.q.L * b.b.q.W);
+  if (!pool.length) return null;
+  const want = []; g.rows.forEach(r => { if (over.has(r.no)) return; for (let k = 0; k < r.qty; k++) want.push({ n: r.no, w: r.cL, h: r.cW }); });
+  want.sort((a, b) => b.w * b.h - a.w * a.h);
+  const open = [], taken = {};
+  const put = (ent, p) => { const c = xCfg(M, ent.b), ors = [[p.w, p.h]]; if (c.rot && p.w !== p.h) ors.push([p.h, p.w]);
+    for (let oi = 0; oi < ors.length; oi++) { const sp = xFindSpot(ent.b, ors[oi][0], ors[oi][1], c); if (sp) { ent.b.pieces.push({ n: p.n, k: taken[p.n] || 0, x: sp.x, y: sp.y, w: ors[oi][0], h: ors[oi][1], r: oi }); return true; } } return false; };
+  want.forEach(p => {
+    let ok = open.some(ent => put(ent, p));
+    if (!ok) { const ent = pool.find(e => !open.includes(e) && put(e, p)); if (ent) { open.push(ent); ok = true; } }
+    if (ok) taken[p.n] = (taken[p.n] || 0) + 1;
+  });
+  if (!open.length) return null;
+  return { boards: open.map(e => e.b), taken };
+}
+// xəritədə: bu materialda anbardan götürülən qalıqlar və «kəsildi» düyməsi
+function xQUsedHTML(qb) {
+  const Q = qStock(), its = qb.map(b => Q.items.find(i => i.id === b.q.id)).filter(Boolean), left = its.filter(i => !i.used);
+  return `<div class="xqinfo"><span>♻ <b>Anbardan ${qb.length} qalıq istifadə olunur:</b> ${qb.map(b => esc(b.q.id) + ' (' + fmt(b.q.L) + '×' + fmt(b.q.W) + ')').join(', ')}. Bu parçaları listdən yox, həmin qalıqlardan kəsin.</span>`
+    + (left.length ? `<button type="button" class="btn pri" data-act="qMapUse" data-v="${esc(left.map(i => i.id).join(','))}">✓ Kəsildi — anbardan çıxar</button>` : '<span class="xqok">✓ anbardan çıxarılıb</span>') + '</div>';
+}
+/* --- ERP ilə sinxron: anbar ERP-də (detal_anbar) saxlanır; burada dəyişən qalıqlar göndərilir, sonra ERP-dəki tam siyahı götürülür --- */
+const QS = { busy: false, last: 0, t: 0 };
+const QDK = 'skaf.qdirty';
+function qDirty(ids, del) { const d = LS.get(QDK) || {}, now = Date.now(); ids.forEach(id => { d[id] = del ? -now : now; const it = qStock().items.find(i => i.id === id); if (it && !del) it.upd = now; }); LS.set(QDK, d); clearTimeout(QS.t); QS.t = setTimeout(() => qSync(true), 700); }
+async function qSync(force) {
+  const c = erpCfg(); if (!c.url || !c.key || QS.busy || LIVE_Q || VIEW_Q) return false;
+  const Q = qStock();
+  if (!Q.erp) { qDirty(Q.items.map(i => i.id)); clearTimeout(QS.t); Q.erp = 1; }   // ilk dəfə: bu cihazdakı qalıqlar ERP-yə yazılır
+  const d = Object.assign({}, LS.get(QDK) || {});
+  if (!force && !Object.keys(d).length && Date.now() - QS.last < 30000) return false;
+  QS.busy = true;
+  try {
+    const items = Object.entries(d).map(([id, t]) => { if (t < 0) return { id, del: 1, upd: -t }; const it = Q.items.find(i => i.id === id); return it ? Object.assign({}, it, { kind: it.kind || 'qaliq', upd: t }) : null; }).filter(Boolean);
+    const j = await erpFetch('?a=stok', items.length ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }) } : undefined);
+    const nd = LS.get(QDK) || {}; Object.entries(d).forEach(([id, t]) => { if (nd[id] === t) delete nd[id]; }); LS.set(QDK, nd);
+    const loc = new Map(Q.items.map(i => [i.id, i]));
+    const nw = (j.items || []).map(r => { const o = { id: r.id, mat: r.mat || '', matName: r.matName, t: +r.t || 18, L: +r.L, W: +r.W, src: r.src || '', date: r.date || '', upd: +r.upd || 0 };
+      if (r.kind === 'detal') Object.assign(o, { kind: 'detal', cat: r.cat || '', name: r.name || '', qty: +r.qty || 0, yer: r.yer || '' });
+      if (r.pid) o.pid = r.pid; if (r.pos) o.pos = r.pos; if (r.used) { o.used = r.used; if (r.usedBy) o.usedBy = r.usedBy; }
+      if (!o.mat) { const m = S.materials.find(x => qNorm(x.name) === qNorm(o.matName)); if (m) o.mat = m.id; }
+      return o; });
+    Object.entries(nd).forEach(([id, t]) => { const k = nw.findIndex(x => x.id === id), li = loc.get(id); if (t < 0) { if (k >= 0) nw.splice(k, 1); } else if (li) { if (k >= 0) nw[k] = li; else nw.push(li); } });   // sorğu vaxtı dəyişənlər yerli qalır
+    const before = JSON.stringify(Q.items);
+    Q.items = nw; Q.seq = Math.max(Q.seq | 0, ...nw.filter(i => /^Q-\d+$/.test(i.id)).map(i => +i.id.slice(2)));
+    QS.last = Date.now();
+    const ch = JSON.stringify(Q.items) !== before;
+    if (ch) { mapLay = null; mapNests = null; REV++; }
+    saveLocal(); if (ch) qRefresh();
+    return ch;
+  } catch (e) { console.warn('qalıq sinxronu', e); return false; } finally { QS.busy = false; }
+}
 const qSize = i => fmt(Math.max(i.L, i.W)) + '×' + fmt(Math.min(i.L, i.W)) + '×' + fmt(i.t || 18);
 function qLabelItem(i) { return { no: i.id, name: 'Qalıq', mod: '', L: Math.max(i.L, i.W), W: Math.min(i.L, i.W), T: i.t, mat: i.matName, note: i.src ? 'Mənbə: ' + i.src : '', sheet: dateAz(i.date), url: qrUrl({ q: i.id, t: 'Qalıq', s: qSize(i), a: i.matName }) }; }
 // bu layihənin kəsim xəritəsindəki qalıqlar (min ölçüdən böyük)
 function qFromMap() {
   if (!mapLay) reNest(); const out = [];
-  (mapLay || []).forEach(L => { const c = xCfg(L.mat); (L.boards || []).forEach((b, bi) => xFree(b, c).filter(qOk).forEach(f => out.push({ mat: L.mat, bi, f }))); });
+  (mapLay || []).forEach(L => { (L.boards || []).forEach((b, bi) => xFree(b, xCfg(L.mat, b)).filter(qOk).forEach(f => out.push({ mat: L.mat, bi, f }))); });
   return out;
 }
 const qPosKey = (matId, bi, f) => [matId, bi, Math.round(f.x), Math.round(f.y), Math.round(f.w), Math.round(f.h)].join(':');
 // xəritədəki qalığın anbardakı nömrəsi (yazılıbsa)
 function qIdAt(matId, bi, f) { const p = P(), k = qPosKey(matId, bi, f); const it = qStock().items.find(i => i.pid === p.id && i.pos === k); return it ? it.id : ''; }
 async function qRegister() {
+  await qSync(true);
   const p = P(), Q = qStock(), fr = qFromMap();
   if (!fr.length) { toast('Bu xəritədə anbara yazılacaq qalıq yoxdur (ən azı ' + Q.min.l + '×' + Q.min.w + ' mm)'); return; }
   const old = Q.items.filter(i => i.pid === p.id && !i.used);
   if (old.length && !(await dialog(`<p>Bu sifarişin ${old.length} qalığı artıq anbara yazılıb.</p><p class="info" style="margin:0">Yenidən yazılsın? Köhnə yazılar (istifadə olunmayanlar) silinəcək, xəritədəki qalıqlar təzədən nömrələnəcək.</p>`, [{ label: 'Ləğv et', v: false }, { label: 'Yenidən yaz', v: true, cls: 'pri' }]))) return;
+  const gone = Q.items.filter(i => i.pid === p.id && !i.used).map(i => i.id);
   Q.items = Q.items.filter(i => !(i.pid === p.id && !i.used));
   const add = fr.map(({ mat, bi, f }) => ({ id: 'Q-' + String(++Q.seq).padStart(4, '0'), mat: mat.id, matName: mat.name, t: mat.t || 18, L: Math.round(Math.max(f.w, f.h)), W: Math.round(Math.min(f.w, f.h)), pid: p.id, pos: qPosKey(mat.id, bi, f), src: (p.customer.name || p.cabinets.map(c => c.name).slice(0, 2).join(', ') || 'Layihə') + ' · ' + mat.name + ' list ' + (bi + 1), date: today() }));
-  Q.items.push(...add); touchS(); renderXerite();
-  toast(add.length + ' qalıq anbara yazıldı: ' + add[0].id + (add.length > 1 ? ' … ' + add[add.length - 1].id : ''));
+  Q.items.push(...add);
+  // bu kəsimdə anbardan götürülən qalıqlar istifadə olunub
+  const usedQ = qMapUsedLeft(); usedQ.forEach(i => { i.used = today(); i.usedBy = p.id; });
+  touchS(); if (gone.length) qDirty(gone, true); qDirty(add.map(i => i.id).concat(usedQ.map(i => i.id))); renderXerite();
+  toast(add.length + ' qalıq anbara yazıldı: ' + add[0].id + (add.length > 1 ? ' … ' + add[add.length - 1].id : '') + (usedQ.length ? '; anbardan çıxdı: ' + usedQ.map(i => i.id).join(', ') : ''));
   if (await dialog(`<p><b>${add.length} qalıq anbara yazıldı.</b></p><p class="info" style="margin:0 0 8px">Kəsimdən sonra hər qalığın üstünə öz etiketini yapışdırın. Xəritədə qalıqlar yaşıl, nömrəsi ilə görünür.</p>${lblSizeHTML()}`, [{ label: 'Sonra', v: false }, { label: '🏷 Etiketləri çap et', v: true, cls: 'pri' }])) await qPrint(add);
 }
 async function qPrint(items) {
@@ -8826,7 +8916,7 @@ async function qPrint(items) {
 // bu sifarişin detalları üçün anbarda uyğun qalıq: eyni material, detal sığır (çevirməklə də), ən kiçik qalıq seçilir
 function qMatches() {
   const p = P(); if (!p || !p.cabinets.length) return [];
-  const A = calc(), pool = qLive().filter(i => i.pid !== p.id).sort((a, b) => a.L * a.W - b.L * b.W), usedIds = new Set(), out = [];
+  const A = calc(), pool = qFirstOn() ? [] : qLive().filter(i => i.pid !== p.id).sort((a, b) => a.L * a.W - b.L * b.W), usedIds = new Set(), out = [];
   A.cut.groups.forEach(g => g.rows.slice().sort((a, b) => b.L * b.W - a.L * a.W).forEach(r => {
     for (let k = 0; k < r.qty; k++) {
       const it = pool.find(i => !usedIds.has(i.id) && i.mat === g.mat.id && ((i.L >= r.L && i.W >= r.W) || (!g.mat.grain && i.L >= r.W && i.W >= r.L)));
@@ -8835,34 +8925,53 @@ function qMatches() {
   }));
   return out;
 }
-function qUse(id, on) {
-  const it = qStock().items.find(i => i.id === id); if (!it) return;
-  if (on) it.used = today(); else delete it.used;
-  touchS(); toast(on ? id + ' anbardan çıxarıldı' : id + ' anbara qaytarıldı');
+// anbarda eyni ölçüdə hazır detal (kəsməyə ehtiyac yoxdur): material və ölçü (±1 mm) üst-üstə düşür
+function qDetMatches() {
+  const p = P(); if (!p || !p.cabinets.length) return [];
+  const A = calc(), dets = qDetals(), out = [];
+  A.cut.groups.forEach(g => g.rows.forEach(r => { const a = Math.max(r.L, r.W), b = Math.min(r.L, r.W);
+    dets.forEach(d => { if ((d.mat === g.mat.id || qNorm(d.matName) === qNorm(g.mat.name)) && Math.abs(Math.max(d.L, d.W) - a) <= 1 && Math.abs(Math.min(d.L, d.W) - b) <= 1) out.push({ d, no: r.no, name: r.name, L: r.L, W: r.W, qty: r.qty }); }); }));
+  return out;
 }
+function qUse(id, on, quiet, by) {
+  const it = qStock().items.find(i => i.id === id); if (!it) return;
+  if (on) { it.used = today(); const p = P(); if (by) it.usedBy = by; else if (p && (mapLay || []).some(L => L.boards.some(b => b.q && b.q.id === id))) it.usedBy = p.id; } else { delete it.used; delete it.usedBy; }
+  touchS(); qDirty([id]); if (!quiet) toast(on ? id + ' anbardan çıxarıldı' : id + ' anbara qaytarıldı');
+}
+// xəritədə anbardan götürülüb, hələ çıxarılmamış qalıqlar
+function qMapUsedLeft() { if (!mapLay) reNest(); const Q = qStock(), ids = new Set(); (mapLay || []).forEach(L => L.boards.forEach(b => { if (b.q) ids.add(b.q.id); })); return Q.items.filter(i => ids.has(i.id) && !i.used); }
 function qListHTML() {
   const Q = qStock(), live = qLive(), f = (ui.qFlt || '').trim().toLowerCase();
   const by = {}; live.forEach(i => { const b = by[i.matName] = by[i.matName] || { n: 0, a: 0 }; b.n++; b.a += i.L * i.W; });
-  const rows = Q.items.filter(i => (ui.qShowUsed || !i.used) && (!f || (i.id + ' ' + i.matName + ' ' + qSize(i) + ' ' + (i.src || '')).toLowerCase().includes(f))).slice().reverse();
+  const dm = qDetMatches(), dets = qDetals().filter(i => !f || (i.id + ' ' + i.cat + ' ' + i.name + ' ' + i.matName + ' ' + qSize(i)).toLowerCase().includes(f)), dby = {};
+  dets.forEach(i => { (dby[i.cat || 'Kateqoriyasız'] = dby[i.cat || 'Kateqoriyasız'] || []).push(i); });
+  const qm = mapLay ? qMapUsedLeft() : [];
+  const rows = Q.items.filter(i => i.kind !== 'detal' && (ui.qShowUsed || !i.used) && (!f || (i.id + ' ' + i.matName + ' ' + qSize(i) + ' ' + (i.src || '')).toLowerCase().includes(f))).slice().reverse();
   const mt = qMatches();
   return `<p style="margin:0"><b>Anbarda: ${live.length} qalıq</b> · ${dec(live.reduce((a, i) => a + i.L * i.W, 0) / 1e6, 2)} m²</p>
     <div class="qchips">${Object.entries(by).map(([m, b]) => `<span class="qchip"><b>${b.n}</b> ${esc(m)} · ${dec(b.a / 1e6, 2)} m²</span>`).join('')}</div>
+    ${qFirstOn() ? `<p class="info" style="margin:6px 0">♻ Kəsim xəritəsi əvvəl anbardakı qalıqlardan istifadə edir${qm.length ? ` — bu sifarişdə: <b>${qm.map(i => i.id).join(', ')}</b>` : ''}.</p>` : ''}
+    ${dm.length ? `<details class="qfit" open><summary><b>Anbarda hazır detal var: ${dm.length}</b> <span class="info">— bu detalları kəsməyə ehtiyac olmaya bilər</span></summary>${dm.map(m => `<div class="qrow"><b>${esc(m.d.id)}</b><span>№${m.no} ${esc(m.name)} <b>${fmt(m.L)}×${fmt(m.W)}</b> (${m.qty} əd. lazımdır)<br><span class="info">anbarda: ${esc(m.d.cat)} · ${esc(m.d.name)} — <b>${m.d.qty} əd.</b>${m.d.yer ? ' · ' + esc(m.d.yer) : ''}</span></span></div>`).join('')}</details>` : ''}
     ${mt.length ? `<details class="qfit"><summary><b>Bu sifariş üçün uyğun qalıqlar: ${mt.length}</b> <span class="info">— bu detalları listdən yox, qalıqdan kəsin</span></summary>${mt.map(m => `<div class="qrow"><b>${m.q.id}</b><span>№${m.no} ${esc(m.name)} <b>${fmt(m.L)}×${fmt(m.W)}</b><br><span class="info">qalıq ${fmt(m.q.L)}×${fmt(m.q.W)} · ${esc(m.q.matName)}</span></span><span class="qa"><button type="button" class="btn" data-act="qUse" data-v="${m.q.id}">✓ Kəsildi</button></span></div>`).join('')}</details>` : ''}
-    <div class="qtab">${rows.map(i => `<div class="qrow${i.used ? ' used' : ''}"><b>${i.id}</b><span>${esc(i.matName)} · <b>${qSize(i)}</b><br><span class="info">${esc(i.src || '')} · ${dateAz(i.date)}${i.used ? ' · <b>istifadə olunub ' + dateAz(i.used) + '</b>' : ''}</span></span><span class="qa"><button type="button" class="btn" data-act="qLbl" data-v="${i.id}" title="Etiketi çap et">🏷 Etiket</button>${i.used ? `<button type="button" class="btn" data-act="qBack" data-v="${i.id}">↩ Qaytar</button>` : `<button type="button" class="btn" data-act="qUse" data-v="${i.id}" title="Qalıq kəsildi — anbardan çıxar">✓ İstifadə</button>`}<button type="button" class="btn ghost" data-act="qDel" data-v="${i.id}" title="Sil" aria-label="Sil">🗑</button></span></div>`).join('') || `<p class="info" style="padding:10px 0">${f ? 'Axtarışa uyğun qalıq yoxdur.' : 'Anbar boşdur. «Xəritə» bölməsində «📦 Qalıqları anbara yaz» basın və ya aşağıdan əl ilə əlavə edin.'}</p>`}</div>`;
+    <div class="qtab">${rows.map(i => `<div class="qrow${i.used ? ' used' : ''}"><b>${i.id}</b><span>${esc(i.matName)} · <b>${qSize(i)}</b><br><span class="info">${esc(i.src || '')} · ${dateAz(i.date)}${i.used ? ' · <b>istifadə olunub ' + dateAz(i.used) + '</b>' : ''}</span></span><span class="qa"><button type="button" class="btn" data-act="qLbl" data-v="${i.id}" title="Etiketi çap et">🏷 Etiket</button>${i.used ? `<button type="button" class="btn" data-act="qBack" data-v="${i.id}">↩ Qaytar</button>` : `<button type="button" class="btn" data-act="qUse" data-v="${i.id}" title="Qalıq kəsildi — anbardan çıxar">✓ İstifadə</button>`}<button type="button" class="btn ghost" data-act="qDel" data-v="${i.id}" title="Sil" aria-label="Sil">🗑</button></span></div>`).join('') || `<p class="info" style="padding:10px 0">${f ? 'Axtarışa uyğun qalıq yoxdur.' : 'Anbar boşdur. «Xəritə» bölməsində «📦 Qalıqları anbara yaz» basın və ya aşağıdan əl ilə əlavə edin.'}</p>`}</div>
+    ${dets.length ? `<details class="qbox"><summary><b>Hazır detallar (ERP): ${dets.reduce((a, i) => a + (+i.qty || 0), 0)} əd.</b></summary>${Object.entries(dby).map(([k, a]) => `<div class="qdcat"><b>${esc(k)}</b>${a.map(i => `<div class="qrow"><b>${esc(i.id)}</b><span>${esc(i.name)} · <b>${qSize(i)}</b> · ${esc(i.matName)}${i.yer ? '<br><span class="info">' + esc(i.yer) + '</span>' : ''}</span><span class="qa"><b>${i.qty} əd.</b></span></div>`).join('')}</div>`).join('')}<p class="info" style="margin:6px 0 0">Hazır detallar ERP-də «Detal və qalıq anbarı» səhifəsindən əlavə olunur və dəyişir.</p></details>` : ''}`;
 }
 function qRefresh() { const el = $('#qList'); if (el) el.innerHTML = qListHTML(); }
 async function qOpen() {
-  const Q = qStock(), mats = S.materials.filter(m => !m.glass);
+  const Q = qStock(), mats = S.materials.filter(m => !m.glass), ec = erpCfg();
+  qSync(true).then(ch => { if (ch) qRefresh(); });
   const pr = dialog(`<div class="qhead"><h3 style="margin:0">📦 Qalıq anbarı</h3><button type="button" class="btn" data-act="qLblAll">🏷 Bütün etiketlər</button></div>
     <details class="qhelp"><summary>Necə işləyir?</summary><ol style="margin:6px 0 0;padding-left:20px;line-height:1.5">
       <li><b>Xəritə</b> bölməsində qalıqlar <b style="color:#166534">yaşıl</b> görünür (ən azı ${Q.min.l}×${Q.min.w} mm). <b>«📦 Qalıqları anbara yaz»</b> basın — hər birinə Q-nömrə verilir.</li>
       <li>Etiketləri çap edin, kəsimdən sonra hər qalığın üstünə yapışdırın.</li>
       <li>Yeni sifarişdə proqram anbardakı uyğun qalığı göstərir. Qalığı kəsəndə <b>«✓ İstifadə»</b> basın və ya etiketini telefonla oxudub kartda basın — anbardan çıxır.</li>
-      <li>Sexdə əvvəldən olan qalıqları aşağıdan <b>əl ilə</b> əlavə edin.</li></ol></details>
+      <li>Kəsim xəritəsi <b>əvvəl anbardakı uyğun qalıqlardan</b> istifadə edir (yaşıl çərçivəli «♻ Qalıq» lövhələri), qalanı tam listlərə düşür. Kəsəndən sonra «✓ Kəsildi» basın.</li>
+      <li>Sexdə əvvəldən olan qalıqları aşağıdan <b>əl ilə</b> əlavə edin.</li>
+      <li>${ec.url && ec.key ? 'Anbar <b>ERP ilə eynidir</b>: «Detal və qalıq anbarı» səhifəsində də görünür, asistentdən soruşmaq olar.' : 'ERP qoşulanda (Ayarlar → ERP) anbar ERP-də saxlanır və bütün cihazlarda eyni olur.'}</li></ol></details>
     <div class="qtools"><input class="inp" id="qFlt" placeholder="Axtar: Q-0012, material, 600…" value="${esc(ui.qFlt || '')}"><label class="xchk"><input type="checkbox" data-act="qUsedT" ${ui.qShowUsed ? 'checked' : ''}> istifadə olunanlar da</label></div>
     <div id="qList">${qListHTML()}</div>
     <details class="qbox"><summary><b>＋ Əl ilə qalıq əlavə et</b></summary><div class="qform"><label class="fld"><span>Material</span><select class="inp" id="qMat">${mats.map(m => `<option value="${esc(m.id)}">${esc(m.name)} · ${fmt(m.t)} mm</option>`).join('')}</select></label><label class="fld"><span>Uzunluq, mm</span><input class="inp" id="qL" type="number" inputmode="numeric"></label><label class="fld"><span>En, mm</span><input class="inp" id="qW" type="number" inputmode="numeric"></label><label class="fld"><span>Qeyd (haradan qalıb)</span><input class="inp" id="qSrc"></label></div><button type="button" class="btn pri" data-act="qAdd">Əlavə et və etiketini çap et</button></details>
-    <details class="qbox"><summary><b>Ayarlar</b></summary><div class="qform"><label class="fld"><span>Qalıq sayılır: en ən azı, mm</span><input class="inp" id="qMinW" type="number" value="${Q.min.w}"></label><label class="fld"><span>uzunluq ən azı, mm</span><input class="inp" id="qMinL" type="number" value="${Q.min.l}"></label></div><button type="button" class="btn" data-act="qMinSave">Yadda saxla</button>${lblSizeHTML()}</details>`,
+    <details class="qbox"><summary><b>Ayarlar</b></summary><div class="qform"><label class="fld"><span>Kəsimdə</span><select class="inp" id="qFirst"><option value="1"${qFirstOn() ? ' selected' : ''}>Əvvəl anbardakı qalıqlardan kəs (standart)</option><option value="0"${qFirstOn() ? '' : ' selected'}>Qalıqsız — yalnız tam listlər</option></select></label><label class="fld"><span>Qalıq sayılır: en ən azı, mm</span><input class="inp" id="qMinW" type="number" value="${Q.min.w}"></label><label class="fld"><span>uzunluq ən azı, mm</span><input class="inp" id="qMinL" type="number" value="${Q.min.l}"></label></div><button type="button" class="btn" data-act="qMinSave">Yadda saxla</button>${lblSizeHTML()}</details>`,
     [{ label: 'Bağla', v: 0, cls: 'pri' }]);
   $('#dlgIn').classList.add('wide');
   await pr; $('#dlgIn').classList.remove('wide');
@@ -8871,16 +8980,18 @@ async function qAct(a, t) {
   const Q = qStock(), id = t.dataset.v;
   if (a === 'qUse') { qUse(id, true); qRefresh(); qCardRefresh(id); }
   else if (a === 'qBack') { qUse(id, false); qRefresh(); qCardRefresh(id); }
-  else if (a === 'qDel') { const i = Q.items.findIndex(x => x.id === id); if (i >= 0) { Q.items.splice(i, 1); touchS(); qRefresh(); toast(id + ' silindi'); } }
+  else if (a === 'qDel') { const i = Q.items.findIndex(x => x.id === id); if (i >= 0) { Q.items.splice(i, 1); touchS(); qDirty([id], true); qRefresh(); toast(id + ' silindi'); } }
   else if (a === 'qLbl') { const it = Q.items.find(x => x.id === id); if (it) await qPrint([it]); }
   else if (a === 'qLblAll') await qPrint(qLive());
   else if (a === 'qUsedT') { ui.qShowUsed = t.checked; qRefresh(); }
-  else if (a === 'qMinSave') { Q.min = { w: Math.max(20, +$('#qMinW').value || 100), l: Math.max(20, +$('#qMinL').value || 300) }; touchS(); qRefresh(); toast('Yadda saxlandı'); }
+  else if (a === 'qMinSave') { Q.min = { w: Math.max(20, +$('#qMinW').value || 100), l: Math.max(20, +$('#qMinL').value || 300) }; if ($('#qFirst')) Q.first = $('#qFirst').value === '1'; touchS(); qRefresh(); toast('Yadda saxlandı'); }
+  else if (a === 'qMapUse') { const ids = String(id || '').split(',').filter(Boolean), by = P().id; ids.forEach(x => qUse(x, true, true, by)); toast(ids.join(', ') + ' anbardan çıxarıldı'); if (ui.tab === 'xerite') renderXerite(); }
   else if (a === 'qAdd') {
     const m = S.materials.find(x => x.id === $('#qMat').value), L = +$('#qL').value, W = +$('#qW').value;
     if (!m || !(L > 0 && W > 0)) { toast('Material və ölçünü yazın'); return; }
+    await qSync(true);
     const it = { id: 'Q-' + String(++Q.seq).padStart(4, '0'), mat: m.id, matName: m.name, t: m.t || 18, L: Math.round(Math.max(L, W)), W: Math.round(Math.min(L, W)), src: $('#qSrc').value.trim() || 'əl ilə', date: today() };
-    Q.items.push(it); touchS(); qRefresh(); $('#qL').value = ''; $('#qW').value = ''; toast(it.id + ' əlavə olundu'); await qPrint([it]);
+    Q.items.push(it); touchS(); qDirty([it.id]); qRefresh(); $('#qL').value = ''; $('#qW').value = ''; toast(it.id + ' əlavə olundu'); await qPrint([it]);
   }
 }
 // QR oxudulanda qalıq kartı
@@ -8921,18 +9032,18 @@ async function buildMapPages() {
   if (!mapLay) reNest();
   const doc = pdfDoc('Kəsim xəritəsi'), W = PG.w - 2 * PG.m, o = mapOpts();
   for (let gi = 0; gi < mapLay.length; gi++) {
-    const L = mapLay[gi], M = L.mat, sz = xColors(L), c = xCfg(M);
+    const L = mapLay[gi], M = L.mat, sz = xColors(L);
     if (!L.boards.length) continue;
     addPage(doc);
-    const used = L.boards.reduce((a, b) => a + b.pieces.reduce((q, x) => q + x.w * x.h, 0), 0);
-    pH2(doc, M.name, L.boards.length + ' list · ' + fmt(M.L) + ' × ' + fmt(M.W) + ' · istifadə ' + Math.round(used / (M.L * M.W * L.boards.length) * 100) + '%');
+    const used = L.boards.reduce((a, b) => a + b.pieces.reduce((q, x) => q + x.w * x.h, 0), 0), nq = L.boards.filter(b => b.q).length, area = L.boards.reduce((a, b) => a + xArea(L, b), 0);
+    pH2(doc, M.name, (L.boards.length - nq) + ' list' + (nq ? ' + ' + nq + ' qalıq (anbardan)' : '') + ' · ' + fmt(M.L) + ' × ' + fmt(M.W) + ' · istifadə ' + Math.round(used / area * 100) + '%');
     pText(doc, 'Mişar ' + fmt(o.kerf) + ' mm, kənardan təmizləmə ' + fmt(o.trim) + ' mm. Hər detalın ölçüsü öz tərəfinin üstündə yazılıb: yuxarıda — üfüqi tərəf, solda — şaquli tərəf. Qırmızı qırıq xətt — ilk (tam) kəsiklər.', { size: 21, color: '#66686d' });
     pEdgeLegend(doc);
     for (let bi = 0; bi < L.boards.length; bi++) {
-      const b = L.boards[bi], bw = Math.min(W, Math.round(880 * c.bw / c.bh)), h = Math.round(bw * c.bh / c.bw);   // səhifəyə 2 lövhə
+      const b = L.boards[bi], c = xCfg(M, b), fw = Math.min(W, Math.round(880 * M.L / M.W)), bw = b.q ? Math.max(260, Math.round(fw * c.bw / M.L)) : Math.min(W, Math.round(880 * c.bw / c.bh)), h = Math.round(bw * c.bh / c.bw);   // səhifəyə 2 lövhə; qalıq — list ilə eyni miqyas
       needH(doc, h + 60);
       const x = doc.ctx; x.font = `700 25px ${FONT}`; x.fillStyle = '#1b1c1e'; x.textAlign = 'left';
-      x.fillText('Lövhə ' + (bi + 1) + ' — ' + b.pieces.length + ' parça, istifadə ' + Math.round(b.pieces.reduce((q, p) => q + p.w * p.h, 0) / (M.L * M.W) * 100) + '%', PG.m, doc.y + 26);
+      x.fillText((b.q ? '♻ ' + xBoardName(L, bi) + ' (anbardan, ' + fmt(b.q.L) + '×' + fmt(b.q.W) + ')' : xBoardName(L, bi)) + ' — ' + b.pieces.length + ' parça, istifadə ' + Math.round(b.pieces.reduce((q, p) => q + p.w * p.h, 0) / xArea(L, b) * 100) + '%', PG.m, doc.y + 26);
       doc.y += 40;
       const { svg, fr } = xBoardSvg(L, b, gi, bi, 700, sz);   // ekrandakı kimi çəkilir, böyüdülür — yazılar iri çıxır
       try { const im = await svgImg(svg.replace(/ width="700" height="\d+"/, ` width="${bw * 2}" height="${h * 2}"`)); x.drawImage(im, PG.m, doc.y, bw, h); } catch (e) { console.warn(e); }
@@ -9525,7 +9636,7 @@ async function act(a, t) {
     case 'avNext': avGo(1); break;
     case 'avZoom': { const b = $('#asmView .avBody'); if (b) b.classList.toggle('zoom'); break; }
     case 'qReg': qRegister(); break;
-    case 'qUse': case 'qBack': case 'qDel': case 'qLbl': case 'qLblAll': case 'qUsedT': case 'qMinSave': case 'qAdd': qAct(a, t); break;
+    case 'qUse': case 'qBack': case 'qDel': case 'qLbl': case 'qLblAll': case 'qUsedT': case 'qMinSave': case 'qAdd': case 'qMapUse': qAct(a, t); break;
     case 'lblSize': localStorage.setItem('skaf.lbl', t.dataset.v); $$('#dlgIn [data-act=lblSize]').forEach(b => b.setAttribute('aria-pressed', String(b === t))); break;
     case 'qrmPick': { const o = qrmList()[+t.dataset.i]; if (o) Object.entries(o).forEach(([k, v]) => { const i = $(`#dlgIn [name="${k}"]`); if (i) i.value = v; }); break; }
     case 'pdfAsm': makePdf('asm', t); break;
@@ -9982,6 +10093,7 @@ function start(hot) {
     if (restorePart && ui.tab === 'olcu') { try { openPart(restorePart); } catch (e) { /* detal artıq yoxdur */ } }
   });
   initCloud();
+  setTimeout(() => qSync(true).then(ch => { if (ch && ui.tab === 'xerite') renderXerite(); }), 2500);   // qalıq anbarı ERP ilə
   if (VIEW_Q) viewGuestStart(); else if (LIVE_Q) liveGuestStart(); else liveHostInit();
   // ERP-dən «Tətbiqdə aç» linki: .../#erp=123
   const erpHash = () => { const m = /(?:^|[#&])erp=(\d{1,9})/.exec(location.hash || ''); if (!m || LIVE_Q) return; history.replaceState(null, '', location.pathname + location.search); setTimeout(() => { const c = erpCfg(); if (c.url && c.key) erpOrder(+m[1]); else { erpOpenSheet(); toast('Əvvəl ERP bağlantısını qurun'); } }, 300); };

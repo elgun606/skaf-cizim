@@ -54,6 +54,7 @@ with sync_playwright() as pw:
     ok(not pg.evaluate("__skaf.qr.stock().items.find(i=>i.id==='%s').used" % first) and 'Anbardadır' in pg.locator('#qrCard').inner_text(), 'QR kartından anbara qaytarmaq işləmədi')
     # uyğun qalıqlar: yeni kiçik şkafın detalları anbardakı qalıqlardan kəsilə bilər
     pg.evaluate("openTpl()"); pg.wait_for_timeout(400); pg.click('.tpl[data-kind="vanFloat"]'); pg.wait_for_timeout(800)
+    pg.evaluate("(()=>{__skaf.qr.stock().first=false})()")   # «əvvəl qalıqlardan kəs» bağlı olanda — təklif siyahısı
     m = pg.evaluate("__skaf.qr.matches().map(x=>[x.q.id,x.L,x.W,x.q.L,x.q.W])")
     ok(all(max(a[1], a[2]) <= a[3] and min(a[1], a[2]) <= a[4] for a in m), 'uyğun qalıq detaldan kiçikdir')
     ok(len(set(a[0] for a in m)) == len(m), 'bir qalıq iki detala verilib')
@@ -61,6 +62,7 @@ with sync_playwright() as pw:
     pg.evaluate("__skaf.renderAll()"); pg.click('[data-tab="olcu"]'); pg.wait_for_timeout(200)
     own = pg.evaluate("(()=>{const p=__skaf.P();return __skaf.qr.matches().filter(x=>x.q.pid===p.id).length})()")
     ok(own == 0, 'sifarişə öz qalığı təklif olunur')
+    pg.evaluate("(()=>{delete __skaf.qr.stock().first})()")
     pg.screenshot(path=os.environ.get('SHOT_DIR', '/tmp') + '/qaliq.png')
     ok(not errs, 'JS səhvi: ' + '; '.join(errs[:3]))
     br.close()

@@ -2208,14 +2208,15 @@ function handlePrims(P, pl, x0, y0, w, h) {
 }
 
 /* ---------- List xəritəsi: primitivlər (mm, y aşağı) ---------- */
-function sheetPrims(sheet, nest) {
+function sheetPrims(sheet, nest, info) {   // info: nömrə → { name, edges } (kromka və ad xəritədə)
   const M = nest.mat, P = [];
   P.push({ t: 'rect', x: 0, y: 0, w: M.L, h: M.W, fill: 'waste', stroke: 'line', sw: 1.2, hatch: true });
   P.push({ t: 'rect', x: nest.trim, y: nest.trim, w: M.L - 2 * nest.trim, h: M.W - 2 * nest.trim, fill: 'none', stroke: 'muted', sw: 0.6, dash: [4, 3] });
   sheet.placed.forEach(p => {
     P.push({ t: 'rect', x: p.x, y: p.y, w: p.w, h: p.h, fill: 'cat-' + p.cat, stroke: 'line', sw: 0.9 });
     const L = p.rot ? p.h : p.w, Wd = p.rot ? p.w : p.h;
-    P.push({ t: 'label', x: p.x, y: p.y, w: p.w, h: p.h, main: String(p.no), sub: fmt(L) + '×' + fmt(Wd), rot: p.rot, ew: fmt(p.w), eh: fmt(p.h) });   // ew — üfüqi tərəf, eh — şaquli tərəf (listdə necə durursa)
+    const I = info && info[p.no], e = I && I.edges ? I.edges.map(x => +x || 0) : null;
+    P.push({ t: 'label', x: p.x, y: p.y, w: p.w, h: p.h, main: String(p.no), sub: fmt(L) + '×' + fmt(Wd), rot: p.rot, ew: fmt(p.w), eh: fmt(p.h), nm: I ? I.name : '', ed: e ? (p.rot ? [e[2], e[3], e[0], e[1]] : [e[0], e[1], e[2], e[3]]) : null });   // ed: [yuxarı, aşağı, sol, sağ]   // ew — üfüqi tərəf, eh — şaquli tərəf (listdə necə durursa)
   });
   if (M.grain) P.push({ t: 'grain', x: M.L - 10, y: 12 });
   return { prims: P, w: M.L, h: M.W };

@@ -441,14 +441,26 @@ function layoutSheet(sp, Wpx, pen, opt) {
     if (p.t === 'rect') pen.rect(X(p.x), Y(p.y), p.w * k, p.h * k, Object.assign({}, p, { sw: (p.sw || 1) * s, dash: p.dash && p.dash.map(d => d * s) }));
     else if (p.t === 'label') {
       const bx = X(p.x), by = Y(p.y), bw = p.w * k, bh = p.h * k, cx = bx + bw / 2, cy = by + bh / 2, pad = 2 * s;
-      if (p.ew !== undefined) {   // kəsim xəritəsi: hər tərəfin ölçüsü öz kənarında (yuxarı — en, sol — hündürlük), nömrə ortada
-        const ew = String(p.ew), eh = String(p.eh), ok = e => bw >= TW(ew, e) + 2 * pad && bh >= TW(eh, e) + 2 * pad && bw >= 2.2 * e && bh >= 2.2 * e;
+      if (p.ew !== undefined) {   // kəsim xəritəsi: hər tərəfin ölçüsü öz kənarında (yuxarı — en, sol — hündürlük), kromka xətləri, nömrə və ad ortada
+        if (p.ed) { const ins = 2.6 * s, sg = [[bx + ins, by + ins, bx + bw - ins, by + ins], [bx + ins, by + bh - ins, bx + bw - ins, by + bh - ins], [bx + ins, by + ins, bx + ins, by + bh - ins], [bx + bw - ins, by + ins, bx + bw - ins, by + bh - ins]];
+          p.ed.forEach((t, j) => { const q = t > 0 && xEdgeSt(t); if (q) pen.line(sg[j][0], sg[j][1], sg[j][2], sg[j][3], { stroke: q[1], sw: q[2] * 0.75 * s, dash: q[3] ? q[3].split(' ').map(v => v * 0.75) : null }); }); }
+        const ew = String(p.ew), eh = String(p.eh), pd = p.ed ? 5.5 * s : pad, ok = e => bw >= TW(ew, e) + 2 * pd && bh >= TW(eh, e) + 2 * pd && bw >= 2 * e + pd && bh >= 2 * e + pd;
         let es = 11 * s; while (es > 5.5 * s && !ok(es)) es -= 0.5 * s;
-        const has = ok(es), ox = has ? es + pad : 0, oy = has ? es + pad : 0;
-        if (has) { pen.text(cx, by + pad + es / 2, ew, { size: es, weight: 650, anchor: 'middle', baseline: 'middle' }); pen.text(bx + pad + es / 2, cy, eh, { size: es, weight: 650, anchor: 'middle', baseline: 'middle', rot: -90 }); }
-        const iw = bw - ox, ih = bh - oy, ms = Math.min(13 * s, ih * 0.75, iw / (String(p.main).length * 0.6 + 0.3)), ms2 = Math.min(13 * s, bh * 0.7);
-        if (has && ms < 10 * s && ms2 > ms && bw / 2 + TW(ew, es) / 2 + TW(p.main, ms2) + 4 * pad < bw) { pen.text(bx + bw - pad - TW(p.main, ms2) / 2, cy, p.main, { size: ms2, weight: 750, anchor: 'middle', baseline: 'middle' }); return; }   // nazik detal: nömrə sağda
-        if (ms >= 5 * s) pen.text(bx + ox + iw / 2, by + oy + ih / 2, p.main, { size: ms, weight: 750, anchor: 'middle', baseline: 'middle' });
+        const has = ok(es), ox = has ? es + pd : 0, oy = has ? es + pd : 0;
+        if (has) { pen.text(cx, by + pd + es / 2, ew, { size: es, weight: 650, anchor: 'middle', baseline: 'middle' }); pen.text(bx + pd + es / 2, cy, eh, { size: es, weight: 650, anchor: 'middle', baseline: 'middle', rot: -90 }); }
+        const iw = bw - ox - pd, ih = bh - oy - pd, ms0 = Math.max(0, Math.min(13 * s, ih * 0.75, iw / (String(p.main).length * 0.6 + 0.3))), ms2 = Math.min(13 * s, bh * 0.6), nm = p.nm || '';
+        if (has && ms0 < 10 * s && ms2 > ms0 && bw / 2 + TW(ew, es) / 2 + TW(p.main, ms2) + 3 * pd < bw) {   // nazik detal: nömrə sağda, ad solda
+          pen.text(bx + bw - pd - TW(p.main, ms2) / 2, cy, p.main, { size: ms2, weight: 750, anchor: 'middle', baseline: 'middle' });
+          const hv = bh - oy - pd, room2 = bw - 2 * pd - TW(p.main, ms2) - ox - pd, f3 = Math.min(10 * s, hv * 0.85, room2 / (nm.length * 0.56 + 0.2));
+          if (nm && f3 >= 6.5 * s) pen.text(bx + ox + pd * 0.3, by + oy + hv / 2, nm, { size: f3, weight: 500, anchor: 'start', baseline: 'middle' });
+          else { const room = bw / 2 - TW(ew, es) / 2 - ox - 2 * pd, f2 = Math.min(10 * s, bh * 0.45, room / (nm.length * 0.56 + 0.2));
+            if (nm && f2 >= 6 * s) pen.text(bx + ox + pd * 0.5, cy + es * 0.25, nm, { size: f2, fill: 'muted', anchor: 'start', baseline: 'middle' }); }
+          return; }
+        if (ms0 >= 5 * s) { let ms = ms0; const icx = bx + ox + iw / 2, icy = by + oy + ih / 2, nf = Math.min(10.5 * s, Math.max(ih * 0.3, 7 * s), iw / (nm.length * 0.56 + 0.4));
+          if (nm && nf >= 6.5 * s && ih < ms + nf * 1.25 && ih - nf * 1.25 >= 7 * s) ms = ih - nf * 1.25;   // ad sığsın deyə nömrəni bir az kiçilt
+          const showN = nm && nf >= 6.5 * s && ih >= ms + nf * 1.25, hT = ms + (showN ? nf * 1.25 : 0), y0 = icy - hT / 2;
+          pen.text(icx, y0 + ms / 2, p.main, { size: ms, weight: 750, anchor: 'middle', baseline: 'middle' });
+          if (showN) pen.text(icx, y0 + ms + nf * 0.7, nm, { size: nf, weight: 500, anchor: 'middle', baseline: 'middle' }); }
         return; }
       const ms = 13 * s, ss = 11.5 * s;
       const mw = TW(p.main, ms) + 4 * s, sw = TW(p.sub, ss) + 6 * s;
@@ -4661,12 +4673,28 @@ function reNest(force) {
   mapNests = E.nestAll(A.cut, S, { kerf: o.kerf, trim: o.trim, noRotate: !o.rot, dir: o.yon, mode: o.mode });
   mapLay = A.cut.groups.map((g, gi) => {
     const n = mapNests[gi], L = { mat: n.mat, over: n.over, names: {}, manual: false, easy: n.easy };
-    g.rows.forEach(r => { L.names[r.no] = r.name; });
+    L.info = xInfo(g, A); g.rows.forEach(r => { L.names[r.no] = r.name; });
     const sv = saved[n.mat.id];
     if (sv && sv.length) { L.boards = xSync(L, sv, g); L.manual = true; } else L.boards = xAuto(g, n);
     return L;
   });
   if (force) xSave();
+}
+// kəsim xəritəsi: detalın adı, kromkası, modulu (nömrə → məlumat)
+function xInfo(g, A) {
+  const cabs = P().cabinets, many = cabs.length > 1, out = {};
+  g.rows.forEach(r => { const ks = Object.keys(r.cabs || {}).map(Number).filter(i => i >= 0), cab = many && ks.length === 1 && cabs[ks[0]] ? cabs[ks[0]].name : '';
+    out[r.no] = { name: r.name, edges: (r.edges || [0, 0, 0, 0]).map(x => +x || 0), cab }; });
+  return out;
+}
+// kromka: kənarın qalınlığına görə xətt (2 mm — qırmızı qalın, 1 mm — narıncı, 0,4–0,8 mm — göy qırıq)
+const XEDGE = [[1.5, '#dc2626', 4.5, ''], [0.8, '#ea580c', 3.5, ''], [0.01, '#2563eb', 3, '7 4']];
+const xEdgeSt = t => XEDGE.find(q => t >= q[0]) || null;
+// [yuxarı, aşağı, sol, sağ]: detal çevrilməyibsə uzun tərəflər üfüqidir
+const xSides = (e, r) => r ? [e[2], e[3], e[0], e[1]] : [e[0], e[1], e[2], e[3]];
+function xEdgeLegend() {
+  const li = (q, lab) => `<span class="xel"><svg width="34" height="10" aria-hidden="true"><line x1="2" y1="5" x2="32" y2="5" stroke="${q[1]}" stroke-width="${q[2] * 0.8}"${q[3] ? ` stroke-dasharray="${q[3]}"` : ''}/></svg>${lab}</span>`;
+  return `<div class="xleg xkr"><b>Kromka:</b>${li(XEDGE[0], '2 mm (qalın)')}${li(XEDGE[1], '1 mm')}${li(XEDGE[2], '0,4–0,8 mm (nazik)')}<span class="xel mut">xətt yoxdur — kromka yoxdur</span></div>`;
 }
 function xSzKey(p) { return Math.min(p.w, p.h) + '×' + Math.max(p.w, p.h); }
 function xColors(L) { const sz = {}; let i = 0; L.boards.forEach(b => b.pieces.forEach(p => { const k = xSzKey(p); if (sz[k] === undefined) sz[k] = i++; })); return sz; }
@@ -4712,15 +4740,28 @@ function xBoardSvg(L, b, gi, bi, W, sz) {
   b.pieces.forEach((p, pi) => {
     s += `<g data-pi="${pi}" data-g="${gi}" data-b="${bi}" transform="translate(${p.x},${p.y})" style="cursor:grab"><title>№${p.n} ${esc(L.names[p.n] || '')} — ${fmt(p.w)}×${fmt(p.h)}</title><rect width="${p.w}" height="${p.h}" fill="${XCOL[sz[xSzKey(p)] % XCOL.length]}" stroke="#1e3a8a" stroke-width="${xn(2 / sc)}"/>`;
     if (c.tex) s += `<rect width="${p.w}" height="${p.h}" fill="url(#xtx${gi}_${bi})" style="pointer-events:none"/>`;
-    // ölçülər öz kənarında: yuxarıda — üfüqi tərəf, solda (şaquli yazı) — şaquli tərəf; nömrə qalan yerin ortasında
-    { const ew = fmt(p.w), eh = fmt(p.h), pad = 2 / sc, tw = (t2, f) => String(t2).length * f * 0.58, ok = f => p.w >= tw(ew, f) + 2 * pad && p.h >= tw(eh, f) + 2 * pad && p.w >= 2.2 * f && p.h >= 2.2 * f;
+    const I = (L.info && L.info[p.n]) || { name: L.names[p.n] || '', edges: [0, 0, 0, 0], cab: '' }, sd = xSides(I.edges, p.r);
+    // kromka xətləri: detalın içində, kənara yapışıq
+    { const ins = 3.2 / sc, segs = [[ins, ins, p.w - ins, ins], [ins, p.h - ins, p.w - ins, p.h - ins], [ins, ins, ins, p.h - ins], [p.w - ins, ins, p.w - ins, p.h - ins]];
+      sd.forEach((t, k) => { const q = t > 0 && xEdgeSt(t); if (q) s += `<line class="xedge" data-e="${k}" x1="${xn(segs[k][0])}" y1="${xn(segs[k][1])}" x2="${xn(segs[k][2])}" y2="${xn(segs[k][3])}" stroke="${q[1]}" stroke-width="${xn(q[2] / sc)}"${q[3] ? ` stroke-dasharray="${q[3].split(' ').map(v => xn(v / sc)).join(' ')}"` : ''} stroke-linecap="butt" style="pointer-events:none"/>`; }); }
+    // ölçülər öz kənarında: yuxarıda — üfüqi tərəf, solda (şaquli yazı) — şaquli tərəf; nömrə və ad qalan yerin ortasında
+    { const ew = fmt(p.w), eh = fmt(p.h), pad = 7 / sc, tw = (t2, f) => String(t2).length * f * 0.58, ok = f => p.w >= tw(ew, f) + 2 * pad && p.h >= tw(eh, f) + 2 * pad && p.w >= 2 * f + pad && p.h >= 2 * f + pad;
       let es = 12 / sc; while (es > 6 / sc && !ok(es)) es -= 0.5 / sc;
-      const has = ok(es), ox = has ? es + pad : 0, oy = has ? es + pad : 0, iw = p.w - ox, ih = p.h - oy, lab = p.n + (p.r ? '↻' : ''), ms = Math.min(13 / sc, ih * 0.75, iw / (lab.length * 0.62 + 0.3));
-      if (has) s += `<text x="${xn(p.w / 2)}" y="${xn(pad + es / 2)}" font-size="${xn(es)}" font-weight="600" text-anchor="middle" dominant-baseline="middle" fill="#0f172a" style="pointer-events:none">${ew}</text>`
-        + `<text transform="translate(${xn(pad + es / 2)},${xn(p.h / 2)}) rotate(-90)" font-size="${xn(es)}" font-weight="600" text-anchor="middle" dominant-baseline="middle" fill="#0f172a" style="pointer-events:none">${eh}</text>`;
-      const ms2 = Math.min(13 / sc, p.h * 0.7), thin = has && ms * sc < 10 && ms2 > ms && p.w / 2 + tw(ew, es) / 2 + tw(lab, ms2) + 4 * pad < p.w;   // nazik detal: nömrə sağda, iri
-      if (thin) s += `<text x="${xn(p.w - pad - tw(lab, ms2) / 2)}" y="${xn(p.h / 2)}" font-size="${xn(ms2)}" text-anchor="middle" dominant-baseline="middle" font-weight="700" fill="#0f172a" style="pointer-events:none">${lab}</text>`;
-      else if (ms * sc >= 5) s += `<text x="${xn(ox + iw / 2)}" y="${xn(oy + ih / 2)}" font-size="${xn(ms)}" text-anchor="middle" dominant-baseline="middle" font-weight="700" fill="#0f172a" style="pointer-events:none">${lab}</text>`; }
+      const has = ok(es), ox = has ? es + pad : 0, oy = has ? es + pad : 0, iw = p.w - ox - pad, ih = p.h - oy - pad, lab = p.n + (p.r ? '↻' : ''), ms = Math.max(0, Math.min(13 / sc, ih * 0.75, iw / (lab.length * 0.62 + 0.3)));
+      const T = (x, y, f, txt, o) => `<text x="${xn(x)}" y="${xn(y)}" font-size="${xn(f)}" text-anchor="${(o && o.a) || 'middle'}" dominant-baseline="middle"${o && o.w ? ` font-weight="${o.w}"` : ''} fill="${(o && o.c) || '#0f172a'}"${o && o.i ? ' font-style="italic"' : ''} style="pointer-events:none">${esc(txt)}</text>`;
+      if (has) s += T(p.w / 2, pad + es / 2, es, ew, { w: 600 }) + `<text transform="translate(${xn(pad + es / 2)},${xn(p.h / 2)}) rotate(-90)" font-size="${xn(es)}" font-weight="600" text-anchor="middle" dominant-baseline="middle" fill="#0f172a" style="pointer-events:none">${eh}</text>`;
+      const cx = ox + iw / 2, cy = oy + ih / 2, nm = I.name || '', nf = Math.min(11 / sc, ih * 0.3, iw / (nm.length * 0.56 + 0.4)), cf = Math.min(9.5 / sc, ih * 0.22, iw / ((I.cab || '').length * 0.56 + 0.4));
+      const ms2 = Math.min(13 / sc, p.h * 0.6), thin = has && ms * sc < 10 && ms2 > ms && p.w / 2 + tw(ew, es) / 2 + tw(lab, ms2) + 3 * pad < p.w;   // nazik detal: nömrə sağda, iri; ad solda
+      if (thin) { s += T(p.w - pad - tw(lab, ms2) / 2, p.h / 2, ms2, lab, { w: 700 });
+        const hv = p.h - oy - pad, room2 = p.w - 2 * pad - tw(lab, ms2) - ox - pad, f3 = Math.min(10.5 / sc, hv * 0.85, room2 / (nm.length * 0.56 + 0.2));
+        if (nm && f3 * sc >= 6.5) s += T(ox + pad * 0.3, oy + hv / 2, f3, nm, { a: 'start', c: '#1e293b', w: 500 });   // ölçünün altında
+        else { const room = p.w / 2 - tw(ew, es) / 2 - ox - 2 * pad, f2 = Math.min(10 / sc, p.h * 0.45, room / (nm.length * 0.56 + 0.2));
+          if (nm && f2 * sc >= 6) s += T(ox + pad * 0.5, p.h / 2 + es * 0.25, f2, nm, { a: 'start', c: '#334155' }); } }
+      else if (ms * sc >= 5) {
+        const showN = nm && nf * sc >= 6.5 && ih >= ms + nf * 1.25, showC = showN && I.cab && cf * sc >= 6 && ih >= ms + nf * 1.25 + cf * 1.3, hT = ms + (showN ? nf * 1.25 : 0) + (showC ? cf * 1.25 : 0), y0 = cy - hT / 2;
+        s += T(cx, y0 + ms / 2, ms, lab, { w: 700 });
+        if (showN) s += T(cx, y0 + ms + nf * 0.7, nf, nm, { c: '#1e293b', w: 500 });
+        if (showC) s += T(cx, y0 + ms + nf * 1.25 + cf * 0.65, cf, I.cab, { c: '#475569', i: 1 }); } }
     s += '</g>';
   });
   { const cuts = s.match(/<line class="xcut"[^>]*\/>/g) || []; if (cuts.length) s = s.replace(/<line class="xcut"[^>]*\/>/g, '') + cuts.join(''); }
@@ -4772,6 +4813,7 @@ function renderXerite() {
       </div>
       ${anyGrain ? '<p class="info" style="margin:8px 0 0">Teksturalı (damarlı) materialların parçaları çevrilmir — damar həmişə lövhənin uzunluğu boyunca qalır.</p>' : ''}
     </div>
+    ${xEdgeLegend()}
     ${mapLay.map((L, gi) => {
       const M = L.mat, sh = L.boards.length, used = L.boards.reduce((a, b) => a + b.pieces.reduce((q, x) => q + x.w * x.h, 0), 0);
       const sz = xColors(L), cnt = {}; L.boards.forEach(b => b.pieces.forEach(x => { const k = xSzKey(x); cnt[k] = (cnt[k] || 0) + 1; }));
@@ -7687,11 +7729,11 @@ async function buildShopPdf() {
     pTable(doc, [{ h: 'Şkaf', w: 0.4 }, { h: 'Say', w: 0.12, a: 'r' }, { h: 'En × hündürlük', w: 0.26, a: 'r' }, { h: 'Rels, hərəsi', w: 0.22, a: 'r' }], hw.kupe.map(k => [k.name, k.n + ' əd.', fmt(k.w) + ' × ' + fmt(k.h), dec(k.rail / 1000, 2) + ' m']));
   }
   pText(doc, 'U — uzun tərəf, Q — qısa tərəf. Ölçülər: uzunluq × en, mm; uzunluq tekstura boyunca. ' + (S.edge.sub === 'all' ? 'Kəsim ölçülərindən bütün kromka çıxılıb.' : S.edge.sub === 'thick' ? 'Kəsim ölçülərindən 1 mm və qalın kromka çıxılıb.' : 'Ölçülər hazır detalındır (kromka daxil).') + ' Kromka metrajına hər kənara ' + fmt(S.edge.extra) + ' mm ehtiyat əlavə olunub. ' + joinNote(A.cut), { size: 21, color: '#66686d' });
-  A.nests.forEach(n => {
+  A.nests.forEach((n, ni) => {
     const M = n.mat;
     const avail = PG.h - PG.m - 30 - (PG.m + 128) - 70;
     n.sheets.forEach((sh, si) => {
-      const sp = E.sheetPrims(sh, n), w = Math.min(PG.w - 2 * PG.m, (avail / 2 - 80) * sp.w / sp.h + 2), h = sp.h * (w - 2) / sp.w + 2;
+      const sp = E.sheetPrims(sh, n, xInfo(A.cut.groups[ni], A)), w = Math.min(PG.w - 2 * PG.m, (avail / 2 - 80) * sp.w / sp.h + 2), h = sp.h * (w - 2) / sp.w + 2;
       if (si === 0 || doc.y + h + 90 > PG.h - PG.m - 30) { addPage(doc); if (si === 0) pH2(doc, 'Kəsim xəritəsi: ' + M.name, sheetsOf(n) + ' list · ' + fmt(M.L) + ' × ' + fmt(M.W) + ' · istifadə ' + Math.round(n.util * 100) + '%'); }
       const x = doc.ctx;
       x.font = `700 25px ${FONT}`; x.fillStyle = '#1b1c1e'; x.textAlign = 'left';
@@ -8501,6 +8543,15 @@ function svgImg(svg) {
   return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej;
     im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" font-family="Arial, Helvetica, sans-serif" ')); });
 }
+// PDF: kromka işarələrinin izahı (detalın kənarındakı xətt)
+function pEdgeLegend(doc) {
+  needH(doc, 50); const x = doc.ctx, y = doc.y + 22; let cx = PG.m;
+  x.font = `700 23px ${FONT}`; x.fillStyle = '#1b1c1e'; x.textAlign = 'left'; x.fillText('Kromka:', cx, y + 8); cx += x.measureText('Kromka:').width + 22;
+  [[XEDGE[0], '2 mm (qalın)'], [XEDGE[1], '1 mm'], [XEDGE[2], '0,4–0,8 mm (nazik)'], [null, 'xətt yoxdur — kromka yoxdur']].forEach(([q, l]) => {
+    if (q) { x.save(); x.strokeStyle = q[1]; x.lineWidth = q[2] * 1.5; x.setLineDash(q[3] ? q[3].split(' ').map(v => v * 1.6) : []); x.beginPath(); x.moveTo(cx, y); x.lineTo(cx + 54, y); x.stroke(); x.restore(); cx += 66; }
+    x.font = `500 22px ${FONT}`; x.fillStyle = q ? '#1b1c1e' : '#66686d'; x.fillText(l, cx, y + 8); cx += x.measureText(l).width + 30; });
+  doc.y += 50;
+}
 async function buildMapPages() {
   if (!mapLay) reNest();
   const doc = pdfDoc('Kəsim xəritəsi'), W = PG.w - 2 * PG.m, o = mapOpts();
@@ -8511,6 +8562,7 @@ async function buildMapPages() {
     const used = L.boards.reduce((a, b) => a + b.pieces.reduce((q, x) => q + x.w * x.h, 0), 0);
     pH2(doc, M.name, L.boards.length + ' list · ' + fmt(M.L) + ' × ' + fmt(M.W) + ' · istifadə ' + Math.round(used / (M.L * M.W * L.boards.length) * 100) + '%');
     pText(doc, 'Mişar ' + fmt(o.kerf) + ' mm, kənardan təmizləmə ' + fmt(o.trim) + ' mm. Hər detalın ölçüsü öz tərəfinin üstündə yazılıb: yuxarıda — üfüqi tərəf, solda — şaquli tərəf. Qırmızı qırıq xətt — ilk (tam) kəsiklər.', { size: 21, color: '#66686d' });
+    pEdgeLegend(doc);
     for (let bi = 0; bi < L.boards.length; bi++) {
       const b = L.boards[bi], bw = Math.min(W, Math.round(880 * c.bw / c.bh)), h = Math.round(bw * c.bh / c.bw);   // səhifəyə 2 lövhə
       needH(doc, h + 60);

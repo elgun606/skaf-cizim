@@ -620,6 +620,7 @@ function allHTML() {
     <details class="mpall"><summary>Arxa divar və siyirmə dibi</summary><label class="fld"><span>Arxa divar və siyirmə dibi</span><select class="inp" data-all="back">${opt(allVal(c => c.back))}</select></label></details>
     ${(() => { const wts = cabs.filter(c => c.worktop && c.worktop.on); if (!wts.length) return ''; const cur = (() => { const u = [...new Set(wts.map(c => c.worktop.col))]; return u.length === 1 ? u[0] : ''; })();
       return `<h3 class="kith">Dəzgah (iş səthi)</h3><div class="fld"><span>Dəzgahın rəngi<br><span class="info">${wts.length} alt modulun səthi birlikdə dəyişir</span></span><div class="decors wtcols" role="group" aria-label="Dəzgahın rəngi">${E.KIT_WT.map(([v, l]) => `<button type="button" class="decor" data-all="wt" data-v="${v}" aria-pressed="${cur === v}"><i style="background:${v}"></i><span>${l}</span></button>`).join('')}</div></div>`; })()}
+    ${asmAllHTML(seg)}
     <h3 class="kith">Tutacaq</h3>
     <label class="fld"><span>Model</span><select class="inp" data-all="handle">${hcur ? '' : '<option value="" selected>— qarışıq —</option>'}<option value="none"${hcur === 'none' ? ' selected' : ''}>Bas-aç (tutacaqsız)</option>${E.HANDLES.map(x => `<option value="${esc(x.id)}"${x.id === hcur ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
     ${hcur !== 'none' ? `<div class="fld"><span>Rəngi</span>${seg('fin', fcur, E.FINISHES.map(f => [f.id, f.name]))}</div>` : ''}
@@ -644,6 +645,31 @@ function allHTML() {
 function allMatHTML(k, label, cur, opt) {
   return `<div class="fld allmat"><span>${label}</span>${cur === undefined ? '<span class="info">şkaflarda fərqli rənglər var — seçdiyiniz hamısına tətbiq olunacaq</span>' : ''}${decPick('allMat', cur || '', k)}
     <details class="mpall"><summary>Bütün materiallar (siyahı, qalınlıq)</summary><select class="inp" data-all="${k}" aria-label="${label}">${opt(cur)}</select></details></div>`;
+}
+// Yığılma birdən: bütün şkafların üst paneli (yanların arasında / üstündə) və alt paneli (arasında / altında); TV divarında vitrin + penal da
+const isTvM = c => !!(c.gen && c.gen.t === 'tv' && c.gen.v === 'media' && (c.gen.vit || c.gen.col));
+const asmStd = c => !E.isFreeKind(c.kind);
+function asmAllHTML(seg) {
+  const cabs = P().cabinets, T = cabs.filter(c => (asmStd(c) && c.top !== 'rails') || isTvM(c)), B = cabs.filter(c => asmStd(c) || isTvM(c)); if (!T.length && !B.length) return '';
+  const tOf = c => isTvM(c) ? (/over|Over/.test(c.gen.ctop || '') ? 'over' : 'between') : c.top, bOf = c => isTvM(c) ? (/under|Under/.test(c.gen.cbot || '') ? 'under' : 'between') : (c.plinth && c.plinth.type === 'panel' ? 'between' : c.bottom);
+  const one = (L, f) => { const u = [...new Set(L.map(f))]; return u.length === 1 ? u[0] : ''; };
+  return `<h3 class="kith">Yığılma</h3>
+    ${T.length ? `<div class="fld"><span>Üst panel<br><span class="info">${T.length} mebel${cabs.some(c => c.top === 'rails') ? ' · plankalı mətbəx altları dəyişmir' : ''}</span></span>${seg('asmTop', one(T, tOf), [['between', 'Yanların arasında — içinə (standart)'], ['over', 'Yanların üstündə — üstdən']])}</div>` : ''}
+    ${B.length ? `<div class="fld"><span>Alt panel<br><span class="info">${B.length} mebel · sokol paneli olanlarda həmişə içində</span></span>${seg('asmBot', one(B, bOf), [['between', 'Yanların arasında — içinə (standart)'], ['under', 'Yanların altında']])}</div>` : ''}
+    ${cabs.some(c => isTvM(c) && c.gen.share) ? '<span class="info">TV divarında vitrin və penal ortaq yanlıdırsa, «üstdən / altında» bir ortaq lövhə olur. «Ortaq, içinə» TV divarının öz ayarındadır.</span>' : ''}`;
+}
+function asmAllSet(k, v) {
+  const p = P(); let n = 0, skip = 0;
+  p.cabinets.forEach((c, i) => {
+    if (isTvM(c)) { const g = c.gen; if (k === 'asmTop') g.ctop = v === 'over' ? (g.share ? 'shOver' : 'over') : 'in'; else g.cbot = v === 'under' ? (g.share ? 'shUnder' : 'under') : 'in';
+      c.panels = E.genPanels(g); p.cabinets[i] = E.normCabinet(c, S); n++; return; }
+    if (!asmStd(c)) return;
+    if (k === 'asmTop') { if (c.top === 'rails') return; c.top = v === 'over' ? 'over' : 'between'; }
+    else { if (v === 'under' && c.plinth && c.plinth.type === 'panel') { skip++; return; } c.bottom = v === 'under' ? 'under' : 'between'; }
+    p.cabinets[i] = E.normCabinet(c, S); n++;
+  });
+  toast((k === 'asmTop' ? 'Üst panel: ' + (v === 'over' ? 'yanların üstündə' : 'yanların arasında') : 'Alt panel: ' + (v === 'under' ? 'yanların altında' : 'yanların arasında')) + ' (' + n + ' mebel' + (skip ? ', ' + skip + ' sokol panelli dəyişmədi' : '') + ')');
+  touchP(); renderOlcu(); mark3D(); renderTop();
 }
 // Qapıların rəngi birdən — bütün mebel növlərində; qrup: hamısı (standart) / alt / üst / antresol / penal / digər
 const DCG = { g: 'all' };
@@ -671,6 +697,7 @@ function allSet(k, v) {
   if (k === 'wt') { if (!/^#[0-9a-f]{6}$/i.test(v)) return; let n = 0; p.cabinets.forEach(c => { if (c.worktop) { c.worktop.col = v; n++; } }); if (p.kit && p.kit.col) p.kit.col.wt = v;
     const nm = (E.KIT_WT.find(x => x[0] === v) || [, ''])[1]; toast('Dəzgahın rəngi: ' + nm + (n ? ' (' + n + ' modul)' : '')); touchP(); renderOlcu(); mark3D(); renderTop(); return; }
   if (k === 'facade') { doorColSet(DCG.g, v); return; }
+  if (k === 'asmTop' || k === 'asmBot') { if (['between', 'over', 'under'].includes(v)) asmAllSet(k, v); return; }
   if (k === 'btop') { if (!['rails', 'full'].includes(v)) return; let n = 0;
     p.cabinets.forEach((c, i) => { if (E.kitchenOf(c) !== 'base' || !['rails', 'between'].includes(c.top) || E.BTOP_KEEP.includes(E.kitRoleOf(c))) return; c.top = v === 'full' ? 'between' : 'rails'; p.cabinets[i] = E.normCabinet(c, S); n++; });
     if (p.kit) { p.kit.extra = Object.assign({}, p.kit.extra, { btop: v }); }
@@ -3667,7 +3694,10 @@ function tvMediaHTML(c) {
     ${part('vit', 'Vitrin (işıqlı rəflər)', g.vit, `<div class="dims">${stepFld('c.gen.vw', 'Vitrinin eni', g.vw, 10, 200, 1200)}${cnt('ns', 'Rəf sayı', g.ns, 0, 10)}</div>${tvDoorsHTML(g, 'v')}<div class="fld"><span>Vitrinin karkası və rəfləri<br><span class="info">indi: ${esc(E.matById(S, g.vmat).name)}</span></span>${sw('vmat', g.vmat)}</div>`)}
     ${part('col', 'Penal', g.col, `<div class="dims">${stepFld('c.gen.cw', 'Penalın eni', g.cw, 10, 200, 1200)}${cnt('nc', 'İçində rəf sayı', g.nc, 0, 10)}</div>${tvDoorsHTML(g, 'p')}`)}
     ${g.vit || g.col ? `<div class="dims">${stepFld('c.gen.kd', 'Vitrin və penalın dərinliyi', g.kd, 10, 150, 700)}</div>` : ''}
-    ${g.vit && g.col ? `<div class="fld"><span>Vitrin və penalın yığılması<br><span class="info">bitişik: aralarında bir ortaq yan — lövhəyə qənaət, aralıq yox; ayrıca: iki qutu, ayrı daşınır və quraşdırılır</span></span>${sg('share', [[0, 'Ayrıca (iki yan)'], [1, 'Bitişik (ortaq yan)']], g.share ? 1 : 0, 'int')}</div>` : ''}
+    ${g.vit && g.col ? `<div class="fld"><span>Vitrin və penalın yığılması<br><span class="info">bitişik: aralarında bir ortaq yan — lövhəyə qənaət, aralıq yox; ayrıca: iki qutu, ayrı daşınır və quraşdırılır</span></span>${sg('share', [[0, 'Ayrıca (iki yan)'], [1, 'Bitişik (ortaq yan)']], g.share ? 1 : 0, 'int')}</div>
+      ${(() => { const sh = !!g.share, tv = sh ? (g.ctop === 'over' ? 'shOver' : g.ctop || 'in') : (g.ctop === 'shOver' ? 'over' : g.ctop === 'shIn' ? 'in' : g.ctop || 'in'), bv = sh ? (g.cbot === 'under' ? 'shUnder' : g.cbot || 'in') : (g.cbot === 'shUnder' ? 'under' : g.cbot === 'shIn' ? 'in' : g.cbot || 'in');
+        return `<div class="fld"><span>Üst panel<br><span class="info">${sh ? 'ortaq: vitrin və penalın üstü bir lövhədir' : 'hər qutunun öz üst paneli'}</span></span>${sg('ctop', sh ? [['in', 'Ayrı-ayrı, içinə (standart)'], ['shIn', 'Ortaq, içinə vurulur'], ['shOver', 'Ortaq, yanların üstündən']] : [['in', 'Yanların arasında (standart)'], ['over', 'Yanların üstündə']], tv)}</div>
+        <div class="fld"><span>Alt panel</span>${sg('cbot', sh ? [['in', 'Ayrı-ayrı, içinə (standart)'], ['shIn', 'Ortaq, içinə girir'], ['shUnder', 'Ortaq, yanların altında']] : [['in', 'Yanların arasında (standart)'], ['under', 'Yanların altında']], bv)}</div>`; })()}` : ''}
     <div class="line"><span>LED işıq<br><span class="info">TV panelinin arxası + vitrin rəflərinin altı${led ? ' — ' + String(led).replace('.', ',') + ' m, hesaba düşür' : ''}</span></span><button type="button" class="sw" role="switch" aria-checked="${!!g.led}" data-toggle="c.gen.led" aria-label="LED işıq"></button></div>
     <div class="fld"><span>Taxta hissələr (reyka, tumbanın üstü, penal)<br><span class="info">indi: ${esc(E.matById(S, g.wmat).name)}</span></span>${sw('wmat', g.wmat)}</div>
     <div class="fld"><span>Tumba qapıları və TV paneli<br><span class="info">indi: ${esc(E.matById(S, c.facade).name)} — «Fasad» rəngi</span></span>${decPick('loftDecor', c.facade)}</div>`;

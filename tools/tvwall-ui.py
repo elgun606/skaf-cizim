@@ -18,14 +18,14 @@ with sync_playwright() as pw:
     st = "(()=>{const c=__skaf.C(),b=Engine.build(c,__skaf.S());const n=r=>c.panels.filter(p=>r.test(p.name));return {v:c.gen.v,W:b.W,H:b.H,np:c.panels.length,reyka:n(/^Reyka \\d/).length,vit:n(/^Vitrin/).length,pen:n(/^Penal/).length,qapi:n(/^Tumba qapısı/).length,body:n(/./).filter(p=>p.mat==='body'&&/Reyka/.test(p.name)).length,penX:(n(/^Penal sol yan/)[0]||{}).x,reyX:(n(/^Reyka arxalığı/)[0]||{}).x,wmat:c.gen.wmat}})()"
     s = pg.evaluate(st)
     ok(s['v'] == 'media' and s['W'] == 3800 and s['H'] == 2700, 'şablon ölçüsü: %s' % s)
-    ok(s['reyka'] == 10 and s['vit'] > 5 and s['pen'] > 5 and s['qapi'] == 3, 'hissələr: %s' % s)
+    ok(s['reyka'] == 10 and s['vit'] > 5 and s['pen'] > 5 and s['qapi'] == 4, 'hissələr: %s' % s)
     ok(s['body'] == 0, 'reykalar taxta rəngində deyil (material tapılmadı): %s' % s)
     ok(pg.locator('.tvmbar').count() == 1, 'zonalar zolağı görünmür')
     pg.screenshot(path=SHOT + '/tvwall-1.png')
     def setv(k, v):
         pg.fill('#in-c-gen-' + k, str(v)); pg.dispatch_event('#in-c-gen-' + k, 'change'); pg.wait_for_timeout(400)
     setv('sw', 900); s = pg.evaluate(st); ok(s['reyka'] == 15, 'reyka zonası 900 → reyka sayı %s' % s['reyka'])
-    setv('nd', 4); s = pg.evaluate(st); ok(s['qapi'] == 4, 'tumba qapı sayı 4 olmadı: %s' % s['qapi'])
+    setv('nd', 5); s = pg.evaluate(st); ok(s['qapi'] == 5, 'tumba qapı sayı 5 olmadı: %s' % s['qapi'])
     pg.click('[data-toggle="c.gen.vit"]'); pg.wait_for_timeout(400); s = pg.evaluate(st)
     ok(s['vit'] == 0 and s['W'] == 3800, 'vitrin söndürüləndə: %s' % s)
     pg.click('[data-toggle="c.gen.vit"]'); pg.wait_for_timeout(400)

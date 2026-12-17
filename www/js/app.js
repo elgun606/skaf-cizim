@@ -2880,7 +2880,7 @@ function recover(e, where) {
 }
 function installGuards() {
   window.__skafCloud = { Cloud, projects, live, touchP, touchS, pull: () => erpCloudPull(), init: () => initErpCloud() };
-  window.__skaf = { viewError, renderAll, openPart: k => openPart(k), logErr, V: () => V, P: () => P(), ui: () => ui, C: () => C(), S: () => S, pts: () => PTS, map: () => mapLay, asmPages: () => buildAsmPages(), mapPages: async () => (await buildMapPages()).pages.map(c => c.toDataURL('image/jpeg', 0.75)), erpSend: () => erpSend(), front: () => ({ k: frontK, ox: frontOX, x0: frontX0, oy: frontOY, fh: frontFH }) };
+  window.__skaf = { viewError, regen: f => regenFree(f), renderAll, openPart: k => openPart(k), logErr, V: () => V, P: () => P(), ui: () => ui, C: () => C(), S: () => S, pts: () => PTS, map: () => mapLay, asmPages: () => buildAsmPages(), mapPages: async () => (await buildMapPages()).pages.map(c => c.toDataURL('image/jpeg', 0.75)), erpSend: () => erpSend(), front: () => ({ k: frontK, ox: frontOX, x0: frontX0, oy: frontOY, fh: frontFH }) };
   window.addEventListener('error', ev => recover(ev.error || ev.message, 'error'));
   window.addEventListener('unhandledrejection', ev => recover(ev.reason, 'promise'));
   // bağlananda / arxa plana keçəndə dərhal yadda saxla
@@ -4136,15 +4136,26 @@ function genHTML(c) {
       <p class="info" style="margin:0">Rəflərin materialı — «Material» bölməsində fasad materialı (məs. Sonoma palıd).${g.v === 'wall' ? ' Divar rəfinin altı döşəmədən 900 mm-dədir — panelin «Yer» bölməsində dəyişmək olar.' : ''}</p>` : ''}
     ${['tv', 'table', 'rec'].includes(g.t) && !(g.t === 'tv' && (g.v === 'media' || g.v === 'sym')) ? `<div class="fld"><span>Fasad rəngi (görünən panellər, qapılar)</span>${decPick('matSet', c.facade, 'c.facade')}</div><div class="fld"><span>Korpus rəngi (yanlar, rəflər)</span>${decPick('matSet', c.body, 'c.body')}</div>` : ''}
     ${facOptsHTML(c)}
-    <p class="info" style="margin:0">Ölçünü dəyişəndə bütün panellər nümunəyə görə yenidən qurulur.${g.edited ? ' <b>Diqqət:</b> panellərdə əl ilə etdiyiniz dəyişikliklər silinəcək.' : ''} Sonra hər paneli ayrıca dəyişmək olar.</p></div>`;
+    <p class="info" style="margin:0">Ölçünü dəyişəndə bütün panellər nümunəyə görə yenidən qurulur.${g.edited ? ' <b>Diqqət:</b> panellərin əl ilə dəyişdirilmiş ölçü və yerləri nümunəyə qayıdacaq (rəng, fasad, tutacaq seçimləri qalır).' : ''} Sonra hər paneli ayrıca dəyişmək olar.</p></div>`;
+}
+// panelin ölçü / yer sahələri — bunlar yenidən qurulanda nümunədən gəlir; qalan seçimlər (rəng, fasad, tutacaq, CNC…) saxlanılır
+const FP_GEO = /^(x|y|z|w|h|rot|shape|orient|R2|ang|add|dup|del|name)$/;
+const LOOK_DEP = { hw: ['fac', 'dst', 'op'], cnc: ['fac'], gz: ['gzm'], gzs: ['gzm'], leg: ['fin'], op: ['hinge'], mat: ['colName'] };
+function keepLook(old, nw) {
+  const seen = {}, byName = {};
+  (old || []).forEach(q => (byName[q.name] = byName[q.name] || []).push(q));   // eyni adlı panellər sıra ilə uyğunlaşdırılır
+  nw.forEach(q => { const L = byName[q.name]; if (!L) return; const i = seen[q.name] = (seen[q.name] || 0) + 1, o = L[i - 1]; if (!o || !o.usr) return;
+    q.usr = Object.assign({}, o.usr);
+    Object.keys(o.usr).forEach(f => [f].concat(LOOK_DEP[f] || []).forEach(g => { if (o[g] === undefined) delete q[g]; else q[g] = E.clone(o[g]); })); });
+  return nw;
 }
 async function regenFree(force) {
   const c = C(); if (!c || !c.gen) return;
   if (c.gen.edited && !force) {
-    const ok = await dialog('<p>Panellər nümunəyə görə yenidən qurulsun?</p><p class="info" style="margin:0">Panellərdə əl ilə etdiyiniz dəyişikliklər silinəcək.</p>', [{ label: 'Ləğv et', v: false }, { label: 'Yenidən qur', v: true, cls: 'pri' }]);
+    const ok = await dialog('<p>Panellər nümunəyə görə yenidən qurulsun?</p><p class="info" style="margin:0">Panellərin əl ilə dəyişdirilmiş ölçü və yerləri nümunəyə qayıdacaq. Rəng, fasad, tutacaq kimi seçimlər qalır.</p>', [{ label: 'Ləğv et', v: false }, { label: 'Yenidən qur', v: true, cls: 'pri' }]);
     if (!ok) { renderCabArea(); return; }
   }
-  c.gen.edited = false; c.panels = E.genPanels(c.gen);
+  c.gen.edited = false; c.panels = keepLook(c.panels, E.genPanels(c.gen));
   if (ui.part && ui.part.startsWith('fp:')) closeSheets();
   const pj = P(); pj.cabinets[ui.cab] = E.normCabinet(c, S); touchP(); mark3D(); V.fitKey = ''; renderCabArea(); renderTop(); renderChips();
 }
@@ -4171,7 +4182,7 @@ function grpApply(key, f, v) {
   const c = C(); if (!c || !c.panels) return;
   const g = E.freeGroups(c, S).find(q => q.key === key); if (!g) return;
   const ax = (ui.grpAx || {})[key] || g.ax, o = E.tvGroupParam(c.gen, key, f, v, ax);
-  if (o) { Object.assign(c.gen, o); c.gen.edited = false; c.panels = E.genPanels(c.gen); }
+  if (o) { Object.assign(c.gen, o); c.gen.edited = false; c.panels = keepLook(c.panels, E.genPanels(c.gen)); }
   else { E.freeGroupResize(c, key, { [f]: v }, ax, S); if (c.gen) c.gen.edited = true; }
   const pj = P(); pj.cabinets[ui.cab] = E.normCabinet(c, S); touchP(); mark3D(); V.fitKey = '';
   toast(key + ': ' + { W: 'en', H: 'hündürlük', D: 'dərinlik' }[f] + ' ' + fmt(v) + ' mm — qalan hissələr yerində');
@@ -8712,7 +8723,10 @@ function afterEdit(k, src) {
   if (/^c\.gen\.(n|gmode|gaps|y0)\b/.test(k) && C() && C().gen && src !== 'input') delete C().gen.ys;
   if (k.startsWith('c.gen.')) { if (src !== 'input') regenFree(); return; }
   if (pre === 'fp') {
-    { const c0 = C(); if (c0 && c0.gen && !/^fp\.(add|dup|del)$/.test(k)) c0.gen.edited = true; }
+    { const c0 = C(); if (c0 && c0.gen && !/^fp\.(add|dup|del)$/.test(k)) c0.gen.edited = true;
+      // rəng / fasad / tutacaq kimi seçimlər yadda saxlanılır: ölçü dəyişib panellər yenidən qurulanda eyni adlı panelə qaytarılır
+      const f = k.slice(3), fp0 = c0 && c0.gen && ui.part && ui.part.startsWith('fp:') ? (c0.panels || []).find(q => 'fp:' + q.id === ui.part) : null;
+      if (fp0 && !FP_GEO.test(f)) { fp0.usr = fp0.usr || {}; fp0.usr[f] = 1; } }
     const pj = P(); pj.cabinets[ui.cab] = E.normCabinet(pj.cabinets[ui.cab], S); touchP(); mark3D(); render3DTools();
     safeAll([freeDims, drawFront, renderWarn, () => renderMini(true)]);
     if (src !== 'input') { safeAll([renderPart, renderSecEd, renderTop]); } else { const pi = partInfo(); const o = $('#fpOut'); if (o && pi) o.innerHTML = fpOutHTML(pi.p); drawFpSketch(pi && pi.p); }

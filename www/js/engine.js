@@ -2083,8 +2083,10 @@ function frontPrims(b, opt) {
     const selp = (opt.part && opt.part === p.key) || (opt.hl && p.key && opt.hl.includes(p.key)), mod = p.ops || p.shortD || p.shortL || p.thick || p.sizeMod;
     const o = { part: p.key, sw: (nm === 'Rəf' || nm === 'Antresol rəfi') ? 0.8 : 1 };
     if (selp) { o.stroke = 'acc'; o.sw = 3; }
-    if (p.slant) { P.push({ t: 'poly', pts: p.slant.pts.concat([p.slant.pts[0]]), fill: 'board', stroke: selp ? 'acc' : 'line', sw: selp ? 3 : 1, part: p.key }); return; }
-    rect(bx.x, bx.y, bx.sx, bx.sy, mod ? 'acc' : 'board', o);
+    const qf = opt.qpart && opt.qpart === p.key ? 'qpart' : opt.qmod && p.key && opt.qmod.includes(p.key) ? 'qmod' : null;   // QR ilə oxudulan detal / modulu
+    if (qf) { o.stroke = 'line'; o.sw = qf === 'qpart' ? 3 : 1.5; }
+    if (p.slant) { P.push({ t: 'poly', pts: p.slant.pts.concat([p.slant.pts[0]]), fill: qf || 'board', stroke: selp ? 'acc' : 'line', sw: selp ? 3 : 1, part: p.key }); return; }
+    rect(bx.x, bx.y, bx.sx, bx.sy, qf || (mod ? 'acc' : 'board'), o);
   });
   b.parts.forEach(p => { if (p.name === 'Yan planka (nalıçnik)' || p.name === 'Üst tac planka') rect(p.box.x, p.box.y, p.box.sx, p.box.sy, 'front', opt.part === p.key ? { sw: 3, stroke: 'acc', part: p.key } : { sw: 1, part: p.key }); });
   // metal ayaqlı karkas: öndən görünən dirəklər və tirlər
@@ -5756,8 +5758,8 @@ function freePrims(b, opt) {
       } else (F.bars || []).forEach(q => { const a = xf2(q[0], q[1], 0), c = xf2(q[2], q[3], 0); P.push({ t: 'line', x1: a[0], y1: a[1] + D + gap, x2: c[0], y2: c[1] + D + gap, stroke: 'line', sw: 1.6 }); }); P.push({ t: 'rect', x: p.box.x, y: p.box.y + D + gap, w: Math.max(1, p.box.sx), h: p.box.sy, fill: 'none', stroke: 'none', part: p.key }); return; }
     if (p.leg) { const sil = legSil(p.leg.style, p.leg.h, p.leg.d), cx = F.c.x, y0 = F.c.y - p.leg.h / 2 + D + gap; const LF = LEG_FIN[p.leg.fin] || {}; P.push({ t: 'poly', pts: sil.map(([x, y]) => [cx + x, y0 + y]).concat([[cx + sil[0][0], y0 + sil[0][1]]]), fill: LF.color || 'metal', stroke: 'line', sw: 0.8 }); P.push({ t: 'rect', x: p.box.x, y: p.box.y + D + gap, w: p.box.sx, h: p.box.sy, fill: 'none', stroke: 'none', part: p.key }); return; }
     F.loop.forEach(([u, v]) => { const a = xf(u, v, -F.depth / 2), c = xf(u, v, F.depth / 2); pts.push([a[0], a[1] + D + gap], [c[0], c[1] + D + gap]); });
-    const hl = opt && ((opt.part && opt.part === p.key) || (opt.hl && opt.hl.includes(p.key)));
-    const h = hull(pts); P.push({ t: 'poly', pts: h.concat([h[0]]), fill: hl ? 'sel' : p.soft ? p.soft.c : p.stone ? p.stone.col : p.basin ? (p.basin.col || '#f6f6f3') : p.metal ? ((LEG_FIN[p.metal.fin] || {}).color || 'metal') : p.style === 'glass' || p.style === 'alu' ? 'glass' : p.group === 'free-f' ? 'front' : 'board', stroke: hl ? 'acc' : 'line', sw: hl ? 2 : 1 });
+    const hl = opt && ((opt.part && opt.part === p.key) || (opt.hl && opt.hl.includes(p.key))), qf = opt && (opt.qpart && opt.qpart === p.key ? 'qpart' : opt.qmod && opt.qmod.includes(p.key) ? 'qmod' : null);
+    const h = hull(pts); P.push({ t: 'poly', pts: h.concat([h[0]]), fill: qf ? qf : hl ? 'sel' : p.soft ? p.soft.c : p.stone ? p.stone.col : p.basin ? (p.basin.col || '#f6f6f3') : p.metal ? ((LEG_FIN[p.metal.fin] || {}).color || 'metal') : p.style === 'glass' || p.style === 'alu' ? 'glass' : p.group === 'free-f' ? 'front' : 'board', stroke: hl ? 'acc' : 'line', sw: hl ? 2 : 1 });
     if (p.style === 'alu' && F.plane === 'xy' && p.prof) { const pw = p.prof.w || 20; P.push({ t: 'rect', x: p.box.x + pw, y: p.box.y + D + gap + pw, w: Math.max(1, p.box.sx - 2 * pw), h: Math.max(1, p.box.sy - 2 * pw), fill: 'none', stroke: 'line', sw: 0.8 }); }
     if (p.lift || (p.ops && p.ops.hinges) && F.plane === 'xy') { const hs = p.lift ? 'T' : p.ops.hinges.side, bx = p.box, yb = bx.y + D + gap, cx = bx.x + bx.sx / 2, cy = yb + bx.sy / 2;
       const tip = hs === 'L' ? [bx.x, cy] : hs === 'R' ? [bx.x + bx.sx, cy] : hs === 'B' ? [cx, yb] : [cx, yb + bx.sy], ends = hs === 'L' || hs === 'R' ? [[bx.x + bx.sx - (hs === 'R' ? bx.sx : 0), yb], [bx.x + bx.sx - (hs === 'R' ? bx.sx : 0), yb + bx.sy]] : [[bx.x, hs === 'B' ? yb + bx.sy : yb], [bx.x + bx.sx, hs === 'B' ? yb + bx.sy : yb]];

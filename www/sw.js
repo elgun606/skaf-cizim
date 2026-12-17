@@ -1,9 +1,9 @@
 // Şkaf Cızım — internetsiz işləmək üçün keş.
 // Proqramın öz faylları (index.html, js) əvvəlcə internetdən götürülür (network-first) — yeniləmə dərhal gəlir;
 // internet yoxdursa keşdən açılır. Dəyişməyən böyük fayllar (three.js, ikonlar, şriftlər) keşdən (cache-first).
-const VERSION = 'skaf-v5';
+const VERSION = 'skaf-v6';
 const SPRITES = ["img/emba/sprite-d629d336.jpg", "img/kast/sprite-cb1d3b0a.jpg", "img/egger/sprite-669e7fba.jpg"];   // laminat kataloqlarının kafelləri — tools/decor-sprite.py yazır
-const FILES = ['./', 'index.html', 'js/build.js', 'js/decors.js', 'js/sprites.js', 'js/live.js', 'js/engine.js', 'js/app.js', 'vendor/three.min.js', 'vendor/OrbitControls.js', 'vendor/pathtracer.js',
+const FILES = ['./', 'index.html', 'js/build.js', 'js/decors.js', 'js/sprites.js', 'js/live.js', 'js/engine.js', 'js/app.js', 'vendor/three.min.js', 'vendor/OrbitControls.js', 'vendor/qrcode.js', 'vendor/pathtracer.js',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => Promise.all(FILES.concat(SPRITES).map(f => fetch(f, { cache: 'reload' }).then(r => r.ok && c.put(f, r)).catch(() => {})))).then(() => self.skipWaiting()));

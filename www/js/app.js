@@ -267,8 +267,8 @@ const sheetsOf = n => n.sheets.length + n.over.length;
 
 /* ================= Çəkmə: qələmlər ================= */
 const TOK = { line: 'ink', muted: 'mut' };
-const cssCol = c => c === 'none' ? 'none' : c[0] === '#' ? c : 'var(--' + (TOK[c] || c) + ')';
-const PAL = { stone: '#d9d4cb', warn: '#c42b1c', glass: '#d6ecf5', ink: '#1b1c1e', board: '#e8d6b3', inner: '#ffffff', sel: '#ffffff', front: '#f5efe3', door: '#4f5964', metal: '#8a9098', dim: '#3a3c40', mut: '#66686d', acc: '#ffc61a', accink: '#1b1c1e', chip: '#ffffff', waste: '#f1ede5', hatch: '#dcd5c7',
+const cssCol = c => c === 'none' ? 'none' : c[0] === '#' ? c : c === 'qmod' || c === 'qpart' ? PAL[c] : 'var(--' + (TOK[c] || c) + ')';
+const PAL = { qmod: '#5aa9f0', qpart: '#ff5a1f', stone: '#d9d4cb', warn: '#c42b1c', glass: '#d6ecf5', ink: '#1b1c1e', board: '#e8d6b3', inner: '#ffffff', sel: '#ffffff', front: '#f5efe3', door: '#4f5964', metal: '#8a9098', dim: '#3a3c40', mut: '#66686d', acc: '#ffc61a', accink: '#1b1c1e', chip: '#ffffff', waste: '#f1ede5', hatch: '#dcd5c7',
   'cat-carcass': '#e8d6b3', 'cat-shelf': '#f2e5c9', 'cat-front': '#cfe0ec', 'cat-drawer': '#dfeacf', 'cat-back': '#e6d2b8', 'cat-plinth': '#ddd6ca' };
 const palCol = c => c && c[0] === '#' ? c : PAL[TOK[c] || c] || '#000';
 const f1 = v => Math.round(v * 10) / 10;
@@ -2134,8 +2134,10 @@ function drawFront() {
   const want = Math.round(Math.max(260, Math.min(window.innerHeight * 0.56, (W - 56) * (b.isFree ? (b.H + b.D + Math.max(160, b.H * 0.12)) / b.W : b.isCorner ? (Math.max(b.corner.W2, b.Dtot) + 60) / (b.W + 60) : b.H / b.W) + 74, 640)));
   el.style.height = want + 'px';
   const skD = ui.sketch && ui.skMode === 'door';
-  const fp = E.frontPrims(b, { sel: skD ? -1 : ui.sec, part: ui.part, hl: ui.skMv ? [ui.skMv] : ui.hl ? ui.hl.keys : null, doorPick: ui.pick === 'door' || skD, dsel: skD ? (ui.skSel || []) : null, partDims: ui.pdims !== false });
+  const fp = E.frontPrims(b, { sel: skD ? -1 : ui.sec, part: ui.part, hl: ui.skMv ? [ui.skMv] : ui.hl ? ui.hl.keys : null, doorPick: ui.pick === 'door' || skD, dsel: skD ? (ui.skSel || []) : null, partDims: ui.pdims !== false, qmod: ui.qr && ui.qr.cab === C().id ? [...ui.qr.mod] : null, qpart: ui.qr && ui.qr.cab === C().id ? ui.qr.part : null });
   fp.prims.forEach(pr => { if (pr.t === 'badge') { const sc = b.secs[+pr.s - 1]; pr.w = sc ? sc.w : 0; } });
+  // QR ilə oxudulan detal qapının / başqa detalın arxasında qalsa da görünsün: üstdən narıncı çərçivə
+  if (ui.qr && ui.qr.cab === C().id) { const seen = new Set(); fp.prims.filter(pr => pr.part === ui.qr.part && (pr.t === 'rect' || pr.t === 'poly')).forEach(pr => { const k = pr.t === 'poly' ? JSON.stringify(pr.pts) : [pr.x, pr.y, pr.w, pr.h].map(Math.round).join(); if (seen.has(k)) return; seen.add(k); fp.prims.push(pr.t === 'poly' ? { t: 'poly', pts: pr.pts, fill: 'none', stroke: 'qpart', sw: 4, dash: [10, 5] } : { t: 'rect', x: pr.x, y: pr.y, w: pr.w, h: pr.h, fill: 'none', stroke: 'qpart', sw: 4, dash: [10, 5] }); }); }
   // şkafın arxasında qalan su / kanalizasiya / qaz / ventilyasiya / rozetka — şaquli qırıq xətt (deşik yeri üçün)
   { const p = P(); if (p.plan && p.plan.on && c.pw >= 0 && !b.isFree && !b.isCorner) { try { const it = E.computePlanLayout(p, S).items.find(q => q.i === ui.cab);
     if (it) { const x0 = it.s + (it.xl || 0), Ht = b.Htot, el0 = c.elev || 0;
@@ -2217,13 +2219,18 @@ function hl3D() {
   const pk = ui.part && !$('#shPart').hidden ? ui.part : null, curCab = pk && C() ? C().id : null;
   const cabOf = o => { for (let x = o; x; x = x.parent) if (x.userData && x.userData.cabId !== undefined) return x.userData.cabId; return null; };
   if (!V.hlMat) V.hlMat = new T.MeshStandardMaterial({ color: new T.Color('#f5b400').convertSRGBToLinear(), emissive: new T.Color('#5a3c00'), emissiveIntensity: 0.55, roughness: 0.5 });
+  if (!V.qMod) { V.qMod = new T.MeshStandardMaterial({ color: new T.Color(PAL.qmod).convertSRGBToLinear(), emissive: new T.Color('#0b3a66'), emissiveIntensity: 0.35, roughness: 0.6 }); V.qPart = new T.MeshStandardMaterial({ color: new T.Color(PAL.qpart).convertSRGBToLinear(), emissive: new T.Color('#7a1e00'), emissiveIntensity: 0.6, roughness: 0.5 }); }
+  const Q = ui.qr && C() && ui.qr.cab === C().id && !ui.all ? ui.qr : null;
   V.root.traverse(o => {
     if (!o.isMesh) return;
     const u = o.userData;
     const onPart = !!pk && u.pkey === pk && (!curCab || cabOf(o) === curCab);
     const on = onPart || (!!H && !!u.pacc && u.pacc === H.item) || !!H && ((u.pkey && keys.has(u.pkey)) || (u.pdr && H.drs.includes(u.pdr) && o.parent && o.parent.userData.cabId === H.cab) || (u.rodY !== undefined && rods.some(r => r.sec === u.rodSec && Math.abs(r.y - u.rodY) < 0.6 && (!u.rodCab || u.rodCab === r.cab))));
-    if (on && !u.hlOrig) { u.hlOrig = o.material; o.material = V.hlMat; }
-    else if (!on && u.hlOrig) { o.material = u.hlOrig; delete u.hlOrig; }
+    // QR ilə oxudulan detal: modulu mavi, detalın özü narıncı
+    const qk = Q && u.pkey && cabOf(o) === Q.cab ? (u.pkey === Q.part ? V.qPart : Q.mod.has(u.pkey) ? V.qMod : null) : null;
+    const mt = qk || (on ? V.hlMat : null);
+    if (mt) { if (!u.hlOrig) u.hlOrig = o.material; o.material = mt; }
+    else if (u.hlOrig) { o.material = u.hlOrig; delete u.hlOrig; }
   });
   V.dirty = true; kick();
 }
@@ -2880,7 +2887,7 @@ function recover(e, where) {
 }
 function installGuards() {
   window.__skafCloud = { Cloud, projects, live, touchP, touchS, pull: () => erpCloudPull(), init: () => initErpCloud() };
-  window.__skaf = { viewError, regen: f => regenFree(f), renderAll, openPart: k => openPart(k), logErr, V: () => V, P: () => P(), ui: () => ui, C: () => C(), S: () => S, pts: () => PTS, map: () => mapLay, asmPages: () => buildAsmPages(), mapPages: async () => (await buildMapPages()).pages.map(c => c.toDataURL('image/jpeg', 0.75)), erpSend: () => erpSend(), front: () => ({ k: frontK, ox: frontOX, x0: frontX0, oy: frontOY, fh: frontFH }) };
+  window.__skaf = { viewError, regen: f => regenFree(f), qr: { cutLabels: () => cutLabels(), show: o => qrShow(o), pdf: (it, sz) => buildLabelPdf(it, sz), parse: s => qrFromText(s), draw: (...a) => drawLabel(...a) }, renderAll, openPart: k => openPart(k), logErr, V: () => V, P: () => P(), ui: () => ui, C: () => C(), S: () => S, pts: () => PTS, map: () => mapLay, asmPages: () => buildAsmPages(), mapPages: async () => (await buildMapPages()).pages.map(c => c.toDataURL('image/jpeg', 0.75)), erpSend: () => erpSend(), front: () => ({ k: frontK, ox: frontOX, x0: frontX0, oy: frontOY, fh: frontFH }) };
   window.addEventListener('error', ev => recover(ev.error || ev.message, 'error'));
   window.addEventListener('unhandledrejection', ev => recover(ev.reason, 'promise'));
   // bağlananda / arxa plana keçəndə dərhal yadda saxla
@@ -4637,6 +4644,7 @@ function renderKesim() {
     <div class="acts">
       <button type="button" class="btn pri" data-act="copyCut">${ICO.copy} Mətni kopyala</button>
       <button type="button" class="btn" data-act="pdfShop">${ICO.file} PDF — sex üçün</button><button type="button" class="btn" data-act="pdfAsm">${ICO.file} PDF — yığım ustası üçün</button>${P().erp ? `<button type="button" class="btn pri" data-act="erpSend">📤 ERP-yə göndər (${esc(P().erp.code || P().erp.id)})</button><button type="button" class="btn" data-act="erpHes">✂️ Kəsimə göndər (hesabat)</button><button type="button" class="btn" data-act="erpAsm" title="Yığım təlimatı ERP-də yığım ustasının ekranına səhifə-səhifə düşür">🔩 Yığım ustasına göndər</button>` : ''}
+      <button type="button" class="btn pri" data-act="qrLabels">🏷 QR etiketlər (hər detal)</button><button type="button" class="btn" data-act="qrMake">＋ QR yarat (əl ilə)</button><button type="button" class="btn" data-act="qrScan">📷 QR oxut</button>
       <button type="button" class="btn" data-act="csv">${ICO.down} CSV (Excel)</button>
       <button type="button" class="btn" data-act="dxf" data-v="parts" title="Hər detalın konturu, deşiklər, petlə kasaları, kanal və CNC frez — laylara bölünüb">${ICO.down} DXF — detallar (CNC)</button>
       <button type="button" class="btn" data-act="dxf" data-v="sheets" title="List xəritəsi: detallar listin üstündə yerləşdirilib">${ICO.down} DXF — list xəritəsi (CNC)</button>
@@ -6761,7 +6769,7 @@ function rebuild3D(instant) {
   if (planOn && ui.dims !== false) { try { V.root.add(ptLines3D(p.plan)); } catch (e) { console.warn(e); } }   // su / qaz / ventilyasiya xətləri — şkafların arxasında qalsa da görünür
   V.scene.add(V.root);
   if (multi && !ui.all && !V.noRoom && !V.hq && p.cabinets.length > 1) { try { selHL3D(p.cabinets[ui.cab]); } catch (e) { console.warn(e); } }
-  if (ui.hl || ui.part) { try { hl3D(); } catch (e) { /* yox */ } }
+  if (ui.hl || ui.part || ui.qr) { try { hl3D(); } catch (e) { /* yox */ } }
   { const mk = p.id + '|' + idx.join(','); if (V.measKey !== mk && !V.noRoom && !V.hq) { V.measKey = mk; V.meas = []; V.measA = null; } }
   if (!V.noRoom && !V.hq) { try { measDraw(true); } catch (e) { console.warn(e); } }
   { const wp = $('#warnPop'); if (wp) wp.remove(); V.warnG = []; V.warnN = 0; if (!V.noRoom && !V.hq && !ui.meas && ui.warn3d !== false) { try { warn3D(B3); } catch (e) { console.warn(e); } } }
@@ -7675,7 +7683,7 @@ async function pdfBlob(doc) {
   }
   const obj = (id, f) => { offs[id] = len; put(id + ' 0 obj\n'); f(); put('\nendobj\n'); };
   put('%PDF-1.4\n'); put(new Uint8Array([37, 226, 227, 207, 211, 10]));
-  const n = imgs.length, PW = 595.28, PHh = 841.89;
+  const n = imgs.length, PW = doc.pt ? doc.pt[0] : 595.28, PHh = doc.pt ? doc.pt[1] : 841.89;
   obj(1, () => put('<< /Type /Catalog /Pages 2 0 R >>'));
   obj(2, () => put('<< /Type /Pages /Kids [' + imgs.map((_, i) => (3 + 3 * i) + ' 0 R').join(' ') + '] /Count ' + n + ' >>'));
   imgs.forEach((im, i) => {
@@ -8576,6 +8584,173 @@ async function erpSend(btn) {
   } catch (e) { alert('ERP-yə göndərilmədi: ' + e.message); }
   finally { if (btn) btn.disabled = false; }
 }
+/* ================= QR etiketlər ================= */
+// Kəsimdə hər detal üçün QR etiket (termo-printer və ya A4). QR — link: oxudanda proqram açılır, şkafın eskizində modul mavi, detal narıncı görünür.
+// Əl ilə QR: istənilən detal / qalıq üçün öz etiketimizi yaradırıq. Etiket ölçüsü seçilir (printer alınanda dəqiqləşdiriləcək).
+const LBL_SIZES = { '58x40': [58, 40, '58 × 40 mm (standart)'], '50x30': [50, 30, '50 × 30 mm'], '60x40': [60, 40, '60 × 40 mm'], '40x30': [40, 30, '40 × 30 mm'], a4: [70, 37, 'A4 vərəq — 3 × 8 etiket (70 × 37 mm)'] };
+const lblSize = () => { const v = localStorage.getItem('skaf.lbl'); return LBL_SIZES[v] ? v : '58x40'; };
+const b64u = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64u = s => JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/')))));
+const qrBase = () => /^https:\/\//.test(location.origin) && !/localhost|127\.0\.0\.1/.test(location.origin) ? location.origin + location.pathname : 'https://skaf-sex.web.app/';
+const qrUrl = o => qrBase() + '#d=' + b64u(o);
+// QR-ı canvas-a çək (x, y — sol üst, sz — tərəf, px)
+function drawQR(x, text, ox, oy, sz) {
+  if (!window.qrcode) return false;
+  const q = window.qrcode(0, 'L'); q.addData(text); q.make();
+  const n = q.getModuleCount(), qz = 2, m = sz / (n + 2 * qz);
+  x.fillStyle = '#ffffff'; x.fillRect(ox, oy, sz, sz); x.fillStyle = '#000000';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) x.fillRect(Math.floor(ox + (c + qz) * m), Math.floor(oy + (r + qz) * m), Math.ceil(m), Math.ceil(m));
+  return true;
+}
+// detalın modulu: sərbəst modulda adın ilk sözü (Penal, Vitrin, Tumba…), adi şkafda bölmə
+function partModule(c, p) {
+  if (c.gen || p.free) return String(p.name || '').split(/\s+/)[0] || 'Detal';
+  return p.sec !== undefined && p.sec >= 0 ? 'Bölmə ' + (p.sec + 1) : 'Korpus';
+}
+function modKeys(c, b, p) {
+  const m = partModule(c, p);
+  return b.parts.filter(q => q.key && partModule(c, q) === m).map(q => q.key);
+}
+// kəsim siyahısının sətrinə uyğun detal (şkafın öz qurulmasında)
+function findPart(b, key, name, L, W) {
+  return b.parts.find(q => q.key === key) || b.parts.find(q => q.name === name && Math.round(q.L) === Math.round(L) && Math.round(q.Wd) === Math.round(W)) || b.parts.find(q => q.name === name) || null;
+}
+// kəsim xəritəsinin sırası ilə: list → detal; hər detal üçün bir etiket
+function cutLabels() {
+  const p = P(), A = calc(); if (!mapLay) reNest();
+  const cabs = p.cabinets, builds = cabs.map(c => E.build(c, S)), out = [];
+  (mapLay || []).forEach((L, gi) => {
+    const g = A.cut.groups[gi]; if (!g) return; const rows = {}; g.rows.forEach(r => { rows[r.no] = r; });
+    const T = L.mat.t || 18;
+    (L.boards || []).forEach((bd, bi) => (bd.pieces || []).forEach(pc => {
+      const r = rows[pc.n]; if (!r) return;
+      let ci = -1, acc = 0; for (const [c0, q] of Object.entries(r.cabs || {})) { acc += q; if (pc.k < acc) { ci = +c0; break; } }
+      if (ci < 0 && r.ci >= 0) ci = r.ci;
+      const c = cabs[ci], b = c && builds[ci], s0 = r.sample || {}, pp = b && findPart(b, s0.key, r.name, r.L, r.W);
+      const mod = c && pp ? partModule(c, pp) : '';
+      const o = { p: p.id, c: c ? c.id : '', k: pp ? pp.key : (s0.key || ''), n: r.no, t: r.name, m: mod, s: fmt(r.L) + '×' + fmt(r.W) + '×' + fmt(T) };   // material QR-a yazılmır (etiketdə var) — QR sıx olmasın
+      out.push({ no: r.no, i: pc.k + 1, of: r.qty, name: r.name, mod, cab: c ? 'Ş' + (ci + 1) + ' · ' + c.name : '', L: r.L, W: r.W, T, mat: L.mat.name, edges: (r.edges || [0, 0, 0, 0]).map(x => +x || 0), sheet: 'List ' + (bi + 1) + (it0 => it0 ? ' · ' + it0 : '')(p.customer.name || ''), url: qrUrl(o), cust: p.customer.name || '' });
+    }));
+  });
+  return out;
+}
+// bir etiket: solda QR, sağda nömrə, modul, ad, ölçü, material, kromka
+function drawLabel(x, it, ox, oy, wmm, hmm, k) {
+  const W = wmm * k, H = hmm * k, pad = 1.8 * k, qs = Math.min(H - 2 * pad, W * 0.46);
+  x.save(); x.beginPath(); x.rect(ox, oy, W, H); x.clip();
+  x.fillStyle = '#ffffff'; x.fillRect(ox, oy, W, H);
+  drawQR(x, it.url, ox + pad * 0.6, oy + (H - qs) / 2, qs);
+  const tx = ox + pad + qs + pad * 0.4, tw = W - (tx - ox) - pad * 0.7; let y = oy + pad;
+  const line = (s, sz, wt, col) => { if (!s) return; x.font = `${wt} ${sz * k}px ${FONT}`; x.fillStyle = col || '#000'; x.textAlign = 'left'; x.textBaseline = 'top'; x.fillText(fitTxt(x, s, tw), tx, y); y += sz * k * 1.18; };
+  const big = hmm >= 36 ? 4.6 : 3.8, mid = hmm >= 36 ? 2.9 : 2.5, sm = hmm >= 36 ? 2.35 : 2.05;
+  line('№' + it.no + (it.of > 1 ? '  (' + it.i + '/' + it.of + ')' : ''), big, 800);
+  line(it.mod && !String(it.name).startsWith(it.mod) ? it.mod + ' → ' + it.name : it.name, mid, 700);
+  line(it.L ? fmt(it.L) + '×' + fmt(it.W) + (it.T ? '×' + fmt(it.T) : '') : '', mid + 0.2, 800);
+  line(it.cab || it.note || '', sm, 500, '#222');
+  line(it.mat || '', sm, 500, '#222');
+  line(it.sheet || it.cust || '', sm, 500, '#444');
+  // kromka: kiçik düzbucaqlı, qalın xətt — kromka var
+  if (it.edges) { const gw = 9 * k, gh = 5 * k, gx = ox + W - gw - pad * 0.7, gy = oy + H - gh - pad * 0.7;
+    const sg = (v, x1, y1, x2, y2) => { x.beginPath(); x.moveTo(x1, y1); x.lineTo(x2, y2); x.strokeStyle = v ? '#000' : '#999'; x.lineWidth = v ? (v >= 1 ? 0.9 : 0.55) * k : 0.15 * k; x.setLineDash(v ? [] : [0.6 * k, 0.6 * k]); x.stroke(); };
+    const e = it.edges; sg(e[0], gx, gy, gx + gw, gy); sg(e[1], gx, gy + gh, gx + gw, gy + gh); sg(e[2], gx, gy, gx, gy + gh); sg(e[3], gx + gw, gy, gx + gw, gy + gh); x.setLineDash([]); }
+  x.restore();
+}
+// etiketlər PDF: termo-printer üçün hər səhifə bir etiket, A4 üçün 3 × 8
+async function buildLabelPdf(items, size) {
+  const [wmm, hmm] = LBL_SIZES[size] || LBL_SIZES['58x40'], doc = { title: 'Etiketlər', pages: [] };
+  if (size === 'a4') {
+    const k = PG.w / 210, cols = 3, rows = 8, mx = (210 - cols * wmm) / 2, my = (297 - rows * hmm) / 2;
+    for (let i = 0; i < items.length; i += cols * rows) {
+      const c = document.createElement('canvas'); c.width = PG.w; c.height = PG.h; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+      items.slice(i, i + cols * rows).forEach((it, j) => { const ox = (mx + (j % cols) * wmm) * k, oy = (my + Math.floor(j / cols) * hmm) * k; drawLabel(x, it, ox, oy, wmm, hmm, k); x.strokeStyle = '#ddd'; x.lineWidth = 1; x.strokeRect(ox, oy, wmm * k, hmm * k); });
+      doc.pages.push(c);
+    }
+  } else {
+    const k = 8;   // 203 dpi termo-printer ≈ 8 nöqtə / mm
+    items.forEach(it => { const c = document.createElement('canvas'); c.width = Math.round(wmm * k); c.height = Math.round(hmm * k); drawLabel(c.getContext('2d'), it, 0, 0, wmm, hmm, k); doc.pages.push(c); });
+    doc.pt = [wmm * 72 / 25.4, hmm * 72 / 25.4];
+  }
+  return pdfBlob(doc);
+}
+function lblSizeHTML() { const cur = lblSize(); return `<div class="fld"><span>Etiketin ölçüsü</span><div class="seg" role="group" style="flex-wrap:wrap">${Object.entries(LBL_SIZES).map(([v, q]) => `<button type="button" data-act="lblSize" data-v="${v}" aria-pressed="${v === cur}">${q[2]}</button>`).join('')}</div></div>`; }
+async function qrLabelsOut(btn) {
+  const items = cutLabels(); if (!items.length) { toast('Kəsiləcək detal yoxdur'); return; }
+  const ok = await dialog(`<h3 style="margin:0 0 6px">QR etiketlər — ${items.length} detal</h3><p class="info" style="margin:0 0 8px">Kəsim xəritəsinin sırası ilə (list → detal). Hər detalın üstünə öz etiketi yapışdırılır; telefonla oxudanda şkafın eskizində modul <b style="color:${PAL.qmod}">mavi</b>, detal <b style="color:${PAL.qpart}">narıncı</b> görünür.</p>${lblSizeHTML()}`, [{ label: 'Ləğv et', v: false }, { label: 'PDF yarat', v: true, cls: 'pri' }]);
+  if (!ok) return;
+  if (btn) btn.disabled = true; toast('Etiketlər hazırlanır…');
+  try { await saveFile('QR etiketler ' + fileBase() + '.pdf', await buildLabelPdf(items, lblSize())); } catch (e) { console.error(e); toast('Etiketlər yaradılmadı'); }
+  finally { if (btn) btn.disabled = false; }
+}
+// əl ilə QR: istənilən detal / qalıq üçün
+const QRM_KEY = 'skaf.qrman';
+const qrmList = () => { try { return JSON.parse(localStorage.getItem(QRM_KEY) || '[]'); } catch (e) { return []; } };
+async function qrManual(pre) {
+  const v = Object.assign({ t: '', m: '', L: '', W: '', T: 18, a: '', x: '', q: 1 }, pre || {}), last = qrmList().slice(0, 8);
+  const f = (n, l, val, type) => `<label class="fld"><span>${l}</span><input class="inp" name="${n}" ${type === 'n' ? 'type="number" inputmode="numeric" min="0"' : 'type="text"'} value="${esc(String(val))}"></label>`;
+  const ok = await dialog(`<h3 style="margin:0 0 6px">QR yarat (əl ilə)</h3><p class="info" style="margin:0 0 8px">İstənilən detal, qalıq və ya hazır məmulat üçün etiket. Oxudanda bu məlumat göstərilir.</p>
+    <div class="dims">${f('t', 'Detalın adı', v.t)}${f('m', 'Modul / hissə (məs. Penal)', v.m)}${f('L', 'Uzunluq, mm', v.L, 'n')}${f('W', 'En, mm', v.W, 'n')}${f('T', 'Qalınlıq, mm', v.T, 'n')}${f('q', 'Neçə etiket', v.q, 'n')}</div>
+    ${f('a', 'Material (rəng)', v.a)}${f('x', 'Qeyd (sifariş, müştəri, yer…)', v.x)}${lblSizeHTML()}
+    ${last.length ? `<p class="info" style="margin:8px 0 4px">Son yaradılanlar:</p><div class="seg" style="flex-wrap:wrap">${last.map((o, i) => `<button type="button" data-act="qrmPick" data-i="${i}">${esc(o.t || 'Detal')} ${o.L ? fmt(+o.L) + '×' + fmt(+o.W) : ''}</button>`).join('')}</div>` : ''}`,
+    [{ label: 'Ləğv et', v: false }, { label: 'PDF yarat', v: true, cls: 'pri' }]);
+  if (!ok) return;
+  const g = n => (($(`#dlgIn [name="${n}"]`) || {}).value || '').trim(), o = { t: g('t'), m: g('m'), L: g('L'), W: g('W'), T: g('T'), a: g('a'), x: g('x'), q: Math.max(1, Math.min(200, parseInt(g('q'), 10) || 1)) };
+  if (!o.t && !o.L) { toast('Ən azı adı və ya ölçünü yazın'); return; }
+  localStorage.setItem(QRM_KEY, JSON.stringify([o].concat(qrmList().filter(z => JSON.stringify(z) !== JSON.stringify(o))).slice(0, 30)));
+  const id = Date.now().toString(36), url = qrUrl({ t: o.t, m: o.m, s: [o.L, o.W, o.T].filter(Boolean).join('×'), a: o.a, x: o.x, id });
+  const items = Array.from({ length: o.q }, (_, i) => ({ no: id.slice(-4).toUpperCase(), i: i + 1, of: o.q, name: o.t, mod: o.m, L: +o.L || 0, W: +o.W || 0, T: +o.T || 0, mat: o.a, note: o.x, url }));
+  items.forEach(it => { if (!it.L) { it.L = ''; } });
+  try { await saveFile('QR ' + safeName(o.t || 'etiket') + '.pdf', await buildLabelPdf(items, lblSize())); } catch (e) { console.error(e); toast('Etiket yaradılmadı'); }
+}
+// QR oxudulanda: layihə bu cihazdadırsa şkaf açılır, modul / detal rənglənir; yoxdursa yalnız məlumat
+function qrShow(o) {
+  ui.qr = null; let where = '', found = false;
+  const pr = o.p && projects.get(o.p);
+  if (pr) {
+    const ci = pr.cabinets.findIndex(c => c.id === o.c);
+    ui.cur = o.p; ui.all = false; ui.hl = null; ui.part = null; ui.cab = ci >= 0 ? ci : 0; ui.sec = 0; ensureCur(); closeSheets(); V.fitKey = ''; setTab('olcu');
+    const c = C();
+    if (c && ci >= 0) {
+      const b = E.build(c, S), [L, W] = String(o.s || '').split('×').map(Number), pp = findPart(b, o.k, o.t, L, W);
+      if (pp) { found = true; ui.qr = { cab: c.id, part: pp.key, mod: new Set(modKeys(c, b, pp)) }; if (pp.sec !== undefined && pp.sec >= 0) ui.sec = pp.sec;
+        if (pp.mat !== 'facade' && pp.group !== 'door') ui.door = 'hidden'; }
+      where = 'Ş' + (ci + 1) + ' · ' + c.name;
+    }
+    renderAll(); mark3D(); try { render3DTools(); applyMode(false); } catch (e) { /* yox */ }
+  }
+  qrCard(o, where, !!pr, found);
+}
+function qrCard(o, where, has, found) {
+  let el = $('#qrCard'); if (!el) { el = document.createElement('div'); el.id = 'qrCard'; document.body.appendChild(el); }
+  el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:60;background:#fff;color:#1b1c1e;border-radius:14px;box-shadow:0 6px 28px rgba(0,0,0,.25);padding:12px 14px;max-width:min(520px,94vw);width:94vw;font-size:14px';
+  const dot = c => `<i style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${c};vertical-align:-1px;margin-right:4px"></i>`;
+  el.innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div><b style="font-size:17px">${o.n ? '№' + esc(String(o.n)) + ' · ' : ''}${esc(o.t || 'Detal')}</b>
+    <div style="margin-top:2px">${[where, o.m].filter(Boolean).map(esc).join(' → ')}</div>
+    <div><b>${esc(o.s || '')}${o.s ? ' mm' : ''}</b>${o.a ? ' · ' + esc(o.a) : ''}</div>${o.x ? `<div class="info">${esc(o.x)}</div>` : ''}
+    ${found ? `<div class="info" style="margin-top:4px">${dot(PAL.qmod)}modul ${o.m ? '(' + esc(o.m) + ')' : ''} &nbsp; ${dot(PAL.qpart)}bu detal</div>` : o.p ? `<div class="info" style="margin-top:4px">${has ? 'Detal şkafda tapılmadı (layihə dəyişib).' : 'Bu layihə bu cihazda yoxdur — yalnız etiket məlumatı göstərilir.'}</div>` : ''}</div>
+    <button type="button" class="btn ghost" data-act="qrClose" aria-label="Bağla">✕</button></div>`;
+}
+function qrClose() { ui.qr = null; const el = $('#qrCard'); if (el) el.remove(); try { drawFront(); hl3D(); } catch (e) { /* yox */ } }
+function qrFromText(s) { const m = /#d=([A-Za-z0-9_-]{4,2000})/.exec(s || ''); if (!m) return null; try { return unb64u(m[1]); } catch (e) { return null; } }
+// tətbiqin içindən oxutmaq (Android Chrome: BarcodeDetector); yoxdursa telefonun kamerası ilə oxudulur — link proqramı açır
+async function qrScan() {
+  if (!('BarcodeDetector' in window) || !navigator.mediaDevices) { await dialog('<p>Bu brauzer QR oxuya bilmir.</p><p class="info" style="margin:0">Telefonun öz kamerası ilə etiketə tutun — çıxan linkə toxunanda proqram açılacaq və detal göstəriləcək.</p>', [{ label: 'Bağla', v: 0, cls: 'pri' }]); return; }
+  let st = null, stop = false;
+  const pr = dialog('<p style="margin:0 0 6px"><b>QR oxut</b> — kameranı etiketə tutun</p><video id="qrVid" playsinline muted style="width:100%;border-radius:10px;background:#000;max-height:60vh"></video>', [{ label: 'Bağla', v: 0 }]);
+  try {
+    st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    const vd = $('#qrVid'); vd.srcObject = st; await vd.play();
+    const det = new BarcodeDetector({ formats: ['qr_code'] });
+    pr.then(() => { stop = true; });
+    while (!stop) {
+      const r = await det.detect(vd).catch(() => []);
+      const o = r.length && qrFromText(r[0].rawValue);
+      if (o) { stop = true; closeDialog(0); qrShow(o); break; }
+      if (r.length) toast('Bu QR bu proqramın etiketi deyil');
+      await new Promise(z => setTimeout(z, 250));
+    }
+  } catch (e) { console.warn(e); toast('Kamera açılmadı'); closeDialog(0); }
+  finally { if (st) st.getTracks().forEach(t => t.stop()); }
+}
 async function makePdf(kind, btn) {
   if (pdfBusy) return;
   pdfBusy = true;
@@ -9199,6 +9374,12 @@ async function act(a, t) {
     case 'dxf': { saveFile((t.dataset.v === 'sheets' ? 'CNC list ' : 'CNC detallar ') + fileBase() + '.dxf', E.dxfExport(P(), S, t.dataset.v)); toast('DXF hazırdır — laylar: CUT, DRILL, HINGE, HANDLE, GROOVE, CNC'); break; }
     case 'csv': saveFile('Kesim ' + fileBase() + '.csv', csvText()); break;
     case 'pdfShop': makePdf('shop', t); break;
+    case 'qrLabels': qrLabelsOut(t); break;
+    case 'qrMake': qrManual(); break;
+    case 'qrScan': qrScan(); break;
+    case 'qrClose': qrClose(); break;
+    case 'lblSize': localStorage.setItem('skaf.lbl', t.dataset.v); $$('#dlgIn [data-act=lblSize]').forEach(b => b.setAttribute('aria-pressed', String(b === t))); break;
+    case 'qrmPick': { const o = qrmList()[+t.dataset.i]; if (o) Object.entries(o).forEach(([k, v]) => { const i = $(`#dlgIn [name="${k}"]`); if (i) i.value = v; }); break; }
     case 'pdfAsm': makePdf('asm', t); break;
     case 'xWa': mapPdfOut(true, t); break;
     case 'xPdf': mapPdfOut(false, t); break;
@@ -9656,6 +9837,9 @@ function start(hot) {
   // ERP-dən «Tətbiqdə aç» linki: .../#erp=123
   const erpHash = () => { const m = /(?:^|[#&])erp=(\d{1,9})/.exec(location.hash || ''); if (!m || LIVE_Q) return; history.replaceState(null, '', location.pathname + location.search); setTimeout(() => { const c = erpCfg(); if (c.url && c.key) erpOrder(+m[1]); else { erpOpenSheet(); toast('Əvvəl ERP bağlantısını qurun'); } }, 300); };
   erpHash(); window.addEventListener('hashchange', erpHash);
+  // QR etiketdən gələn link: .../#d=...
+  const qrHash = () => { const o = qrFromText(location.hash); if (!o || LIVE_Q || VIEW_Q) return; history.replaceState(null, '', location.pathname + location.search); setTimeout(() => qrShow(o), 300); };
+  qrHash(); window.addEventListener('hashchange', qrHash);
   getDL();
   setTimeout(() => { loadThree().catch(() => {}); }, 1500);
 }

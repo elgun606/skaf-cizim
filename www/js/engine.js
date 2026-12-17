@@ -3143,13 +3143,14 @@ function tvMediaPanels(g, F) {
     A({ name: 'TV paneli', shape: 'rect', w, h: ph, orient: 'front', mat: 'facade', x: sw + w / 2, y: py, z: t + t / 2 });
   }
   // 3) asma tumba: üstü taxta, qapılar fasaddan; reyka zonasına çıxa bilər
-  { const tl = Math.min(g.tl, xT), x0 = xT - tl, z0 = g.slat && x0 < sw ? 2 * t : 0, y0 = g.ty, th = g.th, hb = th - t, n = g.nd, dw = tl / n;
-    A({ name: 'Tumba sol yan', shape: 'rect', w: D, h: hb, orient: 'side', x: x0 + t / 2, y: y0, z: z0 + D / 2 });
-    A({ name: 'Tumba sağ yan', shape: 'rect', w: D, h: hb, orient: 'side', x: xT - t / 2, y: y0, z: z0 + D / 2 });
-    A({ name: 'Tumba altı', shape: 'rect', w: tl - 2 * t, h: D, x: x0 + tl / 2, y: y0, z: z0 + D / 2 });
+  // DVP arxalıq yanların arxasına vurulur (içəriyə salınmır): yanlar, alt və arakəsmələr DVP qalınlığı qədər qısadır, üst (taxta) DVP-nin üstünü də örtür
+  { const tl = Math.min(g.tl, xT), x0 = xT - tl, z0 = g.slat && x0 < sw ? 2 * t : 0, y0 = g.ty, th = g.th, hb = th - t, n = g.nd, dw = tl / n, bk = 3, zc = z0 + bk, Dc = D - bk;
+    A({ name: 'Tumba sol yan', shape: 'rect', w: Dc, h: hb, orient: 'side', x: x0 + t / 2, y: y0, z: zc + Dc / 2 });
+    A({ name: 'Tumba sağ yan', shape: 'rect', w: Dc, h: hb, orient: 'side', x: xT - t / 2, y: y0, z: zc + Dc / 2 });
+    A({ name: 'Tumba altı', shape: 'rect', w: tl - 2 * t, h: Dc, x: x0 + tl / 2, y: y0, z: zc + Dc / 2 });
     A({ name: 'Tumba üstü', shape: 'rect', w: tl, h: D + t, mat: wm, x: x0 + tl / 2, y: y0 + hb, z: z0 + (D + t) / 2 });
-    A({ name: 'Tumba arxası', shape: 'rect', w: tl - 2, h: hb - 2, orient: 'front', mat: 'back', x: x0 + tl / 2, y: y0 + 1, z: z0 + 2, edge: 0 });
-    for (let i = 1; i < n; i++) A({ name: 'Tumba arakəsməsi ' + i, shape: 'rect', w: D - 20, h: hb - t, orient: 'side', x: Math.round(x0 + i * dw), y: y0 + t, z: z0 + D / 2 - 10 });
+    A({ name: 'Tumba arxası', shape: 'rect', w: tl, h: hb, orient: 'front', mat: 'back', x: x0 + tl / 2, y: y0, z: z0 + bk / 2, edge: 0 });
+    for (let i = 1; i < n; i++) A({ name: 'Tumba arakəsməsi ' + i, shape: 'rect', w: Dc - 20, h: hb - t, orient: 'side', x: Math.round(x0 + i * dw), y: y0 + t, z: zc + (Dc - 20) / 2 });
     for (let i = 0; i < n; i++) { const d = tvDoor('Tumba qapısı ' + (i + 1), dr['t' + i] || tvDoorDef('t'), i < n / 2 ? 'L' : 'R', 'facade', x0 + i * dw + dw / 2, y0, dw - 3, hb - 3, z0 + D + t / 2, g); if (d) A(d); } }
   // 4) vitrin: qara karkas, rəflər altından LED
   // vitrin və penal bitişik (ortaq yan): aradakı iki yan əvəzinə bir; qapılar ortaq yanın yarısını örtür, ümumi en dəyişmir

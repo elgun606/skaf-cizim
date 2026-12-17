@@ -2887,7 +2887,7 @@ function recover(e, where) {
 }
 function installGuards() {
   window.__skafCloud = { Cloud, projects, live, touchP, touchS, pull: () => erpCloudPull(), init: () => initErpCloud() };
-  window.__skaf = { viewError, regen: f => regenFree(f), qr: { cutLabels: () => cutLabels(), show: o => qrShow(o), pdf: (it, sz) => buildLabelPdf(it, sz), parse: s => qrFromText(s), stock: () => qStock(), reg: () => qRegister(), matches: () => qMatches(), draw: (...a) => drawLabel(...a) }, renderAll, openPart: k => openPart(k), logErr, V: () => V, P: () => P(), ui: () => ui, C: () => C(), S: () => S, pts: () => PTS, map: () => mapLay, asmPages: () => buildAsmPages(), mapPages: async () => (await buildMapPages()).pages.map(c => c.toDataURL('image/jpeg', 0.75)), erpSend: () => erpSend(), front: () => ({ k: frontK, ox: frontOX, x0: frontX0, oy: frontOY, fh: frontFH }) };
+  window.__skaf = { viewError, regen: f => regenFree(f), qr: { cutLabels: () => cutLabels(), show: o => qrShow(o), pdf: (it, sz) => buildLabelPdf(it, sz), parse: s => qrFromText(s), stock: () => qStock(), qlabel: i => qLabelItem(i), reg: () => qRegister(), matches: () => qMatches(), draw: (...a) => drawLabel(...a) }, renderAll, openPart: k => openPart(k), logErr, V: () => V, P: () => P(), ui: () => ui, C: () => C(), S: () => S, pts: () => PTS, map: () => mapLay, asmPages: () => buildAsmPages(), mapPages: async () => (await buildMapPages()).pages.map(c => c.toDataURL('image/jpeg', 0.75)), erpSend: () => erpSend(), front: () => ({ k: frontK, ox: frontOX, x0: frontX0, oy: frontOY, fh: frontFH }) };
   window.addEventListener('error', ev => recover(ev.error || ev.message, 'error'));
   window.addEventListener('unhandledrejection', ev => recover(ev.reason, 'promise'));
   // bağlananda / arxa plana keçəndə dərhal yadda saxla
@@ -7948,7 +7948,7 @@ function asmDraw(x, X0, Y0, w, h, b, done, cur, opt) {
   items.filter(i => i.st === 'done').sort(order).forEach(i => box(i.bx, 'done', i.o.kind));
   const cs = items.filter(i => i.st === 'cur').sort(order);
   x.save(); if (opt.alpha) x.globalAlpha = opt.alpha;
-  const isHl = i => ASM_HL && i.o.key && i.o.key === ASM_HL.key;
+  const isHl = i => !!ASM_HL && ((!!i.o.key && i.o.key === ASM_HL.key) || (!ASM_HL.key && !!ASM_HL.dr && i.o.dr === ASM_HL.dr && i.o.name === ASM_HL.name));
   cs.forEach(i => box(i.bx, isHl(i) ? 'hl' : 'cur', i.o.kind));
   if (ASM_HL && !ASM_HL.cv && cs.some(isHl)) ASM_HL.cv = x.canvas;   // QR ilə axtarılan detal bu səhifədə qoyulur
   x.restore();
@@ -8012,11 +8012,11 @@ function pAsmCabinet(doc, ci) {
   const done = [];
   plan.steps.forEach((stp, si) => {
     const cur = [];
-    stp.groups.forEach(g => g.parts.forEach(p => cur.push({ box: p.box, no: tag(p), name: p.name, key: p.key })));
+    stp.groups.forEach(g => g.parts.forEach(p => cur.push({ box: p.box, no: tag(p), name: p.name, key: p.key, dr: p.dr })));
     stp.extra.forEach(e => cur.push({ box: e.box, kind: e.kind, no: '' }));
     const lines = [];
     stp.notes.forEach(n => lines.push({ s: n, b: true }));
-    stp.groups.forEach(g => { const n = tag(g.parts[0]); lines.push({ h: !!(ASM_HL && g.parts.some(q => q.key === ASM_HL.key)), s: (n !== '' ? '№' + n + '  ' : '') + g.name + ' ' + fmt(g.L) + ' × ' + fmt(g.W) + (g.qty > 1 ? '  × ' + g.qty + ' əd.' : '') + (g.text ? ' — ' + g.text : '') }); });
+    stp.groups.forEach(g => { const n = tag(g.parts[0]); lines.push({ h: !!(ASM_HL && g.parts.some(q => (q.key && q.key === ASM_HL.key) || (!ASM_HL.key && ASM_HL.dr && q.dr === ASM_HL.dr && q.name === ASM_HL.name))), s: (n !== '' ? '№' + n + '  ' : '') + g.name + ' ' + fmt(g.L) + ' × ' + fmt(g.W) + (g.qty > 1 ? '  × ' + g.qty + ' əd.' : '') + (g.text ? ' — ' + g.text : '') }); });
     stp.extra.forEach(e => lines.push({ s: e.s }));
     // mətnin hündürlüyü
     let x = doc.ctx; const tw = (PG.w - 2 * PG.m) * 0.45; x.font = `500 23px ${FONT}`;
@@ -8731,19 +8731,19 @@ function qrShow(o) {
     const c = C();
     if (c && ci >= 0) {
       const b = E.build(c, S), [L, W] = String(o.s || '').split('×').map(Number), pp = findPart(b, o.k, o.t, L, W);
-      if (pp) { found = true; ui.qr = { cab: c.id, part: pp.key, mod: new Set(modKeys(c, b, pp)) }; if (pp.sec !== undefined && pp.sec >= 0) ui.sec = pp.sec;
+      if (pp) { found = true; ui.qr = { cab: c.id, part: pp.key, pp, mod: new Set(modKeys(c, b, pp)) }; if (pp.sec !== undefined && pp.sec >= 0) ui.sec = pp.sec;
         if (pp.mat !== 'facade' && pp.group !== 'door') ui.door = 'hidden'; }
       where = 'Ş' + (ci + 1) + ' · ' + c.name;
     }
     renderAll(); mark3D(); try { render3DTools(); applyMode(false); } catch (e) { /* yox */ }
   }
   qrCard(o, where, !!pr, found);
-  if (found) qrAsmView(o, ui.cab, ui.qr.part, where);   // usta üçün: yığım təlimatının bu detalın qoyulduğu səhifəsi
+  if (found) qrAsmView(o, ui.cab, ui.qr.pp, where);   // usta üçün: yığım təlimatının bu detalın qoyulduğu səhifəsi
 }
 // QR → yığım təlimatı (PDF səhifəsi): detal narıncı, nömrəsi böyük narıncı dairədə
-async function qrAsmView(o, ci, key, where) {
+async function qrAsmView(o, ci, pp, where) {
   try { await document.fonts.load(`700 24px "Archivo"`); } catch (e) { /* yox */ }
-  const doc = pdfDoc('Yığım təlimatı'); ASM_HL = { key };
+  const doc = pdfDoc('Yığım təlimatı'); ASM_HL = { key: pp.key, dr: pp.dr, name: pp.name };   // siyirmə qutusunun detallarının açarı yoxdur — siyirmə + ad ilə
   try { pAsmCabinet(doc, ci); } catch (e) { console.warn(e); }
   const cv = ASM_HL.cv; ASM_HL = null;
   const pg = cv || doc.pages[0]; if (!pg) return;

@@ -2860,7 +2860,7 @@ function recover(e, where) {
 }
 function installGuards() {
   window.__skafCloud = { Cloud, projects, live, touchP, touchS, pull: () => erpCloudPull(), init: () => initErpCloud() };
-  window.__skaf = { viewError, renderAll, openPart: k => openPart(k), logErr, V: () => V, P: () => P(), ui: () => ui, C: () => C(), S: () => S, pts: () => PTS, map: () => mapLay, asmPages: () => buildAsmPages(), erpSend: () => erpSend(), front: () => ({ k: frontK, ox: frontOX, x0: frontX0, oy: frontOY, fh: frontFH }) };
+  window.__skaf = { viewError, renderAll, openPart: k => openPart(k), logErr, V: () => V, P: () => P(), ui: () => ui, C: () => C(), S: () => S, pts: () => PTS, map: () => mapLay, asmPages: () => buildAsmPages(), mapPages: async () => (await buildMapPages()).pages.map(c => c.toDataURL('image/jpeg', 0.75)), erpSend: () => erpSend(), front: () => ({ k: frontK, ox: frontOX, x0: frontX0, oy: frontOY, fh: frontFH }) };
   window.addEventListener('error', ev => recover(ev.error || ev.message, 'error'));
   window.addEventListener('unhandledrejection', ev => recover(ev.reason, 'promise'));
   // bağlananda / arxa plana keçəndə dərhal yadda saxla
@@ -4766,6 +4766,8 @@ function renderXerite() {
         <label class="xchk"><input type="checkbox" id="xTex" ${o.tex ? 'checked' : ''}> Teksturalı material</label>
         <select class="inp" id="xTexDir" style="width:auto" title="Tekstura (damar) istiqaməti"><option value="h"${o.texdir === 'h' ? ' selected' : ''}>Damar: lövhənin uzunluğu boyunca ↔</option><option value="v"${o.texdir === 'v' ? ' selected' : ''}>Damar: lövhənin eni boyunca ↕</option></select>
         <button type="button" class="btn pri" data-act="xRepack">✨ Avtomatik yerləşdir</button>
+        <button type="button" class="btn wa" data-act="xWa">📲 WhatsApp-da ustaya göndər</button>
+        <button type="button" class="btn" data-act="xPdf">${ICO.file} Xəritə PDF</button>
         ${anyMan ? '<span class="xman">Əl ilə düzəliş edilib</span>' : ''}
       </div>
       ${anyGrain ? '<p class="info" style="margin:8px 0 0">Teksturalı (damarlı) materialların parçaları çevrilmir — damar həmişə lövhənin uzunluğu boyunca qalır.</p>' : ''}
@@ -8494,6 +8496,74 @@ async function makePdf(kind, btn) {
   finally { pdfBusy = false; if (btn) btn.disabled = false; }
 }
 
+/* kəsim xəritəsi PDF: ekranda görünən lövhələr (əl ilə düzəlişlər də) + detal siyahısı; WhatsApp ilə ustaya */
+function svgImg(svg) {
+  return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej;
+    im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" font-family="Arial, Helvetica, sans-serif" ')); });
+}
+async function buildMapPages() {
+  if (!mapLay) reNest();
+  const doc = pdfDoc('Kəsim xəritəsi'), W = PG.w - 2 * PG.m, o = mapOpts();
+  for (let gi = 0; gi < mapLay.length; gi++) {
+    const L = mapLay[gi], M = L.mat, sz = xColors(L), c = xCfg(M);
+    if (!L.boards.length) continue;
+    addPage(doc);
+    const used = L.boards.reduce((a, b) => a + b.pieces.reduce((q, x) => q + x.w * x.h, 0), 0);
+    pH2(doc, M.name, L.boards.length + ' list · ' + fmt(M.L) + ' × ' + fmt(M.W) + ' · istifadə ' + Math.round(used / (M.L * M.W * L.boards.length) * 100) + '%');
+    pText(doc, 'Mişar ' + fmt(o.kerf) + ' mm, kənardan təmizləmə ' + fmt(o.trim) + ' mm. Hər detalın ölçüsü öz tərəfinin üstündə yazılıb: yuxarıda — üfüqi tərəf, solda — şaquli tərəf. Qırmızı qırıq xətt — ilk (tam) kəsiklər.', { size: 21, color: '#66686d' });
+    for (let bi = 0; bi < L.boards.length; bi++) {
+      const b = L.boards[bi], bw = Math.min(W, Math.round(880 * c.bw / c.bh)), h = Math.round(bw * c.bh / c.bw);   // səhifəyə 2 lövhə
+      needH(doc, h + 60);
+      const x = doc.ctx; x.font = `700 25px ${FONT}`; x.fillStyle = '#1b1c1e'; x.textAlign = 'left';
+      x.fillText('Lövhə ' + (bi + 1) + ' — ' + b.pieces.length + ' parça, istifadə ' + Math.round(b.pieces.reduce((q, p) => q + p.w * p.h, 0) / (M.L * M.W) * 100) + '%', PG.m, doc.y + 26);
+      doc.y += 40;
+      const { svg, fr } = xBoardSvg(L, b, gi, bi, 700, sz);   // ekrandakı kimi çəkilir, böyüdülür — yazılar iri çıxır
+      try { const im = await svgImg(svg.replace(/ width="700" height="\d+"/, ` width="${bw * 2}" height="${h * 2}"`)); x.drawImage(im, PG.m, doc.y, bw, h); } catch (e) { console.warn(e); }
+      doc.y += h + 10;
+      if (fr.length) pText(doc, 'Qalıqlar: ' + fr.map(f => fmt(f.w) + '×' + fmt(f.h)).join(' · '), { size: 20, color: '#66686d' });
+      doc.y += 20;
+    }
+    // detal siyahısı: nömrə, ad, ölçü, say
+    const by = {}; L.boards.forEach(b => b.pieces.forEach(p => { const k = p.n, q = by[k] || (by[k] = { n: p.n, a: p.r ? p.h : p.w, b: p.r ? p.w : p.h, q: 0 }); q.q++; }));
+    const rows = Object.values(by).sort((a, b) => a.n - b.n).map(r => [String(r.n), L.names[r.n] || '', fmt(r.a) + ' × ' + fmt(r.b), r.q + ' əd.']);
+    if (rows.length) { pH2(doc, 'Detallar: ' + M.name); pTable(doc, [{ h: '№', w: 0.08 }, { h: 'Ad', w: 0.56 }, { h: 'Ölçü, mm', w: 0.22, a: 'r' }, { h: 'Say', w: 0.14, a: 'r' }], rows); }
+  }
+  if (!doc.pages.length) { addPage(doc); pText(doc, 'Xəritədə detal yoxdur.'); }
+  pdfFooters(doc);
+  return doc;
+}
+async function buildMapPdf() { return pdfBlob(await buildMapPages()); }
+async function waShareFile(blob, name, text) {
+  const Cap = window.Capacitor;
+  if (Cap && Cap.isNativePlatform && Cap.isNativePlatform() && Cap.Plugins && Cap.Plugins.Filesystem && Cap.Plugins.Share) {
+    try { const { Filesystem, Share } = Cap.Plugins;
+      await Filesystem.writeFile({ path: name, data: await blobToB64(blob), directory: 'CACHE' });
+      const { uri } = await Filesystem.getUri({ path: name, directory: 'CACHE' });
+      await Share.share({ title: name, text, files: [uri], url: uri, dialogTitle: 'WhatsApp-da göndər' }); return;
+    } catch (e) { if (!/cancel/i.test(String(e && e.message))) toast('Paylaşılmadı'); return; } }
+  if (navigator.canShare && window.File) {   // telefon: paylaşma menyusu — WhatsApp seçilir, PDF fayl kimi gedir
+    try { const file = new File([blob], name, { type: 'application/pdf' });
+      if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name, text }); return; }
+    } catch (e) { if (e && e.name === 'AbortError') return; } }
+  // kompüter: PDF yüklənir, WhatsApp açılır — faylı söhbətə əlavə etmək qalır
+  await saveFile(name, blob);
+  window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
+  await dialog('<p><b>PDF yükləndi və WhatsApp açıldı.</b></p><p class="info" style="margin:0">Ustanı seçin və yüklənən «' + esc(name) + '» faylını söhbətə əlavə edin (📎 → Sənəd). Telefonda bu düymə faylı birbaşa WhatsApp-a göndərir.</p>', [{ label: 'Aydındır', v: 0, cls: 'pri' }]);
+}
+async function mapPdfOut(wa, btn) {
+  if (pdfBusy) return;
+  pdfBusy = true; if (btn) btn.disabled = true;
+  toast('Xəritə PDF hazırlanır…');
+  try {
+    try { await document.fonts.load(`700 24px "Archivo"`); } catch (e) { }
+    const blob = await buildMapPdf(), name = 'Kesim xeritesi ' + fileBase() + '.pdf', p = P();
+    const nb = mapLay.reduce((a, L) => a + L.boards.length, 0);
+    const text = 'Kəsim xəritəsi' + (p.customer.name ? ' — ' + p.customer.name : '') + ': ' + mapLay.filter(L => L.boards.length).map(L => L.mat.name + ' ' + L.boards.length + ' list').join(', ') + ' (cəmi ' + nb + ' list). ' + (S.shop.name || '');
+    if (wa) await waShareFile(blob, name, text.trim()); else await saveFile(name, blob);
+  } catch (e) { console.error(e); toast('PDF yaradılmadı'); }
+  finally { pdfBusy = false; if (btn) btn.disabled = false; }
+}
+
 /* ================= Redaktə ================= */
 function target(pre) {
   const p = P();
@@ -9021,6 +9091,8 @@ async function act(a, t) {
     case 'csv': saveFile('Kesim ' + fileBase() + '.csv', csvText()); break;
     case 'pdfShop': makePdf('shop', t); break;
     case 'pdfAsm': makePdf('asm', t); break;
+    case 'xWa': mapPdfOut(true, t); break;
+    case 'xPdf': mapPdfOut(false, t); break;
     case 'pdfCustomer': makePdf('customer', t); break;
     case 'newProject': newProject(); break;
     case 'openProject': ui.cur = t.dataset.id; ui.cab = 0; ui.sec = 0; ensureCur(); closeSheets(); V.fitKey = ''; setTab('olcu'); renderTop(); mark3D(); break;

@@ -938,6 +938,11 @@ function kitModBind() {
     const n = parseFloat(String(t.value).replace(',', '.')), mn = +t.dataset.min, mx = +t.dataset.max; if (!Number.isFinite(n)) { renderCabArea(); return; }
     kitModSet(t.dataset.kmod, String(Math.max(mn, Math.min(mx, n))), t.dataset.kmi === undefined ? undefined : +t.dataset.kmi); });
   document.addEventListener('keydown', e => { const t = e.target; if (e.key === 'Enter' && t && t.tagName === 'INPUT' && t.dataset && t.dataset.kmod) { e.preventDefault(); t.blur(); } });
+  // sərbəst modulun hissəsi (Tumba, Penal …): ölçü yazılanda yalnız o hissə dəyişir
+  document.addEventListener('change', e => { const t = e.target; if (!t || t.tagName !== 'INPUT' || !t.dataset || !t.dataset.grp) return;
+    const n = parseFloat(String(t.value).replace(',', '.')); if (!Number.isFinite(n)) { renderCabArea(); return; }
+    grpApply(t.dataset.grp, t.dataset.f, Math.max(+t.dataset.min, Math.min(+t.dataset.max, n))); });
+  document.addEventListener('keydown', e => { const t = e.target; if (e.key === 'Enter' && t && t.tagName === 'INPUT' && t.dataset && t.dataset.grp) { e.preventDefault(); t.blur(); } });
 }
 // Şkafların sırasını dəyişmək: siyahıdakı sıra = divardakı sıra (hər divarda, alt və üst cərgə ayrıca, soldan sağa)
 function moveCab(from, to) {
@@ -1047,6 +1052,7 @@ function renderCabArea() {
     <div class="line" style="margin-top:6px;min-height:40px"><span class="info">Detalların ölçüləri</span><button type="button" class="sw" role="switch" aria-checked="${ui.pdims !== false}" data-act="pdims" aria-label="Detalların ölçüləri"></button></div>
     ${lsk ? loftSkBarHTML() : ''}
     <div class="figbox" style="margin-top:6px"><div id="front"${lsk && ui.sketch ? ' class="sk"' : ''} role="img" aria-label="Öndən və yuxarıdan görünüş"></div></div>
+    ${lsk ? '' : `<div id="grpList">${grpListHTML(c)}</div>`}
     ${lsk ? `<details class="box flat lsset" id="lsSet"${ui.lsSetOpen ? ' open' : ''}><summary>Stelaj ayarları — ölçü, profil, rəng, bərkitmə<svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>${genHTML(c)}</details>` : ''}
     ${panesNav('free')}
     <div class="pane" data-pane="sec"><div class="card sec" id="secEd"></div></div>
@@ -4139,6 +4145,33 @@ async function regenFree(force) {
 }
 function freeDims() { const c = C(), el = $('#freeDims'); if (!c || !el) return; el.textContent = fmt(c.W) + ' × ' + fmt(c.H) + ' × ' + fmt(c.D) + ' mm'; }
 const fpMatName = (c, fp) => fp.mat === 'back' ? 'arxa (' + E.matById(S, c.back).name + ')' : fp.mat === 'body' ? 'korpus (' + E.matById(S, c.body).name + ')' : fp.mat === 'facade' ? 'fasad (' + E.matById(S, c.facade).name + ')' : E.matById(S, fp.mat).name;
+// hissə (dəst) ölçüsü: «Tumba», «Penal», «Vitrin» … — bütöv böyüt/kiçilt, qalan hissələr yerində qalır
+const GRP_AX = [['L', 'Sol ucu yerində'], ['C', 'Ortadan'], ['R', 'Sağ ucu yerində']];
+function grpBoxHTML(c, key, open) {
+  const G = E.freeGroups(c, S), g = G.find(q => q.key === key); if (!g) return '';
+  const ax = (ui.grpAx || {})[key] || g.ax, fi = (f, l) => `<div class="line"><span>${l}</span><div class="inpmm" data-u="mm"><input class="inp" inputmode="decimal" data-grp="${esc(key)}" data-f="${f}" data-min="60" data-max="6000" value="${g[f]}" aria-label="${esc(key + ' — ' + l)}"></div></div>`;
+  return `<div class="grpbox"><div class="line"><b>${esc(key)} <span class="info" style="font-weight:400">· bütöv hissə, ${g.n} detal</span></b><b class="num">${fmt(g.W)} × ${fmt(g.H)} × ${fmt(g.D)}</b></div>
+    ${open ? `${fi('W', 'En')}${fi('H', 'Hündürlük')}${fi('D', 'Dərinlik')}
+    <div class="fld"><span>En dəyişəndə</span><div class="seg" role="group" style="flex-wrap:wrap">${GRP_AX.map(([v, l]) => `<button type="button" data-act="grpAx" data-g="${esc(key)}" data-v="${v}" aria-pressed="${ax === v}">${l}${v === g.ax ? ' (standart)' : ''}</button>`).join('')}</div></div>
+    <p class="info" style="margin:0">Yalnız «${esc(key)}» hissəsinin detalları dəyişir (yanlar, üst-alt, rəflər, qapılar — qapılar bərabər bölünür). Qalan hissələr yerində qalır.</p>` : ''}</div>`;
+}
+function grpListHTML(c) {
+  const G = E.freeGroups(c, S); if (G.length < 2) return '';
+  const cur = G.some(g => g.key === ui.grpKey) ? ui.grpKey : '';
+  return `<div class="card grps" style="margin-bottom:10px"><b>Hissələr — ayrıca ölçü</b><p class="info" style="margin:2px 0 6px">Ümumi ölçünü yox, yalnız bir hissəni (məs. tumbanı və ya penalı) böyütmək, kiçiltmək üçün seçin.</p>
+    <div class="seg" role="group" style="flex-wrap:wrap">${G.map(g => `<button type="button" data-act="grpPick" data-v="${esc(g.key)}" aria-pressed="${g.key === cur}">${esc(g.key)} <span class="info">${fmt(g.W)}</span></button>`).join('')}</div>
+    ${cur ? grpBoxHTML(c, cur, true) : ''}</div>`;
+}
+function grpApply(key, f, v) {
+  const c = C(); if (!c || !c.panels) return;
+  const g = E.freeGroups(c, S).find(q => q.key === key); if (!g) return;
+  const ax = (ui.grpAx || {})[key] || g.ax, o = E.tvGroupParam(c.gen, key, f, v, ax);
+  if (o) { Object.assign(c.gen, o); c.gen.edited = false; c.panels = E.genPanels(c.gen); }
+  else { E.freeGroupResize(c, key, { [f]: v }, ax, S); if (c.gen) c.gen.edited = true; }
+  const pj = P(); pj.cabinets[ui.cab] = E.normCabinet(c, S); touchP(); mark3D(); V.fitKey = '';
+  toast(key + ': ' + { W: 'en', H: 'hündürlük', D: 'dərinlik' }[f] + ' ' + fmt(v) + ' mm — qalan hissələr yerində');
+  safeAll([renderCabArea, renderTop, renderChips, () => { if (ui.part && String(ui.part).startsWith('fp:') && !$('#shPart').hidden) { const pi = partInfo(); if (pi) renderPart(); else closeSheets(); } }]);
+}
 function freeEdHTML(c, b) {
   const rows = c.panels.map((fp, i) => { const p = b.parts.find(x => x.fp === fp.id);
     return `<div class="mitem fprow${ui.part === 'fp:' + fp.id ? ' hl' : ''}" data-act="fpOpen" data-v="${fp.id}" role="button" tabindex="0">
@@ -4193,7 +4226,9 @@ function fpEdHTML(c, b, p) {
     + nf('h', 'Hündürlük', fp.h, 20, 1200) + nf('w', 'Diametr / en', fp.w, 10, 200);
   else dims = nf('R2', 'Radius (xarici üz)', fp.R2, 60, 6000) + nf('ang', 'Bucaq', fp.ang, 5, 300, '°') + nf('h', 'Hündürlük', fp.h, 20, 3000);
   const mats = `${fp.mat === 'back' ? `<option value="back" selected>Arxa divar — ${esc(E.matById(S, c.back).name)}</option>` : ''}<option value="body"${fp.mat === 'body' ? ' selected' : ''}>Korpus — ${esc(E.matById(S, c.body).name)}</option><option value="facade"${fp.mat === 'facade' ? ' selected' : ''}>Fasad — ${esc(E.matById(S, c.facade).name)}</option>` + S.materials.map(m => `<option value="${esc(m.id)}"${fp.mat === m.id ? ' selected' : ''}>${esc(m.name)} · ${fmt(m.t)} mm</option>`).join('');
+  const gk = (E.freeGroups(c, S).find(q => q.ids.includes(fp.id)) || {}).key;
   return `<div class="pinfo" id="fpOut">${fpOutHTML(p)}</div>
+    ${gk ? `<details class="box flat grpd"${ui.grpOpen ? ' open' : ''}><summary>Bu detal «${esc(gk)}» hissəsindədir — hissəni bütöv böyüt / kiçilt<svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>${grpBoxHTML(c, gk, true)}</details>` : ''}
     <div class="psk" id="fpSketch"></div>
     <h4 class="ph4" data-tl="Forma">Forma və ölçü</h4>
     <label class="fld"><span>Adı</span><input class="inp" data-k="fp.name" value="${esc(fp.name)}" maxlength="40"></label>
@@ -9057,6 +9092,8 @@ async function act(a, t) {
     case 'fitT': setFit(t.dataset.v); break;
     case 'fitSet': setFit(t.dataset.f, t.dataset.v); break;
     case 'fitAll': setFit('*', t.dataset.v); break;
+    case 'grpPick': { ui.grpKey = ui.grpKey === t.dataset.v ? '' : t.dataset.v; const el = $('#grpList'), c0 = C(); if (el && c0) el.innerHTML = grpListHTML(c0); break; }
+    case 'grpAx': { ui.grpAx = ui.grpAx || {}; ui.grpAx[t.dataset.g] = t.dataset.v; ui.grpOpen = true; safeAll([() => { const el = $('#grpList'), c0 = C(); if (el && c0) el.innerHTML = grpListHTML(c0); }, () => { if (!$('#shPart').hidden && String(ui.part || '').startsWith('fp:')) renderPart(); }]); break; }
     case 'fpOpen': case 'fpAdd': case 'fpDup': case 'fpDel': case 'fpShape': case 'fpSet': case 'fpRot': case 'fpCnc': case 'fpDoor': fpCmd(a, t); break;
     case 'legStyle': { const c = C(); c.plinth.leg = Object.assign({}, c.plinth.leg || {}, { style: t.dataset.v, fin: (E.LEG_BY[t.dataset.v] || {}).fin, d: 0 }); const L0 = E.LEG_BY[t.dataset.v]; if (L0 && (c.plinth.h < L0.h[0] || c.plinth.h > L0.h[1])) c.plinth.h = Math.max(L0.h[0], Math.min(L0.h[1], c.plinth.h)); afterEdit('c.plinth.leg', 'btn'); break; }
     case 'loftCbAdd': { const c = C(); if (c && c.gen) { ui.cbPick = { cab: c.id, A: null }; renderCabArea(); if (!window.matchMedia('(min-width: 1000px)').matches) setTab('3d'); placeViewer(); pickBar(); mark3D(); } break; }

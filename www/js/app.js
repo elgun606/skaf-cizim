@@ -3963,6 +3963,7 @@ function bedHTML(c) {
         ${n.mt === 'floor' ? stepFld('c.gen.pl', 'Sokol', n.pl, 10, 0, 150) : n.mt === 'legs' ? stepFld('c.gen.lh', 'Ayağın hündürlüyü', n.lh, 10, 80, 400) : stepFld('c.gen.bh', 'Asma tumbanın hündürlüyü', n.bh, 10, 150, 600)}</div>
       ${box('İçi', '', sg('ty', ent(E.BED_TY), n.ty))}
       ${n.ty === 'drw' ? box('Siyirmə sayı', '', sg('nn', [[1, '1'], [2, '2'], [3, '3'], [4, '4']], n.nn, 'int')) : ''}
+      ${n.ty !== 'open' ? box('Fasadın hündürlüyü', 'standartda qapı / siyirmə üst panelin önünü örtür — tumbanın üstü ilə bir səviyyədə', sg('fo', ent(E.BED_FO), n.fo)) : ''}
       ${box('Montaj', '', sg('mt', ent(E.BED_MT), n.mt))}
       ${n.mt === 'legs' ? box('Ayaq', '', sg('leg', legs, n.leg) + sg('lf', fins, n.lf)) : ''}
       ${n.ty === 'door' ? '<p class="info" style="margin:0">Qapılar yataqdan kənara açılır: sol tumbanın petləsi solda, sağınkı sağda.</p>' : ''}</div>

@@ -3170,7 +3170,11 @@ function tvMediaPanels(g, F) {
   }
   // 3) asma tumba: üstü taxta, qapılar fasaddan; reyka zonasına çıxa bilər
   // DVP arxalıq yanların arxasına vurulur (içəriyə salınmır): yanlar, alt və arakəsmələr DVP qalınlığı qədər qısadır, üst (taxta) DVP-nin üstünü də örtür
-  { const tl = Math.min(g.tl, xT), x0 = xT - tl, z0 = g.slat && x0 < sw ? (g.back ? t : 0) + (g.rp === 'thick' ? 2 * t : t) : 0,   // reyka zonasında tumba reykanın önündən başlayır (qalın reykada 2 qat)
+  { const tl = Math.min(g.tl, xT), x0 = xT - tl, zb = g.slat && x0 < sw ? (g.back ? t : 0) + (g.rp === 'thick' ? 2 * t : t) : 0,   // reyka zonasında tumba reykanın önündən başlayır (qalın reykada 2 qat)
+    // arxada dik planka: standartda tumbanın üstündə; aşağı salınıb tumbanın arxasına düşərsə tumba planka qalınlığı qədər irəli çəkilir
+    px0 = g.slat ? Math.max(x0, sw) : x0, px1 = xT, pz = Math.max(zb, g.panel ? 2 * t : 0), yTop = g.ty + g.th, py2 = Math.min(g.bpy || yTop, H - g.bph),   // bpy: döşəmədən hündürlük (0 — tumbanın üstündə, standart)
+    ph2 = g.panel && py2 < g.py ? Math.min(g.bph, Math.max(0, g.py - py2 - 2)) : g.bph, hasP = ph2 >= 30 && px1 - px0 > 100,
+    z0 = hasP && py2 < yTop && py2 + ph2 > g.ty ? Math.max(zb, pz + t) : zb,
     y0 = g.ty, th = g.th, hb = th - t, n = g.nd, dw = tl / n, bk = 3, zc = z0 + bk, Dc = D - t - bk;   // yazılan dərinlik = qapılar daxil ümumi dərinlik (üst də o qədər)
     A({ name: 'Tumba sol yan', shape: 'rect', w: Dc, h: hb, orient: 'side', x: x0 + t / 2, y: y0, z: zc + Dc / 2 });
     A({ name: 'Tumba sağ yan', shape: 'rect', w: Dc, h: hb, orient: 'side', x: xT - t / 2, y: y0, z: zc + Dc / 2 });
@@ -3178,10 +3182,7 @@ function tvMediaPanels(g, F) {
     A({ name: 'Tumba üstü', shape: 'rect', w: tl, h: D, mat: wm, x: x0 + tl / 2, y: y0 + hb, z: z0 + D / 2 });
     A({ name: 'Tumba arxası', shape: 'rect', w: tl, h: hb, orient: 'front', mat: 'back', x: x0 + tl / 2, y: y0, z: z0 + bk / 2, edge: 0 });
     for (let i = 1; i < n; i++) A({ name: 'Tumba arakəsməsi ' + i, shape: 'rect', w: Dc - 20, h: hb - t, orient: 'side', x: Math.round(x0 + i * dw), y: y0 + t, z: zc + (Dc - 20) / 2 });
-    // arxada dik planka: tumbanın üstündə, reyka zonasının qurtardığı yerdən vitrin / penala qədər
-    { const px0 = g.slat ? Math.max(x0, sw) : x0, px1 = xT, pz = Math.max(z0, g.panel ? 2 * t : 0), yTop = y0 + hb + t, py2 = Math.min(Math.max(g.bpy || yTop, yTop), H - g.bph),   // bpy: döşəmədən hündürlük (0 — tumbanın üstündə, standart)
-      ph2 = g.panel && py2 < g.py ? Math.min(g.bph, Math.max(0, g.py - py2 - 2)) : g.bph;
-      if (ph2 >= 30 && px1 - px0 > 100) A({ name: 'Tumba arxası planka', shape: 'rect', w: Math.round(px1 - px0), h: Math.round(ph2), orient: 'front', mat: wm, x: (px0 + px1) / 2, y: Math.round(py2), z: pz + t / 2, edge: 2 }); }
+    if (hasP) A({ name: 'Tumba arxası planka', shape: 'rect', w: Math.round(px1 - px0), h: Math.round(ph2), orient: 'front', mat: wm, x: (px0 + px1) / 2, y: Math.round(py2), z: pz + t / 2, edge: 2 });
     for (let i = 0; i < n; i++) { const d = tvDoor('Tumba qapısı ' + (i + 1), dr['t' + i] || tvDoorDef('t'), i < n / 2 ? 'L' : 'R', 'facade', x0 + i * dw + dw / 2, y0, dw - 3, hb - 3, z0 + D - t / 2, g); if (d) A(d); } }
   // 4) vitrin: qara karkas, rəflər altından LED
   // vitrin və penal bitişik (ortaq yan): aradakı iki yan əvəzinə bir; qapılar ortaq yanın yarısını örtür, ümumi en dəyişmir

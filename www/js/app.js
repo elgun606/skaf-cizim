@@ -2887,7 +2887,7 @@ function recover(e, where) {
 }
 function installGuards() {
   window.__skafCloud = { Cloud, projects, live, touchP, touchS, pull: () => erpCloudPull(), init: () => initErpCloud() };
-  window.__skaf = { viewError, regen: f => regenFree(f), qr: { cutLabels: () => cutLabels(), show: o => qrShow(o), pdf: (it, sz) => buildLabelPdf(it, sz), parse: s => qrFromText(s), draw: (...a) => drawLabel(...a) }, renderAll, openPart: k => openPart(k), logErr, V: () => V, P: () => P(), ui: () => ui, C: () => C(), S: () => S, pts: () => PTS, map: () => mapLay, asmPages: () => buildAsmPages(), mapPages: async () => (await buildMapPages()).pages.map(c => c.toDataURL('image/jpeg', 0.75)), erpSend: () => erpSend(), front: () => ({ k: frontK, ox: frontOX, x0: frontX0, oy: frontOY, fh: frontFH }) };
+  window.__skaf = { viewError, regen: f => regenFree(f), qr: { cutLabels: () => cutLabels(), show: o => qrShow(o), pdf: (it, sz) => buildLabelPdf(it, sz), parse: s => qrFromText(s), stock: () => qStock(), reg: () => qRegister(), matches: () => qMatches(), draw: (...a) => drawLabel(...a) }, renderAll, openPart: k => openPart(k), logErr, V: () => V, P: () => P(), ui: () => ui, C: () => C(), S: () => S, pts: () => PTS, map: () => mapLay, asmPages: () => buildAsmPages(), mapPages: async () => (await buildMapPages()).pages.map(c => c.toDataURL('image/jpeg', 0.75)), erpSend: () => erpSend(), front: () => ({ k: frontK, ox: frontOX, x0: frontX0, oy: frontOY, fh: frontFH }) };
   window.addEventListener('error', ev => recover(ev.error || ev.message, 'error'));
   window.addEventListener('unhandledrejection', ev => recover(ev.reason, 'promise'));
   // bağlananda / arxa plana keçəndə dərhal yadda saxla
@@ -4644,7 +4644,7 @@ function renderKesim() {
     <div class="acts">
       <button type="button" class="btn pri" data-act="copyCut">${ICO.copy} Mətni kopyala</button>
       <button type="button" class="btn" data-act="pdfShop">${ICO.file} PDF — sex üçün</button><button type="button" class="btn" data-act="pdfAsm">${ICO.file} PDF — yığım ustası üçün</button>${P().erp ? `<button type="button" class="btn pri" data-act="erpSend">📤 ERP-yə göndər (${esc(P().erp.code || P().erp.id)})</button><button type="button" class="btn" data-act="erpHes">✂️ Kəsimə göndər (hesabat)</button><button type="button" class="btn" data-act="erpAsm" title="Yığım təlimatı ERP-də yığım ustasının ekranına səhifə-səhifə düşür">🔩 Yığım ustasına göndər</button>` : ''}
-      <button type="button" class="btn pri" data-act="qrLabels">🏷 QR etiketlər (hər detal)</button><button type="button" class="btn" data-act="qrMake">＋ QR yarat (əl ilə)</button><button type="button" class="btn" data-act="qrScan">📷 QR oxut</button>
+      <button type="button" class="btn pri" data-act="qrLabels">🏷 QR etiketlər (hər detal)</button><button type="button" class="btn" data-act="qrMake">＋ QR yarat (əl ilə)</button><button type="button" class="btn" data-act="qrScan">📷 QR oxut</button><button type="button" class="btn" data-act="qOpen">📦 Qalıq anbarı (${qLive().length})</button>
       <button type="button" class="btn" data-act="csv">${ICO.down} CSV (Excel)</button>
       <button type="button" class="btn" data-act="dxf" data-v="parts" title="Hər detalın konturu, deşiklər, petlə kasaları, kanal və CNC frez — laylara bölünüb">${ICO.down} DXF — detallar (CNC)</button>
       <button type="button" class="btn" data-act="dxf" data-v="sheets" title="List xəritəsi: detallar listin üstündə yerləşdirilib">${ICO.down} DXF — list xəritəsi (CNC)</button>
@@ -4787,6 +4787,10 @@ function xBoardSvg(L, b, gi, bi, W, sz) {
   s += `<rect x="${t}" y="${t}" width="${c.bw - 2 * t}" height="${c.bh - 2 * t}" fill="${c.tex ? `url(#xtx${gi}_${bi})` : 'none'}" fill-opacity=".5" stroke="#94a3b8" stroke-dasharray="${xn(8 / sc)} ${xn(6 / sc)}" stroke-width="${xn(1.5 / sc)}"/>`;
   const fr = xFree(b, c);
   fr.forEach(f => {
+    if (qOk(f)) { const qid = qIdAt(L.mat.id, bi, f);   // anbara düşən qalıq — yaşıl, nömrəsi ilə
+      s += `<rect class="xq xqg" x="${f.x}" y="${f.y}" width="${f.w}" height="${f.h}" fill="#bbf7d0" fill-opacity=".7" stroke="#16a34a" stroke-width="${xn(2 / sc)}" stroke-dasharray="${xn(6 / sc)} ${xn(3 / sc)}" style="pointer-events:none"/>`;
+      if (f.w * sc > 50 && f.h * sc > 16) s += `<text x="${f.x + f.w / 2}" y="${f.y + f.h / 2}" font-size="${xn(Math.min(13 / sc, f.h * 0.4))}" text-anchor="middle" dominant-baseline="middle" fill="#166534" font-weight="700" style="pointer-events:none">${qid ? qid + ' · ' : 'qalıq '}${fmt(f.w)}×${fmt(f.h)}</text>`;
+      return; }
     s += `<rect class="xq" x="${f.x}" y="${f.y}" width="${f.w}" height="${f.h}" fill="#fff" fill-opacity=".55" stroke="#64748b" stroke-width="${xn(1.5 / sc)}" stroke-dasharray="${xn(4 / sc)} ${xn(4 / sc)}" style="pointer-events:none"/>`;
     if (f.w * sc > 58 && f.h * sc > 16) s += `<text x="${f.x + f.w / 2}" y="${f.y + f.h / 2}" font-size="${xn(Math.min(12 / sc, f.h * 0.4))}" text-anchor="middle" dominant-baseline="middle" fill="#475569" font-style="italic" style="pointer-events:none">qalıq ${fmt(f.w)}×${fmt(f.h)}</text>`;
   });
@@ -4868,6 +4872,7 @@ function renderXerite() {
         <button type="button" class="btn pri" data-act="xRepack">✨ Avtomatik yerləşdir</button>
         <button type="button" class="btn wa" data-act="xWa">📲 WhatsApp-da ustaya göndər</button>
         <button type="button" class="btn" data-act="xPdf">${ICO.file} Xəritə PDF</button>
+        <button type="button" class="btn pri" data-act="qReg" title="Yaşıl qalıqlar anbara yazılır, hər birinə Q-nömrə və QR etiket">📦 Qalıqları anbara yaz</button><button type="button" class="btn" data-act="qOpen">Qalıq anbarı (${qLive().length})</button>
         ${anyMan ? '<span class="xman">Əl ilə düzəliş edilib</span>' : ''}
       </div>
       ${anyGrain ? '<p class="info" style="margin:8px 0 0">Teksturalı (damarlı) materialların parçaları çevrilmir — damar həmişə lövhənin uzunluğu boyunca qalır.</p>' : ''}
@@ -4927,7 +4932,7 @@ function drawMaps() {
     const { svg, fr } = xBoardSvg(L, b, gi, bi, W, sz), M = L.mat;
     const used = b.pieces.reduce((a, x) => a + x.w * x.h, 0), fa = fr.reduce((a, f) => a + f.w * f.h, 0);
     fig.innerHTML = `<figcaption><b>Lövhə ${bi + 1}</b> · ${b.pieces.length} parça · istifadə ${Math.round(used / (M.L * M.W) * 100)}%</figcaption>${svg}`
-      + (fr.length ? `<div class="xql"><b>Qalıqlar:</b> ${fr.map(f => fmt(f.w) + '×' + fmt(f.h)).join(' · ')} <span class="mut">(cəmi ${dec(fa / 1e6, 2)} m²)</span></div>` : '<div class="xql"><b>Qalıq yoxdur</b></div>');
+      + (fr.length ? `<div class="xql"><b>Qalıqlar:</b> ${fr.map(f => qOk(f) ? `<b style="color:#166534">${qIdAt(M.id, bi, f) || '▣'} ${fmt(f.w)}×${fmt(f.h)}</b>` : fmt(f.w) + '×' + fmt(f.h)).join(' · ')} <span class="mut">(cəmi ${dec(fa / 1e6, 2)} m²)</span></div>` : '<div class="xql"><b>Qalıq yoxdur</b></div>');
   });
 }
 function xToSvg(svg, e) { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
@@ -8643,7 +8648,7 @@ function drawLabel(x, it, ox, oy, wmm, hmm, k) {
   const tx = ox + pad + qs + pad * 0.4, tw = W - (tx - ox) - pad * 0.7; let y = oy + pad;
   const line = (s, sz, wt, col) => { if (!s) return; x.font = `${wt} ${sz * k}px ${FONT}`; x.fillStyle = col || '#000'; x.textAlign = 'left'; x.textBaseline = 'top'; x.fillText(fitTxt(x, s, tw), tx, y); y += sz * k * 1.18; };
   const big = hmm >= 36 ? 4.6 : 3.8, mid = hmm >= 36 ? 2.9 : 2.5, sm = hmm >= 36 ? 2.35 : 2.05;
-  line('№' + it.no + (it.of > 1 ? '  (' + it.i + '/' + it.of + ')' : ''), big, 800);
+  line((/^Q-/.test(it.no) ? '' : '№') + it.no + (it.of > 1 ? '  (' + it.i + '/' + it.of + ')' : ''), big, 800);
   line(it.mod && !String(it.name).startsWith(it.mod) ? it.mod + ' → ' + it.name : it.name, mid, 700);
   line(it.L ? fmt(it.L) + '×' + fmt(it.W) + (it.T ? '×' + fmt(it.T) : '') : '', mid + 0.2, 800);
   line(it.cab || it.note || '', sm, 500, '#222');
@@ -8703,6 +8708,7 @@ async function qrManual(pre) {
 }
 // QR oxudulanda: layihə bu cihazdadırsa şkaf açılır, modul / detal rənglənir; yoxdursa yalnız məlumat
 function qrShow(o) {
+  if (o.q) { qCard(o); return; }
   ui.qr = null; let where = '', found = false;
   const pr = o.p && projects.get(o.p);
   if (pr) {
@@ -8719,14 +8725,16 @@ function qrShow(o) {
   }
   qrCard(o, where, !!pr, found);
 }
-function qrCard(o, where, has, found) {
+function qrCard(o, where, has, found, extra) {
   let el = $('#qrCard'); if (!el) { el = document.createElement('div'); el.id = 'qrCard'; document.body.appendChild(el); }
+  el.dataset.q = o.q || (/^Q-\d+/.exec(o.t || '') || [''])[0];
   el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:60;background:#fff;color:#1b1c1e;border-radius:14px;box-shadow:0 6px 28px rgba(0,0,0,.25);padding:12px 14px;max-width:min(520px,94vw);width:94vw;font-size:14px';
   const dot = c => `<i style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${c};vertical-align:-1px;margin-right:4px"></i>`;
   el.innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div><b style="font-size:17px">${o.n ? '№' + esc(String(o.n)) + ' · ' : ''}${esc(o.t || 'Detal')}</b>
     <div style="margin-top:2px">${[where, o.m].filter(Boolean).map(esc).join(' → ')}</div>
     <div><b>${esc(o.s || '')}${o.s ? ' mm' : ''}</b>${o.a ? ' · ' + esc(o.a) : ''}</div>${o.x ? `<div class="info">${esc(o.x)}</div>` : ''}
     ${found ? `<div class="info" style="margin-top:4px">${dot(PAL.qmod)}modul ${o.m ? '(' + esc(o.m) + ')' : ''} &nbsp; ${dot(PAL.qpart)}bu detal</div>` : o.p ? `<div class="info" style="margin-top:4px">${has ? 'Detal şkafda tapılmadı (layihə dəyişib).' : 'Bu layihə bu cihazda yoxdur — yalnız etiket məlumatı göstərilir.'}</div>` : ''}</div>
+    ${extra ? `<div style="margin-top:8px">${extra}</div>` : ''}</div>
     <button type="button" class="btn ghost" data-act="qrClose" aria-label="Bağla">✕</button></div>`;
 }
 function qrClose() { ui.qr = null; const el = $('#qrCard'); if (el) el.remove(); try { drawFront(); hl3D(); } catch (e) { /* yox */ } }
@@ -8751,6 +8759,96 @@ async function qrScan() {
   } catch (e) { console.warn(e); toast('Kamera açılmadı'); closeDialog(0); }
   finally { if (st) st.getTracks().forEach(t => t.stop()); }
 }
+/* ================= Qalıq anbarı ================= */
+// Kəsimdən qalan böyük parçalar (min ölçüdən böyük) anbara yazılır: hər birinə Q-nömrə və QR etiket.
+// Anbar ayarlarda saxlanır (bulud ilə bütün cihazlarda eyni). İstifadə olunan qalıq QR oxudulub anbardan çıxarılır.
+function qStock() { const q = S.qaliq = S.qaliq || {}; q.seq = q.seq | 0; q.items = q.items || []; q.min = Object.assign({ w: 100, l: 300 }, q.min || {}); return q; }
+const qOk = f => { const m = qStock().min; return Math.min(f.w, f.h) >= m.w && Math.max(f.w, f.h) >= m.l; };
+const qLive = () => qStock().items.filter(i => !i.used);
+const qSize = i => fmt(Math.max(i.L, i.W)) + '×' + fmt(Math.min(i.L, i.W)) + '×' + fmt(i.t || 18);
+function qLabelItem(i) { return { no: i.id, name: 'Qalıq', mod: '', L: Math.max(i.L, i.W), W: Math.min(i.L, i.W), T: i.t, mat: i.matName, note: i.src ? 'Mənbə: ' + i.src : '', sheet: dateAz(i.date), url: qrUrl({ q: i.id, t: 'Qalıq', s: qSize(i), a: i.matName }) }; }
+// bu layihənin kəsim xəritəsindəki qalıqlar (min ölçüdən böyük)
+function qFromMap() {
+  if (!mapLay) reNest(); const out = [];
+  (mapLay || []).forEach(L => { const c = xCfg(L.mat); (L.boards || []).forEach((b, bi) => xFree(b, c).filter(qOk).forEach(f => out.push({ mat: L.mat, bi, f }))); });
+  return out;
+}
+const qPosKey = (matId, bi, f) => [matId, bi, Math.round(f.x), Math.round(f.y), Math.round(f.w), Math.round(f.h)].join(':');
+// xəritədəki qalığın anbardakı nömrəsi (yazılıbsa)
+function qIdAt(matId, bi, f) { const p = P(), k = qPosKey(matId, bi, f); const it = qStock().items.find(i => i.pid === p.id && i.pos === k); return it ? it.id : ''; }
+async function qRegister() {
+  const p = P(), Q = qStock(), fr = qFromMap();
+  if (!fr.length) { toast('Bu xəritədə anbara yazılacaq qalıq yoxdur (ən azı ' + Q.min.l + '×' + Q.min.w + ' mm)'); return; }
+  const old = Q.items.filter(i => i.pid === p.id && !i.used);
+  if (old.length && !(await dialog(`<p>Bu sifarişin ${old.length} qalığı artıq anbara yazılıb.</p><p class="info" style="margin:0">Yenidən yazılsın? Köhnə yazılar (istifadə olunmayanlar) silinəcək, xəritədəki qalıqlar təzədən nömrələnəcək.</p>`, [{ label: 'Ləğv et', v: false }, { label: 'Yenidən yaz', v: true, cls: 'pri' }]))) return;
+  Q.items = Q.items.filter(i => !(i.pid === p.id && !i.used));
+  const add = fr.map(({ mat, bi, f }) => ({ id: 'Q-' + String(++Q.seq).padStart(4, '0'), mat: mat.id, matName: mat.name, t: mat.t || 18, L: Math.round(Math.max(f.w, f.h)), W: Math.round(Math.min(f.w, f.h)), pid: p.id, pos: qPosKey(mat.id, bi, f), src: (p.customer.name || 'Layihə') + ' · list ' + (bi + 1), date: today() }));
+  Q.items.push(...add); touchS(); renderXerite();
+  toast(add.length + ' qalıq anbara yazıldı: ' + add[0].id + (add.length > 1 ? ' … ' + add[add.length - 1].id : ''));
+  if (await dialog(`<p><b>${add.length} qalıq anbara yazıldı.</b></p><p class="info" style="margin:0 0 8px">Kəsimdən sonra hər qalığın üstünə öz etiketini yapışdırın. Xəritədə qalıqlar yaşıl, nömrəsi ilə görünür.</p>${lblSizeHTML()}`, [{ label: 'Sonra', v: false }, { label: '🏷 Etiketləri çap et', v: true, cls: 'pri' }])) await qPrint(add);
+}
+async function qPrint(items) {
+  if (!items.length) { toast('Qalıq yoxdur'); return; }
+  try { await saveFile('Qaliq etiketleri ' + dateAz(today()) + '.pdf', await buildLabelPdf(items.map(qLabelItem), lblSize())); } catch (e) { console.error(e); toast('Etiketlər yaradılmadı'); }
+}
+// bu sifarişin detalları üçün anbarda uyğun qalıq: eyni material, detal sığır (çevirməklə də), ən kiçik qalıq seçilir
+function qMatches() {
+  const p = P(); if (!p || !p.cabinets.length) return [];
+  const A = calc(), pool = qLive().filter(i => i.pid !== p.id).sort((a, b) => a.L * a.W - b.L * b.W), usedIds = new Set(), out = [];
+  A.cut.groups.forEach(g => g.rows.slice().sort((a, b) => b.L * b.W - a.L * a.W).forEach(r => {
+    for (let k = 0; k < r.qty; k++) {
+      const it = pool.find(i => !usedIds.has(i.id) && i.mat === g.mat.id && ((i.L >= r.L && i.W >= r.W) || (!g.mat.grain && i.L >= r.W && i.W >= r.L)));
+      if (!it) break; usedIds.add(it.id); out.push({ q: it, no: r.no, name: r.name, L: r.L, W: r.W });
+    }
+  }));
+  return out;
+}
+function qUse(id, on) {
+  const it = qStock().items.find(i => i.id === id); if (!it) return;
+  if (on) it.used = today(); else delete it.used;
+  touchS(); toast(on ? id + ' anbardan çıxarıldı' : id + ' anbara qaytarıldı');
+}
+function qListHTML() {
+  const Q = qStock(), live = qLive(), f = (ui.qFlt || '').trim().toLowerCase();
+  const by = {}; live.forEach(i => { const b = by[i.matName] = by[i.matName] || { n: 0, a: 0 }; b.n++; b.a += i.L * i.W; });
+  const rows = Q.items.filter(i => (ui.qShowUsed || !i.used) && (!f || (i.id + ' ' + i.matName + ' ' + qSize(i) + ' ' + (i.src || '')).toLowerCase().includes(f))).slice().reverse();
+  const mt = qMatches();
+  return `<div class="dims" style="margin:0 0 8px">${Object.entries(by).map(([m, b]) => `<div class="kpi" style="min-width:140px"><b>${b.n}</b><span>${esc(m)} · ${dec(b.a / 1e6, 2)} m²</span></div>`).join('') || '<p class="info">Anbarda qalıq yoxdur.</p>'}</div>
+    <p style="margin:4px 0"><b>Cəmi: ${live.length} qalıq</b> · ${dec(live.reduce((a, i) => a + i.L * i.W, 0) / 1e6, 2)} m²</p>
+    ${mt.length ? `<div style="background:#ecfdf3;border-radius:10px;padding:8px 10px;margin:6px 0"><b>Bu sifariş üçün uyğun qalıqlar (${mt.length})</b><div class="info">List kəsməzdən əvvəl bu detalları qalıqdan kəsin, sonra qalığı «istifadə olundu» edin.</div>${mt.map(m => `<div style="display:flex;justify-content:space-between;gap:6px;align-items:center;margin-top:4px"><span>№${m.no} ${esc(m.name)} <b>${fmt(m.L)}×${fmt(m.W)}</b> ← <b>${m.q.id}</b> (${fmt(m.q.L)}×${fmt(m.q.W)})</span><button type="button" class="btn" data-act="qUse" data-v="${m.q.id}">✓ istifadə</button></div>`).join('')}</div>` : ''}
+    <div style="max-height:44vh;overflow:auto">${rows.map(i => `<div class="mitem" style="display:flex;justify-content:space-between;gap:8px;align-items:center;${i.used ? 'opacity:.55' : ''}"><span><b>${i.id}</b> · ${esc(i.matName)} · <b>${qSize(i)}</b><br><span class="info">${esc(i.src || '')} · ${dateAz(i.date)}${i.used ? ' · istifadə olunub ' + dateAz(i.used) : ''}</span></span><span style="white-space:nowrap"><button type="button" class="btn ghost" data-act="qLbl" data-v="${i.id}" title="Etiket">🏷</button>${i.used ? `<button type="button" class="btn ghost" data-act="qBack" data-v="${i.id}" title="Anbara qaytar">↩</button>` : `<button type="button" class="btn ghost" data-act="qUse" data-v="${i.id}" title="İstifadə olundu">✓</button>`}<button type="button" class="btn ghost" data-act="qDel" data-v="${i.id}" title="Sil">🗑</button></span></div>`).join('') || '<p class="info">Siyahı boşdur.</p>'}</div>`;
+}
+function qRefresh() { const el = $('#qList'); if (el) el.innerHTML = qListHTML(); }
+async function qOpen() {
+  const Q = qStock(), mats = S.materials.filter(m => !m.glass);
+  await dialog(`<h3 style="margin:0 0 6px">📦 Qalıq anbarı</h3><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0"><input class="inp" id="qFlt" placeholder="Axtar: Q-0012, material, 600×…" value="${esc(ui.qFlt || '')}" style="flex:1;min-width:160px"><label class="xchk"><input type="checkbox" data-act="qUsedT" ${ui.qShowUsed ? 'checked' : ''}> istifadə olunanlar da</label></div><div id="qList">${qListHTML()}</div>
+    <details style="margin-top:8px"><summary><b>＋ Əl ilə qalıq əlavə et</b></summary><div class="dims"><label class="fld"><span>Material</span><select class="inp" id="qMat">${mats.map(m => `<option value="${esc(m.id)}">${esc(m.name)} · ${fmt(m.t)} mm</option>`).join('')}</select></label><label class="fld"><span>Uzunluq, mm</span><input class="inp" id="qL" type="number" inputmode="numeric"></label><label class="fld"><span>En, mm</span><input class="inp" id="qW" type="number" inputmode="numeric"></label><label class="fld"><span>Qeyd</span><input class="inp" id="qSrc" placeholder="haradan qalıb"></label></div><button type="button" class="btn pri" data-act="qAdd">Əlavə et və etiket çap et</button></details>
+    <details style="margin-top:6px"><summary><b>Ayarlar və etiketlər</b></summary><div class="dims"><label class="fld"><span>Qalıq sayılır: en ən azı, mm</span><input class="inp" id="qMinW" type="number" value="${Q.min.w}"></label><label class="fld"><span>uzunluq ən azı, mm</span><input class="inp" id="qMinL" type="number" value="${Q.min.l}"></label></div><button type="button" class="btn" data-act="qMinSave">Yadda saxla</button> <button type="button" class="btn" data-act="qLblAll">🏷 Anbardakı bütün qalıqların etiketi</button>${lblSizeHTML()}</details>`,
+    [{ label: 'Bağla', v: 0, cls: 'pri' }]);
+}
+async function qAct(a, t) {
+  const Q = qStock(), id = t.dataset.v;
+  if (a === 'qUse') { qUse(id, true); qRefresh(); qCardRefresh(id); }
+  else if (a === 'qBack') { qUse(id, false); qRefresh(); qCardRefresh(id); }
+  else if (a === 'qDel') { const i = Q.items.findIndex(x => x.id === id); if (i >= 0) { Q.items.splice(i, 1); touchS(); qRefresh(); toast(id + ' silindi'); } }
+  else if (a === 'qLbl') { const it = Q.items.find(x => x.id === id); if (it) await qPrint([it]); }
+  else if (a === 'qLblAll') await qPrint(qLive());
+  else if (a === 'qUsedT') { ui.qShowUsed = t.checked; qRefresh(); }
+  else if (a === 'qMinSave') { Q.min = { w: Math.max(20, +$('#qMinW').value || 100), l: Math.max(20, +$('#qMinL').value || 300) }; touchS(); qRefresh(); toast('Yadda saxlandı'); }
+  else if (a === 'qAdd') {
+    const m = S.materials.find(x => x.id === $('#qMat').value), L = +$('#qL').value, W = +$('#qW').value;
+    if (!m || !(L > 0 && W > 0)) { toast('Material və ölçünü yazın'); return; }
+    const it = { id: 'Q-' + String(++Q.seq).padStart(4, '0'), mat: m.id, matName: m.name, t: m.t || 18, L: Math.round(Math.max(L, W)), W: Math.round(Math.min(L, W)), src: $('#qSrc').value.trim() || 'əl ilə', date: today() };
+    Q.items.push(it); touchS(); qRefresh(); $('#qL').value = ''; $('#qW').value = ''; toast(it.id + ' əlavə olundu'); await qPrint([it]);
+  }
+}
+// QR oxudulanda qalıq kartı
+function qCard(o) {
+  const it = qStock().items.find(i => i.id === o.q);
+  qrCard({ t: o.q + ' · Qalıq', s: it ? qSize(it) : o.s, a: it ? it.matName : o.a, x: it ? (it.used ? '⚠ İstifadə olunub: ' + dateAz(it.used) : '✓ Anbardadır') + (it.src ? ' · ' + it.src : '') : 'Bu qalıq anbar siyahısında yoxdur.' }, '', false, false,
+    it ? (it.used ? `<button type="button" class="btn" data-act="qBack" data-v="${it.id}">↩ Anbara qaytar</button>` : `<button type="button" class="btn pri" data-act="qUse" data-v="${it.id}">✓ İstifadə olundu (anbardan çıxar)</button>`) : '');
+}
+function qCardRefresh(id) { const el = $('#qrCard'); if (el && el.dataset.q === id) qCard({ q: id }); }
 async function makePdf(kind, btn) {
   if (pdfBusy) return;
   pdfBusy = true;
@@ -9378,6 +9476,9 @@ async function act(a, t) {
     case 'qrMake': qrManual(); break;
     case 'qrScan': qrScan(); break;
     case 'qrClose': qrClose(); break;
+    case 'qOpen': qOpen(); break;
+    case 'qReg': qRegister(); break;
+    case 'qUse': case 'qBack': case 'qDel': case 'qLbl': case 'qLblAll': case 'qUsedT': case 'qMinSave': case 'qAdd': qAct(a, t); break;
     case 'lblSize': localStorage.setItem('skaf.lbl', t.dataset.v); $$('#dlgIn [data-act=lblSize]').forEach(b => b.setAttribute('aria-pressed', String(b === t))); break;
     case 'qrmPick': { const o = qrmList()[+t.dataset.i]; if (o) Object.entries(o).forEach(([k, v]) => { const i = $(`#dlgIn [name="${k}"]`); if (i) i.value = v; }); break; }
     case 'pdfAsm': makePdf('asm', t); break;
@@ -9486,6 +9587,7 @@ function bind() {
   }, true);
   skBind(); extBind(); chipDragBind(); kitModBind();
   document.addEventListener('change', e => { const q = e.target && e.target.dataset && e.target.dataset.hesq; if (q !== undefined) hesSetQ(+q, e.target.value); });
+  document.addEventListener('input', e => { if (e.target && e.target.id === 'qFlt') { ui.qFlt = e.target.value; qRefresh(); return; } });
   document.addEventListener('input', e => { const k = e.target && e.target.dataset && e.target.dataset.deal; if (!k) return; dealInput(k, e.target.value); });
   document.addEventListener('pointermove', e => { if (fDrag) (fDrag.side ? sideDragMove(e) : fDrag.fpMove ? fpDragMove(e) : dragMove(e)); }, { passive: false });
   document.addEventListener('pointerup', dragEnd);

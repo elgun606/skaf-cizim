@@ -4012,11 +4012,12 @@ function truPanels(g, F, Dc) {
       if (two) { door(yS, yM, ' (aşağı)'); door(yM, yE, ' (yuxarı)'); } else door(yS, yE, ''); } }
   // yazı masası: penalın o biri tərəfində, trümonun öz qaydası ilə qurulur (üstlük, mərkəzi siyirmə, tumba / yan dayaq) və yerinə sürüşdürülür
   const K = truDesk(g);
-  // qapılı penal varsa, masanı qapı qalınlığı qədər önə sürüşdür ki, hər ikisinin önü (masa üstlüyü + penal qapısı) eyni xətdə dayansın (yalnız aralarında boşluq olmayan, bitişik / öz dayağı rejimlərində)
-  const dzShift = (K.desk && g.tc !== 'none' && g.tk2 !== 'open' && K.desk.join !== 'gap') ? t : 0;
-  if (K.desk) { const k = K.desk, dx = k.x0, sub = Object.assign({}, g, { W: g.dw, D: k.D, TH: k.TH, mt: g.dsu === 'wall' ? 'wall' : 'floor', ped: g.dsu === 'ped' ? k.far : 'none', pk: 'drw', nd: g.dnd, pw: g.dpw,
+  // qapılı penal + bitişik masa: masanın dərinliyi avtomatik penal qapısının önünə qədər uzadılır (həm ön, həm arxa eyni xətdə).
+  // istifadəçi məxsusi daha dərin D qoyubsa, həmin dəyər qalır. Boşluqlu (gap) rejimdə masa qəsdən üstlükdəki ölçüdə qalır (aralıq görünsün).
+  const pdOut = g.tpd || Math.min(400, g.D), extend = K.desk && g.tc !== 'none' && g.tk2 !== 'open' && K.desk.join !== 'gap' ? pdOut + t : 0;
+  if (K.desk) { const k = K.desk, dx = k.x0, Deff = Math.max(k.D, extend), sub = Object.assign({}, g, { W: g.dw, D: Deff, TH: k.TH, mt: g.dsu === 'wall' ? 'wall' : 'floor', ped: g.dsu === 'ped' ? k.far : 'none', pk: 'drw', nd: g.dnd, pw: g.dpw,
       cd: g.dcd || g.dsu === 'wall', cdh: g.dcdh, mir: 'none', sup: 'none', tc: 'none', dk: false, pouf: false, bulb: false, mled: false, rad: false, _ng: g.dsu === 'gable' && (k.join === 'share') ? k.near : '' });   // yan dayaq yalnız share rejimində atılır; own + gap — öz paneli qalır
-    truPanels(sub, o => A(Object.assign({}, o, { name: 'Masa: ' + o.name, x: r1(o.x + dx), z: r1(o.z + dzShift) })), d => deco(Object.assign({}, d, d.x !== undefined ? { x: d.x + dx } : {}, d.x0 !== undefined ? { x0: d.x0 + dx, x1: d.x1 + dx } : {}, d.z !== undefined ? { z: d.z + dzShift } : {})));
+    truPanels(sub, o => A(Object.assign({}, o, { name: 'Masa: ' + o.name, x: r1(o.x + dx) })), d => deco(Object.assign({}, d, d.x !== undefined ? { x: d.x + dx } : {}, d.x0 !== undefined ? { x0: d.x0 + dx, x1: d.x1 + dx } : {})));
     // masanın üstündə divar rəfləri: forma, sayı, uzunluğu, dərinliyi, hündürlüyü, aralığı, yeri
     if (g.dsf !== 'none') { const L = Math.min(g.dsl, g.dw), sd = Math.min(g.dsd, k.D - 40), base = k.TH + g.dsy, pre = 'Masa üstü rəf';
       const sx0 = g.dsa === 'center' ? (k.x0 + k.x1 - L) / 2 : (g.dsa === 'far') === (k.far === 'R') ? k.x1 - L : k.x0, sx1 = sx0 + L, scx = r1((sx0 + sx1) / 2);

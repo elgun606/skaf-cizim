@@ -38,7 +38,7 @@ kinds.forEach(k => {
       const c2 = E.clone(res.cab); c2.gen.edited = true; const base = c2.genBase; ok(base, k + ': genBase yoxdur');
       c2.gen.W = Math.round(c2.gen.W * 1.05) || c2.gen.W; const rr = ctx.genRebuild(c2, base);
       ok(rr && res.added.every(id => c2.panels.some(q => q.id === id)), k + ': ' + kind + ' ölçü dəyişəndə itdi');
-      ok(E.clone(c2.genBase) && JSON.stringify(c2.genBase) === JSON.stringify(c2.gen), k + ': genBase yenilənmədi');
+      { const gb = E.clone(c2.genBase); ok(gb && gb._gv === E.GEN_VER, k + ': genBase-də şablon versiyası yoxdur'); if (gb) delete gb._gv; ok(gb && JSON.stringify(gb) === JSON.stringify(c2.gen), k + ': genBase yenilənmədi'); }
       try { E.build(E.normCabinet(c2, S), S); kept++; } catch (e) { ok(false, k + ': build ' + e.message); }
       break; } }
   }

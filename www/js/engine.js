@@ -3905,17 +3905,24 @@ function truMirrors(g, G) {
 }
 // penal və yazı masasının yeri (trümonun koordinatında): masa varsa penal aralıqsız, masa onun o biri tərəfində
 function truDesk(g) {
-  // dsj: 'share' — masa penalın yan panelinə söykənir (öz yan dayağı yoxdur, materiyalla qənaət);
-  //      'own'   — masanın öz yan dayağı var, penala bitişik (iki panel yan-yana — möhkəm, amma qalın görünür);
-  //      'gap'   — öz yan dayağı + görünən boşluq (dgap mm). Ayrı durur.
-  const gap = g.dk && g.tc !== 'none' && g.dsj === 'gap' ? Math.max(0, +g.dgap || 20) : 0;
-  const pg = g.dk ? 0 : 10, R = g.tc === 'R', px0 = g.tc === 'none' ? null : R ? g.W + pg : -pg - g.tw, px1 = px0 === null ? null : px0 + g.tw;
-  if (!g.dk || g.tc === 'none') return { pg, px0, px1, desk: null };
-  const x0 = R ? px1 + pg + gap : px0 - pg - gap - g.dw;
-  return { pg, px0, px1, desk: { x0, x1: x0 + g.dw, near: R ? 'L' : 'R', far: R ? 'R' : 'L', D: g.dd || g.D, TH: g.dth || g.TH, join: g.dsj || 'share', gap } };
+  // dsj hər iki tərəfə (həm trümo↔penal, həm masa↔penal) eyni qayda ilə tətbiq olunur:
+  //   'share' — bir yan panel (penalın paneli) iki hissəni birlikdə tutur; trümonun / masanın penal tərəfindəki yan dayağı atılır,
+  //             penal t mm trümonun içinə örtüşür, 36 mm cüt divar 18 mm-ə enir.
+  //   'own'   — hər hissənin öz yan dayağı var, panellər yan-yana sıxılır (əvvəlki hal, 36 mm görünür).
+  //   'gap'   — hər hissənin öz yan dayağı var + aralarında görünən boşluq (dgap mm).
+  const dsj = g.dsj || 'share', hasP = g.tc !== 'none', R = g.tc === 'R';
+  const gap = hasP && dsj === 'gap' ? Math.max(0, +g.dgap || 20) : 0;
+  const pg = !hasP ? 0 : dsj === 'gap' ? gap : 0;   // trümo ↔ penal: share və own — pg=0 (bitişik); gap — görünən boşluq. share-də trümo paneli atılır deyə divar 18 mm görünür.
+  const px0 = !hasP ? null : R ? g.W + pg : -pg - g.tw, px1 = px0 === null ? null : px0 + g.tw;
+  if (!g.dk || !hasP) return { pg, px0, px1, desk: null, join: dsj };
+  const dg = dsj === 'gap' ? gap : 0;                                       // masa ↔ penal: boşluq yalnız gap rejimində
+  const x0 = R ? px1 + dg : px0 - dg - g.dw;
+  return { pg, px0, px1, join: dsj, desk: { x0, x1: x0 + g.dw, near: R ? 'L' : 'R', far: R ? 'R' : 'L', D: g.dd || g.D, TH: g.dth || g.TH, join: dsj, gap: dg } };
 }
 function truPanels(g, F, Dc) {
   const deco = typeof Dc === 'function' ? Dc : () => {};
+  // üst səviyyə (sub-template deyil) trümo + penalı share rejimində birləşdirirsə — trümonun penal tərəfindəki yan dayağı atılır, penal paneli ortaq divar olur
+  if (g.tc !== 'none' && (g.dsj || 'share') === 'share' && g._ng === undefined && g.ped === 'none') g = Object.assign({}, g, { _ng: g.tc });
   const G = truGeo(g), { t, W, D, TH, yU, yP, dc, zf } = G, A = F, r1 = v => Math.round(v * 10) / 10;
   // üstlük (qalınlaşdırılmış: altında ön və yan zolaqlar — 36 mm görünüş)
   A({ name: 'Üstlük', shape: 'rect', w: W, h: D, r: g.rad ? 60 : 0, orient: 'flat', x: W / 2, y: yU, z: D / 2, edge: 2 });

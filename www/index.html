@@ -193,6 +193,43 @@ body.viewguest .vtools [data-scope=one]{display:none}
 .livegate .lgc p{margin:0}.livegate .lgi .ico{width:40px;height:40px;color:var(--warn)}.livegate .btn{width:100%}
 #hesBody .hesrow{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:12px;text-align:left;padding:10px 0;border-bottom:1px solid var(--rule)}#hesBody .hesrow .step{flex:0 0 150px;width:150px}#hesBody .card{padding:12px 14px}
 .deccat{margin:4px 0 6px;flex-wrap:wrap}.deccat button{font-size:13px}.decor small{display:block;font-size:10px;opacity:.7}
+.cad{position:fixed;inset:0;z-index:60;background:var(--bg);display:grid;grid-template-rows:auto auto 1fr;touch-action:none}
+.cad[hidden]{display:none}
+.cadh{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--rule);flex-wrap:wrap}
+.cadt{font-size:17px}.cadsp{flex:1}
+.cadf{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mut)}.cadf .inp{min-width:0}.cadf .num{width:84px}.cadf em{font-style:normal}
+.cadchk{font-weight:600;color:var(--ok)}.cadchk.bad{color:#fff;background:var(--warn);border-color:var(--warn)}
+.cadpal{display:flex;gap:6px;padding:8px 10px;overflow-x:auto;border-bottom:1px solid var(--rule);scrollbar-width:thin}
+.cadpal .chip{flex:none;white-space:nowrap}.cadpal .chip[aria-pressed=true]{background:var(--acc);color:var(--accink);border-color:var(--acc);font-weight:600}
+.cadsv{position:relative;overflow:hidden;background:var(--surf)}
+#cadSvg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none;font-family:inherit}
+#cadSvg .g0{stroke:var(--grid);stroke-width:.5;opacity:.35}#cadSvg .g1{stroke:var(--grid);stroke-width:.7;opacity:.7}#cadSvg .g2{stroke:var(--grid);stroke-width:1.2}
+#cadSvg .g0ax{stroke:var(--mut);stroke-width:1;stroke-dasharray:4 4;opacity:.6}
+#cadSvg .org{fill:var(--acc);stroke:var(--ink);stroke-width:1.5}#cadSvg .orgt{font-size:13px;font-weight:700;fill:var(--ink)}
+#cadSvg rect{stroke:var(--ink);stroke-width:1}
+#cadSvg .pp{fill:var(--board)}#cadSvg .ps{fill:var(--cat-drawer);opacity:.85}#cadSvg .pb{fill:var(--cat-back);opacity:.45}#cadSvg .pf{fill:var(--cat-front);opacity:.8}#cadSvg .pm{fill:var(--metal)}
+#cadSvg .sel{stroke:#2f6fdb;stroke-width:3}#cadSvg .bad{stroke:var(--warn);stroke-width:2.5}
+#cadSvg .pl{font-size:11px;fill:var(--ink);text-anchor:middle;dominant-baseline:middle;pointer-events:none}
+#cadSvg .dim{stroke:var(--dim);stroke-width:1;fill:none}#cadSvg .dimt{font-size:12px;font-weight:600;fill:var(--dim);text-anchor:middle}
+#cadSvg .sp{fill:#2f6fdb;opacity:.55}
+#cadSvg .err circle{fill:var(--warn);stroke:#fff;stroke-width:2}#cadSvg .err text{fill:#fff;font-weight:800;font-size:14px;text-anchor:middle}
+#cadSvg .pv{fill:#2f6fdb;fill-opacity:.28;stroke:#2f6fdb;stroke-width:2;stroke-dasharray:6 3}#cadSvg .pvt{font-size:13px;font-weight:700;fill:#2f6fdb;text-anchor:middle}
+#cadSvg .cross{stroke:#2f6fdb;stroke-width:.8;stroke-dasharray:3 4;opacity:.7}
+#cadSvg .cur{fill:none;stroke:#2f6fdb;stroke-width:2}#cadSvg .cur.on{fill:#2f6fdb;fill-opacity:.25}
+.cadxy{position:absolute;left:10px;bottom:10px;font:600 13px ui-monospace,monospace;background:color-mix(in srgb,var(--bg) 85%,transparent);padding:3px 8px;border-radius:8px;pointer-events:none}
+.cadxy:empty{display:none}
+.cadhint{position:absolute;left:50%;top:10px;transform:translateX(-50%);max-width:calc(100% - 20px);font-size:13px;color:var(--mut);background:color-mix(in srgb,var(--bg) 88%,transparent);padding:4px 10px;border-radius:10px;pointer-events:none;text-align:center}
+.caddlg{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);width:min(560px,calc(100% - 16px));background:var(--bg);border:1px solid var(--rule);border-radius:16px;box-shadow:var(--shadow);padding:10px 12px;z-index:62}
+.caddlg[hidden],.cadpop[hidden]{display:none}
+.caddlg .skh,.cadpop .skh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.cadrow{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-top:8px}.cadrow .cadf{flex-direction:column;align-items:stretch;gap:2px}
+.cadbig{font-size:20px;font-weight:700;width:170px;letter-spacing:.5px}
+.cadpop{position:fixed;z-index:63;background:var(--bg);border:1px solid var(--rule);border-radius:14px;box-shadow:var(--shadow);padding:8px 10px;max-width:min(340px,calc(100% - 16px))}
+.cadml{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.cadml .btn{text-align:left;font-size:14px;padding:8px 10px}
+.caderr{margin:0;padding-left:18px;font-size:14px;max-height:50vh;overflow:auto}.caderr li{margin:4px 0}
+body.cadon{overflow:hidden}
+@media (max-width:600px){.cadh{gap:6px;padding:6px 8px}.cadt,.cadf>span{display:none}#cadKind{max-width:150px}.cadh .cadf .num{width:76px;padding-left:8px;padding-right:4px}.cadh .cadf em{display:none}.cadh .cadsp{display:none}.cadchk{margin-left:auto}.cadpal{padding:6px 8px}.cadhint{font-size:12px;top:6px}}
+.cadsel{display:flex;align-items:center;gap:6px;margin-bottom:8px;padding:4px 4px 4px 10px;border-radius:10px;background:var(--surf);font-size:14px}.cadsel span{flex:1;font-weight:600}.cadsel .btn{padding:4px 10px}
 </style>
 </head>
 <body>

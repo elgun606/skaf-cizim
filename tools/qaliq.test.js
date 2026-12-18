@@ -101,13 +101,13 @@ let ok = 0; const t = (name, fn) => Promise.resolve().then(fn).then(() => { ok++
   // DXF: Azərbaycan hərfləri pozulmur, fayl tam ASCII
   await t('DXF mətni', () => {
     const E = require(path.join(ROOT, 'www/js/engine.js'));
-    assert.strictEqual(E.dxfStr('Qalıq ə\nŞ'), 'Qal\\U+0131q \\U+0259 \\U+015E');
     const S = E.normSettings(null), pr = E.normProject({ name: 'T', cabinets: [] }, S);
     pr.cabinets.push(E.newCabinet && E.newCabinet('wardrobe', S) || pr.cabinets[0]);
     const pj = E.normProject(pr, S); if (pj.cabinets[0]) pj.cabinets[0].name = 'Şkaf ərzaq';
     const dx = E.dxfExport(pj, S, 'parts');
     assert.ok(/\$DWGCODEPAGE\r\n3\r\nANSI_1252/.test(dx), 'kod səhifəsi başlıqda yoxdur');
     assert.ok(/^[\x00-\x7F]*$/.test(dx), 'DXF-də ASCII olmayan simvol qalıb');
+    assert.ok(dx.includes('2. \\U+00DCst panel') && dx.includes('A\\U+011F'), 'ü ğ hərfləri \\U+XXXX kimi yazılmayıb');
   });
   // serve.js: səhv % simvolu serveri dayandırmır
   await t('serve.js', () => new Promise((res, rej) => {

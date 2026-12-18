@@ -3984,7 +3984,7 @@ function truHTML(c) {
   const tg = (k, on, lab) => `<div class="line"><span>${lab}</span><button type="button" class="sw" role="switch" aria-checked="${!!on}" data-toggle="c.gen.${k}" aria-label="${esc(lab.replace(/<[^>]+>/g, ''))}"></button></div>`;
   const fins = [['gold', 'Qızılı'], ['black', 'Qara'], ['chrome', 'Xrom'], ['brass', 'Latun'], ['white', 'Ağ']];
   const hasPed = g.ped !== 'none', knee = G.kneeW < 500 || G.kneeH < 580;
-  return `<div class="dims">${stepFld('c.gen.W', 'Eni (üstlük)', g.W, 10, 600, 2400)}${stepFld('c.gen.D', 'Dərinliyi', g.D, 10, 300, 650)}${stepFld('c.gen.TH', 'Üstlüyün hündürlüyü', g.TH, 10, 600, 850)}
+  return `<div class="dims">${stepFld('c.gen.W', 'Eni (üstlük)', g.W, 10, 600, 2400)}${stepFld('c.gen.D', 'Dərinliyi (çöldən çölə)', g.D, 10, 300, 650)}${stepFld('c.gen.TH', 'Üstlüyün hündürlüyü', g.TH, 10, 600, 850)}
       ${g.mt === 'legs' ? stepFld('c.gen.lh', 'Ayağın hündürlüyü', g.lh, 10, 80, 600) : g.mt === 'floor' ? stepFld('c.gen.pl', 'Sokol', g.pl, 10, 0, 150) : stepFld('c.gen.H', g.mt === 'frame' ? 'Asma tumbanın hündürlüyü' : 'Asma tumbanın hündürlüyü', g.H, 10, 150, 600)}</div>
     <p class="info" style="margin:0${knee ? ';color:#b3261e' : ''}">Diz yeri: ${fmt(G.kneeW)} mm en × ${fmt(G.kneeH)} mm hündürlük${knee ? ' — oturmaq üçün ən azı 500 × 600 mm lazımdır' : ''}. Güzgü, lampalar, LED 3D-də görünür; güzgü şüşə sifarişinə, lampalar və pufik hesaba düşür.</p>
     ${box('Montaj', '', sg('mt', ent(E.TRU_MT), g.mt))}
@@ -4008,13 +4008,13 @@ function truHTML(c) {
       ${g.sup !== 'none' ? `<div class="dims">${stepFld('c.gen.sw2', 'Eni', g.sw2, 10, 180, 500)}${stepFld('c.gen.sh2', 'Hündürlüyü', g.sh2, 10, 300, 1300)}${stepFld('c.gen.sd2', 'Dərinliyi', g.sd2, 10, 150, 400)}</div>` : ''}</div>
     <div class="tvmp"><b>Yanında hündür penal</b>
       ${box('Tərəf', '', sg('tc', ent(E.TRU_TC), g.tc))}
-      ${g.tc !== 'none' ? box('Qapı', 'güzgü qapılı — tam boy güzgü', sg('tk2', ent(E.TRU_TK), g.tk2)) + `<div class="dims">${stepFld('c.gen.tw', 'Eni', g.tw, 10, 300, 700)}${stepFld('c.gen.th2', 'Hündürlüyü', g.th2, 10, 1200, 2600)}${stepFld('c.gen.tpd', 'Dərinliyi (0 — avto)', n.tpd, 10, 0, 700)}</div>`
+      ${g.tc !== 'none' ? box('Qapı', 'güzgü qapılı — tam boy güzgü', sg('tk2', ent(E.TRU_TK), g.tk2)) + `<div class="dims">${stepFld('c.gen.tw', 'Eni', g.tw, 10, 300, 700)}${stepFld('c.gen.th2', 'Hündürlüyü', g.th2, 10, 1200, 2600)}${stepFld('c.gen.tpd', 'Dərinliyi, qapı daxil (0 — avto)', n.tpd, 10, 0, 700)}</div>`
         + box('Bölgü', 'iki qapı — aşağı və yuxarı ayrıca, arada sabit rəf', sg('tsp', [['one', 'Bir qapı'], ['two', 'Aşağı + yuxarı qapı']], n.tsp))
         + box('Trümo penala necə birləşsin?', 'trümonun (tumbanın) penal tərəfdəki yanı: ortaq panel — trümonun yanı atılır, penalın paneli ortaq divar olur; öz paneli ilə bitişik; ya da boşluq', sg('tsj', [['share', 'Bitişik — penal paneli ilə'], ['own', 'Öz yan dayağı + bitişik'], ['gap', 'Öz yan dayağı + boşluq']], n.tsj)) + (n.tsj === 'gap' ? `<div class="dims">${stepFld('c.gen.tgap', 'Boşluğun eni', n.tgap, 5, 0, 200)}</div>` : '')
         + `<div class="dims">${n.tsp === 'two' ? stepFld('c.gen.tlh', 'Aşağı hissənin hündürlüyü (0 — masa/trümo boyu)', n.tlh, 10, 0, 1500) : ''}${stepFld('c.gen.tns', 'Rəf sayı (0 — avto)', n.tns, 1, 0, 8)}</div>` + penDrwHTML(g) : ''}</div>
     <div class="tvmp"><b>Yazı masası (penalın o biri tərəfində)</b>
       ${tg('dk', n.dk, 'Yazı masası əlavə et<br><span class="info">penal yoxdursa sağda penal da açılır</span>')}
-      ${n.dk ? `<div class="dims">${stepFld('c.gen.dw', 'Masanın eni', n.dw, 10, 600, 2400)}${stepFld('c.gen.dd', 'Dərinliyi (0 — trümo kimi)', n.dd, 10, 0, 800)}${stepFld('c.gen.dth', 'Hündürlüyü (0 — trümo kimi)', n.dth, 10, 0, 850)}</div>`
+      ${n.dk ? `<div class="dims">${stepFld('c.gen.dw', 'Masanın eni', n.dw, 10, 600, 2400)}${stepFld('c.gen.dd', 'Dərinliyi, çöldən çölə (0 — trümo kimi)', n.dd, 10, 0, 800)}${stepFld('c.gen.dth', 'Hündürlüyü (0 — trümo kimi)', n.dth, 10, 0, 850)}</div>`
         + box('Masa penala necə birləşsin?', 'masanın penal tərəfdəki yanı: ortaq panel (masanın yan dayağı atılır), öz paneli ilə bitişik, ya da boşluq', sg('dsj', [['share', 'Bitişik — penal paneli ilə'], ['own', 'Öz yan dayağı + bitişik'], ['gap', 'Öz yan dayağı + boşluq']], n.dsj)) + (n.dsj === 'gap' ? `<div class="dims">${stepFld('c.gen.dgap', 'Boşluğun eni', n.dgap, 5, 0, 200)}</div>` : '')
         + box('Dayağı (xarici uc)', 'yan panel, siyirməli tumba və ya divardan asma', sg('dsu', [['gable', 'Yan dayaq (panel)'], ['ped', 'Siyirməli tumba'], ['wall', 'Asma (divardan)']], n.dsu))
         + (n.dsu === 'ped' ? `<div class="dims">${stepFld('c.gen.dpw', 'Tumbanın eni', n.dpw, 10, 300, 600)}</div>` + box('Tumbada siyirmə sayı', '', sg('dnd', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']], n.dnd, 'int')) : '')

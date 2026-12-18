@@ -3147,7 +3147,7 @@ function penDrNorm(g0, o) { const q = k => isObj(g0) ? g0[k] : undefined;
 function penalDrw(A, o) {
   const t = o.t || 18, r1 = v => Math.round(v * 10) / 10, n = Math.min(o.n | 0, Math.max(0, Math.floor((o.top - o.ya - 350) / o.dh)));
   if (!n) return o.ya;
-  const d = o.d, sl = Math.max(250, Math.min(550, Math.floor((d - 30) / 50) * 50)), bw = o.iw - 26, bx = o.cx, z0 = d - sl, z1 = d, yS = o.ya + n * o.dh;
+  const d = o.d, sl = Math.min(Math.max(250, Math.min(550, Math.floor((d - 30) / 50) * 50)), Math.floor(d / 50) * 50), bw = o.iw - 26, bx = o.cx, z0 = d - sl, z1 = d, yS = o.ya + n * o.dh;
   for (let j = 0; j < n; j++) { const a0 = o.ya + j * o.dh, a1 = a0 + o.dh, nm = o.pre + ': siyirmə' + (n > 1 ? ' ' + (n - j) : ''), by = Math.round(a0 + (j ? 20 : t + 12)), bh = clamp(Math.round((a1 - by - 35) / 10) * 10, 50, 250);
     [bx - bw / 2 + t / 2, bx + bw / 2 - t / 2].forEach(xx => A({ name: nm + ': qutu yanı', shape: 'rect', w: sl, h: bh, orient: 'side', x: r1(xx), y: by, z: (z0 + z1) / 2, edge: 0.4 }));
     A({ name: nm + ': qutu önü', shape: 'rect', w: Math.round(bw - 2 * t), h: bh, orient: 'front', x: r1(bx), y: by, z: z1 - t / 2, edge: 0.4 });
@@ -3920,12 +3920,24 @@ function truDesk(g) {
   const x0 = R ? px1 + dg : px0 - dg - g.dw;
   return { pg, px0, px1, join: dsj, tjoin: tsj, desk: { x0, x1: x0 + g.dw, near: R ? 'L' : 'R', far: R ? 'R' : 'L', D: g.dd || g.D, TH: g.dth || g.TH, join: dsj, gap: dg } };
 }
+const TRU_BK = 3.5;   // arxa HDF korpusun arxasına vurulur (z = −2, 3 mm): divar xətti z = −TRU_BK-dadır
 function truPanels(g, F, Dc) {
-  const deco = typeof Dc === 'function' ? Dc : () => {};
+  const deco0 = typeof Dc === 'function' ? Dc : () => {};
+  // yazılan dərinliklər çöldən çölədir — trümo (D), penal (tpd, qapı daxil), masa (dd) — hər biri divardan ən ön nöqtəyə qədər.
+  // hamısı eyni divar xəttinə söykənir: kimin arxa HDF-i varsa — xətt onun HDF-idir. Öz HDF-i olan hissə TRU_BK qədər qısalır,
+  // HDF-i olmayan hissə (detalları dəyişmədən) TRU_BK qədər divara sürüşür. Penalın qutusundan qapının qalınlığı da çıxılır.
+  if (!g._top) { let hb = g._hb;
+    if (!hb) { hb = { T: false, P: false, M: false };   // sınaq qurulumu: hansı hissənin arxa HDF-i var
+      truPanels(Object.assign({}, g, { _hb: { T: false, P: false, M: false } }), o => { if (o.mat === 'back' && o.orient === 'front' && o.z < 0) hb[/^Masa: /.test(o.name) ? 'M' : /^(Penal|Hündür rəf)/.test(o.name) ? 'P' : 'T'] = true; }, () => {}); }
+    const bk = hb.T || hb.P || hb.M ? TRU_BK : 0, pE = g.tpd || Math.min(400, g.D);
+    g = Object.assign({}, g, { _top: 1, _hb: hb, _bk: bk, _D0: g.D, D: g.D - (hb.T ? bk : 0), _zT: hb.T ? 0 : bk, _pdF: pE - bk }); }
+  // zCur: hazırda qurulan hissənin divara sürüşməsi (trümo — _zT, penal — 0, masa — öz qaydası)
+  let zCur = g._zT || 0;
+  const sh = o => zCur && o.z !== undefined ? Object.assign({}, o, { z: o.z - zCur }) : o, deco = d => deco0(sh(d));
   // üst səviyyə (sub-template deyil) trümo + penalı share rejimində birləşdirirsə — trümonun penal tərəfindəki yan dayağı atılır, penal paneli ortaq divar olur
   // tumba penal tərəfindədirsə — tumbanın həmin yanı atılır (penal paneli tumbanın yanı olur); tumba yoxdursa — yan dayaq / mərkəzi siyirmənin asma yan paneli atılır
   if (g.tc !== 'none' && (g.tsj || g.dsj || 'share') === 'share' && g._ng === undefined && g.mt !== 'frame') g = Object.assign({}, g, { _ng: g.tc });
-  const G = truGeo(g), { t, W, D, TH, yU, yP, dc, zf } = G, A = F, r1 = v => Math.round(v * 10) / 10;
+  const G = truGeo(g), { t, W, D, TH, yU, yP, dc, zf } = G, A = o => F(sh(o)), r1 = v => Math.round(v * 10) / 10;
   // üstlük (qalınlaşdırılmış: altında ön və yan zolaqlar — 36 mm görünüş)
   A({ name: 'Üstlük', shape: 'rect', w: W, h: D, r: g.rad ? 60 : 0, orient: 'flat', x: W / 2, y: yU, z: D / 2, edge: 2 });
   if (g.tk) { A({ name: 'Üstlük qalınlaşdırma (ön)', shape: 'rect', w: W, h: 80, x: W / 2, y: yP, z: D - 40, edge: 2 });
@@ -4009,7 +4021,8 @@ function truPanels(g, F, Dc) {
     if (g.mir !== 'tri') for (let k = 0; k < ny; k++) [-1, 1].forEach(s => deco({ t: 'bulb', x: Math.round(m.x + s * (m.w / 2 + 45)), y: Math.round(m.y + 60 + k * (m.h - 120) / Math.max(1, ny - 1)), z: zz }));
     for (let k = 0; k < nx; k++) deco({ t: 'bulb', x: Math.round(m.x - m.w / 2 + (k + 1) * m.w / (nx + 1)), y: Math.round(m.y + m.h + 45), z: zz }); }
   // yanında hündür penal (güzgü qapılı — tam boy güzgü)
-  if (g.tc !== 'none') { const K = truDesk(g), pw = g.tw, pd = g.tpd || Math.min(400, D), ya = g.mt === 'floor' ? g.pl : 0, ph = g.th2 - ya, x0 = K.px0, x1 = K.px1, pre = g.tk2 === 'open' ? 'Hündür rəf' : 'Penal', cx = (x0 + x1) / 2;   // th2 — penalın ümumi hündürlüyü (sokol daxil)
+  zCur = 0;   // penal: öz HDF-i divara söykənir
+  if (g.tc !== 'none') { const K = truDesk(g), pw = g.tw, pd = g._pdF - (g.tk2 !== 'open' ? t : 0), ya = g.mt === 'floor' ? g.pl : 0, ph = g.th2 - ya, x0 = K.px0, x1 = K.px1, pre = g.tk2 === 'open' ? 'Hündür rəf' : 'Penal', cx = (x0 + x1) / 2;   // th2 — penalın ümumi hündürlüyü (sokol daxil)
     box(pre, x0, x1, ya, ya + ph, pd, { top: true, hang: g.mt !== 'floor' });
     const yS = penalDrw(A, { pre, cx, iw: pw - 2 * t, fcx: cx, fw: pw - 3, ya, top: ya + ph, n: g.pdn, dh: g.pdh, d: pd, zf: pd + t / 2, t }), yE = ya + ph;
     // bölgü: bir qapı və ya aşağı + yuxarı qapı (ara panel adətən masa / trümo üstlüyü hündürlüyündə)
@@ -4024,12 +4037,16 @@ function truPanels(g, F, Dc) {
       if (two) { door(yS, yM, ' (aşağı)'); door(yM, yE, ' (yuxarı)'); } else door(yS, yE, ''); } }
   // yazı masası: penalın o biri tərəfində, trümonun öz qaydası ilə qurulur (üstlük, mərkəzi siyirmə, tumba / yan dayaq) və yerinə sürüşdürülür
   const K = truDesk(g);
-  // qapılı penal + bitişik masa: masanın dərinliyi avtomatik penal qapısının önünə qədər uzadılır (həm ön, həm arxa eyni xətdə).
-  // istifadəçi məxsusi daha dərin D qoyubsa, həmin dəyər qalır. Boşluqlu (gap) rejimdə masa qəsdən üstlükdəki ölçüdə qalır (aralıq görünsün).
-  const pdOut = g.tpd || Math.min(400, g.D), extend = K.desk && g.tc !== 'none' && g.tk2 !== 'open' && K.desk.join !== 'gap' ? pdOut + t : 0;
-  if (K.desk) { const k = K.desk, dx = k.x0, Deff = Math.max(k.D, extend), sub = Object.assign({}, g, { W: g.dw, D: Deff, TH: k.TH, mt: g.dsu === 'wall' ? 'wall' : 'floor', ped: g.dsu === 'ped' ? k.far : 'none', pk: 'drw', nd: g.dnd, pw: g.dpw,
-      cd: g.dcd || g.dsu === 'wall', cdh: g.dcdh, mir: 'none', sup: 'none', tc: 'none', dk: false, pouf: false, bulb: false, mled: false, rad: false, _ng: g.dsu === 'gable' && (k.join === 'share') ? k.near : '' });   // yan dayaq yalnız share rejimində atılır; own + gap — öz paneli qalır
+  // qapılı penal + bitişik masa: masanın dərinliyi ən azı penalın önünə (qapı daxil) qədərdir — həm ön, həm arxa eyni xətdə.
+  // istifadəçi daha dərin masa yazıbsa, həmin dəyər qalır. Boşluqlu (gap) rejimdə masa öz ölçüsündə qalır (aralıq görünsün).
+  // masa: HDF-i varsa (tumbalı) TRU_BK qədər qısalır, yoxdursa divara sürüşür; penalın önü ilə eyni xətt — masanın öz koordinatında
+  const hbM = g._hb && g._hb.M, bk = g._bk || 0, zM = hbM ? 0 : bk;
+  const extend = K.desk && g.tc !== 'none' && g.tk2 !== 'open' && K.desk.join !== 'gap' ? g._pdF + zM : 0;
+  if (K.desk) { const k = K.desk, dx = k.x0, Deff = Math.max((g.dd || g._D0 || g.D) - (hbM ? bk : 0), extend), sub = Object.assign({}, g, { W: g.dw, D: Deff, TH: k.TH, mt: g.dsu === 'wall' ? 'wall' : 'floor', ped: g.dsu === 'ped' ? k.far : 'none', pk: 'drw', nd: g.dnd, pw: g.dpw,
+      cd: g.dcd || g.dsu === 'wall', cdh: g.dcdh, mir: 'none', sup: 'none', tc: 'none', dk: false, pouf: false, bulb: false, mled: false, rad: false, _zT: 0, _ng: g.dsu === 'gable' && (k.join === 'share') ? k.near : '' });   // yan dayaq yalnız share rejimində atılır; own + gap — öz paneli qalır
+    zCur = zM;
     truPanels(sub, o => A(Object.assign({}, o, { name: 'Masa: ' + o.name, x: r1(o.x + dx) })), d => deco(Object.assign({}, d, d.x !== undefined ? { x: d.x + dx } : {}, d.x0 !== undefined ? { x0: d.x0 + dx, x1: d.x1 + dx } : {})));
+    zCur = bk;   // divar rəfləri divara söykənir
     // masanın üstündə divar rəfləri: forma, sayı, uzunluğu, dərinliyi, hündürlüyü, aralığı, yeri
     if (g.dsf !== 'none') { const L = Math.min(g.dsl, g.dw), sd = Math.min(g.dsd, k.D - 40), base = k.TH + g.dsy, pre = 'Masa üstü rəf';
       const sx0 = g.dsa === 'center' ? (k.x0 + k.x1 - L) / 2 : (g.dsa === 'far') === (k.far === 'R') ? k.x1 - L : k.x0, sx1 = sx0 + L, scx = r1((sx0 + sx1) / 2);
@@ -4039,9 +4056,10 @@ function truPanels(g, F, Dc) {
           note: j ? undefined : 'Divara gizli kronşteynlə və ya ankerlə bərkidilir' }); }
       else for (let j = 0; j < g.dsn; j++) A({ name: pre + (g.dsn > 1 ? ' ' + (j + 1) : ''), shape: 'rect', w: Math.round(L), h: sd, r: g.dsf === 'round' ? Math.round(Math.min(80, sd / 2)) : 0, x: scx, y: Math.round(base + j * g.dsg), z: sd / 2, edge: 2,
         note: j ? undefined : 'Divara gizli kronşteynlə bərkidilir' }); } }
+  zCur = g._zT || 0;
   // pufik: diz yerinə sığırsa altında, sığmırsa önündə
   if (g.pouf) { const pw = Math.round(clamp(G.kneeW - 80, 380, 520)), ph = 450, pd = 380, fits = G.kneeW >= 460 && G.kneeH >= ph + 40, x = Math.round((G.kx0 + G.kx1) / 2);
-    A({ name: 'Pufik', shape: 'soft', sk: 'pouf', w: pw, h: ph, sd: pd, x, y: 0, z: fits ? Math.round(D - pd / 2 - 10) : Math.round(D + pd / 2 + 120), ft: g.ft, fc: g.fc }); }
+    A({ name: 'Pufik', shape: 'soft', sk: 'pouf', w: pw, h: ph, sd: pd, x, y: 0, z: fits ? Math.round(Math.max(pd / 2, D - pd / 2 - 10)) : Math.round(D + pd / 2 + 120), ft: g.ft, fc: g.fc }); }
 }
 function truDeco(g) { const out = []; if (!g || g.t !== 'tru') return out; truPanels(Object.assign({}, g, truNorm(g, null, g.v)), () => {}, o => out.push(o)); return out; }
 // şablonlar (30)
@@ -5425,7 +5443,7 @@ function freeGroupResize(cab, key, dim, ax, S) {
 const REGEN_NUM = ['x', 'y', 'z', 'w', 'h', 'rot', 'r', 'R1', 'R2', 'ang'], REGEN_SKIP = { id: 1, usr: 1, own: 1 };
 // GEN_VER — şablonların panel qaydalarının versiyası. Şablon həndəsəsi (ölçü, yer) dəyişəndə artırılır: köhnə layihədə saxlanmış
 // panellər yeni qaydanın panelləri ilə müqayisə olunanda fərq istifadəçinin əl düzəlişi sanılmasın (məs. penal 2560 → 2500 düzəlişi).
-const GEN_VER = 2, genStamp = g => Object.assign(clone(g), { _gv: GEN_VER }), genStale = b => isObj(b) && (b._gv || 1) !== GEN_VER;
+const GEN_VER = 3, genStamp = g => Object.assign(clone(g), { _gv: GEN_VER }), genStale = b => isObj(b) && (b._gv || 1) !== GEN_VER;
 function genSync(c) { c.panels = genPanels(c.gen); c.genBase = genStamp(c.gen); return c; }
 function regenKeep(old, baseGen, newGen, S) {
   if (!isObj(baseGen)) return null;

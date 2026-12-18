@@ -106,12 +106,12 @@ for (const k of Object.keys(E.VAN_KIND || {})) {
   const c0 = E.newCabinet('truDesk', S); Object.assign(c0.gen, { W: 800, tw: 400, dw: 800, th2: 2500 }); E.genSync(c0); const c = E.normCabinet(c0, S);
   const b = E.build(c, S), cut = E.cutList({ cabinets: [c] }, S, false), rows = []; cut.groups.forEach(g => g.rows.forEach(r => rows.push(r)));
   const R = n => rows.find(r => r.name === n), sz = n => R(n) ? R(n).L + '×' + R(n).W : '—';
-  ok(sz('Mərkəzi siyirmə: qutu önü') === '702×70', 'trümo siyirmə qutusunun önü ' + sz('Mərkəzi siyirmə: qutu önü') + ' (702×70 olmalıdır)');
+  ok(sz('Mərkəzi siyirmə: qutu önü') === '720×70', 'trümo siyirmə qutusunun önü ' + sz('Mərkəzi siyirmə: qutu önü') + ' (720×70 olmalıdır: penal tərəfdə yan dayaq yoxdur — penal paneli ortaqdır)');
   ok(sz('Masa: Mərkəzi siyirmə: qutu önü') === '720×70', 'masa siyirmə qutusunun önü ' + sz('Masa: Mərkəzi siyirmə: qutu önü') + ' (720×70 olmalıdır)');
-  ok(sz('Mərkəzi siyirmə: qutu dibi') === '736×398', 'trümo siyirmə dibi ' + sz('Mərkəzi siyirmə: qutu dibi') + ' (736×398 olmalıdır)');
+  ok(sz('Mərkəzi siyirmə: qutu dibi') === '754×398', 'trümo siyirmə dibi ' + sz('Mərkəzi siyirmə: qutu dibi') + ' (754×398 olmalıdır)');
   ok(sz('Masa: Mərkəzi siyirmə: qutu dibi') === '754×398', 'masa siyirmə dibi ' + sz('Masa: Mərkəzi siyirmə: qutu dibi') + ' (754×398 olmalıdır)');
   ok(sz('Yan dayaq (sol)') === '732×480' && sz('Masa: Yan dayaq (sağ)') === '732×480', 'yan dayaq ' + sz('Yan dayaq (sol)') + ' (732×480 olmalıdır: fasadla bərabər, üstlük 20 mm önə çıxır)');
-  ok(sz('Penal sol yan') === '2500×500', 'penal yanı ' + sz('Penal sol yan') + ' (2500 olmalıdır)');
+  ok(sz('Penal sol yan') === '2500×478.5', 'penal yanı ' + sz('Penal sol yan') + ' (2500×478.5 olmalıdır: dərinlik 500 çöldən çölə — 18 qapı və 3.5 HDF daxil)');
   ok(R('Arxa panel (diz yeri)') && E.rowEdges(R('Arxa panel (diz yeri)')).some(Boolean), 'diz yerinin arxa panelinin alt kənarına kromka yoxdur');
   ok(R('Penal sokolu') && !E.rowEdges(R('Penal sokolu')).some(Boolean), 'penal sokoluna kromka vurulub (kənarları gizlidir)');
   ok(cut.orders.some(o => o.glass === 'mirror' && o.loose), 'güzgü sifarişi yoxdur');

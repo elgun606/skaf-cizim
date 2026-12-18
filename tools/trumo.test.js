@@ -42,7 +42,8 @@ for (let i = 0; i < 400; i++) { const k = pick(kinds), g = {
   ok(!P(r.b, /^Masa: Yan dayaq \(sol\)/).length && P(r.b, /^Masa: Yan dayaq \(sağ\)/).length === 1, 'masanın penal tərəfində yan dayaq olmamalı, o biri tərəfdə olmalı');
   ok(P(r.b, /^Penal qapısı \((aşağı|yuxarı)\)$/).length === 2 && P(r.b, /^Penal ara panel$/).length === 1, 'penal aşağı + yuxarı qapılı olmalı');
   const ara = P(r.b, /^Penal ara panel$/)[0]; ok(ara && Math.abs(ara.box.y + ara.box.sy - r.N.TH) < 25, 'ara panel masa hündürlüyündə olmalı (' + (ara && ara.box.y) + ')');
-  ok(P(r.b, /^Penal sol yan$/)[0].box.sz === 500, 'penalın dərinliyi dəyişmir');
+  const z0 = b => Math.min(...b.parts.filter(p => p.box && !p.soft).map(p => p.box.z)), zF = (b, re) => Math.max(...P(b, re).filter(p => p.box && !p.soft).map(p => p.box.z + p.box.sz)) - z0(b);
+  ok(Math.abs(zF(r.b, /^Penal/) - 500) < 0.6 && Math.abs(P(r.b, /^Penal sol yan$/)[0].box.sz - (500 - 18 - 3.5)) < 0.6, 'penalın dərinliyi (qapı və HDF daxil) yazılan ölçüdür');
   ok(P(r.b, /^Masa üstü rəf$/).length === 1 && E.truDeco(r.g).some(d => d.t === 'mirror' && d.sh === 'blob'), 'şablonun rəfi və dalğalı güzgüsü');
   r = mk('truDesk', { tlh: 1000 }); ok(Math.round(P(r.b, /^Penal ara panel$/)[0].box.y + 18 - r.N.pl) === 1000, 'aşağı hissənin hündürlüyü dəyişmir');
   r = mk('truDesk', { tns: 6 }); ok(P(r.b, /^Penal rəfi \(yuxarı\)/).length === 6, 'penal rəflərinin sayı dəyişmir');
@@ -54,7 +55,7 @@ for (let i = 0; i < 400; i++) { const k = pick(kinds), g = {
   r = mk('truDesk', { dsf: 'none' }); ok(!P(r.b, /Masa üstü rəf/).length, 'rəfsiz masa');
   r = mk('truDesk', { dsu: 'ped', dnd: 4 }); ok(P(r.b, /^Masa: Tumba \(sağ\): siyirmə \d$/).filter(p => p.box.sz < 30).length === 4, 'masanın tumbasında 4 siyirmə');
   r = mk('truDesk', { dsu: 'wall' }); ok(!P(r.b, /^Masa: Yan dayaq/).length && P(r.b, /^Masa: Mərkəzi siyirmə$/).length === 1, 'asma masa');
-  r = mk('truDesk', { dw: 900, dd: 650 }); const t3 = P(r.b, /^Masa: Üstlük$/)[0]; ok(t3.box.sx === 900 && t3.box.sz === 650, 'masanın eni və dərinliyi dəyişmir');
+  r = mk('truDesk', { dw: 900, dd: 650 }); const t3 = P(r.b, /^Masa: Üstlük$/)[0]; ok(t3.box.sx === 900 && Math.abs(zF(r.b, /^Masa: /) - 650) < 0.6, 'masanın eni və dərinliyi (çöldən çölə) dəyişmir');
   E.ensureDecor(S, 'ldsp-walnut'); r = mk('truDesk', { drmat: 'ldsp-walnut', drp: 'ribs' }); const dr = r.b.parts.filter(p => /siyirmə$/.test(p.name) && p.box.sz < 30);
   ok(dr.length >= 2 && dr.every(p => p.matId === 'ldsp-walnut'), 'siyirmə rəngi tətbiq olunmur');
   ok(r.b.parts.filter(p => /^Penal qapısı/.test(p.name)).every(p => !/walnut/i.test(String(p.matId || ''))), 'siyirmə rəngi qapılara keçməməli');
@@ -78,6 +79,14 @@ for (let i = 0; i < 400; i++) { const k = pick(kinds), g = {
     ok(Math.abs(mt(a.b).box.x - (pen(a.b) + a.N.tw) - 40) < 1, 'dsj gap: masa penaldan 40 mm aralı');
     ok(Math.abs(pen(c.b) - (top(c.b).box.x + top(c.b).box.sx) - 30) < 1 && P(c.b, /^Yan dayaq \(sağ\)$/).length === 1, 'tsj gap: trümo penaldan 30 mm aralı, öz yan dayağı var');
     ok(Math.abs(mt(c.b).box.x - (pen(c.b) + c.N.tw)) < 1 && !P(c.b, /^Masa: Yan dayaq \(sol\)$/).length, 'dsj share: masa penala bitişik (trümo gap olsa da)'); }
-  r = mk('truCorner'); ok(P(r.b, /^Penal sol yan$/)[0].box.sz === 400 && !P(r.b, /^Masa/).length, 'köhnə penal + trümo şablonu dəyişməməli'); }
+  r = mk('truCorner'); ok(Math.abs(zF(r.b, /^Penal/) - 400) < 0.6 && !P(r.b, /^Masa/).length, 'köhnə penal + trümo şablonu: penal çöldən çölə 400');
+  // yazılan dərinlik çöldən çölədir: trümo, penal (qapı daxil), masa — hamısı eyni divar xəttindən; ümumi dərinlik ən böyüyüdür
+  for (let i = 0; i < 150; i++) { const o = { D: Math.round(300 + rnd() * 350), mt: pick(['floor', 'legs', 'wall', 'frame']), ped: pick(['L', 'R', 'LR', 'none']), tc: pick(['none', 'L', 'R']), tk2: pick(['mirror', 'door', 'glass', 'open']),
+      tpd: rnd() < 0.5 ? 0 : Math.round(250 + rnd() * 450), dk: rnd() < 0.5, dd: rnd() < 0.5 ? 0 : Math.round(400 + rnd() * 400), dsu: pick(['gable', 'ped', 'wall']), sup: pick(['none', 'shelf', 'cab']), dsj: pick(['share', 'own', 'gap']), tsj: pick(['share', 'own', 'gap']) };
+    const q = mk(pick(kinds), o), N = q.N, pE = N.tc !== 'none' ? N.tpd || Math.min(400, N.D) : 0, tag = 'dərinlik ' + JSON.stringify(o);
+    ok(Math.abs(zF(q.b, /^Üstlük$/) - N.D) < 0.6, tag + ': trümo ' + zF(q.b, /^Üstlük$/) + ' ≠ ' + N.D);
+    if (pE) ok(Math.abs(zF(q.b, /^(Penal|Hündür rəf)/) - pE) < 0.6, tag + ': penal ' + zF(q.b, /^(Penal|Hündür rəf)/) + ' ≠ ' + pE);
+    if (N.dk) ok(zF(q.b, /^Masa: Üstlük$/) >= (N.dd || N.D) - 0.6 && zF(q.b, /^Masa: Üstlük$/) <= Math.max(N.dd || N.D, pE) + 0.6, tag + ': masa ' + zF(q.b, /^Masa: Üstlük$/));
+    ok(Math.abs(zF(q.b, /^(?!Pufik)/) - Math.max(N.D, pE, N.dk ? Math.max(N.dd || N.D, N.tk2 !== 'open' && N.dsj !== 'gap' ? pE : 0) : 0)) < 0.6, tag + ': ümumi dərinlik ' + zF(q.b, /^(?!Pufik)/)); } }
 console.log(bad ? 'trümo: ' + bad + ' problem (' + checks + ' yoxlama)' : 'trümo: problem yoxdur (' + checks + ' yoxlama)');
 process.exit(bad ? 1 : 0);

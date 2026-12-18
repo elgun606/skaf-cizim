@@ -4067,7 +4067,7 @@ const LAU_SW = { none: 'Yoxdur', L: 'Sol divarda', R: 'Sağ divarda' };   // L-f
 const LAU_CO = { door: 'Qapılı dolab', open: 'Açıq rəflər' };              // sütunun üstü (quruducudan yuxarı)
 const LAU_DRY = { none: 'Yoxdur', rail: 'Asılqan barı', rack: 'Açılan divar quruducusu' };
 const LAU_DEF = { W: 2400, H: 2400, D: 650, TH: 920, pl: 100, aw: 600, ah: 850, ad: 600, lay: 'side', pos: 'L', bk: 'door', sink: false, up: 'cab', ug: 550, ud: 350, dry: 'none',
-  tall: 'none', tw: 500, tk: 'iron', ph: 0, cov: false, ps: true, led: false, thk: true, ff: 'chrome', co: 'door', sw: 'none', sl: 1200, sd: 300, sy: 1100, sg: 100, nwx: 0, ch: 0, rk: 'cab' };
+  tall: 'none', tw: 500, tk: 'iron', ph: 0, cov: false, ps: true, led: false, thk: true, ff: 'chrome', co: 'door', sw: 'none', sl: 1200, sd: 300, sy: 1100, sg: 100, nwx: 0, ch: 0, rk: 'cab', pdr: false, pdh: 150 };
 function lauNorm(g0, S, v) {
   const V = Object.assign({}, LAU_DEF, LAU_V[v] || {}), q = k => g0[k] === undefined ? V[k] : g0[k], pick = (k, M) => M[q(k)] ? q(k) : V[k], b = k => { const x = q(k); return !!(+x || x === true); };
   const o = { W: clamp(num(q('W')), 650, 6000), H: clamp(num(q('H')), 1800, 3000), D: clamp(num(q('D')), 450, 750), TH: clamp(num(q('TH')), 850, 1300), pl: clamp(num(q('pl')), 0, 150),
@@ -4080,12 +4080,16 @@ function lauNorm(g0, S, v) {
   // maşın yerinin eni (0 — avtomatik: maşın + 20, qalan dar yer maşın yerinə verilir) və sütunun üst dolabının hündürlüyü (0 — quruducudan tavana qədər)
   const nwx = num(q('nwx')), ch = num(q('ch'));
   o.nwx = nwx > 0 ? clamp(Math.round(nwx), o.aw + 15, 1200) : 0; o.ch = ch > 0 ? clamp(Math.round(ch), 250, 1500) : 0;
+  // sütunda maşınların arasında siyirmə (istəyə görə): çəkilən rəfin yerinə keçir, quruducu siyirmənin üstündəki altlığa qoyulur
+  o.pdr = b('pdr'); o.pdh = Math.round(clamp(num(q('pdh')), 100, 300) / 10) * 10; if (o.pdr) o.ps = false;
   penDrNorm(Object.assign({}, V, g0), o);
   const t = 18, nm = o.lay === 'side' || o.lay === 'raised' ? 2 : 1, nw0 = o.nwx || o.aw + 20, need = o.lay === 'stack' ? nw0 + 2 * t : nm * nw0 + (nm + 1) * t;
   o.W = Math.max(o.W, need + (o.sw !== 'none' ? o.sd + o.sg : 0) + (o.tall !== 'none' ? o.tw : 0) * 0); if (o.lay === 'raised' && o.ph < 200) o.ph = 300;
-  if (o.lay === 'stack') { if (o.ph > 0 && o.ph < 100) o.ph = 100; o.H = Math.max(o.H, Math.ceil((o.ph + 2 * o.ah + (o.ps ? 60 : 15) + 30 + t + 2) / 10) * 10); }   // sütun: iki maşın sığmalıdır
+  if (o.lay === 'stack') { if (o.ph > 0 && o.ph < 100) o.ph = 100; o.H = Math.max(o.H, Math.ceil((o.ph + 2 * o.ah + lauGap(o) + 30 + t + 2) / 10) * 10); }   // sütun: iki maşın sığmalıdır
   return o;
 }
+// sütunda paltaryuyanla quruducu arasındakı məsafə: siyirmə (hündürlüyü + altlıq + 15), çəkilən rəf (60) və ya yalnız dəst (15)
+const lauGap = g => g.pdr ? g.pdh + 18 + 15 : g.ps ? 60 : 15;
 // ölçülər: maşın yerləri, alt dolablar, üstlük, üst dolablar, sütun, penal
 function lauGeo(g) {
   const t = 18, W = g.W, H = g.H, D = g.D, tt = g.thk ? 2 * t : t, stack = g.lay === 'stack', raised = g.lay === 'raised', nm = stack || g.lay === 'one' ? 1 : 2;
@@ -4116,7 +4120,7 @@ function lauGeo(g) {
   const bases = Array.from({ length: nb }, (_, i) => ({ x0: rx0 + i * rest / nb, x1: rx0 + (i + 1) * rest / nb }));
   const sinkI = g.sink && nb ? (L ? 0 : nb - 1) : -1;
   // sütun: paltaryuyan altda, quruducu üstdə; yuxarıda dolab
-  const dry0 = ph + g.ah + (g.ps ? 60 : 15), csMin = Math.round(dry0 + g.ah + 30), cs0 = g.ch > 0 ? Math.max(csMin, Math.round(H - g.ch)) : csMin, cs = cs0 - csMin < 100 ? csMin : cs0;   // 100 mm-dən az açıq yer işə yaramır: üst dolab quruducunun üstünə enir
+  const dry0 = ph + g.ah + lauGap(g), csMin = Math.round(dry0 + g.ah + 30), cs0 = g.ch > 0 ? Math.max(csMin, Math.round(H - g.ch)) : csMin, cs = cs0 - csMin < 100 ? csMin : cs0;   // 100 mm-dən az açıq yer işə yaramır: üst dolab quruducunun üstünə enir
   // üstlük: sütundan başqa hər yerdə
   const tops = stack ? (nb ? [{ x0: rx0, x1: rx1 }] : []) : nb || rest < 300 ? [{ x0: xa, x1: xb }] : [{ x0: bx0, x1: bx1 }];
   // üst dolablar
@@ -4182,6 +4186,11 @@ function lauPanels(g, F, Dc) {
     A({ name: pre + ' üstü', shape: 'rect', w: Math.round(q.x1 - q.x0), h: dc, x: r1((q.x0 + q.x1) / 2), y: H - t, z: dc / 2 });
     if (G.ph > 0) pedestal('Sütun podiumu', q);
     appl('washer', q, G.ph); appl('dryer', q, G.dry0);
+    if (g.pdr) { const y0 = G.ph + g.ah + 10, yP = G.dry0 - t, inset = !!g.cov, d = inset ? dc - t - 4 : dc, nm = pre + ': siyirmə (maşınların arası)';
+      A({ name: pre + ': quruducunun altlığı', shape: 'rect', w: Math.round(q.x1 - q.x0), h: dc, x: r1((q.x0 + q.x1) / 2), y: Math.round(yP), z: dc / 2,
+        note: 'Quruducu bu panelin üstündə durur: yanlara təsdiqlə və künc bərkidicisi ilə möhkəm bərkidin, quruducunun ayaqlarını sürüşməz altlığa qoyun' });
+      const sl = drawer(nm, q.x0 - t, q.x1 + t, y0, yP - 2, d, 0);
+      front(nm, inset ? q.x0 + 2 : q.x0, inset ? q.x1 - 2 : q.x1, y0, yP - (inset ? 2 : 0), inset ? dc - t / 2 - 2 : zf, { hw: 'drawer', sl, note: 'Paltaryuyan titrəyir: siyirmənin qutusu maşına toxunmamalıdır, tam açılan və yumşaq bağlanan bələdçi' }); }
     if (g.ps) A({ name: pre + ': çəkilən rəf (maşınların arası)', shape: 'rect', w: Math.round(q.x1 - q.x0 - 30), h: Math.min(dc - 40, 450), x: r1((q.x0 + q.x1) / 2), y: Math.round(G.ph + g.ah + 20), z: Math.round(dc - Math.min(dc - 40, 450) / 2 - 10), edge: 2 });
     const top = H - G.cs;
     if (top >= 250) { A({ name: pre + ' ara panel', shape: 'rect', w: Math.round(q.x1 - q.x0), h: dc, x: r1((q.x0 + q.x1) / 2), y: G.cs, z: dc / 2 });
@@ -5746,7 +5755,7 @@ function buildFree(cab, S) {
   if (cab.gen && cab.gen.t === 'lau') { const g = Object.assign({}, cab.gen, lauNorm(cab.gen, null, cab.gen.v)), G = lauGeo(g), dcs = lauDeco(cab.gen), K = hw.kacc = hw.kacc || {}, inc = (k, n) => { if (n > 0) K[k] = (K[k] || 0) + n; };
     inc('basket', g.bk === 'bsk' ? G.bases.reduce((a, q, i) => a + (i === G.sinkI ? 0 : (G.TH - G.tt - g.pl > 702 ? 2 : 1)), 0) : 0);
     inc('lauSink', G.sinkI >= 0 ? 1 : 0); inc('ironBoard', G.tall && g.tk === 'iron' ? 1 : 0); inc('dryRail', dcs.filter(d => d.t === 'bar').length); inc('dryRack', dcs.filter(d => d.t === 'rack').length);
-    inc('stackKit', G.stack ? 1 : 0); inc('antiVib', dcs.filter(d => d.t === 'appl').length);
+    inc('stackKit', G.stack && !g.pdr ? 1 : 0); inc('antiVib', dcs.filter(d => d.t === 'appl').length);
     const led = dcs.reduce((a, d) => a + (d.t === 'led' ? (d.x1 - d.x0) / 1000 : 0), 0);
     if (led > 0) { hw.acc = hw.acc || {}; hw.acc.led = Math.round(((hw.acc.led || 0) + led) * 10) / 10; K.psu = (K.psu || 0) + Math.max(1, Math.ceil(led / 5)); }
     if (!cab.gen.edited) {

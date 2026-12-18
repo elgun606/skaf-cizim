@@ -8,6 +8,7 @@
 //  7) 3D: siyirmə fasadı açılanda qutusu da çıxır (qutunun hissələri fasada bağlıdır)
 //  8) güzgü, parça, pufik, gizli kronşteyn sex hesabatına düşür; ERP ölçüsü ölçüdən böyük yuvarlanmır
 //  9) istifadəçinin yazı masası (trümo + penal): sexin dediyi ölçülər
+// 10) köhnə versiyada saxlanmış layihə: köhnə qaydanın ölçüsü (penal 2560) əl düzəlişi sanılıb qalmır
 const E = require('../www/js/engine.js');
 const S = E.normSettings({});
 const BOX = /qutu (yan|arx|ön|dib)|Siyirmə (yan|ön\/arx|arx|dib)/i;
@@ -121,5 +122,17 @@ for (const k of Object.keys(E.VAN_KIND || {})) {
   ok(erp.items.laminant.every(it => it.uz <= Math.max(...rows.map(r => Math.ceil(r.cL))) ), 'ERP');
   rows.forEach(r => { const it = erp.items.laminant.find(i => i.q === r.name || i.q.startsWith(r.name + ' · ')); if (it) ok(it.uz <= r.cL + 0.01 + 0.49 && it.uz >= r.cL - 0.5 && (r.cL % 1 !== 0.5 || it.uz < r.cL), 'ERP: ' + r.name + ' ' + r.cL + ' → ' + it.uz + ' (.5 aşağı yuvarlanmalıdır)'); });
 }
+// 10) köhnə versiyada saxlanmış layihə: genBase-də versiya yoxdur, panellər köhnə qaydayla (penal yanı +60) qurulub
+let nStale = 0;
+{ const SIDE = /Penal (sol|sağ) yan/, mk = () => { const c = E.newCabinet('truDesk', S); Object.assign(c.gen, { W: 800, tw: 400, dw: 800, th2: 2500 }); E.genSync(c); return JSON.parse(JSON.stringify(E.normCabinet(c, S))); };
+  const old = () => { const c = mk(); delete c.genBase._gv; c.panels.forEach(p => { if (SIDE.test(p.name)) { if (p.h > p.w) p.h += 60; else p.w += 60; } }); return c; };
+  const hs = L => L.filter(p => SIDE.test(p.name)).map(p => Math.max(p.w, p.h));
+  let c = E.normCabinet(old(), S); ok(hs(c.panels).length === 2 && hs(c.panels).every(h => h === 2500), 'köhnə layihə açılanda penal yanı 2500 olmalıdır: ' + hs(c.panels)); ok(!E.genStale(c.genBase), 'açılandan sonra versiya yazılmalıdır');
+  let o = old(); const r = E.regenKeep(o.panels, o.genBase, Object.assign({}, o.gen, { th2: 2500 }), S); ok(r.stale && r.edits === 0 && hs(r.panels).every(h => h === 2500), 'köhnə layihədə penal yenidən 2500 seçiləndə 2500 olmalıdır: ' + hs(r.panels));
+  o = old(); o.gen.edited = true; c = E.normCabinet(o, S); ok(hs(c.panels).every(h => h === 2560), 'əl ilə düzəldilmiş köhnə layihə özbaşına dəyişməməlidir');
+  const r2 = E.regenKeep(c.panels, c.genBase, c.gen, S); ok(r2.stale, 'əl düzəlişli köhnə layihədə xəbərdarlıq olmalıdır');
+  nStale += 4; }
+// yeni qurulan bütün şablonlar: versiya yazılır, dəyişiklik olmadan yenidən quranda heç nə «düzəliş» sayılmır
+for (const [k, c] of builds) { if (!c.gen || !c.genBase) continue; ok(!E.genStale(c.genBase), k + ': genBase versiyasız'); const r = E.regenKeep(c.panels, c.genBase, c.gen, S); ok(r && r.edits === 0 && !r.stale, k + ': dəyişiklik olmadan ' + (r && r.edits) + ' düzəliş'); nStale++; }
 if (fails.length) { console.log('■ sex qaydaları: ' + fails.length + ' problem'); [...new Set(fails)].slice(0, 40).forEach(f => console.log('  ' + f)); process.exit(1); }
-console.log('sex qaydaları: problem yoxdur (' + checks + ' yoxlama; ' + nTpl + ' şablon, ' + nGap + ' siyirmə yanı, ' + nBot + ' dib, ' + nFlush + ' vkladnoy fasad, ' + nEdge + ' kromkalı panel, ' + nOwn + ' 3D siyirmə)');
+console.log('sex qaydaları: problem yoxdur (' + checks + ' yoxlama; ' + nTpl + ' şablon, ' + nGap + ' siyirmə yanı, ' + nBot + ' dib, ' + nFlush + ' vkladnoy fasad, ' + nEdge + ' kromkalı panel, ' + nOwn + ' 3D siyirmə, ' + nStale + ' köhnə/yeni layihə)');

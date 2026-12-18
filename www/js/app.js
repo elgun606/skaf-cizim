@@ -684,7 +684,7 @@ function asmAllSet(k, v) {
   const p = P(); let n = 0, skip = 0;
   p.cabinets.forEach((c, i) => {
     if (isTvM(c)) { const g = c.gen; if (k === 'asmTop') g.ctop = v === 'over' ? (g.share ? 'shOver' : 'over') : 'in'; else g.cbot = v === 'under' ? (g.share ? 'shUnder' : 'under') : 'in';
-      { const r = c.genBase ? E.regenKeep(c.panels, c.genBase, g, S) : null; c.panels = r ? r.panels : E.genPanels(g); c.genBase = E.clone(g); } p.cabinets[i] = E.normCabinet(c, S); n++; return; }
+      { const r = c.genBase ? E.regenKeep(c.panels, c.genBase, g, S) : null; c.panels = r ? r.panels : E.genPanels(g); c.genBase = E.genStamp(g); } p.cabinets[i] = E.normCabinet(c, S); n++; return; }
     if (!asmStd(c)) return;
     if (k === 'asmTop') { if (c.top === 'rails') return; c.top = v === 'over' ? 'over' : 'between'; }
     else { if (v === 'under' && c.plinth && c.plinth.type === 'panel') { skip++; return; } c.bottom = v === 'under' ? 'under' : 'between'; }
@@ -4267,10 +4267,10 @@ function keepLook(old, nw) {
 function genRebuild(c, base) {
   const r = base ? E.regenKeep(c.panels, base, c.gen, S) : null;
   c.panels = r ? r.panels : keepLook(c.panels, E.genPanels(c.gen));
-  c.genBase = E.clone(c.gen); c.gen.edited = !!(r && r.edits);
+  c.genBase = E.genStamp(c.gen); c.gen.edited = !!(r && r.edits);
   return r;
 }
-const keptMsg = r => r && r.edits ? 'Əl ilə edilən düzəlişlər qaldı (' + r.edits + ')' + (r.lost ? ' — ' + r.lost + ' detal yeni ölçüdə yoxdur, onun düzəlişi tətbiq olunmadı' : '') : '';
+const keptMsg = r => r && r.edits ? 'Əl ilə edilən düzəlişlər qaldı (' + r.edits + ')' + (r.lost ? ' — ' + r.lost + ' detal yeni ölçüdə yoxdur, onun düzəlişi tətbiq olunmadı' : '') + (r.stale ? '. Bu şkaf proqramın köhnə versiyasında qurulub: ölçü səhv görünürsə, «Əl düzəlişlərini sil» ilə yeni qaydaya qaytarın' : '') : '';
 async function regenFree(force) {
   const c = C(); if (!c || !c.gen) return;
   const base = force === 'reset' ? null : c.genBase || ui.genPrev;

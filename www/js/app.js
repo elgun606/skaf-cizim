@@ -4695,6 +4695,14 @@ const xOrs = (c, w, h) => c.fix === 'r' ? [[h, w, 1]] : (c.rot && w !== h ? [[w,
 const xArea = (L, b) => { const c = xCfg(L.mat, b); return c.bw * c.bh; };
 // lövhənin başlığı: «List 2» və ya «Qalıq Q-0012»
 function xBoardName(L, bi) { const b = L.boards[bi]; if (b && b.q) return 'Qalıq ' + b.q.id; let k = 0; for (let i = 0; i <= bi; i++) if (!(L.boards[i] && L.boards[i].q)) k++; return 'List ' + k; }
+// CNC DXF üçün: kəsim siyahısının rejimi və (list rejimində) ekrandakı kəsim xəritəsi — DXF xəritə ilə eyni olsun
+function dxfOpts(sheets) {
+  const o = mapOpts(), out = { byCab: cutMode(), nest: { kerf: o.kerf, trim: o.trim, noRotate: !o.rot, dir: o.yon, mode: o.mode } };
+  if (!sheets) return out;
+  reNest();   // xəritə hazırkı layihədən və saxlanmış əl düzəlişlərindən təzədən qurulur (köhnə layihənin xəritəsi qalmasın)
+  out.lay = (mapLay || []).map(L => ({ matId: L.mat.id, boards: (L.boards || []).map((b, bi) => { const c = xCfg(L.mat, b); return { L: c.bw, W: c.bh, q: !!b.q, name: xBoardName(L, bi), pieces: b.pieces.map(p => ({ n: p.n, x: p.x, y: p.y, r: p.r ? 1 : 0 })) }; }) }));
+  return out;
+}
 function xKey() { return 'skaf.map.' + P().id; }
 function xLoad() { try { return JSON.parse(localStorage.getItem(xKey()) || 'null') || {}; } catch (e) { return {}; } }
 function xSave() { try { const g = {}; (mapLay || []).forEach(L => { if (L.manual) g[L.mat.id] = L.boards; }); if (Object.keys(g).length) localStorage.setItem(xKey(), JSON.stringify(g)); else localStorage.removeItem(xKey()); } catch (e) { } }
@@ -9648,7 +9656,7 @@ async function act(a, t) {
     }
     case 'copyCut': copyText(cutText()); break;
     case 'copyQuote': copyText(quoteText()); break;
-    case 'dxf': { saveFile((t.dataset.v === 'sheets' ? 'CNC list ' : 'CNC detallar ') + fileBase() + '.dxf', E.dxfExport(P(), S, t.dataset.v)); toast('DXF hazırdır — laylar: CUT, DRILL, HINGE, HANDLE, GROOVE, CNC'); break; }
+    case 'dxf': { const sh = t.dataset.v === 'sheets'; saveFile((sh ? 'CNC list ' : 'CNC detallar ') + fileBase() + '.dxf', E.dxfExport(P(), S, t.dataset.v, dxfOpts(sh))); toast('DXF hazırdır — laylar: CUT, DRILL, HINGE, HANDLE, GROOVE, CNC'); break; }
     case 'csv': saveFile('Kesim ' + fileBase() + '.csv', csvText()); break;
     case 'pdfShop': makePdf('shop', t); break;
     case 'qrLabels': qrLabelsOut(t); break;
@@ -9899,7 +9907,8 @@ const AUDIO_TXT = { none: 'Səs: müştəri hələ qoşulmayıb', connecting: 'S
 function liveCfg() { const L = S.live || {}; return L.cfg && L.cfg.apiKey ? L.cfg : null; }
 function liveBase(cfg) { const u = (S.live && S.live.url) || ''; if (/^https:\/\//.test(u)) return u.replace(/[?#].*$/, ''); if (location.protocol === 'https:' && !/^(localhost|127\.|10\.|192\.168\.)/.test(location.hostname)) return location.origin + location.pathname; return 'https://' + cfg.projectId + '.web.app/'; }
 function liveSanP(p) { const o = JSON.parse(JSON.stringify(p)); delete o.price; delete o.summary; o.customer = { name: (p.customer && p.customer.name) || '' }; return o; }
-function liveSanS() { const o = JSON.parse(JSON.stringify(S)); (o.materials || []).forEach(m => { m.price = 0; m.m2 = 0; }); ['hw', 'legPrices', 'metalPrices', 'handlePrices', 'laborPct', 'delivery', 'live'].forEach(k => delete o[k]); if (o.edge) delete o.edge.prices; o.shop = { name: (S.shop && S.shop.name) || '' }; return o; }
+// müştəriyə gedən ayarlar: qiymətlər, qalıq anbarı (başqa müştərilərin adları) və daxili məlumat çıxarılır — engine.js liveSafeSettings
+function liveSanS() { return E.liveSafeSettings(S); }
 function liveCam() { if (!V.ok || !V.cam || !V.ctl) return null; const p = V.cam.position, t = V.ctl.target, r = x => Math.round(x); return [r(p.x), r(p.y), r(p.z), r(t.x), r(t.y), r(t.z)]; }
 function liveHostInit() {
   const top = $('.top'); if (!top || $('#liveBtn')) return;

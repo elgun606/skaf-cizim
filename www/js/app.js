@@ -4314,6 +4314,7 @@ function renderCons() {
       <div class="fld"><span>Korpus materialı</span>${decPick('matSet', c.body, 'c.body')}</div>
       <div class="fld"><span>Fasad materialı (görünən panellər)</span>${decPick('matSet', c.facade, 'c.facade')}</div>
       ${E.hasThickBack(c, S) ? `<div class="fld"><span>Laminat arxa necə vurulsun?<br><span class="info">içəridən: yanların, altın və üstün arasına oturur, rəf və arakəsmələr arxa qalınlığı qədər qısa kəsilir; arxadan üstə: bütün qutunu arxadan örtür</span></span><div class="seg" role="group"><button type="button" data-set="c.backIn" data-vt="int" data-v="1" aria-pressed="${c.backIn !== false}">İçəridən</button><button type="button" data-set="c.backIn" data-vt="int" data-v="0" aria-pressed="${c.backIn === false}">Arxadan üstə</button></div></div>` : ''}
+      ${c.panels.some(p => p.hw && p.orient === 'front') ? `<div class="fld"><span>Qapı və siyirmə fasadları necə oturur?<br><span class="info">arasına — fasad lövhələrin arasında (vkladnoy); üstünə — fasad lövhəni örtür (nakladnoy, ortaq arakəsmədə yarım). Fasadın yeri dəyişmir, fasadın və lövhələrin kəsim ölçüsü buna görə hesablanır. Ayrı fasad üçün — fasadın öz panelində</span></span></div>${Object.keys(E.FFIT_K).map(k => `<div class="fld"><span>${E.FFIT_K[k]}</span><div class="seg" role="group" style="flex-wrap:wrap">${['', 'in', 'over'].map(m => `<button type="button" data-set="c.ffit.${k}" data-v="${m}" aria-pressed="${((c.ffit || {})[k] || '') === m}">${E.FFIT_M[m || 'auto']}</button>`).join('')}</div></div>`).join('')}` : ''}
       <div class="fld"><span>Yığım üsulu</span><div class="seg" role="group" style="flex-wrap:wrap"><button type="button" data-set="c.join" data-v="" aria-pressed="${!c.join}">Ümumi (${E.JOINS[S.join].short})</button>${Object.keys(E.JOINS).map(j => `<button type="button" data-set="c.join" data-v="${j}" aria-pressed="${c.join === j}">${E.JOINS[j].name}</button>`).join('')}</div></div>
       <div class="row"><button type="button" class="btn" data-act="dupCab">${ICO.copy} Kopyala</button><button type="button" class="btn danger" data-act="delCab">${ICO.trash} Sil</button></div>`;
     $('#consTag').textContent = E.matById(S, c.body).name;
@@ -5231,8 +5232,11 @@ function fpDoorHTML(fp) {
   const isD = fp.hw === 'door', dst = fp.dst || '', op = fp.op || fp.hinge;
   let h = `<h4 class="ph4" data-tl="Qapı">Qapı</h4><div class="fld"><span>Bu panel nədir</span><div class="seg" role="group" style="flex-wrap:wrap">${b('hw', '', 'Adi panel', !fp.hw)}${b('hw', 'door', 'Qapı', isD)}${b('hw', 'drawer', 'Siyirmə fasadı', fp.hw === 'drawer')}</div></div>`;
   const hpRow = `<div class="fld"><span>Tutacağın yeri${!fp.hp ? ' <span class="info">· ' + (isD && fp.op === 'up' ? 'yuxarı açılan qapıda aşağıda, ortada' : isD && fp.op === 'down' ? 'aşağı açılan qapıda yuxarıda, ortada' : 'avtomatik') + '</span>' : ''}</span><div class="seg" role="group" style="flex-wrap:wrap">${HP_OPTS.map(([v, l]) => b('hp', v, l, (fp.hp || '') === v)).join('')}</div></div>`;
-  if (!isD) return h + (fp.hw ? hpRow : '');
-  h += hpRow;
+  // fasadın kənarları: lövhələrin arasına və ya üstünə (boş — şkafın ümumi seçimi / şablon); «Qoyuluşu» qapını yalnız öndən-arxaya sürüşdürür, bu isə kəsim ölçüsünü dəyişir
+  const ff = fp.ffit || {}, ffRow = fp.hw && fp.orient === 'front' && fp.shape === 'rect' ? `<div class="fld"><span>Fasad lövhələrə necə oturur<br><span class="info">arasına — yanların / altın / üstün arasında; üstünə — onları örtür (ortaq arakəsmədə yarım). Fasadın və lövhənin ölçüsü buna görə dəyişir</span></span></div>` +
+    [['l', 'Sol kənar'], ['r', 'Sağ kənar'], ['t', 'Üst kənar'], ['b', 'Alt kənar']].map(([e, l]) => `<div class="fld"><span>${l}</span><div class="seg" role="group" style="flex-wrap:wrap">${b('ff' + e, '', 'Şkafa görə', !ff[e])}${b('ff' + e, 'in', 'Arasına', ff[e] === 'in')}${b('ff' + e, 'over', 'Üstünə', ff[e] === 'over')}</div></div>`).join('') : '';
+  if (!isD) return h + (fp.hw ? hpRow + ffRow : '');
+  h += hpRow + ffRow;
   // qapının qoyuluşu: üstdən (nakladnoy) — yan və üstü örtür; içəri (vkladnoy) — korpusun içində, yanlarla eyni xətdə; yarım — ara
   const fit = fp.fit || 'over';
   const fitSVG = (id, on) => { const fr = 'fill="#2f6fdb" fill-opacity=".18" stroke="#2f6fdb" stroke-width="1.2"', fa = `fill="${on ? '#f1c232' : '#d6b45a'}" fill-opacity=".5" stroke="#8a6e1a" stroke-width="1"`;
@@ -5272,6 +5276,7 @@ function fpCmd(a, t) {
     if (f === 'hw') { if (x) { fp.hw = x; fp.fac = true; } else { delete fp.hw; delete fp.dst; delete fp.op; } }
     else if (f === 'op') { if (x === 'up' || x === 'down') fp.op = x; else { delete fp.op; fp.hinge = x; } }
     else if (f === 'dst') { if (x) fp.dst = x; else delete fp.dst; }
+    else if (/^ff[lrtb]$/.test(f)) { fp.ffit = Object.assign({}, fp.ffit); if (x === 'in' || x === 'over') fp.ffit[f[2]] = x; else delete fp.ffit[f[2]]; if (!Object.keys(fp.ffit).length) delete fp.ffit; }
     else if (f === 'pfw') fp.pfw = +x; else if (f === 'hp' && !x) delete fp.hp;
     else if (f === 'gzm' || f === 'gzf' || f === 'gzn') fp[f] = +x;
     else if (f === 'gz' || f === 'gzs') { fp[f] = x; delete fp.gzm; }
@@ -10263,7 +10268,7 @@ function parseVal(t, final) {
 function levelOf(k) {
   if (k === 'secs' || /^c\.(corner|doors\.type|antMode|antJoint)/.test(k)) return 'cab';
   if (/^c\.(ltop|abot|antresol)/.test(k)) return 'cons';
-  if (/^c\.(doors|drawerType|slide|plinth|top|bottom|backType|backMount|backFit|backIn|back$|trim\.|join|fit|sideOff|obst|worktop)/.test(k)) return 'cons';
+  if (/^c\.(doors|drawerType|slide|plinth|top|bottom|backType|backMount|backFit|backIn|back$|trim\.|join|fit|ffit|sideOff|obst|worktop)/.test(k)) return 'cons';
   if (/^s\./.test(k)) return 'sec';
   if (k === 'p.status') return 'status';
   return 'light';

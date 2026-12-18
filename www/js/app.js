@@ -3794,8 +3794,7 @@ function tvSymHTML(c) {
     ${part('panel', 'TV arxa paneli', g.panel, '')}
     ${part('out', 'Kənarlarda hündür dolablar', g.out, `<div class="dims">${stepFld('c.gen.oc', 'Hər birinin eni', g.oc, 10, 300, 1000)}${cnt('no', 'İçində rəf sayı', g.no, 0, 10)}</div>${penDrwHTML(g)}<div class="fld"><span>Qapılar</span>${tvDoorRows(g, [['oL', 'Sol dolab'], ['oR', 'Sağ dolab']])}</div>`)}
     <div class="line"><span>LED işıq<br><span class="info">yan rəflərin altında${led ? ' — ' + String(led).replace('.', ',') + ' m, hesaba düşür' : ''}</span></span><button type="button" class="sw" role="switch" aria-checked="${!!g.led}" data-toggle="c.gen.led" aria-label="LED işıq"></button></div>
-    <div class="fld"><span>Rəng (qapılar, TV paneli)<br><span class="info">indi: ${esc(E.matById(S, c.facade).name)}</span></span>${decPick('loftDecor', c.facade)}</div>
-    <div class="fld"><span>Korpus rəngi (yanlar, rəflər)<br><span class="info">indi: ${esc(E.matById(S, c.body).name)}</span></span>${decPick('deskBody', c.body)}</div>`;
+    ${tplStdFooter(c, { noStyle: true, noGlaze: true, facLabel: 'Fasad rəngi (qapılar, TV paneli)' })}`;
 }
 // TV divarı: hər hissə ayrıca — reyka, TV paneli, asma tumba, vitrin, penal; aç/bağla, ölçü, say, rəng
 function tvMediaHTML(c) {
@@ -3916,8 +3915,7 @@ function hallHTML(c) {
     <div class="fld"><span>Sütun əlavə et</span><div class="row" style="flex-wrap:wrap">${Object.entries(E.HALL_K).map(([k, l]) => `<button type="button" class="btn" data-act="hallAdd" data-v="${k}"${cols.length >= 8 ? ' disabled' : ''}>+ ${esc(l.replace(/ \(.*\)/, ''))}</button>`).join('')}</div></div>
     ${slat ? `<div class="fld"><span>Reykaların rəngi</span>${sw('wmat', g.wmat)}</div><div class="fld"><span>Reyka arxalığının rəngi</span>${sw('bmat', g.bmat)}</div>` : ''}
     ${soft || cols.some(q => q.k === 'nic' && (q.bb === 'pouf' || (q.cush && !['none', 'cons'].includes(q.bb)))) ? `<div class="tvmp"><b>Parça (pufik, döşək, yumşaq panellər)</b>${fabHTML('hallFab', g.ft, g.fc)}<p class="info" style="margin:0">Parça detalları üzlükçüdə hazırlanır — kəsim siyahısına düşmür; hesabda parça m² ilə və iş ayrıca yazılır.</p></div>` : ''}
-    <div class="fld"><span>Fasad rəngi (qapılar, siyirmələr)<br><span class="info">indi: ${esc(E.matById(S, c.facade).name)}</span></span>${decPick('loftDecor', c.facade)}</div>
-    <div class="fld"><span>Korpus rəngi<br><span class="info">indi: ${esc(E.matById(S, c.body).name)}</span></span>${decPick('deskBody', c.body)}</div>`;
+    ${tplStdFooter(c, { noStyle: true, noGlaze: true })}`;
 }
 // Moydadır: ölçülər, montaj, tumba, üstlük (daş), çanaq, kran, güzgü, yan şkaf
 function vanHTML(c) {
@@ -3956,10 +3954,26 @@ function vanHTML(c) {
     ${g.mt !== 'frame' ? `<div class="tvmp"><b>Yan şkaf</b>
       ${box('Növü', 'üstlüyün altında və ya yanında hündür penal', sg('sd', ent(E.VAN_SD), g.sd))}
       ${g.sd !== 'none' ? box('Tərəf', '', sg('sp', [['L', 'Sol'], ['R', 'Sağ']], g.sp)) + `<div class="dims">${stepFld('c.gen.sw', 'Eni', g.sw, 10, 200, 800)}${/^tall/.test(g.sd) ? stepFld('c.gen.th2', 'Penalın hündürlüyü', g.th2, 10, 900, 2400) : ''}</div>` + (/^tall/.test(g.sd) ? penDrwHTML(g) : '') : ''}</div>` : ''}
-    ${hasBox ? box('Fasad üslubu', 'CNC xonça naxışı qapı və siyirmələrdə', sg('dsty', [['flat', 'Düz'], ['xonca', 'Xonça (CNC)']], g.dsty || 'flat')) + (g.dsty === 'xonca' ? sg('dpat', [['reedFull', 'Daraq'], ['ribs', 'Rif'], ['arch', 'Tağ'], ['wave', 'Dalğa'], ['chevron', 'Ziqzaq'], ['grid', 'Kvadrat'], ['circle', 'Dairə'], ['neoRound', 'Klassik']], g.dpat) : '') : ''}
-    <div class="fld"><span>Fasad rəngi<br><span class="info">indi: ${esc(E.matById(S, c.facade).name)}</span></span>${dec('loftDecor', c.facade)}</div>
-    ${genGlazeHTML(c)}
-    <div class="fld"><span>Korpus rəngi<br><span class="info">indi: ${esc(E.matById(S, c.body).name)}</span></span>${dec('deskBody', c.body)}</div>`;
+    ${tplStdFooter(c, { noStyle: !hasBox })}`;
+}
+// standart "Konstruksiya və rəng" bloku: bütün trümo, moydadır, çarpayı, çamaşırxana, qarderob, mağaza, giriş, TV simmetrik şablonlarında eyni sıra və eyni başlıqla
+// opts: { bodyLabel?, facLabel?, noStyle?, noGlaze? }
+function tplStdFooter(c, opts) {
+  opts = opts || {};
+  const g = c.gen || {};
+  const sg2 = (k, items, cur) => `<div class="seg" role="group" style="flex-wrap:wrap">${items.map(([v, l]) => `<button type="button" data-set="c.gen.${k}" data-v="${v}" aria-pressed="${String(cur) === String(v)}">${l}</button>`).join('')}</div>`;
+  const CNC_OPTS = [['reedFull', 'Daraq'], ['ribs', 'Rif'], ['arch', 'Tağ'], ['wave', 'Dalğa'], ['chevron', 'Ziqzaq'], ['grid', 'Kvadrat'], ['circle', 'Dairə'], ['neoRound', 'Klassik']];
+  const styleBlock = opts.noStyle ? '' : `<div class="fld"><span>Fasad üslubu<br><span class="info">CNC xonça naxışı qapı və siyirmələrdə</span></span>${sg2('dsty', [['flat', 'Düz'], ['xonca', 'Xonça (CNC)']], g.dsty || 'flat')}${g.dsty === 'xonca' ? sg2('dpat', CNC_OPTS, g.dpat) : ''}</div>`;
+  const facLbl = opts.facLabel || 'Fasad rəngi (qapı və siyirmə)';
+  const bodLbl = opts.bodyLabel || 'Korpus rəngi (yan, rəf, üstlük)';
+  const glazeBlock = opts.noGlaze ? '' : genGlazeHTML(c);
+  const extra = opts.extra || '';
+  return `<div class="tvmp"><b>Konstruksiya və rəng</b>
+    ${styleBlock}
+    <div class="fld"><span>${facLbl}<br><span class="info">indi: ${esc(E.matById(S, c.facade).name)}</span></span>${decPick('loftDecor', c.facade)}</div>
+    ${extra}
+    ${glazeBlock}
+    <div class="fld"><span>${bodLbl}<br><span class="info">indi: ${esc(E.matById(S, c.body).name)}</span></span>${decPick('deskBody', c.body)}</div></div>`;
 }
 // Trümo: ölçülər, montaj, tumbalar, mərkəzi siyirmə, güzgü (lampalar, LED), üst rəflər, penal, pufik
 function truHTML(c) {
@@ -4007,13 +4021,7 @@ function truHTML(c) {
           + box('Yeri', '', sg('dsa', [['far', 'Kənarda'], ['center', 'Ortada'], ['near', 'Penalın yanında']], n.dsa)) : '') : ''}</div>
     <div class="tvmp"><b>Pufik</b>${tg('pouf', g.pouf, 'Pufik (diz yerinin altında)')}
       ${g.pouf ? fabHTML('hallFab', g.ft, g.fc) : ''}</div>
-    ${box('Fasad üslubu', 'CNC xonça naxışı qapı və siyirmələrdə', sg('dsty', [['flat', 'Düz'], ['xonca', 'Xonça (CNC)']], g.dsty || 'flat')) + (g.dsty === 'xonca' ? sg('dpat', [['reedFull', 'Daraq'], ['ribs', 'Rif'], ['arch', 'Tağ'], ['wave', 'Dalğa'], ['chevron', 'Ziqzaq'], ['grid', 'Kvadrat'], ['circle', 'Dairə'], ['neoRound', 'Klassik']], g.dpat) : '')}
-    <div class="fld"><span>Fasad rəngi<br><span class="info">indi: ${esc(E.matById(S, c.facade).name)}</span></span>${decPick('loftDecor', c.facade)}</div>
-    <div class="tvmp"><b>Siyirmələr</b>
-      ${box('Siyirmə üzünün forması', 'fasad kimi — qapılarla eyni; düz — naxışsız; qalanları CNC naxışı', sg('drp', [['', 'Fasad kimi'], ['flat', 'Düz'], ['reedFull', 'Daraq'], ['ribs', 'Rif'], ['arch', 'Tağ'], ['wave', 'Dalğa'], ['chevron', 'Ziqzaq'], ['grid', 'Kvadrat'], ['circle', 'Dairə'], ['neoRound', 'Klassik']], n.drp))}
-      <div class="fld"><span>Siyirmə rəngi<br><span class="info">${n.drmat ? 'indi: ' + esc(E.matById(S, n.drmat).name) : 'fasad rəngindədir'}</span></span>${decPick('genDrmat', n.drmat || c.facade)}<div class="seg wrap" role="group" style="margin-top:6px"><button type="button" data-act="genDrmat" data-v="" aria-pressed="${!n.drmat}">Fasad rəngi</button></div></div></div>
-    ${genGlazeHTML(c)}
-    <div class="fld"><span>Korpus və üstlük rəngi<br><span class="info">indi: ${esc(E.matById(S, c.body).name)}</span></span>${decPick('deskBody', c.body)}</div>`;
+    ${tplStdFooter(c, { bodyLabel: 'Korpus və üstlük rəngi (yan, rəf, üstlük)', extra: `<div class="fld"><span>Siyirmə rəngi<br><span class="info">${n.drmat ? 'indi: ' + esc(E.matById(S, n.drmat).name) : 'fasad rəngindədir'}</span></span>${decPick('genDrmat', n.drmat || c.facade)}</div>` })}`;
 }
 // Çamaşırxana: maşınların düzülüşü, alt / üst dolablar, çanaq, penal, qurutma
 function lauHTML(c) {
@@ -4055,9 +4063,7 @@ function lauHTML(c) {
       ${box('Tərəf', n.sw !== 'none' ? 'küncdə — yan rəflərlə maşınlar arasındakı kor küncdə' : '', sg('tall', ent(E.LAU_TALL).filter(([k]) => k !== 'K' || n.sw !== 'none'), n.tall))}
       ${G.tallMiss ? '<p class="info" style="margin:0">Penal sığmır — eni artırın, maşın yerini və ya penalı daraldın.</p>' : ''}${G.corner ? '<p class="info" style="margin:0">Penal küncdədir: yan divardakı rəflər penalın qapısı açılsın deyə ' + fmt(G.side.z0) + ' mm irəlidən başlayır.</p>' : ''}
       ${n.tall !== 'none' ? box('İçi', '', sg('tk', ent(E.LAU_TK), n.tk)) + box('Qapı', '', sg('tdo', ent(E.LAU_TDO), n.tdo)) + `<div class="dims">${stepFld('c.gen.tw', 'Eni', n.tw, 10, 350, 800)}</div>` + penDrwHTML(n) : ''}</div>
-    <div class="fld"><span>Fasad rəngi<br><span class="info">indi: ${esc(E.matById(S, c.facade).name)}</span></span>${decPick('loftDecor', c.facade)}</div>
-    ${genGlazeHTML(c)}
-    <div class="fld"><span>Korpus və üstlük rəngi<br><span class="info">indi: ${esc(E.matById(S, c.body).name)}</span></span>${decPick('deskBody', c.body)}</div>`;
+    ${tplStdFooter(c, { noStyle: true, bodyLabel: 'Korpus və üstlük rəngi (yan, rəf, üstlük)' })}`;
 }
 function bedHTML(c) {
   const g = c.gen, n = E.bedNorm(g, S, g.v), G = E.bedGeo(Object.assign({}, g, n));
@@ -4089,9 +4095,7 @@ function bedHTML(c) {
       ${tg('sh', n.sh, 'Yatağın üstündə rəf')}
       ${n.sh ? `<div class="dims">${stepFld('c.gen.shy', 'Rəfin hündürlüyü', n.shy, 10, 900, 2400)}${stepFld('c.gen.shd', 'Rəfin dərinliyi', n.shd, 10, 120, 350)}</div>` : ''}
       ${tg('led', n.led, 'LED işıq<br><span class="info">asma tumbanın altında, başlığın üstündə, rəfin altında</span>')}</div>
-    <div class="fld"><span>Fasad rəngi<br><span class="info">indi: ${esc(E.matById(S, c.facade).name)}</span></span>${decPick('loftDecor', c.facade)}</div>
-    ${genGlazeHTML(c)}
-    <div class="fld"><span>Korpus rəngi<br><span class="info">indi: ${esc(E.matById(S, c.body).name)}</span></span>${decPick('deskBody', c.body)}</div>`;
+    ${tplStdFooter(c, { noStyle: true })}`;
 }
 function wicHTML(c) {
   const g = c.gen, n = E.wicNorm(g, S, g.v), G = E.wicGeo(Object.assign({}, g, n));
@@ -4123,9 +4127,7 @@ function wicHTML(c) {
       ${box('Ortada ada', 'hər iki tərəfdən siyirmələr', sg('isl', ent(E.WIC_ISL), n.isl))}
       ${n.isl !== 'none' ? `<div class="dims">${stepFld('c.gen.iw', 'Adanın uzunluğu', n.iw, 10, 600, 2000)}</div>${G.isl ? '' : '<p class="info" style="margin:0">Ada üçün yer çatmır — otağı böyüdün.</p>'}` : tg('puf', n.puf, 'Ortada pufik')}
       ${box('Metal rəngi', 'asılqan borusu, profil', sg('ff', fins, n.ff))}</div>
-    <div class="fld"><span>Fasad rəngi (siyirmə, qapı)<br><span class="info">indi: ${esc(E.matById(S, c.facade).name)}</span></span>${decPick('loftDecor', c.facade)}</div>
-    ${genGlazeHTML(c)}
-    <div class="fld"><span>Korpus rəngi<br><span class="info">indi: ${esc(E.matById(S, c.body).name)}</span></span>${decPick('deskBody', c.body)}</div>`;
+    ${tplStdFooter(c, { noStyle: true })}`;
 }
 // qarderob otağı: asılqan borusu, çəkilən şalvarlıq, güzgü, kəmər asqısı, LED, ada şüşəsi — yalnız görüntü
 function wicDeco3D(g, b) {
@@ -4180,9 +4182,7 @@ function shopHTML(c) {
     <div class="tvmp"><b>Əlavələr</b>
       ${tg('led', n.led, 'LED işıq (rəflərin yuxarısında, vitrinlərdə)')}${tg('back', n.back, 'Arxa panel<br><span class="info">yoxdursa divar görünür</span>')}
       ${box('Metal rəngi', 'asılqan borusu, qarmaq, profil', sg('ff', fins, n.ff))}</div>
-    <div class="fld"><span>Fasad rəngi (qapı, siyirmə)<br><span class="info">indi: ${esc(E.matById(S, c.facade).name)}</span></span>${decPick('loftDecor', c.facade)}</div>
-    ${genGlazeHTML(c)}
-    <div class="fld"><span>Korpus rəngi<br><span class="info">indi: ${esc(E.matById(S, c.body).name)}</span></span>${decPick('deskBody', c.body)}</div>`;
+    ${tplStdFooter(c, { noStyle: true })}`;
 }
 // mağaza: asılqan borusu, ekonom panel yivləri, qarmaqlar, güzgü, LED, şüşə vitrin qutusu — yalnız görüntü
 function shopDeco3D(g, b) {

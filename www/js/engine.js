@@ -3923,23 +3923,25 @@ function truDesk(g) {
 function truPanels(g, F, Dc) {
   const deco = typeof Dc === 'function' ? Dc : () => {};
   // üst səviyyə (sub-template deyil) trümo + penalı share rejimində birləşdirirsə — trümonun penal tərəfindəki yan dayağı atılır, penal paneli ortaq divar olur
-  if (g.tc !== 'none' && (g.dsj || 'share') === 'share' && g._ng === undefined && g.ped === 'none') g = Object.assign({}, g, { _ng: g.tc });
+  // tumba penal tərəfindədirsə — tumbanın həmin yanı atılır (penal paneli tumbanın yanı olur); tumba yoxdursa — yan dayaq / mərkəzi siyirmənin asma yan paneli atılır
+  if (g.tc !== 'none' && (g.dsj || 'share') === 'share' && g._ng === undefined && g.mt !== 'frame') g = Object.assign({}, g, { _ng: g.tc });
   const G = truGeo(g), { t, W, D, TH, yU, yP, dc, zf } = G, A = F, r1 = v => Math.round(v * 10) / 10;
   // üstlük (qalınlaşdırılmış: altında ön və yan zolaqlar — 36 mm görünüş)
   A({ name: 'Üstlük', shape: 'rect', w: W, h: D, r: g.rad ? 60 : 0, orient: 'flat', x: W / 2, y: yU, z: D / 2, edge: 2 });
   if (g.tk) { A({ name: 'Üstlük qalınlaşdırma (ön)', shape: 'rect', w: W, h: 80, x: W / 2, y: yP, z: D - 40, edge: 2 });
     [40, W - 40].forEach((x, i) => A({ name: 'Üstlük qalınlaşdırma (' + (i ? 'sağ' : 'sol') + ')', shape: 'rect', w: 80, h: D - 80, x, y: yP, z: (D - 80) / 2, edge: 2 })); }
   // tumba: yanlar, alt, üst plankalar, arxa HDF; döşəmədə — sokol, ayaqlıda — ayaqlar
-  const box = (pre, x0, x1, ya, yb, d, o) => { const w = x1 - x0, ys = g.mt === 'floor' && !(o && o.hang) ? 0 : ya;
-    A({ name: pre + ' sol yan', shape: 'rect', w: d, h: yb - ys, orient: 'side', x: x0 + t / 2, y: ys, z: d / 2 });
-    A({ name: pre + ' sağ yan', shape: 'rect', w: d, h: yb - ys, orient: 'side', x: x1 - t / 2, y: ys, z: d / 2 });
+  // o.ng: 'L' | 'R' — həmin yan atılır (penalın paneli onun yerinə); x0/x1 isə həmişə tumbanın öz çöl ölçüsüdür
+  const box = (pre, rx0, rx1, ya, yb, d, o) => { const ng = o && o.ng, x0 = ng === 'L' ? rx0 - t : rx0, x1 = ng === 'R' ? rx1 + t : rx1, w = x1 - x0, ys = g.mt === 'floor' && !(o && o.hang) ? 0 : ya;
+    if (ng !== 'L') A({ name: pre + ' sol yan', shape: 'rect', w: d, h: yb - ys, orient: 'side', x: x0 + t / 2, y: ys, z: d / 2 });
+    if (ng !== 'R') A({ name: pre + ' sağ yan', shape: 'rect', w: d, h: yb - ys, orient: 'side', x: x1 - t / 2, y: ys, z: d / 2 });
     A({ name: pre + ' altı', shape: 'rect', w: w - 2 * t, h: d, x: x0 + w / 2, y: ya, z: d / 2 });
     if (o && o.top) A({ name: pre + ' üstü', shape: 'rect', w: w - 2 * t, h: d, x: x0 + w / 2, y: yb - t, z: d / 2 });
     else [d - 40, 40].forEach((zz, k) => A({ name: pre + ' üst planka (' + (k ? 'arxa' : 'ön') + ')', shape: 'rect', w: w - 2 * t, h: 80, x: x0 + w / 2, y: yb - t, z: zz }));
-    A({ name: pre + ' arxası', shape: 'rect', w: w - 2, h: yb - ya - 2, orient: 'front', mat: 'back', x: x0 + w / 2, y: ya + 1, z: -2, edge: 0 });
+    A({ name: pre + ' arxası', shape: 'rect', w: rx1 - rx0 - 2, h: yb - ya - 2, orient: 'front', mat: 'back', x: (rx0 + rx1) / 2, y: ya + 1, z: -2, edge: 0 });
     if (g.mt === 'floor' && !(o && o.hang) && g.pl > 0) A({ name: pre + ' sokolu', shape: 'rect', w: w - 2 * t, h: g.pl, orient: 'front', x: x0 + w / 2, y: 0, z: d - 30 - t / 2, edge: 0.4 });
     if (g.mt === 'legs' && !(o && o.hang)) { const L0 = LEG_BY[g.leg] || LEGS[0], ld = L0.d;
-      [x0 + 40, x1 - 40].forEach(xx => [d - 40, 40].forEach(zz => A({ name: pre + ' ayağı', shape: 'leg', leg: g.leg, fin: g.lf, w: ld, h: g.lh, x: r1(xx), y: 0, z: zz }))); } };
+      [rx0 + 40, rx1 - 40].forEach(xx => [d - 40, 40].forEach(zz => A({ name: pre + ' ayağı', shape: 'leg', leg: g.leg, fin: g.lf, w: ld, h: g.lh, x: r1(xx), y: 0, z: zz }))); } };
   const drawer = (nm, x0, x1, fy0, fy1, yMin, zMin, inner) => { const dw = x1 - x0, dh = fy1 - fy0, sl = Math.max(zMin ? 150 : 250, Math.floor((dc - Math.max(30, zMin || 0)) / 50) * 50), bw = dw - (inner ? 0 : 2 * t) - 26,   // inner: x0..x1 — yanların arasındakı boşluq (mərkəzi siyirmə), yoxsa tumbanın çöl eni
     bh = clamp(Math.round((fy1 - Math.max(fy0 + 20, (yMin || 0) + t + 12) - 35) / 10) * 10, 50, 250), by = Math.round(Math.max(fy0 + 20, (yMin || 0) + t + 12)), bx = x0 + dw / 2, z0 = dc - sl, z1 = dc;
     [bx - bw / 2 + t / 2, bx + bw / 2 - t / 2].forEach(xx => A({ name: nm + ': qutu yanı', shape: 'rect', w: sl, h: bh, orient: 'side', x: r1(xx), y: by, z: (z0 + z1) / 2, edge: 0.4 }));
@@ -3954,18 +3956,19 @@ function truPanels(g, F, Dc) {
       xs.forEach(x => A({ name: 'Karkas tiri (eninə)', shape: 'tube', prof: '20x20', axis: 'z', w: D - 50 - G.a, x, y: yy, z: D / 2, fin: g.mf })); }); }
   // tumbalar
   G.peds.forEach(p => { const pre = 'Tumba (' + (p.s === 'L' ? 'sol' : 'sağ') + ')', ya = G.y0 + (g.mt === 'floor' ? g.pl : 0), hang = G.fr || g.mt === 'wall', yb = G.fr ? yP - G.a : yP, yb0 = hang ? yb - (G.fr ? g.H : yP - G.y0) : ya;
-    box(pre, p.x0, p.x1, yb0, yb, dc, hang ? { hang: true } : null);
-    const fy0 = yb0, fy1 = yb - 2, hh = fy1 - fy0, x0 = p.x0, x1 = p.x1, hinge = p.s === 'L' ? 'L' : 'R', yMin = yb0;
+    const ng = g._ng === p.s ? p.s : '';   // share: penal tərəfdəki tumbanın yanı penalın panelidir
+    box(pre, p.x0, p.x1, yb0, yb, dc, hang || ng ? { hang, ng } : null);
+    const fy0 = yb0, fy1 = yb - 2, hh = fy1 - fy0, x0 = ng === 'L' ? p.x0 - t : p.x0, x1 = ng === 'R' ? p.x1 + t : p.x1, fx0 = p.x0, fx1 = p.x1, hinge = p.s === 'L' ? 'L' : 'R', yMin = yb0;
     const pk = g.pk === 'mix' && hh < 450 ? 'drw' : g.pk;   // alçaq asma tumbada qapı + siyirmə sığmır; siyirmə ən azı 110 mm
     if (pk === 'drw' || pk === 'mix') { const n = pk === 'mix' ? 1 : Math.min(g.nd, Math.max(1, Math.floor(hh / 110))), top = pk === 'mix' ? clamp(Math.round(hh * 0.3), 150, 220) : 0;
       if (pk === 'mix') { A({ name: pre + ' ara panel', shape: 'rect', w: Math.round(x1 - x0 - 2 * t), h: dc, x: (x0 + x1) / 2, y: Math.round(fy1 - top - t), z: dc / 2 });
-        const nm = pre + ': siyirmə'; const sl = drawer(nm, x0, x1, fy1 - top, fy1, fy1 - top - t); front(nm, x0, x1, fy1 - top, fy1, { hw: 'drawer', sl });
+        const nm = pre + ': siyirmə'; const sl = drawer(nm, x0, x1, fy1 - top, fy1, fy1 - top - t); front(nm, fx0, fx1, fy1 - top, fy1, { hw: 'drawer', sl });
         A({ name: pre + ' rəfi', shape: 'rect', w: Math.round(x1 - x0 - 2 * t - 2), h: dc - 20, x: (x0 + x1) / 2, y: Math.round(fy0 + (hh - top) / 2), z: (dc - 20) / 2 });
-        front(pre + ' qapısı', x0, x1, fy0, fy1 - top - 1.5, { hw: 'door', hinge }); }
-      else { const dh = hh / n; for (let j = 0; j < n; j++) { const nm = pre + ': siyirmə ' + (n - j), a0 = fy0 + j * dh, a1 = a0 + dh, sl = drawer(nm, x0, x1, a0, a1, j ? 0 : yMin); front(nm, x0, x1, a0, a1, { hw: 'drawer', sl }); } } }
+        front(pre + ' qapısı', fx0, fx1, fy0, fy1 - top - 1.5, { hw: 'door', hinge }); }
+      else { const dh = hh / n; for (let j = 0; j < n; j++) { const nm = pre + ': siyirmə ' + (n - j), a0 = fy0 + j * dh, a1 = a0 + dh, sl = drawer(nm, x0, x1, a0, a1, j ? 0 : yMin); front(nm, fx0, fx1, a0, a1, { hw: 'drawer', sl }); } } }
     else { const ns = Math.max(1, Math.round(hh / 260) - 1);
       for (let s = 1; s <= ns; s++) A({ name: pre + ' rəfi ' + s, shape: 'rect', w: Math.round(x1 - x0 - 2 * t - 2), h: dc - 20, x: (x0 + x1) / 2, y: Math.round(fy0 + s * hh / (ns + 1)), z: (dc - 20) / 2 });
-      if (pk === 'door') front(pre + ' qapısı', x0, x1, fy0, fy1, { hw: 'door', hinge }); } });
+      if (pk === 'door') front(pre + ' qapısı', fx0, fx1, fy0, fy1, { hw: 'door', hinge }); } });
   // tumbasız: döşəmədə — yan dayaqlar; ayaqlı — çərçivə (царга) + 4 ayaq
   if (G.gable) [0, W - t].forEach((x, i) => { if (g._ng !== (i ? 'R' : 'L')) A({ name: 'Yan dayaq (' + (i ? 'sağ' : 'sol') + ')', shape: 'rect', w: dc + t, h: yP, orient: 'side', x: x + t / 2, y: 0, z: (dc + t) / 2 }); });   // siyirmə fasadı yanların arasındadır — yanlar fasadın ön üzünə qədər
   if (G.apron) { const L0 = LEG_BY[g.leg] || LEGS[0], ld = L0.d, ah = G.ah, ya = yP - ah;
@@ -3977,12 +3980,13 @@ function truPanels(g, F, Dc) {
     if (hb > 60) A({ name: 'Arxa panel (diz yeri)', shape: 'rect', w: G.kneeW, h: hb, orient: 'front', x: (G.kx0 + G.kx1) / 2, y: Math.round(yb - hb), z: t / 2 + 20 }); }   // alt kənarı görünür — kromka
   // mərkəzi siyirmə (diz yerinin üstündə): tumba yoxdursa — üstlükdən asılan yan panellər
   if (G.cd && G.kneeW > 250) { let x0 = G.kx0, x1 = G.kx1; const hp = g.cdh + 30, yT = G.yT;
-    const needL = !G.gable && !G.apron && !G.peds.some(p => p.s === 'L'), needR = !G.gable && !G.apron && !G.peds.some(p => p.s === 'R');
+    const needL = !G.gable && !G.apron && !G.peds.some(p => p.s === 'L') && g._ng !== 'L', needR = !G.gable && !G.apron && !G.peds.some(p => p.s === 'R') && g._ng !== 'R';   // share: penal tərəfdə asma yan panel yoxdur — siyirmə qutusu penalın panelinə bərkidilir
     if (needL) { A({ name: 'Mərkəzi siyirmə: yan panel (sol)', shape: 'rect', w: dc, h: hp, orient: 'side', x: x0 + t / 2, y: yT - hp, z: dc / 2 }); x0 += t; }
     if (needR) { A({ name: 'Mərkəzi siyirmə: yan panel (sağ)', shape: 'rect', w: dc, h: hp, orient: 'side', x: x1 - t / 2, y: yT - hp, z: dc / 2 }); x1 -= t; }
-    if (G.gable || needL || needR) { const ad = G.gable ? dc + t : dc; A({ name: 'Mərkəzi siyirmə: alt panel', shape: 'rect', w: Math.round(x1 - x0), h: ad, x: (x0 + x1) / 2, y: Math.round(yT - hp), z: ad / 2 });
+    const onP = !G.gable && !G.apron && !!g._ng && !G.peds.some(p => p.s === g._ng);   // share: qutu penal tərəfdə penalın panelinə söykənir
+    if (G.gable || needL || needR || onP) { const ad = G.gable ? dc + t : dc; A({ name: 'Mərkəzi siyirmə: alt panel', shape: 'rect', w: Math.round(x1 - x0), h: ad, x: (x0 + x1) / 2, y: Math.round(yT - hp), z: ad / 2 });
       if (!G.peds.length && !G.gable) A({ name: 'Mərkəzi siyirmə: arxa planka (divara / üstlüyə bərkidilir)', shape: 'rect', w: Math.round(x1 - x0), h: hp - t, orient: 'front', x: (x0 + x1) / 2, y: Math.round(yT - hp + t), z: t / 2, edge: 0 }); }
-    const nm = 'Mərkəzi siyirmə', y1 = yT - 2, y0 = y1 - g.cdh, sl = drawer(nm, x0, x1, y0, y1, 0, G.apron ? 40 + t + 4 : !G.peds.length && !G.gable && (needL || needR) ? t + 5 : 0, true); front(nm, G.kx0, G.kx1, y0, y1 + 1, { hw: 'drawer', sl }); }
+    const nm = 'Mərkəzi siyirmə', y1 = yT - 2, y0 = y1 - g.cdh, sl = drawer(nm, x0, x1, y0, y1, 0, G.apron ? 40 + t + 4 : !G.peds.length && !G.gable && (needL || needR || onP) ? t + 5 : 0, true); front(nm, G.kx0, G.kx1, y0, y1 + 1, { hw: 'drawer', sl }); }
   if (g.led && G.kneeW > 100) deco({ t: 'led', x0: G.kx0 + 30, x1: G.kx1 - 30, y: (G.cd ? G.cdy : yP) - 2, z: dc - 40 });
   // üstündə rəf qüllələri (güzgünün yanlarında)
   if (g.sup !== 'none') { const sd = Math.min(g.sd2, D - 60), hh = g.sh2, ns = Math.max(1, Math.round(hh / 230) - 1);

@@ -27,7 +27,9 @@ ok(/^[a-z0-9]{10,20}$/.test(L.rid(12)) && /^[a-z0-9]{8,20}$/.test(L.rid(10)), 'o
 const R = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'database.rules.json'), 'utf8')).rules.rooms.$room;
 ok(/auth != null/.test(R['.read']) && /host\/uid/.test(R['.write']) && R.g && R.sg, 'bazanın qaydaları natamamdır');
 const app = fs.readFileSync(path.join(__dirname, '..', 'www', 'js', 'app.js'), 'utf8');
-ok(/delete o\.price/.test(app) && /\['hw', 'legPrices', 'metalPrices'/.test(app), 'müştəriyə gedən məlumatdan qiymətlər silinmir');
+ok(/delete o\.price/.test(app) && /function liveSanS\(\) \{ return E\.liveSafeSettings\(S\); \}/.test(app), 'müştəriyə gedən məlumatdan qiymətlər silinmir');
+{ const E = require('../www/js/engine.js'), S = E.normSettings({ laborPct: 37 }); S.materials[0].price = 98765; S.qaliq = { items: [{ id: 'Q-0001', src: 'Müştəri' }] };
+  const o = E.liveSafeSettings(S); ok(!('laborPct' in o) && !('qaliq' in o) && o.materials[0].price === 0, 'liveSafeSettings qiyməti / anbarı saxlayır'); }
 ok(fs.readFileSync(path.join(__dirname, '..', 'www', 'sw.js'), 'utf8').includes("'js/live.js'"), 'live.js keşdə yoxdur');
 // keş: proqramın faylları əvvəlcə internetdən (yoxsa web.app-də köhnə versiya ilişib qalır)
 { const sw = fs.readFileSync(path.join(__dirname, '..', 'www', 'sw.js'), 'utf8');

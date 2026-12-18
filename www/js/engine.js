@@ -4119,6 +4119,9 @@ function lauGeo(g) {
   const rx0 = L ? bx1 : xa, rx1 = L ? xb : bx0;
   const bases = Array.from({ length: nb }, (_, i) => ({ x0: rx0 + i * rest / nb, x1: rx0 + (i + 1) * rest / nb }));
   const sinkI = g.sink && nb ? (L ? 0 : nb - 1) : -1;
+  // 300 mm-dən dar qalan yer boş qalmasın: dar açıq rəf ("Boş qalır" seçilməyibsə). Divar tərəfində penal yoxdursa öz yan paneli olur
+  const wallX = L ? rx1 : rx0, byTall = !!tall && (L ? Math.abs(tall.x0 - xb) < 0.5 : Math.abs(tall.x1 - xa) < 0.5), fillP = byTall ? 0 : t;
+  const fill = !nb && !keepEmpty && rest - fillP >= 80 ? { x0: L ? rx0 : rx0 + fillP, x1: L ? rx1 - fillP : rx1, px: fillP ? (L ? rx1 - t / 2 : rx0 + t / 2) : null } : null;
   // sütun: paltaryuyan altda, quruducu üstdə; yuxarıda dolab
   const dry0 = ph + g.ah + lauGap(g), csMin = Math.round(dry0 + g.ah + 30), cs0 = g.ch > 0 ? Math.max(csMin, Math.round(H - g.ch)) : csMin, cs = cs0 - csMin < 100 ? csMin : cs0;   // 100 mm-dən az açıq yer işə yaramır: üst dolab quruducunun üstünə enir
   // üstlük: sütundan başqa hər yerdə
@@ -4130,7 +4133,7 @@ function lauGeo(g) {
     if (stack) { if (nb) split(rx0, rx1, g.up === 'open'); }
     else if (g.up === 'mix' && nb) { if (L) { split(bx0, bx1, true); split(rx0, rx1, false); } else { split(rx0, rx1, false); split(bx0, bx1, true); } }
     else split(xa, xb, g.up === 'open'); }
-  return { t, W, H, D, TH, tt, dc: D - 20 - t, nm, nw, xa, xb, tall, tallMiss, corner, side, ph, outerT, innerT, bx0, bx1, niches, rx0, rx1, rest: Math.max(0, Math.round(rest)), bases, sinkI, dry0, csMin, cs, tops, yu0, uh, ups, stack, raised, L };
+  return { t, W, H, D, TH, tt, dc: D - 20 - t, nm, nw, xa, xb, tall, tallMiss, corner, side, ph, outerT, innerT, bx0, bx1, niches, rx0, rx1, rest: Math.max(0, Math.round(rest)), fill, bases, sinkI, dry0, csMin, cs, tops, yu0, uh, ups, stack, raised, L };
 }
 function lauPanels(g, F, Dc) {
   const deco = typeof Dc === 'function' ? Dc : () => {};
@@ -4207,6 +4210,16 @@ function lauPanels(g, F, Dc) {
     G.niches.slice(1).forEach((q, i) => A({ name: 'Maşınlar arası arakəsmə', shape: 'rect', w: dc, h: ys, orient: 'side', x: r1(q.x0 - t / 2), y: 0, z: dc / 2 }));
     G.niches.forEach((q, i) => A({ name: 'Üstlük altı planka (maşın yeri' + (G.niches.length > 1 ? ' ' + (i + 1) : '') + ')', shape: 'rect', w: Math.round(q.x1 - q.x0), h: 100, x: r1((q.x0 + q.x1) / 2), y: Math.round(ys - t), z: 60, edge: 0 }));
     G.niches.forEach((q, i) => { if (G.raised) pedestal('Podium' + (G.niches.length > 1 ? ' ' + (i + 1) : ''), q); appl(G.nm === 2 && i === (G.L ? 1 : 0) ? 'dryer' : 'washer', q, G.ph); }); }
+  // dar açıq rəf: maşın yeri ilə penal / divar arasında (sütunda tam hündürlük, yan-yana düzülüşdə üstlüyün altında)
+  if (G.fill) { const f = G.fill, ya = G.stack ? g.pl : yb0, yb = G.stack ? H : ybT, w = f.x1 - f.x0, cx = r1((f.x0 + f.x1) / 2), pre = 'Dar açıq rəf';
+    if (f.px != null) A({ name: pre + ' yan paneli', shape: 'rect', w: dc, h: Math.round(yb), orient: 'side', x: r1(f.px), y: 0, z: dc / 2 });
+    A({ name: pre + ' altı', shape: 'rect', w: Math.round(w - 2), h: dc, x: cx, y: ya, z: dc / 2 });
+    if (G.stack) A({ name: pre + ' üstü', shape: 'rect', w: Math.round(w - 2), h: dc, x: cx, y: H - t, z: dc / 2 });
+    A({ name: pre + ' arxası', shape: 'rect', w: Math.round(w - 2), h: Math.round(yb - ya - 2), orient: 'front', mat: 'back', x: cx, y: ya + 1, z: -2, edge: 0 });
+    if (g.pl > 0 && ya > 0) A({ name: pre + ' sokolu', shape: 'rect', w: Math.round(w - 2), h: ya, orient: 'front', x: cx, y: 0, z: dc - 30 - t / 2, edge: 0.4 });
+    const top = G.stack ? H - t : yb, ns = Math.max(1, Math.round((top - ya - t) / 350) - 1);
+    for (let k = 1; k <= ns; k++) A({ name: pre + ' rəfi' + (ns > 1 ? ' ' + k : ''), shape: 'rect', w: Math.round(w - 2), h: dc - 20, x: cx, y: Math.round(ya + t + k * (top - ya - t) / (ns + 1)), z: (dc - 20) / 2,
+      note: k === 1 ? 'Yuyucu vasitələr, dəsmal üçün; rəflər yan panellərə rəf tutucusu ilə taxılır' : undefined }); }
   // üstlük
   G.tops.forEach(q => { const w = q.x1 - q.x0;
     A({ name: 'Üstlük', shape: 'rect', w: Math.round(w), h: D, orient: 'flat', x: r1((q.x0 + q.x1) / 2), y: TH - t, z: D / 2, edge: 2, note: G.sinkI >= 0 ? 'Çanaq üçün kəsik yerində çanağın şablonu ilə açılır' : undefined });

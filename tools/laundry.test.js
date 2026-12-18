@@ -83,5 +83,28 @@ for (let i = 0; i < 300; i++) {
   r = T('lauSideL', { pdr: true }); ok(!fr(r), 'siyirmə: yan-yana düzülüşdə olmamalı');
   { const c0 = E.newCabinet('lauStackL', S); c0.gen.pdr = true; const c = E.normCabinet(c0, S); c.panels = E.genPanels(c.gen); const pr = E.normProject({ cabinets: [E.normCabinet(c, S)] }, S), cut = E.cutList(pr, S), cost = E.costing(pr, S, cut, E.nestAll(cut, S));
     ok(JSON.stringify(cut.groups.map(x => x.rows.map(q => q.name))).includes('quruducunun altlığı') && Object.keys(cost.hwl).length > 0, 'siyirmə: kəsimdə altlıq yoxdur'); } }
+// 300 mm-dən dar qalan yer boş görünməsin: dar açıq rəf ilə dolur ("Boş qalır" seçilməyibsə)
+{ const L = over => { const c0 = E.newCabinet('lauLshape', S); Object.assign(c0.gen, over); const c = E.normCabinet(c0, S); c.panels = E.genPanels(c.gen); const n = E.normCabinet(c, S), g = n.gen, N = E.lauNorm(g, S, g.v);
+    run('dar yer ' + JSON.stringify(over), c0); return { b: E.build(n, S), N, G: E.lauGeo(Object.assign({}, g, N)) }; };
+  // x boyunca döşəmədən 1500 mm hündürlükdə heç bir detal olmayan yer (yan rəflər və maşın sütununun içi istisna)
+  const holes = (b, G, y) => { const o = b.origin || { x: 0 }, segs = b.parts.filter(p => p.box && !p.hidden && p.box.y <= y && p.box.y + p.box.sy >= y).map(p => [p.box.x + o.x, p.box.x + o.x + p.box.sx]);
+    if (G.side) segs.push([G.side.x0, G.side.x1 + (G.side.L ? 0 : 0)]); G.niches.forEach(q => segs.push([q.x0, q.x1])); segs.sort((a, c) => a[0] - c[0]);
+    const out = []; let x = G.side && G.side.L ? G.side.x1 : 0; const end = G.side && !G.side.L ? G.side.x0 : G.W;
+    segs.forEach(([a, c]) => { if (a > x + 2 && a < end) out.push(Math.round(x) + '–' + Math.round(a)); x = Math.max(x, c); }); if (end > x + 2) out.push(Math.round(x) + '–' + Math.round(end)); return out; };
+  const user = { sw: 'L', sl: 1680, sd: 300, sy: 1100, sg: 0 };
+  let r = L(user); ok(r.G.rest > 0 && r.G.rest < 300 && r.G.fill, 'dar yer: istifadəçinin ölçüsündə dar rəf yoxdur (qalan ' + r.G.rest + ')');
+  ok(r.G.fill && Math.abs(r.G.fill.x0 - r.G.tall.x1) < 0.5 && Math.abs(r.G.fill.x1 - r.G.niches[0].x0 + 18) < 0.5, 'dar yer: rəf penalla sütun arasını tam doldurmur');
+  let h = holes(r.b, r.G, 1500); ok(!h.length, 'dar yer: penalla sütun arasında boşluq qalıb ' + h.join(', '));
+  ok(r.b.parts.filter(p => /^Dar açıq rəf rəfi/.test(p.name)).length >= 3, 'dar yer: hündür dar rəfdə rəf azdır');
+  ok(!r.b.parts.some(p => p.name === 'Dar açıq rəf yan paneli'), 'dar yer: penalın yanında artıq yan panel');
+  r = L(Object.assign({}, user, { rk: 'empty' })); ok(!r.G.fill && !r.b.parts.some(p => /^Dar açıq rəf/.test(p.name)), 'dar yer: "Boş qalır" seçiləndə rəf qoyulub');
+  r = L(Object.assign({}, user, { sg: 100 })); ok(!r.G.fill && r.G.rest === 0, 'dar yer: şablonun öz ölçüsü dəyişib (qalan ' + r.G.rest + ')');
+  // yan-yana düzülüş, divar tərəfində penal yoxdur: öz yan paneli, üstlüyün altında
+  r = L({ sw: 'L', sg: 0, lay: 'side', pos: 'R', W: 1850, tall: 'none' }); ok(r.G.fill && r.G.fill.px != null, 'dar yer: yan-yana divar tərəfində yan panel yoxdur (qalan ' + r.G.rest + ')');
+  ok(r.b.parts.filter(p => /^Dar açıq rəf/.test(p.name) && p.box).every(p => p.box.y + p.box.sy <= r.G.TH - r.G.tt + 1), 'dar yer: yan-yana rəf üstlükdən yuxarı çıxır');
+  h = holes(r.b, r.G, 500); ok(!h.length, 'dar yer: yan-yana boşluq qalıb ' + h.join(', '));
+  // çox dar (80 mm-dən az) yer boş qalır
+  r = L({ sw: 'L', sg: 0, lay: 'side', pos: 'R', W: 1700, tall: 'none', nwx: 0 }); ok(!r.G.fill || r.G.fill.x1 - r.G.fill.x0 >= 80, 'dar yer: 80 mm-dən dar rəf');
+}
 console.log(bad ? 'çamaşırxana: ' + bad + ' problem (' + checks + ' yoxlama)' : 'çamaşırxana: problem yoxdur (' + checks + ' yoxlama)');
 process.exit(bad ? 1 : 0);

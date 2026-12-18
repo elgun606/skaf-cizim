@@ -4012,24 +4012,29 @@ const LAU_LAY = { side: 'Yan-yana (üstlüyün altında)', stack: 'Üst-üstə (
 const LAU_POS = { L: 'Solda', R: 'Sağda' };
 const LAU_BK = { door: 'Qapılı', drw: 'Siyirməli', bsk: 'Çirkli paltar səbəti', mix: 'Siyirmə + qapı', open: 'Açıq rəflər' };
 const LAU_UP = { cab: 'Qapılı dolablar', mix: 'Dolab + maşınların üstündə açıq rəf', open: 'Açıq rəflər', none: 'Yoxdur' };
-const LAU_TALL = { none: 'Yoxdur', L: 'Solda', R: 'Sağda' };
+const LAU_TALL = { none: 'Yoxdur', L: 'Solda', R: 'Sağda', K: 'Küncdə (yan rəflərin yanında)' };   // K — yalnız yan divarda rəf olanda
+const LAU_RK = { cab: 'Alt dolablar', empty: 'Boş qalır' };   // maşınlarla penal / divar arasında qalan yer
 const LAU_TK = { iron: 'Ütü taxtası + süpürgə', broom: 'Süpürgə / tozsoran', shelf: 'Rəflər (məişət kimyası)' };
 const LAU_TDO = { door: 'Qapılı (standart)', none: 'Qapısız (açıq rəflər)' };
 const LAU_SW = { none: 'Yoxdur', L: 'Sol divarda', R: 'Sağ divarda' };   // L-forma: yan divarda asma açıq rəflər
 const LAU_CO = { door: 'Qapılı dolab', open: 'Açıq rəflər' };              // sütunun üstü (quruducudan yuxarı)
 const LAU_DRY = { none: 'Yoxdur', rail: 'Asılqan barı', rack: 'Açılan divar quruducusu' };
 const LAU_DEF = { W: 2400, H: 2400, D: 650, TH: 920, pl: 100, aw: 600, ah: 850, ad: 600, lay: 'side', pos: 'L', bk: 'door', sink: false, up: 'cab', ug: 550, ud: 350, dry: 'none',
-  tall: 'none', tw: 500, tk: 'iron', ph: 0, cov: false, ps: true, led: false, thk: true, ff: 'chrome', co: 'door', sw: 'none', sl: 1200, sd: 300, sy: 1100, sg: 100 };
+  tall: 'none', tw: 500, tk: 'iron', ph: 0, cov: false, ps: true, led: false, thk: true, ff: 'chrome', co: 'door', sw: 'none', sl: 1200, sd: 300, sy: 1100, sg: 100, nwx: 0, ch: 0, rk: 'cab' };
 function lauNorm(g0, S, v) {
   const V = Object.assign({}, LAU_DEF, LAU_V[v] || {}), q = k => g0[k] === undefined ? V[k] : g0[k], pick = (k, M) => M[q(k)] ? q(k) : V[k], b = k => { const x = q(k); return !!(+x || x === true); };
   const o = { W: clamp(num(q('W')), 650, 6000), H: clamp(num(q('H')), 1800, 3000), D: clamp(num(q('D')), 450, 750), TH: clamp(num(q('TH')), 850, 1300), pl: clamp(num(q('pl')), 0, 150),
     aw: clamp(num(q('aw')), 550, 700), ah: clamp(num(q('ah')), 600, 1000), ad: clamp(num(q('ad')), 400, 700), lay: pick('lay', LAU_LAY), pos: pick('pos', LAU_POS), bk: pick('bk', LAU_BK), sink: b('sink'),
     up: pick('up', LAU_UP), ug: clamp(num(q('ug')), 350, 900), ud: clamp(num(q('ud')), 250, 450), dry: pick('dry', LAU_DRY), tall: pick('tall', LAU_TALL), tw: clamp(num(q('tw')), 350, 800), tk: pick('tk', LAU_TK), tdo: q('tdo') === 'none' ? 'none' : 'door',
     ph: clamp(num(q('ph')), 0, 600), cov: b('cov'), ps: b('ps'), led: b('led'), thk: b('thk'), ff: LEG_FIN[q('ff')] ? q('ff') : V.ff,
-    co: pick('co', LAU_CO), sw: pick('sw', LAU_SW), sl: clamp(num(q('sl')), 400, 3000), sd: clamp(num(q('sd')), 200, 450), sy: clamp(num(q('sy')), 300, 1800), sg: clamp(num(q('sg')), 0, 600) };
+    co: pick('co', LAU_CO), sw: pick('sw', LAU_SW), sl: clamp(num(q('sl')), 400, 3000), sd: clamp(num(q('sd')), 200, 450), sy: clamp(num(q('sy')), 300, 1800), sg: clamp(num(q('sg')), 0, 600), rk: pick('rk', LAU_RK) };
   o.sy = Math.min(o.sy, o.H - 400);
+  if (o.tall === 'K' && o.sw === 'none') o.tall = 'L';   // künc yalnız yan divarda rəf olanda var
+  // maşın yerinin eni (0 — avtomatik: maşın + 20, qalan dar yer maşın yerinə verilir) və sütunun üst dolabının hündürlüyü (0 — quruducudan tavana qədər)
+  const nwx = num(q('nwx')), ch = num(q('ch'));
+  o.nwx = nwx > 0 ? clamp(Math.round(nwx), o.aw + 15, 1200) : 0; o.ch = ch > 0 ? clamp(Math.round(ch), 250, 1500) : 0;
   penDrNorm(Object.assign({}, V, g0), o);
-  const t = 18, nm = o.lay === 'side' || o.lay === 'raised' ? 2 : 1, need = o.lay === 'stack' ? o.aw + 20 + 2 * t : nm * (o.aw + 20) + (nm + 1) * t;
+  const t = 18, nm = o.lay === 'side' || o.lay === 'raised' ? 2 : 1, nw0 = o.nwx || o.aw + 20, need = o.lay === 'stack' ? nw0 + 2 * t : nm * nw0 + (nm + 1) * t;
   o.W = Math.max(o.W, need + (o.sw !== 'none' ? o.sd + o.sg : 0) + (o.tall !== 'none' ? o.tw : 0) * 0); if (o.lay === 'raised' && o.ph < 200) o.ph = 300;
   if (o.lay === 'stack') { if (o.ph > 0 && o.ph < 100) o.ph = 100; o.H = Math.max(o.H, Math.ceil((o.ph + 2 * o.ah + (o.ps ? 60 : 15) + 30 + t + 2) / 10) * 10); }   // sütun: iki maşın sığmalıdır
   return o;
@@ -4038,26 +4043,34 @@ function lauNorm(g0, S, v) {
 function lauGeo(g) {
   const t = 18, W = g.W, H = g.H, D = g.D, tt = g.thk ? 2 * t : t, stack = g.lay === 'stack', raised = g.lay === 'raised', nm = stack || g.lay === 'one' ? 1 : 2;
   // yan divarda rəflər (L-forma): divar boyu eninin başından sd + sg mm götürür
-  const sw = g.sw && g.sw !== 'none' ? g.sw : '', so = sw ? g.sd + g.sg : 0;
-  let nw = g.aw + 20, xa = sw === 'L' ? so : 0, xb = sw === 'R' ? W - so : W, tall = null;
+  const sw = g.sw && g.sw !== 'none' ? g.sw : '', so = sw ? g.sd + g.sg : 0, fixW = g.nwx > 0, dc0 = D - 20 - t;
+  let nw = fixW ? g.nwx : g.aw + 20, xa = sw === 'L' ? so : 0, xb = sw === 'R' ? W - so : W, tall = null, corner = false;
   const blockMin = stack ? nw + 2 * t : nm * nw + (nm + 1) * t;
-  if (g.tall !== 'none' && xb - xa - g.tw >= blockMin) { if (g.tall === 'L') { tall = { x0: xa, x1: xa + g.tw }; xa += g.tw; } else { tall = { x0: xb - g.tw, x1: xb }; xb -= g.tw; } }
-  const side = sw ? { L: sw === 'L', x0: sw === 'L' ? 0 : W - g.sd, x1: sw === 'L' ? g.sd : W, y0: g.sy, z1: g.sl } : null;
+  if (g.tall === 'K' && sw) {   // penal küncdə: yan divardan başlayır, rəflər penalın qapısı açılsın deyə irəli çəkilir
+    if (W - g.tw >= blockMin) { corner = true; if (sw === 'L') { tall = { x0: 0, x1: g.tw }; xa = g.tw; } else { tall = { x0: W - g.tw, x1: W }; xb = W - g.tw; } } }
+  else if (g.tall !== 'none' && g.tall !== 'K' && xb - xa - g.tw >= blockMin) { if (g.tall === 'L') { tall = { x0: xa, x1: xa + g.tw }; xa += g.tw; } else { tall = { x0: xb - g.tw, x1: xb }; xb -= g.tw; } }
+  const tallMiss = g.tall !== 'none' && !tall;
+  const side = sw ? { L: sw === 'L', x0: sw === 'L' ? 0 : W - g.sd, x1: sw === 'L' ? g.sd : W, y0: g.sy, z0: corner ? Math.round(dc0 + g.tw + 20) : 0, z1: corner ? Math.max(g.sl, Math.round(dc0 + g.tw + 320)) : g.sl } : null;   // z1 — divar boyu son nöqtə (küncdə rəflər ən azı 300 mm qalır)
   const ph = raised ? Math.max(200, g.ph) : stack ? g.ph : 0;
   const TH = raised ? ph + g.ah + 20 + tt : Math.max(g.TH, g.ah + 20 + tt);
-  const L = g.pos === 'L', outerT = (L ? tall && g.tall === 'L' : tall && g.tall === 'R') ? 0 : t;
-  let bw = stack ? nw + 2 * t : outerT + nm * nw + (nm - 1) * t, rest = xb - xa - bw, innerT = 0;
-  if (rest < 300) { if (!stack) { innerT = t; rest -= t; } nw += Math.max(0, rest) / nm; bw = xb - xa; rest = 0; }
+  const L = g.pos === 'L', outerT = tall && (corner ? sw : g.tall) === g.pos ? 0 : t;   // penal maşınların yanındadırsa onun yanı kifayətdir
+  const avail = xb - xa, keepEmpty = g.rk === 'empty';
+  if (fixW) nw = Math.max(g.aw + 15, Math.min(nw, stack ? avail - 2 * t : (avail - outerT - t - (nm - 1) * t) / nm));   // əl ilə verilən en sığmırsa daralır
+  let bw = stack ? nw + 2 * t : outerT + nm * nw + (nm - 1) * t, rest = avail - bw, innerT = 0;
+  // avtomatik: 300 mm-dən dar qalan yer maşın yerinə verilir. Əl ilə verilən endə maşın yeri dəyişmir: qalan yer alt dolab (300+ mm) və ya boşluq olur
+  if (!fixW && rest < 300) { if (!stack) { innerT = t; rest -= t; } nw += Math.max(0, rest) / nm; bw = avail; rest = 0; }
+  const nb = rest >= 300 && !keepEmpty ? Math.max(1, Math.ceil(rest / 650)) : 0;
+  if (!stack && !nb && rest > 0.5) { innerT = t; bw += t; rest -= t; }   // yanında dolab yoxdursa maşın yerinin öz yan paneli
   const bx0 = L ? xa : xb - bw, bx1 = bx0 + bw, niches = [];
   if (stack) niches.push({ x0: bx0 + t, x1: bx1 - t });
   else { let x = bx0 + (L ? outerT : innerT); for (let i = 0; i < nm; i++) { niches.push({ x0: x, x1: x + nw }); x += nw + t; } }
-  const rx0 = L ? bx1 : xa, rx1 = L ? xb : bx0, nb = rest >= 300 ? Math.max(1, Math.ceil(rest / 650)) : 0;
+  const rx0 = L ? bx1 : xa, rx1 = L ? xb : bx0;
   const bases = Array.from({ length: nb }, (_, i) => ({ x0: rx0 + i * rest / nb, x1: rx0 + (i + 1) * rest / nb }));
   const sinkI = g.sink && nb ? (L ? 0 : nb - 1) : -1;
   // sütun: paltaryuyan altda, quruducu üstdə; yuxarıda dolab
-  const dry0 = ph + g.ah + (g.ps ? 60 : 15), cs = Math.round(dry0 + g.ah + 30);
+  const dry0 = ph + g.ah + (g.ps ? 60 : 15), csMin = Math.round(dry0 + g.ah + 30), cs0 = g.ch > 0 ? Math.max(csMin, Math.round(H - g.ch)) : csMin, cs = cs0 - csMin < 100 ? csMin : cs0;   // 100 mm-dən az açıq yer işə yaramır: üst dolab quruducunun üstünə enir
   // üstlük: sütundan başqa hər yerdə
-  const tops = stack ? (nb ? [{ x0: rx0, x1: rx1 }] : []) : [{ x0: xa, x1: xb }];
+  const tops = stack ? (nb ? [{ x0: rx0, x1: rx1 }] : []) : nb || rest < 300 ? [{ x0: xa, x1: xb }] : [{ x0: bx0, x1: bx1 }];
   // üst dolablar
   const yu0 = TH + g.ug, uh = H - yu0, ups = [];
   const split = (x0, x1, open) => { const n = Math.max(1, Math.ceil((x1 - x0) / 900)); for (let i = 0; i < n; i++) ups.push({ x0: x0 + i * (x1 - x0) / n, x1: x0 + (i + 1) * (x1 - x0) / n, open }); };
@@ -4065,7 +4078,7 @@ function lauGeo(g) {
     if (stack) { if (nb) split(rx0, rx1, g.up === 'open'); }
     else if (g.up === 'mix' && nb) { if (L) { split(bx0, bx1, true); split(rx0, rx1, false); } else { split(rx0, rx1, false); split(bx0, bx1, true); } }
     else split(xa, xb, g.up === 'open'); }
-  return { t, W, H, D, TH, tt, dc: D - 20 - t, nm, nw, xa, xb, tall, side, ph, outerT, innerT, bx0, bx1, niches, rx0, rx1, bases, sinkI, dry0, cs, tops, yu0, uh, ups, stack, raised, L };
+  return { t, W, H, D, TH, tt, dc: D - 20 - t, nm, nw, xa, xb, tall, tallMiss, corner, side, ph, outerT, innerT, bx0, bx1, niches, rx0, rx1, rest: Math.max(0, Math.round(rest)), bases, sinkI, dry0, csMin, cs, tops, yu0, uh, ups, stack, raised, L };
 }
 function lauPanels(g, F, Dc) {
   const deco = typeof Dc === 'function' ? Dc : () => {};
@@ -4115,6 +4128,8 @@ function lauPanels(g, F, Dc) {
       const nm = pre + ': siyirmə', sl = drawer(nm, q.x0 - t, q.x1 + t, g.pl, yT - 2, dc, g.pl); front(nm, q.x0, q.x1, g.pl, yT - 1, zf, { hw: 'drawer', sl }); }
     else A({ name: pre + ' ön planka', shape: 'rect', w: Math.round(q.x1 - q.x0), h: Math.round(yT), orient: 'front', x: r1((q.x0 + q.x1) / 2), y: 0, z: zf, mat: 'facade', fac: true }); };
   if (G.stack) { const q = G.niches[0], x0 = q.x0 - t, x1 = q.x1 + t, pre = 'Sütun';
+    if (G.cs > G.csMin + 1) A({ name: pre + ' rəfi (quruducunun üstü)', shape: 'rect', w: Math.round(q.x1 - q.x0 - 2), h: dc - 20, x: r1((q.x0 + q.x1) / 2), y: G.csMin, z: (dc - 20) / 2,
+      note: 'Quruducu ilə üst dolab arasında açıq yer: ' + Math.round(G.cs - G.csMin - t) + ' mm' });
     [x0 + t / 2, x1 - t / 2].forEach((x, i) => A({ name: pre + ' ' + (i ? 'sağ' : 'sol') + ' yanı', shape: 'rect', w: dc, h: H, orient: 'side', x: r1(x), y: 0, z: dc / 2 }));
     A({ name: pre + ' üstü', shape: 'rect', w: Math.round(q.x1 - q.x0), h: dc, x: r1((q.x0 + q.x1) / 2), y: H - t, z: dc / 2 });
     if (G.ph > 0) pedestal('Sütun podiumu', q);
@@ -4157,14 +4172,14 @@ function lauPanels(g, F, Dc) {
       if (g.dry === 'rail') deco({ t: 'bar', x0: Math.round(x0 + 40), x1: Math.round(x1 - 40), y: Math.round(yTop - 60), z: Math.round(Math.min(g.ud, 300) / 2 + 40), fin: g.ff });
       else deco({ t: 'rack', x: r1((x0 + x1) / 2), y: Math.round(Math.max(TH + 150, yTop - 520)), w: Math.round(Math.min(900, x1 - x0 - 100)), h: 420, d: 380, fin: g.ff }); } }
   // yan divarda asma açıq rəflər (L-forma): divara perpendikulyar dikmələr, rəflər divar boyunca
-  if (G.side) { const q = G.side, pre = (q.L ? 'Sol' : 'Sağ') + ' divar rəfi', sd = q.x1 - q.x0, cx = r1((q.x0 + q.x1) / 2), y0 = q.y0, hh = H - y0, nc = Math.max(1, Math.round(q.z1 / 600)), cw = (q.z1 - (nc + 1) * t) / nc;
-    for (let k = 0; k <= nc; k++) A({ name: pre + ': dikmə ' + (k + 1), shape: 'rect', w: Math.round(sd), h: Math.round(hh), orient: 'front', x: cx, y: Math.round(y0), z: r1(t / 2 + k * (cw + t)), edge: k === 0 ? 0.4 : 2 });
+  if (G.side) { const q = G.side, pre = (q.L ? 'Sol' : 'Sağ') + ' divar rəfi', sd = q.x1 - q.x0, cx = r1((q.x0 + q.x1) / 2), y0 = q.y0, hh = H - y0, len = q.z1 - q.z0, nc = Math.max(1, Math.round(len / 600)), cw = (len - (nc + 1) * t) / nc;
+    for (let k = 0; k <= nc; k++) A({ name: pre + ': dikmə ' + (k + 1), shape: 'rect', w: Math.round(sd), h: Math.round(hh), orient: 'front', x: cx, y: Math.round(y0), z: r1(q.z0 + t / 2 + k * (cw + t)), edge: k === 0 && !q.z0 ? 0.4 : 2 });
     const ns = Math.max(2, Math.round(hh / 330));
-    for (let c2 = 0; c2 < nc; c2++) { const zc = r1(t + c2 * (cw + t) + cw / 2);
+    for (let c2 = 0; c2 < nc; c2++) { const zc = r1(q.z0 + t + c2 * (cw + t) + cw / 2);
       for (let s2 = 0; s2 <= ns; s2++) { const y = s2 === ns ? H - t : y0 + s2 * (hh - t) / ns; A({ name: pre + (s2 === 0 ? ' altı' : s2 === ns ? ' üstü' : ' rəfi ' + s2) + (nc > 1 ? ' (' + (c2 + 1) + '-ci bölmə)' : ''), shape: 'rect', w: Math.round(sd - 2), h: Math.round(cw), x: cx, y: Math.round(y), z: zc, edge: 2,
         note: s2 === 0 && c2 === 0 ? 'Divara gizli kronşteynlə bərkidilir; altı boşdur — ütü taxtası, səbət üçün' : undefined }); } } }
   // hündür penal
-  if (G.tall) { const q = G.tall, pre = 'Penal', ya = g.pl, hinge = g.tall === 'L' ? 'L' : 'R';
+  if (G.tall) { const q = G.tall, pre = G.corner ? 'Künc penalı' : 'Penal', ya = g.pl, hinge = G.corner ? (G.side.L ? 'L' : 'R') : g.tall === 'L' ? 'L' : 'R';
     box(pre, q.x0, q.x1, ya, H, dc, { top: true });
     const yS = penalDrw(A, { pre, cx: (q.x0 + q.x1) / 2, iw: q.x1 - q.x0 - 2 * t, fcx: (q.x0 + q.x1) / 2, fw: q.x1 - q.x0 - 3, ya, top: H, n: g.pdn, dh: g.pdh, d: dc, zf, t });
     const ns = Math.max(3, Math.round((H - yS) / 360) - 1), ys = g.tk === 'shelf' ? Array.from({ length: ns }, (_, k) => yS + (k + 1) * (H - yS) / (ns + 1)) : [H - 450, H - 220];

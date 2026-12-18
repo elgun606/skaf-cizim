@@ -3933,11 +3933,14 @@ function lauHTML(c) {
       ${box('Düzülüş', '', sg('lay', ent(E.LAU_LAY), n.lay))}
       ${box('Maşınların yeri', '', sg('pos', ent(E.LAU_POS), n.pos))}
       <div class="dims">${stepFld('c.gen.aw', 'Maşının eni', n.aw, 5, 550, 700)}${stepFld('c.gen.ah', 'Maşının hündürlüyü', n.ah, 5, 600, 1000)}${stepFld('c.gen.ad', 'Maşının dərinliyi', n.ad, 5, 400, 700)}
-        ${n.lay === 'raised' || n.lay === 'stack' ? stepFld('c.gen.ph', n.lay === 'stack' ? 'Podium (0 — yoxdur)' : 'Podiumun hündürlüyü', n.ph, 10, n.lay === 'stack' ? 0 : 200, 600) : ''}</div>
+        ${n.lay === 'raised' || n.lay === 'stack' ? stepFld('c.gen.ph', n.lay === 'stack' ? 'Podium (0 — yoxdur)' : 'Podiumun hündürlüyü', n.ph, 10, n.lay === 'stack' ? 0 : 200, 600) : ''}
+        ${stepFld('c.gen.nwx', 'Maşın yerinin eni (0 — avtomatik)', n.nwx, 10, 0, 1200)}${n.lay === 'stack' && !n.cov ? stepFld('c.gen.ch', 'Sütunun üst dolabı (0 — avtomatik)', n.ch, 10, 0, 1500) : ''}</div>
+      <p class="info" style="margin:0">${n.nwx ? 'Maşın yeri ' + fmt(nw) + ' mm-də saxlanır, artıq yer yanında alt dolab və ya boşluq olur.' : 'Avtomatik: 300 mm-dən dar qalan yer maşın yerinə verilir — maşın yerinin enini yazıb onu daralda bilərsiniz.'}${n.lay === 'stack' && !n.cov && G.cs > G.csMin ? ' Quruducu ilə üst dolab arasında ' + fmt(G.cs - G.csMin - 18) + ' mm açıq rəf yeri qalır.' : ''}</p>
       ${n.lay === 'stack' && !n.cov ? box('Sütunun üstü', 'quruducudan yuxarı', sg('co', ent(E.LAU_CO), n.co)) : ''}
       ${n.lay === 'stack' ? tg('ps', n.ps, 'Maşınların arasında çəkilən rəf<br><span class="info">quraşdırma dəsti ilə — səbəti qoymaq üçün</span>') + tg('cov', n.cov, 'Maşınlar qapı arxasında (gizli)<br><span class="info">dərinlik ən azı ' + fmt(n.ad + 90) + ' mm</span>') : ''}</div>
     <div class="tvmp"><b>Alt dolablar və üstlük</b>
-      ${G.bases.length ? box('İçi', '', sg('bk', ent(E.LAU_BK), n.bk)) : '<p class="info" style="margin:0">Alt dolab üçün yer qalmayıb — eni artırın.</p>'}
+      ${G.rest >= 300 ? box('Maşınların yanında qalan yer', fmt(G.rest) + ' mm', sg('rk', [['cab', 'Alt dolablar'], ['empty', 'Boş qalır']], n.rk)) : ''}
+      ${G.bases.length ? box('İçi', '', sg('bk', ent(E.LAU_BK), n.bk)) : G.rest >= 300 ? '' : '<p class="info" style="margin:0">Alt dolab üçün yer qalmayıb — eni artırın.</p>'}
       ${G.bases.length ? tg('sink', n.sink, 'Çanaq (əl ilə yuma, ləkə çıxarma)') : ''}
       ${tg('thk', n.thk, 'Qalın üstlük (36 mm görünüş)')}</div>
     <div class="tvmp"><b>Üst dolablar</b>
@@ -3950,7 +3953,8 @@ function lauHTML(c) {
       ${box('Divar', 'asma rəflər, altı boş qalır (ütü taxtası, səbət)', sg('sw', ent(E.LAU_SW), n.sw))}
       ${n.sw !== 'none' ? `<div class="dims">${stepFld('c.gen.sl', 'Divar boyu uzunluğu', n.sl, 10, 400, 3000)}${stepFld('c.gen.sd', 'Dərinliyi', n.sd, 10, 200, 450)}${stepFld('c.gen.sy', 'Döşəmədən hündürlüyü', n.sy, 10, 300, 1800)}${stepFld('c.gen.sg', 'Arxa dolabdan aralıq', n.sg, 10, 0, 600)}</div><p class="info" style="margin:0">«Eni (divar boyu)» — arxa divarın tam eni: rəflərin dərinliyi + aralıq + dolablar.</p>` : ''}</div>
     <div class="tvmp"><b>Hündür penal</b>
-      ${box('Tərəf', '', sg('tall', ent(E.LAU_TALL), n.tall))}
+      ${box('Tərəf', n.sw !== 'none' ? 'küncdə — yan rəflərlə maşınlar arasındakı kor küncdə' : '', sg('tall', ent(E.LAU_TALL).filter(([k]) => k !== 'K' || n.sw !== 'none'), n.tall))}
+      ${G.tallMiss ? '<p class="info" style="margin:0">Penal sığmır — eni artırın, maşın yerini və ya penalı daraldın.</p>' : ''}${G.corner ? '<p class="info" style="margin:0">Penal küncdədir: yan divardakı rəflər penalın qapısı açılsın deyə ' + fmt(G.side.z0) + ' mm irəlidən başlayır.</p>' : ''}
       ${n.tall !== 'none' ? box('İçi', '', sg('tk', ent(E.LAU_TK), n.tk)) + box('Qapı', '', sg('tdo', ent(E.LAU_TDO), n.tdo)) + `<div class="dims">${stepFld('c.gen.tw', 'Eni', n.tw, 10, 350, 800)}</div>` + penDrwHTML(n) : ''}</div>
     <div class="fld"><span>Fasad rəngi<br><span class="info">indi: ${esc(E.matById(S, c.facade).name)}</span></span>${decPick('loftDecor', c.facade)}</div>
     ${genGlazeHTML(c)}

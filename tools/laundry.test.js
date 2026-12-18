@@ -26,7 +26,8 @@ const run = (tag, c0) => {
   if (G.sinkI >= 0) ok(/Çamaşırxana çanağı/.test(H), tag + ': çanaq hesabda yoxdur');
   if (N.bk === 'bsk' && G.bases.length > (G.sinkI >= 0 ? 1 : 0)) ok(/çamaşır səbəti/.test(H), tag + ': səbət hesabda yoxdur');
   if (G.tall && N.tk === 'iron') ok(/ütü taxtası/.test(H), tag + ': ütü taxtası yoxdur');
-  if (G.stack) ok(/qoyma dəsti/.test(H), tag + ': dəst yoxdur');
+  if (G.stack && !N.pdr) ok(/qoyma dəsti/.test(H), tag + ': dəst yoxdur');
+  if (G.stack && N.pdr) ok(!/qoyma dəsti/.test(H) && /rels/i.test(H), tag + ': siyirmədə dəst olmamalı, rels olmalı');
   ok(!/Paltaryuyan|Quruducu \(/.test(cut.groups ? JSON.stringify(cut.groups.map(x => x.rows.map(r => r.name))) : ''), tag + ': maşın kəsimdə');
   if (N.cov && G.stack) ok(b.parts.filter(p => /maşınlar\)/.test(p.name)).length === 2, tag + ': gizli qapılar');
 };
@@ -37,7 +38,7 @@ kinds.forEach(k => run(k, E.newCabinet(k, S)));
 for (let i = 0; i < 400; i++) {
   const k = pick(kinds), c = E.newCabinet(k, S), g = c.gen;
   Object.assign(g, { lay: pick(Object.keys(E.LAU_LAY)), pos: pick(['L', 'R']), bk: pick(Object.keys(E.LAU_BK)), sink: rnd() < 0.5, up: pick(Object.keys(E.LAU_UP)), dry: pick(Object.keys(E.LAU_DRY)),
-    tall: pick(Object.keys(E.LAU_TALL)), tk: pick(Object.keys(E.LAU_TK)), cov: rnd() < 0.3, ps: rnd() < 0.5, thk: rnd() < 0.7, led: rnd() < 0.3,
+    tall: pick(Object.keys(E.LAU_TALL)), tk: pick(Object.keys(E.LAU_TK)), cov: rnd() < 0.3, ps: rnd() < 0.5, pdr: rnd() < 0.3, pdh: Math.round(80 + rnd() * 260), thk: rnd() < 0.7, led: rnd() < 0.3,
     W: Math.round(650 + rnd() * 4000), H: Math.round(1900 + rnd() * 900), D: Math.round(500 + rnd() * 220), TH: Math.round(860 + rnd() * 300), ph: Math.round(rnd() * 550), aw: Math.round(560 + rnd() * 120), ah: Math.round(650 + rnd() * 300) });
   run('təsadüfi ' + i + ' ' + JSON.stringify({ lay: g.lay, W: g.W, H: g.H, D: g.D, ph: g.ph, ah: g.ah }), c);
 }
@@ -46,7 +47,7 @@ for (let i = 0; i < 300; i++) {
   const k = pick(kinds), c = E.newCabinet(k, S), g = c.gen;
   Object.assign(g, { lay: pick(Object.keys(E.LAU_LAY)), pos: pick(['L', 'R']), sw: pick(Object.keys(E.LAU_SW)), tall: pick(Object.keys(E.LAU_TALL)), rk: pick(['cab', 'empty']), co: pick(['door', 'open']),
     nwx: rnd() < 0.5 ? 0 : Math.round(560 + rnd() * 700), ch: rnd() < 0.5 ? 0 : Math.round(rnd() * 1600), tw: Math.round(350 + rnd() * 450), sd: Math.round(200 + rnd() * 250), sg: Math.round(rnd() * 600), sl: Math.round(400 + rnd() * 2600), sy: Math.round(300 + rnd() * 1500),
-    W: Math.round(650 + rnd() * 4000), H: Math.round(1900 + rnd() * 900), D: Math.round(500 + rnd() * 220), ph: Math.round(rnd() * 550), cov: rnd() < 0.2, sink: rnd() < 0.3 });
+    W: Math.round(650 + rnd() * 4000), H: Math.round(1900 + rnd() * 900), D: Math.round(500 + rnd() * 220), ph: Math.round(rnd() * 550), cov: rnd() < 0.2, sink: rnd() < 0.3, pdr: rnd() < 0.3 });
   run('L təsadüfi ' + i + ' ' + JSON.stringify({ lay: g.lay, pos: g.pos, sw: g.sw, tall: g.tall, rk: g.rk, nwx: g.nwx, ch: g.ch, W: g.W }), c);
 }
 { const L = over => { const c0 = E.newCabinet('lauLshape', S); Object.assign(c0.gen, over); const c = E.normCabinet(c0, S); c.panels = E.genPanels(c.gen); const n = E.normCabinet(c, S), g = n.gen, N = E.lauNorm(g, S, g.v);
@@ -64,5 +65,46 @@ for (let i = 0; i < 300; i++) {
   r = L({ tall: 'none', rk: 'empty' }); ok(r.G.rest >= 300 && !r.G.bases.length && !r.b.parts.some(p => /^Alt dolab/.test(p.name)), 'L-forma: «boş qalır» seçiləndə alt dolab olmamalı');
   r = L({ tall: 'none', rk: 'cab' }); ok(r.G.bases.length > 0, 'L-forma: «alt dolablar» seçiləndə dolab olmalı');
   r = L({ tall: 'R', W: 1100 }); ok(r.G.tallMiss, 'L-forma: penal sığmayanda xəbər verilməli'); }
+// sütunda maşınların arasında siyirmə: quruducu altlığın üstündə, siyirmə paltaryuyanın üstündə, eni maşın yerinə uyğun
+{ const T = (k, over) => { const c0 = E.newCabinet(k, S); Object.assign(c0.gen, over); const c = E.normCabinet(c0, S); c.panels = E.genPanels(c.gen); const n = E.normCabinet(c, S), g = n.gen, N = E.lauNorm(g, S, g.v);
+    return { b: E.build(n, S), N, G: E.lauGeo(Object.assign({}, g, N)), d: E.lauDeco(g).filter(x => x.t === 'appl') }; };
+  const fr = r => r.b.parts.find(p => p.name === 'Sütun: siyirmə (maşınların arası)'), pl = r => r.b.parts.find(p => p.name === 'Sütun: quruducunun altlığı');
+  let r = T('lauStackL', {}); ok(!fr(r) && !pl(r), 'siyirmə: seçilməyəndə olmamalı');
+  const dry0 = r.G.dry0;
+  r = T('lauStackL', { pdr: true }); ok(fr(r) && pl(r) && !r.N.ps && !r.b.parts.some(p => /çəkilən rəf/.test(p.name)), 'siyirmə: siyirmə, altlıq var, çəkilən rəf yoxdur');
+  ok(r.G.dry0 === r.N.ph + r.N.ah + r.N.pdh + 33, 'siyirmə: quruducu siyirmənin üstündə deyil (' + r.G.dry0 + ')');
+  ok(Math.abs(pl(r).box.y + pl(r).box.sy - r.G.dry0) < 1, 'siyirmə: quruducu altlığın üstündə durmalı');
+  ok(fr(r).box.y >= r.N.ph + r.N.ah && fr(r).box.y + fr(r).box.sy <= pl(r).box.y + 0.5, 'siyirmə: üz paltaryuyanla altlığın arasında olmalı');
+  ok(r.b.parts.filter(p => /^Sütun: siyirmə \(maşınların arası\): qutu/.test(p.name)).every(p => p.box.y >= r.N.ph + r.N.ah + 10), 'siyirmə: qutu paltaryuyana dəyir');
+  const w0 = fr(r).box.sx; r = T('lauStackL', { pdr: true, aw: 560 }); ok(fr(r).box.sx < w0 - 30, 'siyirmə: eni maşın yeri ilə daralmalı');
+  r = T('lauStackL', { pdr: true, nwx: 760 }); ok(Math.abs(fr(r).box.sx - (r.G.niches[0].x1 - r.G.niches[0].x0 - 3)) < 1, 'siyirmə: eni maşın yerinin eninə bərabər olmalı');
+  r = T('lauStackL', { pdr: true, pdh: 300, H: 1800 }); ok(r.N.H >= r.G.dry0 + r.N.ah + 30, 'siyirmə: hündür siyirmədə sütun uzanmalı');
+  r = T('lauStackHidden', { pdr: true }); ok(r.N.cov && fr(r) && fr(r).box.z + fr(r).box.sz + ((r.b.origin || {}).z || 0) <= r.G.dc + 0.5, 'siyirmə: gizli qapıların arxasında olmalı');
+  r = T('lauSideL', { pdr: true }); ok(!fr(r), 'siyirmə: yan-yana düzülüşdə olmamalı');
+  { const c0 = E.newCabinet('lauStackL', S); c0.gen.pdr = true; const c = E.normCabinet(c0, S); c.panels = E.genPanels(c.gen); const pr = E.normProject({ cabinets: [E.normCabinet(c, S)] }, S), cut = E.cutList(pr, S), cost = E.costing(pr, S, cut, E.nestAll(cut, S));
+    ok(JSON.stringify(cut.groups.map(x => x.rows.map(q => q.name))).includes('quruducunun altlığı') && Object.keys(cost.hwl).length > 0, 'siyirmə: kəsimdə altlıq yoxdur'); } }
+// 300 mm-dən dar qalan yer boş görünməsin: dar açıq rəf ilə dolur ("Boş qalır" seçilməyibsə)
+{ const L = over => { const c0 = E.newCabinet('lauLshape', S); Object.assign(c0.gen, over); const c = E.normCabinet(c0, S); c.panels = E.genPanels(c.gen); const n = E.normCabinet(c, S), g = n.gen, N = E.lauNorm(g, S, g.v);
+    run('dar yer ' + JSON.stringify(over), c0); return { b: E.build(n, S), N, G: E.lauGeo(Object.assign({}, g, N)) }; };
+  // x boyunca döşəmədən 1500 mm hündürlükdə heç bir detal olmayan yer (yan rəflər və maşın sütununun içi istisna)
+  const holes = (b, G, y) => { const o = b.origin || { x: 0 }, segs = b.parts.filter(p => p.box && !p.hidden && p.box.y <= y && p.box.y + p.box.sy >= y).map(p => [p.box.x + o.x, p.box.x + o.x + p.box.sx]);
+    if (G.side) segs.push([G.side.x0, G.side.x1 + (G.side.L ? 0 : 0)]); G.niches.forEach(q => segs.push([q.x0, q.x1])); segs.sort((a, c) => a[0] - c[0]);
+    const out = []; let x = G.side && G.side.L ? G.side.x1 : 0; const end = G.side && !G.side.L ? G.side.x0 : G.W;
+    segs.forEach(([a, c]) => { if (a > x + 2 && a < end) out.push(Math.round(x) + '–' + Math.round(a)); x = Math.max(x, c); }); if (end > x + 2) out.push(Math.round(x) + '–' + Math.round(end)); return out; };
+  const user = { sw: 'L', sl: 1680, sd: 300, sy: 1100, sg: 0 };
+  let r = L(user); ok(r.G.rest > 0 && r.G.rest < 300 && r.G.fill, 'dar yer: istifadəçinin ölçüsündə dar rəf yoxdur (qalan ' + r.G.rest + ')');
+  ok(r.G.fill && Math.abs(r.G.fill.x0 - r.G.tall.x1) < 0.5 && Math.abs(r.G.fill.x1 - r.G.niches[0].x0 + 18) < 0.5, 'dar yer: rəf penalla sütun arasını tam doldurmur');
+  let h = holes(r.b, r.G, 1500); ok(!h.length, 'dar yer: penalla sütun arasında boşluq qalıb ' + h.join(', '));
+  ok(r.b.parts.filter(p => /^Dar açıq rəf rəfi/.test(p.name)).length >= 3, 'dar yer: hündür dar rəfdə rəf azdır');
+  ok(!r.b.parts.some(p => p.name === 'Dar açıq rəf yan paneli'), 'dar yer: penalın yanında artıq yan panel');
+  r = L(Object.assign({}, user, { rk: 'empty' })); ok(!r.G.fill && !r.b.parts.some(p => /^Dar açıq rəf/.test(p.name)), 'dar yer: "Boş qalır" seçiləndə rəf qoyulub');
+  r = L(Object.assign({}, user, { sg: 100 })); ok(!r.G.fill && r.G.rest === 0, 'dar yer: şablonun öz ölçüsü dəyişib (qalan ' + r.G.rest + ')');
+  // yan-yana düzülüş, divar tərəfində penal yoxdur: öz yan paneli, üstlüyün altında
+  r = L({ sw: 'L', sg: 0, lay: 'side', pos: 'R', W: 1850, tall: 'none' }); ok(r.G.fill && r.G.fill.px != null, 'dar yer: yan-yana divar tərəfində yan panel yoxdur (qalan ' + r.G.rest + ')');
+  ok(r.b.parts.filter(p => /^Dar açıq rəf/.test(p.name) && p.box).every(p => p.box.y + p.box.sy <= r.G.TH - r.G.tt + 1), 'dar yer: yan-yana rəf üstlükdən yuxarı çıxır');
+  h = holes(r.b, r.G, 500); ok(!h.length, 'dar yer: yan-yana boşluq qalıb ' + h.join(', '));
+  // çox dar (80 mm-dən az) yer boş qalır
+  r = L({ sw: 'L', sg: 0, lay: 'side', pos: 'R', W: 1700, tall: 'none', nwx: 0 }); ok(!r.G.fill || r.G.fill.x1 - r.G.fill.x0 >= 80, 'dar yer: 80 mm-dən dar rəf');
+}
 console.log(bad ? 'çamaşırxana: ' + bad + ' problem (' + checks + ' yoxlama)' : 'çamaşırxana: problem yoxdur (' + checks + ' yoxlama)');
 process.exit(bad ? 1 : 0);

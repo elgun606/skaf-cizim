@@ -4066,9 +4066,9 @@ const TRU_V = {
     tc: 'L', tw: 450, th2: 2400, tk2: 'door', tsp: 'two', tpd: 480, dk: true, dw: 1400, dd: 600, dsu: 'ped', dpw: 400, dnd: 3, dcd: true, dsf: 'box', dsn: 3, dsl: 900, dsd: 250, dsy: 400, dsg: 300, dsa: 'center' },
   corner: { label: 'Penal + trümo + rəflər (tam divar)', W: 1300, ped: 'R', nd: 3, sup: 'shelf', sw2: 260, sh2: 800, mir: 'arch', tc: 'L', tw: 500, th2: 2100, tk2: 'door', ff: 'gold' },
   deskGap: { label: 'Trümo + penal + yazı masası (aralıqlı; penaldan ayrı)', W: 1100, D: 500, ped: 'none', cd: true, cdh: 120, mir: 'blob', mw: 720, ff: 'gold', pouf: true,
-    tc: 'R', tw: 420, th2: 2500, tk2: 'door', tsp: 'two', tpd: 500, dk: true, dw: 1300, dsu: 'gable', dcd: true, dsf: 'plank', dsn: 2, dsl: 900, dsd: 220, dsy: 450, dsg: 320, dsa: 'far', dsj: 'gap', dgap: 30, dsty: 'xonca', dpat: 'frame' },
+    tc: 'R', tw: 420, th2: 2500, tk2: 'door', tsp: 'two', tpd: 500, dk: true, dw: 1300, dsu: 'gable', dcd: true, dsf: 'plank', dsn: 2, dsl: 900, dsd: 220, dsy: 450, dsg: 320, dsa: 'far', dsj: 'gap', dgap: 30 },
   deskOwn: { label: 'Trümo + penal + yazı masası (öz yan dayağı, bitişik)', W: 1200, D: 500, ped: 'none', cd: true, cdh: 120, mir: 'arch', mw: 750, ff: 'brass', pouf: true,
-    tc: 'L', tw: 450, th2: 2400, tk2: 'mirror', tsp: 'one', tpd: 500, dk: true, dw: 1400, dsu: 'gable', dcd: true, dsf: 'box', dsn: 3, dsl: 1000, dsd: 250, dsy: 400, dsg: 300, dsa: 'center', dsj: 'own', dsty: 'xonca', dpat: 'neoRound', dgap: 0 },
+    tc: 'L', tw: 450, th2: 2400, tk2: 'mirror', tsp: 'one', tpd: 500, dk: true, dw: 1400, dsu: 'gable', dcd: true, dsf: 'box', dsn: 3, dsl: 1000, dsd: 250, dsy: 400, dsg: 300, dsa: 'center', dsj: 'own', dgap: 0 },
   deskLegs: { label: 'Trümo + penal + yazı masası (ayaqlı, penaldan aralıqlı)', W: 1100, D: 500, TH: 760, mt: 'legs', lh: 180, leg: 'taper', lf: 'gold', ped: 'none', cd: true, cdh: 120, mir: 'oval', mw: 750, ff: 'gold', pouf: true,
     tc: 'R', tw: 450, th2: 2500, tk2: 'door', tsp: 'two', tpd: 500, dk: true, dw: 1400, dth: 760, dsu: 'wall', dcd: false, dsf: 'plank', dsn: 2, dsl: 1000, dsd: 220, dsy: 450, dsg: 320, dsa: 'center', dsj: 'gap', dgap: 40 } };
 const TRU_TPL = { classic: ['ldsp-white', 'ldsp-white', { id: 'knob-30', fin: 'gold' }], hollywood: ['ldsp-white', 'ldsp-white', { id: 'bar-128', fin: 'chrome' }], hollyCompact: ['ldsp-black', 'ldsp-black', { id: 'push' }],

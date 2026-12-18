@@ -111,7 +111,7 @@ for (const k of Object.keys(E.VAN_KIND || {})) {
   ok(sz('Mərkəzi siyirmə: qutu dibi') === '736×398', 'trümo siyirmə dibi ' + sz('Mərkəzi siyirmə: qutu dibi') + ' (736×398 olmalıdır)');
   ok(sz('Masa: Mərkəzi siyirmə: qutu dibi') === '754×398', 'masa siyirmə dibi ' + sz('Masa: Mərkəzi siyirmə: qutu dibi') + ' (754×398 olmalıdır)');
   ok(sz('Yan dayaq (sol)') === '732×480' && sz('Masa: Yan dayaq (sağ)') === '732×480', 'yan dayaq ' + sz('Yan dayaq (sol)') + ' (732×480 olmalıdır: fasadla bərabər, üstlük 20 mm önə çıxır)');
-  ok(sz('Penal sol yan') === '2500×500', 'penal yanı ' + sz('Penal sol yan') + ' (2500 olmalıdır)');
+  ok(sz('Penal sol yan') === '2500×482', 'penal yanı ' + sz('Penal sol yan') + ' (2500×482 olmalıdır: yazılan 500 dərinlik qapı daxildir)');
   ok(R('Arxa panel (diz yeri)') && E.rowEdges(R('Arxa panel (diz yeri)')).some(Boolean), 'diz yerinin arxa panelinin alt kənarına kromka yoxdur');
   ok(R('Penal sokolu') && !E.rowEdges(R('Penal sokolu')).some(Boolean), 'penal sokoluna kromka vurulub (kənarları gizlidir)');
   ok(cut.orders.some(o => o.glass === 'mirror' && o.loose), 'güzgü sifarişi yoxdur');

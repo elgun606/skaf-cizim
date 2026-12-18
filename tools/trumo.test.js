@@ -42,7 +42,7 @@ for (let i = 0; i < 400; i++) { const k = pick(kinds), g = {
   ok(!P(r.b, /^Masa: Yan dayaq \(sol\)/).length && P(r.b, /^Masa: Yan dayaq \(sağ\)/).length === 1, 'masanın penal tərəfində yan dayaq olmamalı, o biri tərəfdə olmalı');
   ok(P(r.b, /^Penal qapısı \((aşağı|yuxarı)\)$/).length === 2 && P(r.b, /^Penal ara panel$/).length === 1, 'penal aşağı + yuxarı qapılı olmalı');
   const ara = P(r.b, /^Penal ara panel$/)[0]; ok(ara && Math.abs(ara.box.y + ara.box.sy - r.N.TH) < 25, 'ara panel masa hündürlüyündə olmalı (' + (ara && ara.box.y) + ')');
-  ok(P(r.b, /^Penal sol yan$/)[0].box.sz === 500, 'penalın dərinliyi dəyişmir');
+  { const sy = P(r.b, /^Penal sol yan$/)[0].box, dq = P(r.b, /^Penal qapısı/)[0].box; ok(sy.sz === 482 && Math.abs(dq.z + dq.sz - sy.z - 500) < 0.6, 'penalın dərinliyi qapı daxil 500 olmalıdır: gövdə ' + sy.sz + ', qapı ilə ' + (dq.z + dq.sz - sy.z)); }
   ok(P(r.b, /^Masa üstü rəf$/).length === 1 && E.truDeco(r.g).some(d => d.t === 'mirror' && d.sh === 'blob'), 'şablonun rəfi və dalğalı güzgüsü');
   r = mk('truDesk', { tlh: 1000 }); ok(Math.round(P(r.b, /^Penal ara panel$/)[0].box.y + 18 - r.N.pl) === 1000, 'aşağı hissənin hündürlüyü dəyişmir');
   r = mk('truDesk', { tns: 6 }); ok(P(r.b, /^Penal rəfi \(yuxarı\)/).length === 6, 'penal rəflərinin sayı dəyişmir');
@@ -61,6 +61,6 @@ for (let i = 0; i < 400; i++) { const k = pick(kinds), g = {
   ok(r.n.panels.filter(p => p.hw === 'drawer').every(p => p.cnc && p.cnc.p === 'ribs') && r.n.panels.filter(p => p.hw === 'door' && !p.dst).every(p => p.cnc && p.cnc.p === 'frame'), 'siyirmə naxışı ayrıca olmalı');
   ['oval', 'blob', 'round'].forEach(m => { const q = mk('truDesk', { mir: m, mw: 600, mh: 800, mled: true }), d = E.truDeco(q.g).find(x => x.t === 'mirror');
     ok(d && d.sh === m && d.w === 600 && (m === 'round' ? d.h === 600 : d.h === 800), 'güzgü forması / ölçüsü: ' + m); });
-  r = mk('truCorner'); ok(P(r.b, /^Penal sol yan$/)[0].box.sz === 400 && !P(r.b, /^Masa/).length, 'köhnə penal + trümo şablonu dəyişməməli'); }
+  r = mk('truCorner'); ok(P(r.b, /^Penal sol yan$/)[0].box.sz === 382 && !P(r.b, /^Masa/).length, 'köhnə penal + trümo şablonu dəyişməməli'); }
 console.log(bad ? 'trümo: ' + bad + ' problem (' + checks + ' yoxlama)' : 'trümo: problem yoxdur (' + checks + ' yoxlama)');
 process.exit(bad ? 1 : 0);

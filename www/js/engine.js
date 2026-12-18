@@ -3147,7 +3147,7 @@ function penDrNorm(g0, o) { const q = k => isObj(g0) ? g0[k] : undefined;
 function penalDrw(A, o) {
   const t = o.t || 18, r1 = v => Math.round(v * 10) / 10, n = Math.min(o.n | 0, Math.max(0, Math.floor((o.top - o.ya - 350) / o.dh)));
   if (!n) return o.ya;
-  const d = o.d, sl = Math.max(250, Math.min(550, Math.floor((d - 30) / 50) * 50)), bw = o.iw - 26, bx = o.cx, z0 = d - sl, z1 = d, yS = o.ya + n * o.dh;
+  const d = o.d, sl = Math.max(Math.min(250, Math.floor((d - 10) / 50) * 50), Math.min(550, Math.floor((d - 30) / 50) * 50)), bw = o.iw - 26, bx = o.cx, z0 = d - sl, z1 = d, yS = o.ya + n * o.dh;
   for (let j = 0; j < n; j++) { const a0 = o.ya + j * o.dh, a1 = a0 + o.dh, nm = o.pre + ': siyirmə' + (n > 1 ? ' ' + (n - j) : ''), by = Math.round(a0 + (j ? 20 : t + 12)), bh = clamp(Math.round((a1 - by - 35) / 10) * 10, 50, 250);
     [bx - bw / 2 + t / 2, bx + bw / 2 - t / 2].forEach(xx => A({ name: nm + ': qutu yanı', shape: 'rect', w: sl, h: bh, orient: 'side', x: r1(xx), y: by, z: (z0 + z1) / 2, edge: 0.4 }));
     A({ name: nm + ': qutu önü', shape: 'rect', w: Math.round(bw - 2 * t), h: bh, orient: 'front', x: r1(bx), y: by, z: z1 - t / 2, edge: 0.4 });
@@ -3175,7 +3175,9 @@ function tvMediaZones(g) {
 }
 function tvMediaPanels(g, F) {
   const t = 18, H = g.H, D = g.D, Z = tvMediaZones(g), { sw, pw, vw, cw } = Z, W = Z.W, wm = g.wmat || 'body', vm = g.vmat || 'body', out = [], A = o => out.push(o);
-  const xT = sw + pw, kd = Math.min(g.kd, 700), dr = isObj(g.dr) ? g.dr : {};
+  const xT = sw + pw, dr = isObj(g.dr) ? g.dr : {}, qOn = (q, k, n) => (q || tvDoorDef(k)).s !== 'none' || Array.from({ length: n + 1 }, (_, j) => dr[k + j]).some(x => x && x.s !== 'none');
+  // yazılan dərinlik qapı/siyirmə daxil ümumi dərinlikdir: fasadı olan divarda gövdə fasad qalınlığı qədər dayaz olur
+  const kf = (g.vit && qOn(dr.v, 'v', g.ns)) || (g.col && (g.pdn > 0 || qOn(dr.p, 'p', g.nc))), kd = Math.min(g.kd, 700) - (kf ? t : 0);
   // 1) reyka panel: arxalıq + şaquli reykalar (ara boşluqlu)
   if (g.slat) slatPanels(g, 0, sw, H, A);
   // 2) TV arxa paneli: divardan dayaqlar üstündə, arxadan LED işıq
@@ -3326,8 +3328,9 @@ function tvSymPanels(g, F) {
     Z.secs.slice(0, -1).forEach((q, i) => A({ name: 'Tumba arakəsməsi ' + (i + 1), shape: 'rect', w: dd - 20, h: y1 - y0 - 2 * t, orient: 'side', x: q.z, y: y0 + t, z: (dd - 20) / 2 }));
     if (pl) A({ name: 'Tumba sokolu', shape: 'rect', w: x1 - x0 - 2 * t, h: pl, orient: 'front', x: (x0 + x1) / 2, y: 0, z: D - t - 30 - t / 2, edge: 0.4 });
     let k = 0; Z.secs.forEach(q => { const dw = (q.z - q.a) / q.n; for (let j = 0; j < q.n; j++, k++) { const d = tvDoor('Tumba qapısı ' + (k + 1), dq('b' + k), j % 2 ? 'R' : 'L', 'facade', q.a + j * dw + dw / 2, y0 + 1.5, dw - 3, y1 - y0 - 3, dd + t / 2, g); if (d) A(d); } }); }
-  // 3) yan açıq rəflər (tumbanın üstündə): rəflər altından LED
-  if (g.tow) [['l', oc, oc + tw, 'Sol rəf', 'L'], ['r', W - oc - tw, W - oc, 'Sağ rəf', 'R']].forEach(([k, x0, x1, nm, hg]) => { const y0 = bh, w = x1 - x0;
+  // 3) yan açıq rəflər (tumbanın üstündə): rəflər altından LED; qapısı varsa yazılan dərinlik qapı daxildir
+  if (g.tow) [['l', oc, oc + tw, 'Sol rəf', 'L'], ['r', W - oc - tw, W - oc, 'Sağ rəf', 'R']].forEach(([k, x0, x1, nm, hg]) => { const y0 = bh, w = x1 - x0,
+      ud = Math.min(g.ud, D) - (dq(k).s !== 'none' || Array.from({ length: g.ns + 1 }, (_, j) => dr[k + j]).some(x => x && x.s !== 'none') ? t : 0);
     A({ name: nm + ' sol yan', shape: 'rect', w: ud, h: H - y0, orient: 'side', x: x0 + t / 2, y: y0, z: ud / 2 });
     A({ name: nm + ' sağ yan', shape: 'rect', w: ud, h: H - y0, orient: 'side', x: x1 - t / 2, y: y0, z: ud / 2 });
     A({ name: nm + ' üstü', shape: 'rect', w: w - 2 * t, h: ud, x: x0 + w / 2, y: H - t, z: ud / 2 });
@@ -3339,7 +3342,8 @@ function tvSymPanels(g, F) {
     else { const bnd = [y0].concat(ys.map(y => y + t / 2), [H]); for (let j = 0; j <= g.ns; j++) { const d = tvDoor(nm + ' qapısı ' + (j + 1), dq(k + j), hg, 'facade', x0 + w / 2, bnd[j] + 1.5, w - 3, bnd[j + 1] - bnd[j] - 3, ud + t / 2, g); if (d) A(d); } } });
   // 4) orta: üstdə qaldırıcılı dolab, altında TV paneli
   { const x0 = Z.c0, x1 = Z.c1, w = x1 - x0, yT = g.top ? H - g.th : H;
-    if (g.top) { box('Üst dolab', x0, x1, yT, H, ud, 0);
+    if (g.top) { const ud = Math.min(g.ud, D) - t;   // qapı daxil ümumi dərinlik
+      box('Üst dolab', x0, x1, yT, H, ud, 0);
       const dw = w / g.nt; for (let i = 0; i < g.nt; i++) { const d = tvDoor('Üst dolab qapısı ' + (i + 1), dq('u' + i), i < g.nt / 2 ? 'L' : 'R', 'facade', x0 + i * dw + dw / 2, yT + 1.5, dw - 3, g.th - 3, ud + t / 2, g); if (d) A(d); } }
     if (g.panel) A({ name: 'TV paneli', shape: 'rect', w: w - (g.tow ? 0 : 2 * t), h: yT - bh, orient: 'front', mat: 'facade', x: x0 + w / 2, y: bh, z: t / 2 }); }
 }
@@ -3971,7 +3975,7 @@ function truPanels(g, F, Dc) {
     const nm = 'Mərkəzi siyirmə', y1 = yT - 2, y0 = y1 - g.cdh, sl = drawer(nm, x0, x1, y0, y1, 0, G.apron ? 40 + t + 4 : !G.peds.length && !G.gable && (needL || needR) ? t + 5 : 0, true); front(nm, G.kx0, G.kx1, y0, y1 + 1, { hw: 'drawer', sl }); }
   if (g.led && G.kneeW > 100) deco({ t: 'led', x0: G.kx0 + 30, x1: G.kx1 - 30, y: (G.cd ? G.cdy : yP) - 2, z: dc - 40 });
   // üstündə rəf qüllələri (güzgünün yanlarında)
-  if (g.sup !== 'none') { const sd = Math.min(g.sd2, D - 60), hh = g.sh2, ns = Math.max(1, Math.round(hh / 230) - 1);
+  if (g.sup !== 'none') { const sd = Math.min(g.sd2, D - 60) - (g.sup === 'cab' ? t : 0), hh = g.sh2, ns = Math.max(1, Math.round(hh / 230) - 1);
     [[0, g.sw2, 'sol'], [W - g.sw2, W, 'sağ']].forEach(([x0, x1, s]) => { const pre = 'Üst rəf (' + s + ')', w = x1 - x0;
       A({ name: pre + ' sol yan', shape: 'rect', w: sd, h: hh, orient: 'side', x: x0 + t / 2, y: TH, z: sd / 2 });
       A({ name: pre + ' sağ yan', shape: 'rect', w: sd, h: hh, orient: 'side', x: x1 - t / 2, y: TH, z: sd / 2 });
@@ -3991,7 +3995,7 @@ function truPanels(g, F, Dc) {
     if (g.mir !== 'tri') for (let k = 0; k < ny; k++) [-1, 1].forEach(s => deco({ t: 'bulb', x: Math.round(m.x + s * (m.w / 2 + 45)), y: Math.round(m.y + 60 + k * (m.h - 120) / Math.max(1, ny - 1)), z: zz }));
     for (let k = 0; k < nx; k++) deco({ t: 'bulb', x: Math.round(m.x - m.w / 2 + (k + 1) * m.w / (nx + 1)), y: Math.round(m.y + m.h + 45), z: zz }); }
   // yanında hündür penal (güzgü qapılı — tam boy güzgü)
-  if (g.tc !== 'none') { const K = truDesk(g), pw = g.tw, pd = g.tpd || Math.min(400, D), ya = g.mt === 'floor' ? g.pl : 0, ph = g.th2 - ya, x0 = K.px0, x1 = K.px1, pre = g.tk2 === 'open' ? 'Hündür rəf' : 'Penal', cx = (x0 + x1) / 2;   // th2 — penalın ümumi hündürlüyü (sokol daxil)
+  if (g.tc !== 'none') { const K = truDesk(g), pw = g.tw, pd = (g.tpd || Math.min(400, D)) - (g.tk2 !== 'open' || g.pdn > 0 ? t : 0), ya = g.mt === 'floor' ? g.pl : 0, ph = g.th2 - ya, x0 = K.px0, x1 = K.px1, pre = g.tk2 === 'open' ? 'Hündür rəf' : 'Penal', cx = (x0 + x1) / 2;   // th2 — penalın ümumi hündürlüyü (sokol daxil)
     box(pre, x0, x1, ya, ya + ph, pd, { top: true, hang: g.mt !== 'floor' });
     const yS = penalDrw(A, { pre, cx, iw: pw - 2 * t, fcx: cx, fw: pw - 3, ya, top: ya + ph, n: g.pdn, dh: g.pdh, d: pd, zf: pd + t / 2, t }), yE = ya + ph;
     // bölgü: bir qapı və ya aşağı + yuxarı qapı (ara panel adətən masa / trümo üstlüyü hündürlüyündə)
@@ -4245,7 +4249,7 @@ function lauPanels(g, F, Dc) {
     deco({ t: 'sink', x: cx, y: TH, z: zc, w: sw, d: sd });
     deco({ t: 'faucet', ft: 'deck', x: cx, y: TH, z: Math.round(zc - sd / 2 - 45), reach: Math.round(sd / 2 - 10), fin: g.ff }); }
   // üst dolablar / açıq rəflər
-  G.ups.forEach((u, i) => { const pre = (u.open ? 'Üst açıq rəf ' : 'Üst dolab ') + (i + 1), d = g.ud, ya = G.yu0, yb = H, w = u.x1 - u.x0;
+  G.ups.forEach((u, i) => { const pre = (u.open ? 'Üst açıq rəf ' : 'Üst dolab ') + (i + 1), d = g.ud - (u.open ? 0 : t), ya = G.yu0, yb = H, w = u.x1 - u.x0;
     [u.x0 + t / 2, u.x1 - t / 2].forEach((x, k) => A({ name: pre + ' ' + (k ? 'sağ' : 'sol') + ' yanı', shape: 'rect', w: d, h: Math.round(yb - ya), orient: 'side', x: r1(x), y: ya, z: d / 2 }));
     A({ name: pre + ' üstü', shape: 'rect', w: Math.round(w - 2 * t), h: d, x: r1((u.x0 + u.x1) / 2), y: yb - t, z: d / 2 });
     A({ name: pre + ' altı', shape: 'rect', w: Math.round(w - 2 * t), h: d, x: r1((u.x0 + u.x1) / 2), y: ya, z: d / 2 });
@@ -4349,8 +4353,8 @@ function bedGeo(g) {
 }
 function bedPanels(g, F, Dc) {
   const deco = typeof Dc === 'function' ? Dc : () => {};
-  const G = bedGeo(g), { t, zo, y0, yT, yb } = G, A = F, r1 = v => Math.round(v * 10) / 10, d = g.nd, zf = zo + d + t / 2, zc = zo + d / 2;
-  const drawer = (nm, x0, x1, fy0, fy1, yMin) => { const dw = x1 - x0, sl = Math.max(250, Math.min(500, Math.floor((d - 30) / 50) * 50)), bw = dw - 2 * t - 26, by = Math.round(Math.max(fy0 + 20, (yMin || 0) + t + 12)), bh = clamp(Math.round((fy1 - by - 35) / 10) * 10, 50, 250), bx = x0 + dw / 2, z0 = zo + d - sl, z1 = zo + d;
+  const G = bedGeo(g), { t, zo, y0, yT, yb } = G, A = F, r1 = v => Math.round(v * 10) / 10, d = g.nd - (BED_TY[g.ty] && g.ty !== 'open' ? t : 0), zf = zo + d + t / 2, zc = zo + d / 2;   // yazılan dərinlik fasad daxil
+  const drawer = (nm, x0, x1, fy0, fy1, yMin) => { const dw = x1 - x0, sl = Math.max(Math.min(250, Math.floor((d - 10) / 50) * 50), Math.min(500, Math.floor((d - 30) / 50) * 50)), bw = dw - 2 * t - 26, by = Math.round(Math.max(fy0 + 20, (yMin || 0) + t + 12)), bh = clamp(Math.round((fy1 - by - 35) / 10) * 10, 50, 250), bx = x0 + dw / 2, z0 = zo + d - sl, z1 = zo + d;
     [bx - bw / 2 + t / 2, bx + bw / 2 - t / 2].forEach(xx => A({ name: nm + ': qutu yanı', shape: 'rect', w: sl, h: bh, orient: 'side', x: r1(xx), y: by, z: (z0 + z1) / 2, edge: 0.4 }));
     A({ name: nm + ': qutu önü', shape: 'rect', w: Math.round(bw - 2 * t), h: bh, orient: 'front', x: r1(bx), y: by, z: z1 - t / 2, edge: 0.4 });
     A({ name: nm + ': qutu arxası', shape: 'rect', w: Math.round(bw - 2 * t), h: bh, orient: 'front', x: r1(bx), y: by, z: z0 + t / 2, edge: 0.4 });
@@ -4477,10 +4481,12 @@ function wicGeo(g) {
 }
 function wicPanels(g, F, Dc) {
   const deco = typeof Dc === 'function' ? Dc : () => {};
-  const G = wicGeo(g), { t, D, RW, RD, H } = G, r1 = v => Math.round(v * 10) / 10, pl = g.pl;
+  const G = wicGeo(g), { t, D: DW, RW, RD, H } = G, r1 = v => Math.round(v * 10) / 10, pl = g.pl, D = DW;
   G.walls.forEach(Wl => {
+    // qapılı sistemdə yazılan dərinlik qapı daxil ümumi dərinlikdir: gövdə qapı qalınlığı qədər dayaz olur
+    const D = DW - (g.dr !== 'none' ? t : 0);
     // yerli koordinat: x — divar boyu, z — divardan otağa; dünya koordinatına çevrilir (yan divarlar 90° fırlanır)
-    const tr = (x, z) => Wl.id === 'bk' ? [x, z, 0] : Wl.id === 'lf' ? [z, RD - x, 90] : [RW - z, (g.shp === 'II' ? 0 : D) + x, -90];
+    const tr = (x, z) => Wl.id === 'bk' ? [x, z, 0] : Wl.id === 'lf' ? [z, RD - x, 90] : [RW - z, (g.shp === 'II' ? 0 : DW) + x, -90];
     const A = o => { const [x, z, rot] = tr(o.x, o.z); F(Object.assign({}, o, { x: r1(x), z: r1(z) }, rot ? { rot } : {})); };
     const dc = (o) => { const [x, z, rot] = tr(o.x, o.z); deco(Object.assign({}, o, { x: r1(x), z: r1(z), ry: rot })); };
     const wn = { bk: 'Arxa divar', lf: 'Sol divar', rt: 'Sağ divar' }[Wl.id], zf = D + t / 2;
@@ -4625,13 +4631,15 @@ function shopGeo(g) {
 const nrot = a => { let r = ((a % 360) + 360) % 360; if (r > 180) r -= 360; return r; };
 function shopPanels(g, F, Dc) {
   const deco = typeof Dc === 'function' ? Dc : () => {};
-  const G = shopGeo(g), { t, D, RW, RD, H } = G, r1 = v => Math.round(v * 10) / 10, pl = g.pl;
+  const G = shopGeo(g), { t, D: DW, RW, RD, H } = G, r1 = v => Math.round(v * 10) / 10, pl = g.pl, D = DW;
   // yerli çərçivə (x, z) → dünya: θ dərəcə Y ətrafında (three.js ilə eyni), (ux, uz) — mərkəz
   const frame = (ux, uz, th) => { const a = th * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), tr = (x, z) => [ux + x * c + z * s, uz - x * s + z * c];
     return { A: o => { const [x, z] = tr(o.x, o.z), rot = nrot((o.rot || 0) + th); const p = Object.assign({}, o, { x: r1(x), z: r1(z) }); if (rot) p.rot = rot; else delete p.rot; F(p); },
       dc: o => { const [x, z] = tr(o.x, o.z); deco(Object.assign({}, o, { x: r1(x), z: r1(z), ry: nrot((o.ry || 0) + th) })); } }; };
   G.walls.forEach(Wl => {
-    const fr = Wl.id === 'bk' ? frame(0, 0, 0) : Wl.id === 'lf' ? frame(0, RD, 90) : frame(RW, g.shp === 'II' ? 0 : D, -90), A = fr.A, dc = fr.dc;
+    // qapılı (alt dolab / vitrin) sütunu olan divarda yazılan dərinlik qapı daxil ümumi dərinlikdir
+    const D = DW - (Wl.cols.some(c => c.k === 'base' || c.k === 'gls') ? t : 0);
+    const fr = Wl.id === 'bk' ? frame(0, 0, 0) : Wl.id === 'lf' ? frame(0, RD, 90) : frame(RW, g.shp === 'II' ? 0 : DW, -90), A = fr.A, dc = fr.dc;
     const wn = { bk: 'Arxa divar', lf: 'Sol divar', rt: 'Sağ divar' }[Wl.id], zf = D + t / 2;
     const shelf = (nm, c, y, d) => A({ name: nm, shape: 'rect', w: Math.round(c.x1 - c.x0 - 2), h: (d || D) - 10, orient: 'flat', x: (c.x0 + c.x1) / 2, y: Math.round(y), z: ((d || D) - 10) / 2 });
     const shelves = (pre, c, a, b, step, nm) => { const n = Math.max(1, Math.round((b - a) / step) - 1); for (let s = 1; s <= n; s++) shelf(pre + ': ' + (nm || 'rəf') + ' ' + s, c, a + s * (b - a) / (n + 1)); return n; };
@@ -5395,7 +5403,7 @@ function freeGroupResize(cab, key, dim, ax, S) {
 const REGEN_NUM = ['x', 'y', 'z', 'w', 'h', 'rot', 'r', 'R1', 'R2', 'ang'], REGEN_SKIP = { id: 1, usr: 1, own: 1 };
 // GEN_VER — şablonların panel qaydalarının versiyası. Şablon həndəsəsi (ölçü, yer) dəyişəndə artırılır: köhnə layihədə saxlanmış
 // panellər yeni qaydanın panelləri ilə müqayisə olunanda fərq istifadəçinin əl düzəlişi sanılmasın (məs. penal 2560 → 2500 düzəlişi).
-const GEN_VER = 2, genStamp = g => Object.assign(clone(g), { _gv: GEN_VER }), genStale = b => isObj(b) && (b._gv || 1) !== GEN_VER;
+const GEN_VER = 3, genStamp = g => Object.assign(clone(g), { _gv: GEN_VER }), genStale = b => isObj(b) && (b._gv || 1) !== GEN_VER;
 function genSync(c) { c.panels = genPanels(c.gen); c.genBase = genStamp(c.gen); return c; }
 function regenKeep(old, baseGen, newGen, S) {
   if (!isObj(baseGen)) return null;

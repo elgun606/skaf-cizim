@@ -3934,6 +3934,7 @@ function lauHTML(c) {
       ${box('Maşınların yeri', '', sg('pos', ent(E.LAU_POS), n.pos))}
       <div class="dims">${stepFld('c.gen.aw', 'Maşının eni', n.aw, 5, 550, 700)}${stepFld('c.gen.ah', 'Maşının hündürlüyü', n.ah, 5, 600, 1000)}${stepFld('c.gen.ad', 'Maşının dərinliyi', n.ad, 5, 400, 700)}
         ${n.lay === 'raised' || n.lay === 'stack' ? stepFld('c.gen.ph', n.lay === 'stack' ? 'Podium (0 — yoxdur)' : 'Podiumun hündürlüyü', n.ph, 10, n.lay === 'stack' ? 0 : 200, 600) : ''}</div>
+      ${n.lay === 'stack' && !n.cov ? box('Sütunun üstü', 'quruducudan yuxarı', sg('co', ent(E.LAU_CO), n.co)) : ''}
       ${n.lay === 'stack' ? tg('ps', n.ps, 'Maşınların arasında çəkilən rəf<br><span class="info">quraşdırma dəsti ilə — səbəti qoymaq üçün</span>') + tg('cov', n.cov, 'Maşınlar qapı arxasında (gizli)<br><span class="info">dərinlik ən azı ' + fmt(n.ad + 90) + ' mm</span>') : ''}</div>
     <div class="tvmp"><b>Alt dolablar və üstlük</b>
       ${G.bases.length ? box('İçi', '', sg('bk', ent(E.LAU_BK), n.bk)) : '<p class="info" style="margin:0">Alt dolab üçün yer qalmayıb — eni artırın.</p>'}
@@ -3945,6 +3946,9 @@ function lauHTML(c) {
     <div class="tvmp"><b>Qurutma</b>
       ${box('Paltar qurutmaq üçün', n.lay === 'stack' ? 'alt dolabların üstündə' : 'maşınların üstündə', sg('dry', ent(E.LAU_DRY), n.dry))}
       ${box('Metal rəngi', 'bar, quruducu, kran', sg('ff', fins, n.ff))}</div>
+    <div class="tvmp"><b>Yan divarda açıq rəflər (L-forma)</b>
+      ${box('Divar', 'asma rəflər, altı boş qalır (ütü taxtası, səbət)', sg('sw', ent(E.LAU_SW), n.sw))}
+      ${n.sw !== 'none' ? `<div class="dims">${stepFld('c.gen.sl', 'Divar boyu uzunluğu', n.sl, 10, 400, 3000)}${stepFld('c.gen.sd', 'Dərinliyi', n.sd, 10, 200, 450)}${stepFld('c.gen.sy', 'Döşəmədən hündürlüyü', n.sy, 10, 300, 1800)}${stepFld('c.gen.sg', 'Arxa dolabdan aralıq', n.sg, 10, 0, 600)}</div><p class="info" style="margin:0">«Eni (divar boyu)» — arxa divarın tam eni: rəflərin dərinliyi + aralıq + dolablar.</p>` : ''}</div>
     <div class="tvmp"><b>Hündür penal</b>
       ${box('Tərəf', '', sg('tall', ent(E.LAU_TALL), n.tall))}
       ${n.tall !== 'none' ? box('İçi', '', sg('tk', ent(E.LAU_TK), n.tk)) + box('Qapı', '', sg('tdo', ent(E.LAU_TDO), n.tdo)) + `<div class="dims">${stepFld('c.gen.tw', 'Eni', n.tw, 10, 350, 800)}</div>` + penDrwHTML(n) : ''}</div>

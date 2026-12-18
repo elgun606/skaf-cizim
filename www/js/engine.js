@@ -3815,14 +3815,20 @@ Object.keys(VAN_KIND).forEach(k => { const v = VAN_KIND[k], g = Object.assign({}
 const TRU_MT = { floor: 'Döşəmədə (tumbalar yerə)', legs: 'Ayaqlı', wall: 'Asma (divardan)', frame: 'Metal karkas' };
 const TRU_PED = { L: 'Solda tumba', R: 'Sağda tumba', LR: 'İki tumba', none: 'Tumbasız' };
 const TRU_PK = { drw: 'Siyirmələr', mix: 'Siyirmə + qapı', door: 'Qapı', open: 'Açıq rəflər' };
-const TRU_MIR = { none: 'Yoxdur', rect: 'Düzbucaqlı', round: 'Dairə', arch: 'Tağlı', pill: 'Kapsul (oval)', tri: 'Üç qanadlı (trilyaj)' };
+const TRU_MIR = { none: 'Yoxdur', rect: 'Düzbucaqlı', round: 'Dairə', oval: 'Oval (ellips)', blob: 'Dalğalı (asimmetrik)', arch: 'Tağlı', pill: 'Kapsul (oval)', tri: 'Üç qanadlı (trilyaj)' };
+// yazı masası (penalın o biri tərəfində) və penalın bölgüsü — forma bu seçimləri özü yazır (api sətrinə toxunulmur)
+const TRU_DSU = { gable: 'Yan dayaq (panel)', ped: 'Siyirməli tumba', wall: 'Asma (divardan)' };
+const TRU_DSF = { none: 'Yoxdur', plank: 'Düz asma rəf', round: 'Yumru künclü rəf', box: 'Yanlı qutu rəf' };
+const TRU_DSA = { far: 'Kənarda', center: 'Ortada', near: 'Penalın yanında' };
+const TRU_TSP = { one: 'Bir qapı', two: 'Aşağı + yuxarı qapı' };
 const TRU_MM = { wall: 'Divarda', board: 'Lövhədə (masaya bərkidilir)' };
 const TRU_SUP = { none: 'Yoxdur', shelf: 'Yanlarda açıq rəflər', cab: 'Yanlarda qapılı dolabçalar', bridge: 'Rəflər + üstdə körpü rəf' };
 const TRU_TC = { none: 'Yoxdur', L: 'Solda', R: 'Sağda' };
 const TRU_TK = { mirror: 'Güzgü qapılı', door: 'Qapılı', glass: 'Şüşə qapılı (vitrin)', open: 'Açıq rəflər' };
 const TRU_DEF = { W: 1200, D: 450, TH: 750, H: 300, mt: 'floor', lh: 180, leg: 'taper', lf: 'gold', pl: 60, ped: 'R', pk: 'drw', pw: 400, nd: 3, cd: true, cdh: 120, tk: false, rad: false,
   mir: 'rect', mm: 'wall', mw: 0, mh: 0, mled: false, bulb: false, led: false, ff: 'gold', sup: 'none', sw2: 300, sh2: 700, sd2: 250, tc: 'none', tw: 450, th2: 2000, tk2: 'mirror',
-  pouf: true, ft: 'velur', fc: '#d9d4cb', mf: 'gold' };
+  pouf: true, ft: 'velur', fc: '#d9d4cb', mf: 'gold', tpd: 0, tsp: 'one', tlh: 0, tns: 0,
+  drp: '', drmat: '', dk: false, dw: 1200, dd: 0, dth: 0, dsu: 'gable', dpw: 400, dnd: 3, dcd: true, dcdh: 120, dsf: 'plank', dsn: 1, dsl: 800, dsd: 200, dsy: 450, dsg: 320, dsa: 'far' };
 function truNorm(g0, S, v) {
   const V = Object.assign({}, TRU_DEF, TRU_V[v] || {}), q = k => g0[k] === undefined ? V[k] : g0[k], pick = (k, M) => M[q(k)] ? q(k) : V[k], b = k => { const x = q(k); return !!(+x || x === true); };
   const o = { W: clamp(num(q('W')), 600, 2400), D: clamp(num(q('D')), 300, 650), TH: clamp(num(q('TH')), 600, 850), H: clamp(num(q('H')), 150, 600), mt: pick('mt', TRU_MT), lh: clamp(num(q('lh')), 80, 600),
@@ -3830,8 +3836,16 @@ function truNorm(g0, S, v) {
     nd: clamp(int(q('nd')), 1, 5), cd: b('cd'), cdh: clamp(num(q('cdh')), 80, 200), tk: b('tk'), rad: b('rad'), mir: pick('mir', TRU_MIR), mm: pick('mm', TRU_MM), mw: clamp(num(q('mw')), 0, 2000), mh: clamp(num(q('mh')), 0, 1600),
     mled: b('mled'), bulb: b('bulb'), led: b('led'), ff: LEG_FIN[q('ff')] ? q('ff') : V.ff, sup: pick('sup', TRU_SUP), sw2: clamp(num(q('sw2')), 180, 500), sh2: clamp(num(q('sh2')), 300, 1300), sd2: clamp(num(q('sd2')), 150, 400),
     tc: pick('tc', TRU_TC), tw: clamp(num(q('tw')), 300, 700), th2: clamp(num(q('th2')), 1200, 2600), tk2: pick('tk2', TRU_TK), pouf: b('pouf'),
-    ft: FAB_BY[q('ft')] ? q('ft') : V.ft, fc: /^#[0-9a-f]{6}$/i.test(q('fc') || '') ? String(q('fc')).toLowerCase() : V.fc, mf: LEG_FIN[q('mf')] ? q('mf') : V.mf };
+    ft: FAB_BY[q('ft')] ? q('ft') : V.ft, fc: /^#[0-9a-f]{6}$/i.test(q('fc') || '') ? String(q('fc')).toLowerCase() : V.fc, mf: LEG_FIN[q('mf')] ? q('mf') : V.mf,
+    tpd: num(q('tpd')) > 0 ? clamp(num(q('tpd')), 250, 700) : 0, tsp: pick('tsp', TRU_TSP), tlh: num(q('tlh')) > 0 ? clamp(num(q('tlh')), 300, 1500) : 0, tns: clamp(int(q('tns')), 0, 8),
+    dk: b('dk'), dw: clamp(num(q('dw')), 600, 2400), dd: num(q('dd')) > 0 ? clamp(num(q('dd')), 400, 800) : 0, dth: num(q('dth')) > 0 ? clamp(num(q('dth')), 600, 850) : 0, dsu: pick('dsu', TRU_DSU),
+    dpw: clamp(num(q('dpw')), 300, 600), dnd: clamp(int(q('dnd')), 1, 5), dcd: b('dcd'), dcdh: clamp(num(q('dcdh')), 80, 200), dsf: pick('dsf', TRU_DSF), dsn: clamp(int(q('dsn')), 1, 5),
+    drp: q('drp') === 'flat' || CNC_IDS.includes(q('drp')) ? q('drp') : '', drmat: typeof q('drmat') === 'string' && (!S || S.materials.some(m => m.id === q('drmat'))) ? String(q('drmat')).slice(0, 40) : '',
+    dsl: clamp(num(q('dsl')), 300, 2400), dsd: clamp(num(q('dsd')), 120, 400), dsy: clamp(num(q('dsy')), 150, 1200), dsg: clamp(num(q('dsg')), 200, 600), dsa: pick('dsa', TRU_DSA) };
   penDrNorm(Object.assign({}, V, g0), o);
+  if (o.dk && o.tc === 'none') o.tc = 'R';                                  // masa penalın o biri tərəfindədir: penal yoxdursa sağda qoyulur
+  if (o.dsl > o.dw) o.dsl = o.dw;
+  if (o.dsu === 'ped' && o.dw < o.dpw + 500) { o.dpw = Math.max(300, Math.floor((o.dw - 500) / 10) * 10); if (o.dw < o.dpw + 500) o.dsu = 'gable'; }
   if (o.ped === 'LR' && o.W < 2 * o.pw + 500) o.pw = Math.max(250, Math.floor((o.W - 500) / 2 / 10) * 10);
   if (o.ped !== 'none' && o.ped !== 'LR' && o.W < o.pw + 450) o.pw = Math.max(250, Math.floor((o.W - 450) / 10) * 10);
   if (o.sup !== 'none' && o.W - 2 * o.sw2 < 400) o.sw2 = Math.max(180, Math.floor((o.W - 400) / 2 / 10) * 10);
@@ -3847,7 +3861,7 @@ function truGeo(g) {
   const gable = g.mt === 'floor' && !peds.length;
   let kx0 = i0, kx1 = i1; peds.forEach(p => { if (p.s === 'L') kx0 = p.x1; else kx1 = p.x0; });
   if (!peds.length && g.mt === 'legs') { kx0 = 40 + t; kx1 = W - 40 - t; }
-  if (gable) { kx0 = t; kx1 = W - t; }
+  if (gable) { kx0 = g._ng === 'L' ? 0 : t; kx1 = g._ng === 'R' ? W : W - t; }   // _ng: penala söykənən tərəf (yazı masası) — orada yan dayaq yoxdur
   const yT = fr ? yP - a : yP, cd = g.cd || (g.mt === 'wall' && !peds.length), apron = !peds.length && g.mt === 'legs', ah = cd ? g.cdh + 30 : 100;
   const cdy = cd ? yT - g.cdh - 3 : yT, kneeH = Math.round(apron ? yP - ah : cdy);
   const m0 = g.sup !== 'none' ? g.sw2 : 0, mx0 = m0, mx1 = W - m0;      // güzgü zonası (rəf qüllələrinin arası)
@@ -3861,6 +3875,8 @@ function truMirrors(g, G) {
   if (g.mir === 'round') w = h = r10(clamp(area - 150, 400, 900));
   else if (g.mir === 'arch') { w = r10(clamp(area - 150, 400, 800)); h = r10(Math.min(1300, w * 1.45)); }
   else if (g.mir === 'pill') { w = r10(clamp(area - 200, 380, 650)); h = r10(Math.min(1200, w * 1.75)); }
+  else if (g.mir === 'oval') { w = r10(clamp(area - 150, 400, 800)); h = r10(Math.min(1200, w * 1.35)); }
+  else if (g.mir === 'blob') { w = r10(clamp(area - 150, 450, 950)); h = r10(Math.min(1100, w * 0.92)); }
   else if (g.mir === 'tri') { w = r10(clamp(area * 0.45, 380, 650)); h = r10(Math.min(1000, w * 1.6)); }
   else { w = r10(clamp(area - 120, 400, 1400)); h = r10(clamp(w * 0.75, 600, 1000)); }
   if (g.mw) w = Math.min(g.mw, g.mir === 'tri' ? area / 2 : area); if (g.mh) h = g.mh; if (g.mir === 'round' && g.mw) h = w;
@@ -3869,6 +3885,13 @@ function truMirrors(g, G) {
     out[0].name = 'Güzgü: orta qanad';
     [-1, 1].forEach(s => { const xe = cx + s * w / 2; out.push({ sh: 'rect', x: Math.round(xe + s * (ww / 2) * Math.cos(A)), y: yb, w: ww, h: hh, z: Math.round(3 + (ww / 2) * Math.sin(A)), ry: -s * A, name: 'Güzgü: ' + (s < 0 ? 'sol' : 'sağ') + ' qanad' }); }); }
   return out;
+}
+// penal və yazı masasının yeri (trümonun koordinatında): masa varsa penal aralıqsız, masa onun o biri tərəfində
+function truDesk(g) {
+  const pg = g.dk ? 0 : 10, R = g.tc === 'R', px0 = g.tc === 'none' ? null : R ? g.W + pg : -pg - g.tw, px1 = px0 === null ? null : px0 + g.tw;
+  if (!g.dk || g.tc === 'none') return { pg, px0, px1, desk: null };
+  const x0 = R ? px1 + pg : px0 - pg - g.dw;
+  return { pg, px0, px1, desk: { x0, x1: x0 + g.dw, near: R ? 'L' : 'R', far: R ? 'R' : 'L', D: g.dd || g.D, TH: g.dth || g.TH } };
 }
 function truPanels(g, F, Dc) {
   const deco = typeof Dc === 'function' ? Dc : () => {};
@@ -3888,7 +3911,7 @@ function truPanels(g, F, Dc) {
     if (g.mt === 'floor' && !(o && o.hang) && g.pl > 0) A({ name: pre + ' sokolu', shape: 'rect', w: w - 2 * t, h: g.pl, orient: 'front', x: x0 + w / 2, y: 0, z: d - 30 - t / 2, edge: 0.4 });
     if (g.mt === 'legs' && !(o && o.hang)) { const L0 = LEG_BY[g.leg] || LEGS[0], ld = L0.d;
       [x0 + 40, x1 - 40].forEach(xx => [d - 40, 40].forEach(zz => A({ name: pre + ' ayağı', shape: 'leg', leg: g.leg, fin: g.lf, w: ld, h: g.lh, x: r1(xx), y: 0, z: zz }))); } };
-  const drawer = (nm, x0, x1, fy0, fy1, yMin) => { const dw = x1 - x0, dh = fy1 - fy0, sl = Math.max(250, Math.floor((dc - 30) / 50) * 50), bw = dw - 2 * t - 26, bh = clamp(Math.round((fy1 - Math.max(fy0 + 20, (yMin || 0) + t + 12) - 35) / 10) * 10, 50, 250), by = Math.round(Math.max(fy0 + 20, (yMin || 0) + t + 12)), bx = x0 + dw / 2, z0 = dc - sl, z1 = dc;
+  const drawer = (nm, x0, x1, fy0, fy1, yMin, zMin) => { const dw = x1 - x0, dh = fy1 - fy0, sl = Math.max(zMin ? 150 : 250, Math.floor((dc - Math.max(30, zMin || 0)) / 50) * 50), bw = dw - 2 * t - 26, bh = clamp(Math.round((fy1 - Math.max(fy0 + 20, (yMin || 0) + t + 12) - 35) / 10) * 10, 50, 250), by = Math.round(Math.max(fy0 + 20, (yMin || 0) + t + 12)), bx = x0 + dw / 2, z0 = dc - sl, z1 = dc;
     [bx - bw / 2 + t / 2, bx + bw / 2 - t / 2].forEach(xx => A({ name: nm + ': qutu yanı', shape: 'rect', w: sl, h: bh, orient: 'side', x: r1(xx), y: by, z: (z0 + z1) / 2, edge: 0.4 }));
     A({ name: nm + ': qutu önü', shape: 'rect', w: Math.round(bw - 2 * t), h: bh, orient: 'front', x: r1(bx), y: by, z: z1 - t / 2, edge: 0.4 });
     A({ name: nm + ': qutu arxası', shape: 'rect', w: Math.round(bw - 2 * t), h: bh, orient: 'front', x: r1(bx), y: by, z: z0 + t / 2, edge: 0.4 });
@@ -3903,19 +3926,20 @@ function truPanels(g, F, Dc) {
   G.peds.forEach(p => { const pre = 'Tumba (' + (p.s === 'L' ? 'sol' : 'sağ') + ')', ya = G.y0 + (g.mt === 'floor' ? g.pl : 0), hang = G.fr || g.mt === 'wall', yb = G.fr ? yP - G.a : yP, yb0 = hang ? yb - (G.fr ? g.H : yP - G.y0) : ya;
     box(pre, p.x0, p.x1, yb0, yb, dc, hang ? { hang: true } : null);
     const fy0 = yb0, fy1 = yb - 2, hh = fy1 - fy0, x0 = p.x0, x1 = p.x1, hinge = p.s === 'L' ? 'L' : 'R', yMin = yb0;
-    if (g.pk === 'drw' || g.pk === 'mix') { const n = g.pk === 'mix' ? 1 : g.nd, top = g.pk === 'mix' ? clamp(Math.round(hh * 0.3), 150, 220) : 0;
-      if (g.pk === 'mix') { A({ name: pre + ' ara panel', shape: 'rect', w: Math.round(x1 - x0 - 2 * t), h: dc, x: (x0 + x1) / 2, y: Math.round(fy1 - top - t), z: dc / 2 });
+    const pk = g.pk === 'mix' && hh < 450 ? 'drw' : g.pk;   // alçaq asma tumbada qapı + siyirmə sığmır; siyirmə ən azı 110 mm
+    if (pk === 'drw' || pk === 'mix') { const n = pk === 'mix' ? 1 : Math.min(g.nd, Math.max(1, Math.floor(hh / 110))), top = pk === 'mix' ? clamp(Math.round(hh * 0.3), 150, 220) : 0;
+      if (pk === 'mix') { A({ name: pre + ' ara panel', shape: 'rect', w: Math.round(x1 - x0 - 2 * t), h: dc, x: (x0 + x1) / 2, y: Math.round(fy1 - top - t), z: dc / 2 });
         const nm = pre + ': siyirmə'; const sl = drawer(nm, x0, x1, fy1 - top, fy1, fy1 - top - t); front(nm, x0, x1, fy1 - top, fy1, { hw: 'drawer', sl });
         A({ name: pre + ' rəfi', shape: 'rect', w: Math.round(x1 - x0 - 2 * t - 2), h: dc - 20, x: (x0 + x1) / 2, y: Math.round(fy0 + (hh - top) / 2), z: (dc - 20) / 2 });
         front(pre + ' qapısı', x0, x1, fy0, fy1 - top - 1.5, { hw: 'door', hinge }); }
       else { const dh = hh / n; for (let j = 0; j < n; j++) { const nm = pre + ': siyirmə ' + (n - j), a0 = fy0 + j * dh, a1 = a0 + dh, sl = drawer(nm, x0, x1, a0, a1, j ? 0 : yMin); front(nm, x0, x1, a0, a1, { hw: 'drawer', sl }); } } }
     else { const ns = Math.max(1, Math.round(hh / 260) - 1);
       for (let s = 1; s <= ns; s++) A({ name: pre + ' rəfi ' + s, shape: 'rect', w: Math.round(x1 - x0 - 2 * t - 2), h: dc - 20, x: (x0 + x1) / 2, y: Math.round(fy0 + s * hh / (ns + 1)), z: (dc - 20) / 2 });
-      if (g.pk === 'door') front(pre + ' qapısı', x0, x1, fy0, fy1, { hw: 'door', hinge }); } });
+      if (pk === 'door') front(pre + ' qapısı', x0, x1, fy0, fy1, { hw: 'door', hinge }); } });
   // tumbasız: döşəmədə — yan dayaqlar; ayaqlı — çərçivə (царга) + 4 ayaq
-  if (G.gable) [0, W - t].forEach((x, i) => A({ name: 'Yan dayaq (' + (i ? 'sağ' : 'sol') + ')', shape: 'rect', w: dc, h: yP, orient: 'side', x: x + t / 2, y: 0, z: dc / 2 }));
+  if (G.gable) [0, W - t].forEach((x, i) => { if (g._ng !== (i ? 'R' : 'L')) A({ name: 'Yan dayaq (' + (i ? 'sağ' : 'sol') + ')', shape: 'rect', w: dc, h: yP, orient: 'side', x: x + t / 2, y: 0, z: dc / 2 }); });
   if (G.apron) { const L0 = LEG_BY[g.leg] || LEGS[0], ld = L0.d, ah = G.ah, ya = yP - ah;
-    [[D - 40 - t / 2, 'ön'], [40 + t / 2, 'arxa']].filter(([, nm]) => nm === 'arxa' || !G.cd).forEach(([zz, nm]) => A({ name: 'Çərçivə (' + nm + ')', shape: 'rect', w: W - 80, h: ah, orient: 'front', x: W / 2, y: ya, z: zz, edge: nm === 'ön' ? 0.4 : 0 }));
+    [[D - 40 - t / 2, 'ön'], [40 + t / 2, 'arxa']].filter(([, nm]) => nm === 'arxa' ? !G.cd || dc - 40 - t - 5 >= 250 : !G.cd).forEach(([zz, nm]) => A({ name: 'Çərçivə (' + nm + ')', shape: 'rect', w: W - 80, h: ah, orient: 'front', x: W / 2, y: ya, z: zz, edge: nm === 'ön' ? 0.4 : 0 }));   // arxa çərçivə siyirmənin relsinə yer qoymursa çıxarılır
     [40 + t / 2, W - 40 - t / 2].forEach((xx, i) => A({ name: 'Çərçivə (' + (i ? 'sağ' : 'sol') + ' yan)', shape: 'rect', w: D - 80 - 2 * t, h: ah, orient: 'side', x: xx, y: ya, z: D / 2 }));
     [40 + t + ld / 2, W - 40 - t - ld / 2].forEach(xx => [D - 40 - t - ld / 2, 40 + t + ld / 2].forEach(zz => A({ name: 'Masa ayağı', shape: 'leg', leg: g.leg, fin: g.lf, w: ld, h: ya, x: r1(xx), y: 0, z: r1(zz) }))); }
   // diz yerinin arxa paneli (tumbaları bağlayır, masa yırğalanmır)
@@ -3928,7 +3952,7 @@ function truPanels(g, F, Dc) {
     if (needR) { A({ name: 'Mərkəzi siyirmə: yan panel (sağ)', shape: 'rect', w: dc, h: hp, orient: 'side', x: x1 - t / 2, y: yT - hp, z: dc / 2 }); x1 -= t; }
     if (G.gable || needL || needR) { A({ name: 'Mərkəzi siyirmə: alt panel', shape: 'rect', w: Math.round(x1 - x0), h: dc, x: (x0 + x1) / 2, y: Math.round(yT - hp), z: dc / 2 });
       if (!G.peds.length && !G.gable) A({ name: 'Mərkəzi siyirmə: arxa planka (divara / üstlüyə bərkidilir)', shape: 'rect', w: Math.round(x1 - x0), h: hp - t, orient: 'front', x: (x0 + x1) / 2, y: Math.round(yT - hp + t), z: t / 2, edge: 0 }); }
-    const nm = 'Mərkəzi siyirmə', y1 = yT - 2, y0 = y1 - g.cdh, sl = drawer(nm, x0, x1, y0, y1); front(nm, G.kx0, G.kx1, y0, y1 + 1, { hw: 'drawer', sl }); }
+    const nm = 'Mərkəzi siyirmə', y1 = yT - 2, y0 = y1 - g.cdh, sl = drawer(nm, x0, x1, y0, y1, 0, G.apron ? 40 + t + 4 : !G.peds.length && !G.gable && (needL || needR) ? t + 5 : 0); front(nm, G.kx0, G.kx1, y0, y1 + 1, { hw: 'drawer', sl }); }
   if (g.led && G.kneeW > 100) deco({ t: 'led', x0: G.kx0 + 30, x1: G.kx1 - 30, y: (G.cd ? G.cdy : yP) - 2, z: dc - 40 });
   // üstündə rəf qüllələri (güzgünün yanlarında)
   if (g.sup !== 'none') { const sd = Math.min(g.sd2, D - 60), hh = g.sh2, ns = Math.max(1, Math.round(hh / 230) - 1);
@@ -3942,7 +3966,7 @@ function truPanels(g, F, Dc) {
     if (g.sup === 'bridge') A({ name: 'Üst körpü rəfi', shape: 'rect', w: W - 2 * g.sw2, h: sd, x: W / 2, y: TH + hh - t, z: sd / 2, edge: 2 }); }
   // güzgü: lövhədə — arxasında LDSP lövhə (çərçivə kimi görünür), divarda — yalnız güzgü
   const M = truMirrors(g, G);
-  if (g.mm === 'board' && M.length) { const m = M[0], b0 = 60, bw = m.w + 2 * b0, bh = Math.min(m.h + 70 + b0, (g.sup === 'bridge' ? g.sh2 - t - 10 : 1600));
+  if (g.mm === 'board' && M.length) { const m = M[0], b0 = 60, bw = Math.min(m.w + 2 * b0, 2 * Math.min(m.x - G.mx0, G.mx1 - m.x)), bh = Math.min(m.h + 70 + b0, (g.sup === 'bridge' ? g.sh2 - t - 10 : 1600));   // lövhə rəf qüllələrinə və penala keçmir
     A({ name: 'Güzgü lövhəsi (arxalıq)', shape: 'rect', w: Math.round(bw), h: Math.round(bh), r: m.sh === 'rect' ? 0 : 0, orient: 'front', mat: 'facade', x: m.x, y: TH, z: t / 2 + 2, edge: 2 });
     M.forEach(q => { q.z = t + 5; }); }
   M.forEach(q => deco(Object.assign({ t: 'mirror', led: g.mled, fin: g.ff }, q)));
@@ -3951,20 +3975,39 @@ function truPanels(g, F, Dc) {
     if (g.mir !== 'tri') for (let k = 0; k < ny; k++) [-1, 1].forEach(s => deco({ t: 'bulb', x: Math.round(m.x + s * (m.w / 2 + 45)), y: Math.round(m.y + 60 + k * (m.h - 120) / Math.max(1, ny - 1)), z: zz }));
     for (let k = 0; k < nx; k++) deco({ t: 'bulb', x: Math.round(m.x - m.w / 2 + (k + 1) * m.w / (nx + 1)), y: Math.round(m.y + m.h + 45), z: zz }); }
   // yanında hündür penal (güzgü qapılı — tam boy güzgü)
-  if (g.tc !== 'none') { const pw = g.tw, pd = Math.min(400, D), ph = g.th2, x0 = g.tc === 'R' ? W + 10 : -10 - pw, x1 = x0 + pw, pre = g.tk2 === 'open' ? 'Hündür rəf' : 'Penal', ya = g.mt === 'floor' ? g.pl : 0;
+  if (g.tc !== 'none') { const K = truDesk(g), pw = g.tw, pd = g.tpd || Math.min(400, D), ph = g.th2, x0 = K.px0, x1 = K.px1, pre = g.tk2 === 'open' ? 'Hündür rəf' : 'Penal', ya = g.mt === 'floor' ? g.pl : 0, cx = (x0 + x1) / 2;
     box(pre, x0, x1, ya, ya + ph, pd, { top: true, hang: g.mt !== 'floor' });
-    const yS = penalDrw(A, { pre, cx: (x0 + x1) / 2, iw: pw - 2 * t, fcx: (x0 + x1) / 2, fw: pw - 3, ya, top: ya + ph, n: g.pdn, dh: g.pdh, d: pd, zf: pd + t / 2, t }), ph2 = ya + ph - yS;
-    const ns = Math.max(3, Math.round(ph2 / 350) - 1);
-    for (let s = 1; s <= ns; s++) A({ name: pre + ' rəfi ' + s, shape: 'rect', w: Math.round(pw - 2 * t - 2), h: pd - 20, x: (x0 + x1) / 2, y: Math.round(yS + s * ph2 / (ns + 1)), z: (pd - 20) / 2 });
-    if (g.tk2 !== 'open') { const o = { name: pre + ' qapısı', shape: 'rect', w: Math.round(pw - 3), h: Math.round(ph2 - 3), orient: 'front', mat: 'facade', x: (x0 + x1) / 2, y: yS + 1.5, z: pd + t / 2, hw: 'door', hinge: g.tc === 'R' ? 'R' : 'L', fac: true };
-      if (g.tk2 === 'mirror') Object.assign(o, { dst: 'alu', gl: 'mirror', pfc: g.ff === 'gold' || g.ff === 'brass' ? 'gold' : g.ff === 'chrome' ? 'silver' : 'black', pfw: 20 });
-      if (g.tk2 === 'glass') Object.assign(o, { dst: 'alu', gl: 'fluted', pfc: g.ff === 'gold' || g.ff === 'brass' ? 'gold' : 'black', pfw: 20 }); A(o); } }
+    const yS = penalDrw(A, { pre, cx, iw: pw - 2 * t, fcx: cx, fw: pw - 3, ya, top: ya + ph, n: g.pdn, dh: g.pdh, d: pd, zf: pd + t / 2, t }), yE = ya + ph;
+    // bölgü: bir qapı və ya aşağı + yuxarı qapı (ara panel adətən masa / trümo üstlüyü hündürlüyündə)
+    const lo = yS + 300, hi = yE - 400, two = g.tsp === 'two' && lo <= hi, yM = two ? Math.round(clamp(ya + (g.tlh || Math.max(TH, K.desk ? K.desk.TH : 0) - ya), lo, hi)) : 0;
+    const shelves = (a, b, n) => { for (let s = 1; s <= n; s++) A({ name: pre + ' rəfi' + (two ? (a < yM ? ' (aşağı)' : ' (yuxarı)') : '') + ' ' + s, shape: 'rect', w: Math.round(pw - 2 * t - 2), h: pd - 20, x: cx, y: Math.round(a + s * (b - a) / (n + 1)), z: (pd - 20) / 2 }); };
+    if (two) { A({ name: pre + ' ara panel', shape: 'rect', w: Math.round(pw - 2 * t), h: pd, x: cx, y: yM - t, z: pd / 2 });
+      if (yM - t - yS > 600) shelves(yS, yM - t, 1); shelves(yM, yE, g.tns || Math.max(2, Math.round((yE - yM) / 350) - 1)); }
+    else { const ph2 = yE - yS; shelves(yS, yE, g.tns || Math.max(3, Math.round(ph2 / 350) - 1)); }
+    if (g.tk2 !== 'open') { const door = (a, b, nm) => { const o = { name: pre + ' qapısı' + nm, shape: 'rect', w: Math.round(pw - 3), h: Math.round(b - a - 3), orient: 'front', mat: 'facade', x: cx, y: a + 1.5, z: pd + t / 2, hw: 'door', hinge: g.tc === 'R' ? 'R' : 'L', fac: true };
+        if (g.tk2 === 'mirror') Object.assign(o, { dst: 'alu', gl: 'mirror', pfc: g.ff === 'gold' || g.ff === 'brass' ? 'gold' : g.ff === 'chrome' ? 'silver' : 'black', pfw: 20 });
+        if (g.tk2 === 'glass') Object.assign(o, { dst: 'alu', gl: 'fluted', pfc: g.ff === 'gold' || g.ff === 'brass' ? 'gold' : 'black', pfw: 20 }); A(o); };
+      if (two) { door(yS, yM, ' (aşağı)'); door(yM, yE, ' (yuxarı)'); } else door(yS, yE, ''); } }
+  // yazı masası: penalın o biri tərəfində, trümonun öz qaydası ilə qurulur (üstlük, mərkəzi siyirmə, tumba / yan dayaq) və yerinə sürüşdürülür
+  const K = truDesk(g);
+  if (K.desk) { const k = K.desk, dx = k.x0, sub = Object.assign({}, g, { W: g.dw, D: k.D, TH: k.TH, mt: g.dsu === 'wall' ? 'wall' : 'floor', ped: g.dsu === 'ped' ? k.far : 'none', pk: 'drw', nd: g.dnd, pw: g.dpw,
+      cd: g.dcd || g.dsu === 'wall', cdh: g.dcdh, mir: 'none', sup: 'none', tc: 'none', dk: false, pouf: false, bulb: false, mled: false, rad: false, _ng: g.dsu === 'gable' ? k.near : '' });
+    truPanels(sub, o => A(Object.assign({}, o, { name: 'Masa: ' + o.name, x: r1(o.x + dx) })), d => deco(Object.assign({}, d, d.x !== undefined ? { x: d.x + dx } : {}, d.x0 !== undefined ? { x0: d.x0 + dx, x1: d.x1 + dx } : {})));
+    // masanın üstündə divar rəfləri: forma, sayı, uzunluğu, dərinliyi, hündürlüyü, aralığı, yeri
+    if (g.dsf !== 'none') { const L = Math.min(g.dsl, g.dw), sd = Math.min(g.dsd, k.D - 40), base = k.TH + g.dsy, pre = 'Masa üstü rəf';
+      const sx0 = g.dsa === 'center' ? (k.x0 + k.x1 - L) / 2 : (g.dsa === 'far') === (k.far === 'R') ? k.x1 - L : k.x0, sx1 = sx0 + L, scx = r1((sx0 + sx1) / 2);
+      if (g.dsf === 'box') { const n = Math.max(2, g.dsn), hs = (n - 1) * g.dsg + t;
+        [sx0 + t / 2, sx1 - t / 2].forEach((x, i) => A({ name: pre + ' (qutu) ' + (i ? 'sağ' : 'sol') + ' yan', shape: 'rect', w: sd, h: hs, orient: 'side', x: r1(x), y: Math.round(base), z: sd / 2, edge: 2 }));
+        for (let j = 0; j < n; j++) A({ name: pre + ' (qutu) ' + (j === 0 ? 'altı' : j === n - 1 ? 'üstü' : 'rəfi ' + j), shape: 'rect', w: Math.round(L - 2 * t), h: sd, x: scx, y: Math.round(base + j * g.dsg), z: sd / 2, edge: 2,
+          note: j ? undefined : 'Divara gizli kronşteynlə və ya ankerlə bərkidilir' }); }
+      else for (let j = 0; j < g.dsn; j++) A({ name: pre + (g.dsn > 1 ? ' ' + (j + 1) : ''), shape: 'rect', w: Math.round(L), h: sd, r: g.dsf === 'round' ? Math.round(Math.min(80, sd / 2)) : 0, x: scx, y: Math.round(base + j * g.dsg), z: sd / 2, edge: 2,
+        note: j ? undefined : 'Divara gizli kronşteynlə bərkidilir' }); } }
   // pufik: diz yerinə sığırsa altında, sığmırsa önündə
   if (g.pouf) { const pw = Math.round(clamp(G.kneeW - 80, 380, 520)), ph = 450, pd = 380, fits = G.kneeW >= 460 && G.kneeH >= ph + 40, x = Math.round((G.kx0 + G.kx1) / 2);
     A({ name: 'Pufik', shape: 'soft', sk: 'pouf', w: pw, h: ph, sd: pd, x, y: 0, z: fits ? Math.round(D - pd / 2 - 10) : Math.round(D + pd / 2 + 120), ft: g.ft, fc: g.fc }); }
 }
 function truDeco(g) { const out = []; if (!g || g.t !== 'tru') return out; truPanels(Object.assign({}, g, truNorm(g, null, g.v)), () => {}, o => out.push(o)); return out; }
-// şablonlar (28)
+// şablonlar (30)
 const TRU_V = {
   classic: { label: 'Klassik: sağda 3 siyirmə, düz güzgü, pufik', W: 1200, ped: 'R', nd: 3, mir: 'rect', ff: 'gold' },
   hollywood: { label: 'Hollywood: lampalı güzgü, iki tumba', W: 1400, ped: 'LR', nd: 3, mir: 'rect', bulb: true, mm: 'board', ff: 'chrome' },
@@ -3993,6 +4036,10 @@ const TRU_V = {
   thick: { label: 'Qalın üstlük 36 mm, yumru künc, 4 siyirmə', W: 1300, ped: 'R', nd: 4, pw: 450, tk: true, rad: true, mir: 'rect', mled: true, ff: 'chrome' },
   gable: { label: 'Yan dayaqlı sadə masa + mərkəzi siyirmə', W: 1000, mt: 'floor', ped: 'none', cd: true, mir: 'rect', ff: 'black', pouf: false },
   lux: { label: 'Lüks 1800: iki tumba, rəflər, lampalı güzgü', W: 1800, ped: 'LR', pw: 450, nd: 4, sup: 'shelf', sw2: 300, sh2: 900, mir: 'rect', bulb: true, mm: 'board', ff: 'gold', led: true },
+  desk: { label: 'Trümo + penal + yazı masası (tam divar)', W: 1100, D: 500, ped: 'none', cd: true, cdh: 120, mir: 'blob', mw: 720, ff: 'gold', pouf: true,
+    tc: 'R', tw: 420, th2: 2500, tk2: 'door', tsp: 'two', tpd: 500, dk: true, dw: 1300, dsu: 'gable', dcd: true, dsf: 'plank', dsn: 1, dsl: 700, dsd: 180, dsy: 600, dsa: 'far', dsty: 'xonca', dpat: 'frame', drp: 'flat' },
+  deskPed: { label: 'Trümo + penal + masa tumbalı, LED güzgü, qutu rəf', W: 1000, D: 480, ped: 'L', nd: 3, cd: false, mir: 'oval', mled: true, ff: 'black', pouf: true,
+    tc: 'L', tw: 450, th2: 2400, tk2: 'door', tsp: 'two', tpd: 480, dk: true, dw: 1400, dd: 600, dsu: 'ped', dpw: 400, dnd: 3, dcd: true, dsf: 'box', dsn: 3, dsl: 900, dsd: 250, dsy: 400, dsg: 300, dsa: 'center' },
   corner: { label: 'Penal + trümo + rəflər (tam divar)', W: 1300, ped: 'R', nd: 3, sup: 'shelf', sw2: 260, sh2: 800, mir: 'arch', tc: 'L', tw: 500, th2: 2100, tk2: 'door', ff: 'gold' } };
 const TRU_TPL = { classic: ['ldsp-white', 'ldsp-white', { id: 'knob-30', fin: 'gold' }], hollywood: ['ldsp-white', 'ldsp-white', { id: 'bar-128', fin: 'chrome' }], hollyCompact: ['ldsp-black', 'ldsp-black', { id: 'push' }],
   roundGold: ['ldsp-sonoma', 'ldsp-sonoma', { id: 'knob-30', fin: 'gold' }], archGreen: ['egg-U604', 'egg-U604', { id: 'knob-30', fin: 'brass' }], pillLed: ['ldsp-walnut', 'ldsp-walnut', { id: 'push' }],
@@ -4003,7 +4050,7 @@ const TRU_TPL = { classic: ['ldsp-white', 'ldsp-white', { id: 'knob-30', fin: 'g
   consoleBlack: ['ldsp-wotan', 'ldsp-wotan', { id: 'bar-128', fin: 'black' }], retro: ['ldsp-walnut', 'ldsp-walnut', { id: 'knob-30', fin: 'gold' }], ribs: ['ldsp-craft', 'ldsp-craft', { id: 'push' }],
   wave: ['ldsp-cream', 'ldsp-cream', { id: 'knob-30', fin: 'gold' }], mixDoor: ['ldsp-grey', 'ldsp-white', { id: 'bar-128', fin: 'black' }], openSides: ['ldsp-sonoma', 'ldsp-sonoma', { id: 'push' }],
   thick: ['ldsp-white', 'ldsp-sonoma', { id: 'bar-160', fin: 'chrome' }], gable: ['ldsp-halifax', 'ldsp-anthr', { id: 'push' }], lux: ['ldsp-white', 'ldsp-white', { id: 'bar-160', fin: 'gold' }],
-  corner: ['ldsp-cream', 'ldsp-white', { id: 'knob-30', fin: 'gold' }] };
+  corner: ['ldsp-cream', 'ldsp-white', { id: 'knob-30', fin: 'gold' }], desk: ['ldsp-cream', 'ldsp-cream', { id: 'bar-160', fin: 'gold' }], deskPed: ['ldsp-white', 'ldsp-sonoma', { id: 'push' }] };
 const TRU_KIND = Object.fromEntries(Object.keys(TRU_V).map(k => ['tru' + k[0].toUpperCase() + k.slice(1), k]));
 Object.keys(TRU_KIND).forEach(k => { const v = TRU_KIND[k], g = Object.assign({}, TRU_DEF, TRU_V[v]);
   PRESETS[k] = { label: TRU_V[v].label, desc: [TRU_MT[g.mt], g.ped === 'none' ? (g.cd || g.mt === 'wall' ? 'mərkəzi siyirmə' : 'tumbasız') : TRU_PED[g.ped].toLowerCase() + ' (' + TRU_PK[g.pk].toLowerCase() + ')', 'güzgü: ' + TRU_MIR[g.mir].toLowerCase() + (g.bulb ? ', lampalı' : g.mled ? ', LED' : ''), g.W + ' mm'].join(' · '), free: true, make: () => freeTpl(k) }; });
@@ -5028,6 +5075,9 @@ function genPanels(g) {
   P.forEach(p => { if (p.shape !== 'rect' || p.orient !== 'front' || !(p.hw === 'door' || p.hw === 'drawer' || FAC_NAME.test(p.name) || ((g.t === 'van' || g.t === 'tru' || g.t === 'lau' || g.t === 'bed' || g.t === 'wic' || g.t === 'shop') && p.fac))) return;
     p.fac = true; if (g.dmat) { p.mat = g.dmat; if (/^mdf/.test(g.dmat)) p.edge = 0; }
     if (g.dsty === 'xonca' && !p.dst) p.cnc = { p: CNC_IDS.includes(g.dpat) ? g.dpat : 'classic', f: clamp(num(g.df), 0, 300), gold: !!g.gold };
+    // siyirmələr ayrıca: öz rəngi (drmat) və öz naxışı (drp: düz və ya CNC naxışı), qalan fasadlardan asılı olmadan
+    if (p.hw === 'drawer' && !p.dst) { if (g.drmat) { p.mat = g.drmat; p.edge = /^mdf/.test(g.drmat) ? 0 : p.edge; }
+      if (g.drp === 'flat') delete p.cnc; else if (CNC_IDS.includes(g.drp)) p.cnc = { p: g.drp, f: clamp(num(g.df), 0, 300), gold: !!g.gold }; }
     // moydadır / trümo: qapılara güzgü (çöldə / içəridə) və ya pəncərə — bütün qapılara birdən
     if ((g.t === 'van' || g.t === 'tru' || g.t === 'lau' || g.t === 'bed' || g.t === 'wic' || g.t === 'shop') && g.gz && p.hw === 'door' && !p.dst) normGlaze(Object.assign({}, g), p); });
   return P;
@@ -5708,7 +5758,7 @@ function buildFree(cab, S) {
       } }
   if (cab.gen && cab.gen.t === 'tru') { const g = Object.assign({}, cab.gen, truNorm(cab.gen, null, cab.gen.v)), G = truGeo(g), dcs = truDeco(cab.gen);
     dcs.filter(d => d.t === 'mirror').forEach((d, j) => strips.push({ key: 'tru:mir' + j, hidden: true, noCut: true, name: d.name, mat: 'body', L: d.h, Wd: d.w, edges: [0, 0, 0, 0], order: { kind: 'glass', glass: 'mirror', w: d.w, h: d.h, gw: d.w, gh: d.h, prof: 0 } }));
-    const led = dcs.reduce((a, d) => a + (d.t === 'led' ? (d.x1 - d.x0) / 1000 : d.t === 'mirror' && d.led ? (d.sh === 'round' ? Math.PI * d.w : 2 * (d.w + d.h)) / 1000 : 0), 0), nb = dcs.filter(d => d.t === 'bulb').length;
+    const led = dcs.reduce((a, d) => a + (d.t === 'led' ? (d.x1 - d.x0) / 1000 : d.t === 'mirror' && d.led ? (d.sh === 'round' || d.sh === 'oval' || d.sh === 'blob' ? Math.PI * (d.w + d.h) / 2 : 2 * (d.w + d.h)) / 1000 : 0), 0), nb = dcs.filter(d => d.t === 'bulb').length;
     if (led > 0) { hw.acc = hw.acc || {}; hw.acc.led = Math.round(((hw.acc.led || 0) + led) * 10) / 10; hw.kacc = hw.kacc || {}; hw.kacc.psu = (hw.kacc.psu || 0) + Math.max(1, Math.ceil(led / 5)); }
     if (nb) { hw.kacc = hw.kacc || {}; hw.kacc.bulb = (hw.kacc.bulb || 0) + nb; }
     if (!cab.gen.edited) {
@@ -5719,6 +5769,9 @@ function buildFree(cab, S) {
       if (g.mt === 'wall') W1('Asma trümo divara ankerlə (montaj relsi) bərkidilir — divar dolu olmalıdır');
       if (g.sup !== 'none' || g.mm === 'board') W1('Üstdəki rəflər / güzgü lövhəsi arxadan divara bərkidilməlidir (aşmasın)');
       if (g.tc !== 'none') W1('Hündür penal yuxarıdan divara bərkidilməlidir');
+      const Kd = truDesk(g).desk; if (Kd) { if (g.dw < 800) W1('Yazı masasının eni ' + fmt(g.dw) + ' mm — işləmək üçün ən azı 800–900 mm lazımdır');
+        if (Kd.D < 500) W1('Yazı masasının dərinliyi ' + fmt(Kd.D) + ' mm — kompüter üçün 550–600 mm tövsiyə olunur');
+        if (g.dsf !== 'none') W1('Masa üstü rəflər divara bərkidilir — divar dolu olmalıdır'); }
       if (g.bulb) W1('Hollywood lampaları 220 V-dur: elektrik xətti və açar güzgünün arxasından yerində çəkilir'); } }
   if (cab.gen && cab.gen.t === 'tv' && cab.gen.v === 'sym') { const g = cab.gen, led = tvSymLed(g), Z = tvSymZones(g);
     if (led > 0) { hw.acc = hw.acc || {}; hw.acc.led = (hw.acc.led || 0) + led; hw.kacc = hw.kacc || {}; hw.kacc.psu = (hw.kacc.psu || 0) + Math.max(1, Math.ceil(led / 5)); }

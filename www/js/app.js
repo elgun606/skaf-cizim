@@ -4013,7 +4013,8 @@ function truHTML(c) {
     <div class="tvmp"><b>Yazı masası (penalın o biri tərəfində)</b>
       ${tg('dk', n.dk, 'Yazı masası əlavə et<br><span class="info">penal yoxdursa sağda penal da açılır</span>')}
       ${n.dk ? `<div class="dims">${stepFld('c.gen.dw', 'Masanın eni', n.dw, 10, 600, 2400)}${stepFld('c.gen.dd', 'Dərinliyi (0 — trümo kimi)', n.dd, 10, 0, 800)}${stepFld('c.gen.dth', 'Hündürlüyü (0 — trümo kimi)', n.dth, 10, 0, 850)}</div>`
-        + box('Dayağı', 'yan panel, siyirməli tumba və ya divardan asma', sg('dsu', [['gable', 'Yan dayaq (panel)'], ['ped', 'Siyirməli tumba'], ['wall', 'Asma (divardan)']], n.dsu))
+        + (g.tc !== 'none' ? box('Penala necə birləşsin?', 'penal tərəfdə yan panel: bitişik (penal paneli ilə eyni), öz paneli ilə bitişik, ya da boşluq', sg('dsj', [['share', 'Bitişik — penal paneli ilə'], ['own', 'Öz yan dayağı + bitişik'], ['gap', 'Öz yan dayağı + boşluq']], n.dsj)) + (n.dsj === 'gap' ? `<div class="dims">${stepFld('c.gen.dgap', 'Boşluğun eni', n.dgap, 5, 0, 200)}</div>` : '') : '')
+        + box('Dayağı (xarici uc)', 'yan panel, siyirməli tumba və ya divardan asma', sg('dsu', [['gable', 'Yan dayaq (panel)'], ['ped', 'Siyirməli tumba'], ['wall', 'Asma (divardan)']], n.dsu))
         + (n.dsu === 'ped' ? `<div class="dims">${stepFld('c.gen.dpw', 'Tumbanın eni', n.dpw, 10, 300, 600)}</div>` + box('Tumbada siyirmə sayı', '', sg('dnd', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']], n.dnd, 'int')) : '')
         + tg('dcd', n.dcd, 'Masanın ortasında nazik siyirmə') + (n.dcd ? `<div class="dims">${stepFld('c.gen.dcdh', 'Siyirmənin hündürlüyü', n.dcdh, 5, 80, 200)}</div>` : '')
         + box('Masanın üstündə rəflər', 'divara bərkidilir', sg('dsf', [['none', 'Yoxdur'], ['plank', 'Düz asma rəf'], ['round', 'Yumru künclü rəf'], ['box', 'Yanlı qutu rəf']], n.dsf))

@@ -3844,7 +3844,7 @@ const TRU_TK = { mirror: 'Güzgü qapılı', door: 'Qapılı', glass: 'Şüşə 
 const TRU_DEF = { W: 1200, D: 450, TH: 750, H: 300, mt: 'floor', lh: 180, leg: 'taper', lf: 'gold', pl: 60, ped: 'R', pk: 'drw', pw: 400, nd: 3, cd: true, cdh: 120, tk: false, rad: false,
   mir: 'rect', mm: 'wall', mw: 0, mh: 0, mled: false, bulb: false, led: false, ff: 'gold', sup: 'none', sw2: 300, sh2: 700, sd2: 250, tc: 'none', tw: 450, th2: 2000, tk2: 'mirror',
   pouf: true, ft: 'velur', fc: '#d9d4cb', mf: 'gold', tpd: 0, tsp: 'one', tlh: 0, tns: 0,
-  drp: '', drmat: '', dk: false, dw: 1200, dd: 0, dth: 0, dsu: 'gable', dpw: 400, dnd: 3, dcd: true, dcdh: 120, dsf: 'plank', dsn: 1, dsl: 800, dsd: 200, dsy: 450, dsg: 320, dsa: 'far', dsj: 'share', dgap: 20,
+  drp: '', drmat: '', dk: false, dw: 1200, dd: 0, dth: 0, dsu: 'gable', dpw: 400, dnd: 3, dcd: true, dcdh: 120, dsf: 'plank', dsn: 1, dsl: 800, dsd: 200, dsy: 450, dsg: 320, dsa: 'far', dsj: 'share', dgap: 20, tsj: 'share', tgap: 20,
   kback: true };   // diz yerinin arxa paneli: açıq (true) — görünür, bağlı (false) — tumba arxaları görünür, divar açıqdır
 function truNorm(g0, S, v) {
   const V = Object.assign({}, TRU_DEF, TRU_V[v] || {}), q = k => g0[k] === undefined ? V[k] : g0[k], pick = (k, M) => M[q(k)] ? q(k) : V[k], b = k => { const x = q(k); return !!(+x || x === true); };
@@ -3860,6 +3860,7 @@ function truNorm(g0, S, v) {
     drp: q('drp') === 'flat' || CNC_IDS.includes(q('drp')) ? q('drp') : '', drmat: typeof q('drmat') === 'string' && (!S || S.materials.some(m => m.id === q('drmat'))) ? String(q('drmat')).slice(0, 40) : '',
     dsl: clamp(num(q('dsl')), 300, 2400), dsd: clamp(num(q('dsd')), 120, 400), dsy: clamp(num(q('dsy')), 150, 1200), dsg: clamp(num(q('dsg')), 200, 600), dsa: pick('dsa', TRU_DSA),
     dsj: pick('dsj', TRU_DSJ), dgap: clamp(num(q('dgap')), 0, 200), kback: b('kback') };
+  o.tsj = pick('tsj', TRU_DSJ); o.tgap = clamp(num(q('tgap')), 0, 200);   // trümo ↔ penal — masadan ayrıca seçim
   penDrNorm(Object.assign({}, V, g0), o);
   if (o.dk && o.tc === 'none') o.tc = 'R';                                  // masa penalın o biri tərəfindədir: penal yoxdursa sağda qoyulur
   if (o.dsl > o.dw) o.dsl = o.dw;
@@ -3906,25 +3907,24 @@ function truMirrors(g, G) {
 }
 // penal və yazı masasının yeri (trümonun koordinatında): masa varsa penal aralıqsız, masa onun o biri tərəfində
 function truDesk(g) {
-  // dsj hər iki tərəfə (həm trümo↔penal, həm masa↔penal) eyni qayda ilə tətbiq olunur:
-  //   'share' — bir yan panel (penalın paneli) iki hissəni birlikdə tutur; trümonun / masanın penal tərəfindəki yan dayağı atılır,
-  //             penal t mm trümonun içinə örtüşür, 36 mm cüt divar 18 mm-ə enir.
-  //   'own'   — hər hissənin öz yan dayağı var, panellər yan-yana sıxılır (əvvəlki hal, 36 mm görünür).
-  //   'gap'   — hər hissənin öz yan dayağı var + aralarında görünən boşluq (dgap mm).
-  const dsj = g.dsj || 'share', hasP = g.tc !== 'none', R = g.tc === 'R';
+  // penala birləşmə — iki ayrıca seçim: tsj (trümo ↔ penal) və dsj (masa ↔ penal), hər biri:
+  //   'share' — penalın paneli ortaq divardır; trümonun (tumbanın) / masanın penal tərəfindəki yanı atılır, 36 mm cüt divar 18 mm-ə enir.
+  //   'own'   — hər hissənin öz yan dayağı var, panellər yan-yana sıxılır (36 mm görünür).
+  //   'gap'   — öz yan dayağı + aralarında görünən boşluq (tgap / dgap mm).
+  const dsj = g.dsj || 'share', tsj = g.tsj || dsj, hasP = g.tc !== 'none', R = g.tc === 'R';
   const gap = hasP && dsj === 'gap' ? Math.max(0, +g.dgap || 20) : 0;
-  const pg = !hasP ? 0 : dsj === 'gap' ? gap : 0;   // trümo ↔ penal: share və own — pg=0 (bitişik); gap — görünən boşluq. share-də trümo paneli atılır deyə divar 18 mm görünür.
+  const pg = !hasP || tsj !== 'gap' ? 0 : Math.max(0, +(g.tgap === undefined ? g.dgap : g.tgap) || 20);   // trümo ↔ penal: share və own — bitişik; gap — görünən boşluq
   const px0 = !hasP ? null : R ? g.W + pg : -pg - g.tw, px1 = px0 === null ? null : px0 + g.tw;
-  if (!g.dk || !hasP) return { pg, px0, px1, desk: null, join: dsj };
+  if (!g.dk || !hasP) return { pg, px0, px1, desk: null, join: dsj, tjoin: tsj };
   const dg = dsj === 'gap' ? gap : 0;                                       // masa ↔ penal: boşluq yalnız gap rejimində
   const x0 = R ? px1 + dg : px0 - dg - g.dw;
-  return { pg, px0, px1, join: dsj, desk: { x0, x1: x0 + g.dw, near: R ? 'L' : 'R', far: R ? 'R' : 'L', D: g.dd || g.D, TH: g.dth || g.TH, join: dsj, gap: dg } };
+  return { pg, px0, px1, join: dsj, tjoin: tsj, desk: { x0, x1: x0 + g.dw, near: R ? 'L' : 'R', far: R ? 'R' : 'L', D: g.dd || g.D, TH: g.dth || g.TH, join: dsj, gap: dg } };
 }
 function truPanels(g, F, Dc) {
   const deco = typeof Dc === 'function' ? Dc : () => {};
   // üst səviyyə (sub-template deyil) trümo + penalı share rejimində birləşdirirsə — trümonun penal tərəfindəki yan dayağı atılır, penal paneli ortaq divar olur
   // tumba penal tərəfindədirsə — tumbanın həmin yanı atılır (penal paneli tumbanın yanı olur); tumba yoxdursa — yan dayaq / mərkəzi siyirmənin asma yan paneli atılır
-  if (g.tc !== 'none' && (g.dsj || 'share') === 'share' && g._ng === undefined && g.mt !== 'frame') g = Object.assign({}, g, { _ng: g.tc });
+  if (g.tc !== 'none' && (g.tsj || g.dsj || 'share') === 'share' && g._ng === undefined && g.mt !== 'frame') g = Object.assign({}, g, { _ng: g.tc });
   const G = truGeo(g), { t, W, D, TH, yU, yP, dc, zf } = G, A = F, r1 = v => Math.round(v * 10) / 10;
   // üstlük (qalınlaşdırılmış: altında ön və yan zolaqlar — 36 mm görünüş)
   A({ name: 'Üstlük', shape: 'rect', w: W, h: D, r: g.rad ? 60 : 0, orient: 'flat', x: W / 2, y: yU, z: D / 2, edge: 2 });

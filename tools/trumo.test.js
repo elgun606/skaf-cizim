@@ -32,7 +32,7 @@ for (let i = 0; i < 400; i++) { const k = pick(kinds), g = {
     dk: rnd() < 0.6, dw: Math.round(600 + rnd() * 1800), dd: rnd() < 0.5 ? 0 : Math.round(400 + rnd() * 400), dth: rnd() < 0.5 ? 0 : Math.round(600 + rnd() * 250), dsu: pick(['gable', 'ped', 'wall']),
     dpw: Math.round(300 + rnd() * 300), dnd: 1 + Math.floor(rnd() * 5), dcd: rnd() < 0.6, dcdh: Math.round(80 + rnd() * 120), dsf: pick(['none', 'plank', 'round', 'box']), dsn: 1 + Math.floor(rnd() * 5),
     dsl: Math.round(300 + rnd() * 2100), dsd: Math.round(120 + rnd() * 280), dsy: Math.round(150 + rnd() * 1050), dsg: Math.round(200 + rnd() * 400), dsa: pick(['far', 'center', 'near']), tk: rnd() < 0.3, pouf: rnd() < 0.5,
-    dsj: pick(['share', 'own', 'gap']), dgap: Math.round(rnd() * 60), drp: pick(['', 'flat', 'ribs', 'neoRound']), drmat: rnd() < 0.3 ? 'ldsp-walnut' : '' };
+    dsj: pick(['share', 'own', 'gap']), tsj: pick(['share', 'own', 'gap']), tgap: Math.round(rnd() * 60), dgap: Math.round(rnd() * 60), drp: pick(['', 'flat', 'ribs', 'neoRound']), drmat: rnd() < 0.3 ? 'ldsp-walnut' : '' };
   run('təsadüfi ' + i + ' ' + JSON.stringify({ k, mt: g.mt, ped: g.ped, tc: g.tc, tsp: g.tsp, dk: g.dk, dsu: g.dsu, dsf: g.dsf, mir: g.mir }), k, g); }
 // hədəfli yoxlamalar
 { const P = (b, re) => b.parts.filter(p => re.test(p.name));
@@ -63,14 +63,21 @@ for (let i = 0; i < 400; i++) { const k = pick(kinds), g = {
     ok(d && d.sh === m && d.w === 600 && (m === 'round' ? d.h === 600 : d.h === 800), 'güzgü forması / ölçüsü: ' + m); });
   // trümo ↔ penal: share — penal tərəfdəki tumbanın yanı / asma yan panel atılır, tumbanın içi penalın panelinə qədər; own — öz yanı qalır
   ['R', 'L'].forEach(tc => ['floor', 'wall', 'legs'].forEach(mt => { const sd = tc === 'R' ? 'sağ' : 'sol', ped = tc;
-    const sh = mk('truDesk', { tc, mt, ped, dsj: 'share' }), ow = mk('truDesk', { tc, mt, ped, dsj: 'own' }), tag = ' (' + tc + ', ' + mt + ')';
+    const sh = mk('truDesk', { tc, mt, ped, tsj: 'share' }), ow = mk('truDesk', { tc, mt, ped, tsj: 'own' }), tag = ' (' + tc + ', ' + mt + ')';
     const re = new RegExp('^Tumba \\(' + sd + '\\) ' + sd + ' yan$');
     ok(!P(sh.b, re).length && P(ow.b, re).length === 1, 'share: penal tərəfdəki tumba yanı atılmalı, own-da qalmalı' + tag);
     const fr = b => P(b, new RegExp('^Tumba \\(' + sd + '\\): siyirmə 1$'))[0], bx = b => P(b, new RegExp('^Tumba \\(' + sd + '\\): siyirmə 1: qutu önü$'))[0];
     ok(fr(sh.b) && fr(ow.b) && fr(sh.b).box.sx === fr(ow.b).box.sx && Math.abs(fr(sh.b).box.x - fr(ow.b).box.x) < 0.6, 'share: tumba fasadı dəyişməməli' + tag);
     ok(bx(sh.b) && bx(ow.b) && Math.abs(bx(sh.b).box.sx - bx(ow.b).box.sx - 18) < 1.5, 'share: siyirmə qutusu 18 mm enli olmalı' + tag); }));
-  r = mk('truDesk', { tc: 'R', mt: 'wall', ped: 'L', dsj: 'share' }); ok(!P(r.b, /^Mərkəzi siyirmə: yan panel \(sağ\)$/).length && P(r.b, /^Mərkəzi siyirmə: alt panel$/).length === 1, 'share: mərkəzi siyirmənin penal tərəfdəki asma yanı atılmalı, alt panel qalmalı');
-  r = mk('truDesk', { tc: 'R', mt: 'wall', ped: 'L', dsj: 'own' }); ok(P(r.b, /^Mərkəzi siyirmə: yan panel \(sağ\)$/).length === 1, 'own: mərkəzi siyirmənin asma yanı qalmalı');
+  r = mk('truDesk', { tc: 'R', mt: 'wall', ped: 'L', tsj: 'share' }); ok(!P(r.b, /^Mərkəzi siyirmə: yan panel \(sağ\)$/).length && P(r.b, /^Mərkəzi siyirmə: alt panel$/).length === 1, 'share: mərkəzi siyirmənin penal tərəfdəki asma yanı atılmalı, alt panel qalmalı');
+  r = mk('truDesk', { tc: 'R', mt: 'wall', ped: 'L', tsj: 'own' }); ok(P(r.b, /^Mərkəzi siyirmə: yan panel \(sağ\)$/).length === 1, 'own: mərkəzi siyirmənin asma yanı qalmalı');
+  // trümo və masa seçimləri bir-birindən asılı deyil
+  { const pen = b => P(b, /^Penal sol yan$/)[0].box.x, top = b => P(b, /^Üstlük$/)[0], mt = b => P(b, /^Masa: Üstlük$/)[0];
+    const a = mk('truDesk', { tc: 'R', ped: 'none', tsj: 'share', dsj: 'gap', dgap: 40 }), c = mk('truDesk', { tc: 'R', ped: 'none', tsj: 'gap', tgap: 30, dsj: 'share' });
+    ok(Math.abs(pen(a.b) - (top(a.b).box.x + top(a.b).box.sx)) < 1 && !P(a.b, /^Yan dayaq \(sağ\)$/).length, 'tsj share: trümo penala bitişik, yan dayaq yoxdur (masa gap olsa da)');
+    ok(Math.abs(mt(a.b).box.x - (pen(a.b) + a.N.tw) - 40) < 1, 'dsj gap: masa penaldan 40 mm aralı');
+    ok(Math.abs(pen(c.b) - (top(c.b).box.x + top(c.b).box.sx) - 30) < 1 && P(c.b, /^Yan dayaq \(sağ\)$/).length === 1, 'tsj gap: trümo penaldan 30 mm aralı, öz yan dayağı var');
+    ok(Math.abs(mt(c.b).box.x - (pen(c.b) + c.N.tw)) < 1 && !P(c.b, /^Masa: Yan dayaq \(sol\)$/).length, 'dsj share: masa penala bitişik (trümo gap olsa da)'); }
   r = mk('truCorner'); ok(P(r.b, /^Penal sol yan$/)[0].box.sz === 400 && !P(r.b, /^Masa/).length, 'köhnə penal + trümo şablonu dəyişməməli'); }
 console.log(bad ? 'trümo: ' + bad + ' problem (' + checks + ' yoxlama)' : 'trümo: problem yoxdur (' + checks + ' yoxlama)');
 process.exit(bad ? 1 : 0);

@@ -684,7 +684,7 @@ function asmAllSet(k, v) {
   const p = P(); let n = 0, skip = 0;
   p.cabinets.forEach((c, i) => {
     if (isTvM(c)) { const g = c.gen; if (k === 'asmTop') g.ctop = v === 'over' ? (g.share ? 'shOver' : 'over') : 'in'; else g.cbot = v === 'under' ? (g.share ? 'shUnder' : 'under') : 'in';
-      c.panels = E.genPanels(g); p.cabinets[i] = E.normCabinet(c, S); n++; return; }
+      { const r = c.genBase ? E.regenKeep(c.panels, c.genBase, g, S) : null; c.panels = r ? r.panels : E.genPanels(g); c.genBase = E.clone(g); } p.cabinets[i] = E.normCabinet(c, S); n++; return; }
     if (!asmStd(c)) return;
     if (k === 'asmTop') { if (c.top === 'rails') return; c.top = v === 'over' ? 'over' : 'between'; }
     else { if (v === 'under' && c.plinth && c.plinth.type === 'panel') { skip++; return; } c.bottom = v === 'under' ? 'under' : 'between'; }
@@ -1052,8 +1052,8 @@ function renderCabArea() {
     ${c.gen && !lsk ? genHTML(c) : ''}
     ${lsk ? loftDimsHTML(c) : `<div class="freehead"><b class="num" id="freeDims"></b><span class="info">ümumi ölçü (en × hündürlük × dərinlik) — panellərin yerinə görə özü hesablanır</span></div>`}
     <div class="line" style="margin-top:6px;min-height:40px"><span class="info">Detalların ölçüləri</span><button type="button" class="sw" role="switch" aria-checked="${ui.pdims !== false}" data-act="pdims" aria-label="Detalların ölçüləri"></button></div>
-    ${lsk ? loftSkBarHTML() : ''}
-    <div class="figbox" style="margin-top:6px"><div id="front"${lsk && ui.sketch ? ' class="sk"' : ''} role="img" aria-label="Öndən və yuxarıdan görünüş"></div></div>
+    ${lsk ? loftSkBarHTML() : freeSkBarHTML(c)}
+    <div class="figbox" style="margin-top:6px"><div id="front"${penOn(c) ? ' class="sk"' : ''} role="img" aria-label="Öndən və yuxarıdan görünüş"></div></div>
     ${lsk ? '' : `<div id="grpList">${grpListHTML(c)}</div>`}
     ${lsk ? `<details class="box flat lsset" id="lsSet"${ui.lsSetOpen ? ' open' : ''}><summary>Stelaj ayarları — ölçü, profil, rəng, bərkitmə<svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>${genHTML(c)}</details>` : ''}
     ${panesNav('free')}
@@ -2133,7 +2133,7 @@ function drawFront() {
   const W = el.clientWidth || 340;
   const want = Math.round(Math.max(260, Math.min(window.innerHeight * 0.56, (W - 56) * (b.isFree ? (b.H + b.D + Math.max(160, b.H * 0.12)) / b.W : b.isCorner ? (Math.max(b.corner.W2, b.Dtot) + 60) / (b.W + 60) : b.H / b.W) + 74, 640)));
   el.style.height = want + 'px';
-  const skD = ui.sketch && ui.skMode === 'door';
+  const skD = penOn(c) && !b.isFree && ui.skMode === 'door';
   const fp = E.frontPrims(b, { sel: skD ? -1 : ui.sec, part: ui.part, hl: ui.skMv ? [ui.skMv] : ui.hl ? ui.hl.keys : null, doorPick: ui.pick === 'door' || skD, dsel: skD ? (ui.skSel || []) : null, partDims: ui.pdims !== false, qmod: ui.qr && ui.qr.cab === C().id ? [...ui.qr.mod] : null, qpart: ui.qr && ui.qr.cab === C().id ? ui.qr.part : null });
   fp.prims.forEach(pr => { if (pr.t === 'badge') { const sc = b.secs[+pr.s - 1]; pr.w = sc ? sc.w : 0; } });
   // QR ilə oxudulan detal qapının / başqa detalın arxasında qalsa da görünsün: üstdən narıncı çərçivə
@@ -2151,7 +2151,8 @@ function drawFront() {
   frontW = W; frontK = lo.k || 1; frontOX = lo.ox || 0; frontX0 = lo.x0 || 0; frontOY = lo.oy || 0; frontFH = lo.fh || 0;
   // seçilmiş rəf / siyirməni barmaqla yuxarı-aşağı sürüşdürmək olar
   if (ui.part && dragKey(ui.part)) $$(`#front [data-part="${CSS.escape(ui.part)}"]`).forEach(r => r.classList.add('drag'));
-  if (ui.part && !ui.sketch) { backOutline(b); extHandles(b); }
+  if (ui.part && !penOn(c)) { backOutline(b); extHandles(b); }
+  if (ui.frAt && b.isFree && penOn(c)) frMark(ui.frAt);
   if (!frontRO) frontRO = new ResizeObserver(() => { const e = $('#front'); if (e && Math.abs(e.clientWidth - frontW) > 1) drawFront(); });
   frontRO.disconnect(); frontRO.observe(el);
 }
@@ -2544,6 +2545,62 @@ function loftSkBarHTML() {
   return `<div class="skbar${on ? ' on' : ''}"><button type="button" class="btn${on ? ' pri' : ''}" data-act="skToggle" aria-pressed="${on}">✏️ Eskiz${on ? ' — açıq' : ''}</button>`
     + (on ? `<button type="button" class="btn" data-act="skUndo"${n ? '' : ' disabled'}>↶ Geri</button><button type="button" class="btn" data-tab="3d">🧊 3D</button><span class="info">Barmaqla çəkin: <b>üfüqi</b> — rəf; <b>şaquli</b> yuxarıdan aşağı — ara dirək, iki rəf arasında — ara metal; <b>çəp</b> — metal xətt (istənilən iki nöqtə); <b>dairə</b> çəkin — dairə / oval, <b>düzbucaqlı</b> çəkin — dekor çərçivə. <b>Boş xanaya toxunun</b> — avtomatik dairə / oval / çərçivə; rəfə, dirəyə, metala toxunun — ölçü yazın və ya silin.</span>` : `<span class="info">Rəf və dirəkləri barmaqla çəkmək üçün eskizi açın</span>`) + `</div>` + loftShapeHTML();
 }
+// şablonlar (sərbəst şkaflar): qələm — düzbucaqlı çəkilir, ora nə qoyulacağı soruşulur
+// qələm yalnız açıldığı şablonda işləyir (eskiz şkafından qalan açıq rejim şablonda detala toxunmağa mane olmasın)
+const penOn = c => !!ui.sketch && !!c && (!E.isFreeKind(c.kind) || E.loftSketchOK(c) || ui.skFree === c.id);
+function freeSkBarHTML(c) {
+  const on = penOn(c), n = (ui.skUndo || []).length, ed = !!(c.gen && c.gen.edited && c.genBase);
+  return `<div class="skbar${on ? ' on' : ''}"><button type="button" class="btn${on ? ' pri' : ''}" data-act="skToggle" aria-pressed="${on}">✏️ Qələm${on ? ' — açıq' : ''}</button>`
+    + (on ? `<button type="button" class="btn" data-act="skUndo"${n ? '' : ' disabled'}>↶ Geri</button><button type="button" class="btn" data-tab="3d">🧊 3D</button><span class="info">Şkafın üstündə barmaqla <b>düzbucaqlı çəkin</b> — ora nə qoymaq istədiyinizi seçin: qapı, siyirmə, rəf, arakəsmə, qutu. <b>Boş yerə toxunun</b> — həmin boşluğun hamısı üçün eyni seçim. <b>Qapıya, rəfə toxunun</b> — sil və ya ölçüsünü dəyiş.</span>`
+      : `<span class="info">Şablonun istənilən yerinə qapı, siyirmə, rəf çəkin</span>`)
+    + (ed ? `<button type="button" class="btn ghost" data-act="genReset">Əl düzəlişlərini sil</button>` : '') + `</div>`;
+}
+const isFreeSk = () => { const c = C(); return !!c && E.isFreeKind(c.kind) && !E.loftSketchOK(c) && penOn(c); };
+// çəkilmiş düzbucaqlını ön görünüşdə göstər (menyu açıq olduqca)
+function frMark(r) {
+  const svg = $('#front svg'), c = C(); if (!svg || !c || !r) return;
+  const off = E.freeFrontOff(E.build(c, S)), X = x => frontOX + (x - frontX0) * frontK, Y = y => frontOY + (frontFH - y - off) * frontK;
+  let g = svg.querySelector('#frMark'); if (!g) { g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.id = 'frMark'; svg.appendChild(g); }
+  g.innerHTML = `<rect x="${X(r.x0).toFixed(1)}" y="${Y(r.y1).toFixed(1)}" width="${((r.x1 - r.x0) * frontK).toFixed(1)}" height="${((r.y1 - r.y0) * frontK).toFixed(1)}" fill="var(--accent)" fill-opacity=".12" stroke="var(--accent)" stroke-width="2" stroke-dasharray="7 5" pointer-events="none"/>`;
+}
+function frMenu(r, cx, cy, title) {
+  ui.frAt = r; frMark(r);
+  const X = '<button type="button" class="iconbtn" data-act="skClose" aria-label="Bağla">×</button>';
+  const n = (v, a) => [1, 2, 3, 4].slice(0, a).map(k => `<button type="button" class="btn" data-act="frAdd" data-v="${v}" data-n="${k}">${k}</button>`).join('');
+  skPop(`<div class="skh"><b>${title} · ${fmt(Math.round(r.x1 - r.x0))} × ${fmt(Math.round(r.y1 - r.y0))} mm</b>${X}</div>`
+    + `<div class="skr"><span>🚪 Qapı</span>${n('door', 2)}</div><div class="skr"><span>Siyirmə</span>${n('drawer', 4)}</div><div class="skr"><span>Rəf</span>${n('shelf', 3)}</div><div class="skr"><span>Arakəsmə</span>${n('part', 3)}</div>`
+    + `<div class="skr"><button type="button" class="btn" data-act="frAdd" data-v="box" data-n="1">▭ Açıq qutu</button><button type="button" class="btn" data-act="frAdd" data-v="panel" data-n="1">Düz panel</button></div>`, cx, cy);
+}
+function frStroke(pts, rc) {
+  const c = C(), b = E.build(c, S), mm = pts.map(q => skMMl(q[0], q[1])), xs = mm.map(q => q[0]), ys = mm.map(q => q[1]);
+  let r = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+  drawFront();
+  if (r.x1 - r.x0 < 40 || r.y1 - r.y0 < 40) { toast('Düzbucaqlı çəkin — bir küncdən qarşı küncə sürüşdürün'); return; }
+  r = E.freeSnapRect(b, r, 24 / frontK);
+  r = { x0: Math.max(0, r.x0), x1: Math.min(b.W, r.x1), y0: Math.max(0, r.y0), y1: Math.min(b.H, r.y1) };
+  if (r.x1 - r.x0 < 60 || r.y1 - r.y0 < 60) { toast('Düzbucaqlı şkafın içində olmalıdır'); return; }
+  const last = pts[pts.length - 1];
+  frMenu(r, rc.left + last[0], rc.top + last[1], 'Nə əlavə edək?');
+}
+function frTap(cx, cy, px, py) {
+  const c = C(), b = E.build(c, S), [x, y] = skMMl(px, py), tol = 16 / frontK;
+  const X = '<button type="button" class="iconbtn" data-act="skClose" aria-label="Bağla">×</button>';
+  const inB = (q, e) => x >= q.x - e && x <= q.x + q.sx + e && y >= q.y - e && y <= q.y + q.sy + e;
+  // əvvəl fasad (qapı, siyirmə üzü), sonra yaxındakı nazik detal (rəf, arakəsmə)
+  let hit = b.parts.filter(p => p.box && !p.hidden && p.fp && p.group === 'free-f' && inB(p.box, 0)).sort((a, q) => (q.box.z + q.box.sz) - (a.box.z + a.box.sz))[0];
+  if (!hit) { let best = null; b.parts.forEach(p => { const q = p.box; if (!q || p.hidden || !p.fp || p.mat === 'back' || p.soft || p.leg) return; if (Math.min(q.sx, q.sy) > 60) return;
+    const d = Math.hypot(Math.max(0, q.x - x, x - (q.x + q.sx)), Math.max(0, q.y - y, y - (q.y + q.sy))); if (d <= tol && (!best || d < best.d)) best = { d, p }; }); hit = best && best.p; }
+  if (hit) {
+    const fp = c.panels.find(q => q.id === hit.fp); if (!fp) return;
+    ui.skAt = { fp: fp.id }; ui.frAt = null;
+    skPop(`<div class="skh"><b>${esc(fp.name)} · ${fmt(Math.round(hit.box.sx))} × ${fmt(Math.round(hit.box.sy))} mm</b>${X}</div><div class="skr"><button type="button" class="btn" data-act="frDel">🗑 Sil</button><button type="button" class="btn ghost" data-act="frOpen">Ölçü, yer, rəng…</button></div>`, cx, cy);
+    return;
+  }
+  if (x < 0 || x > b.W || y < 0 || y > b.H) return;
+  const op = E.freeOpening(b, x, y);
+  if (!op || op.x1 - op.x0 < 60 || op.y1 - op.y0 < 60) { toast('Burada boş yer azdır — düzbucaqlı çəkin'); return; }
+  frMenu({ x0: op.x0, x1: op.x1, y0: op.y0, y1: op.y1 }, cx, cy, 'Boş yer');
+}
 // stelajın forması: düz, tağ (yuxarısı qövs), kapsul (yanları yumru) — eskizin yanında tez seçmək üçün
 function loftShapeHTML() {
   const c = C(), g = c && c.gen; if (!g || !E.loftSketchOK(c)) return '';
@@ -2599,7 +2656,7 @@ function skNew() {
   toast(ui.skMetal ? 'Metal stelaj hazırdır — üfüqi xətt rəf, şaquli xətt ara dirək' : 'Çərçivə hazırdır — içini barmaqla çəkin');
 }
 function skMM(px, py) { return [(px - frontOX) / frontK + frontX0, frontFH - (py - frontOY) / frontK]; }
-function skPopClose() { const el = $('#skPop'); if (el) el.remove(); ui.skAt = null; }
+function skPopClose() { const el = $('#skPop'); if (el) el.remove(); ui.skAt = null; if (ui.frAt) { ui.frAt = null; const m = $('#frMark'); if (m) m.remove(); } }
 function skPop(html, cx, cy) {
   const box = $('#front') && $('#front').closest('.figbox'); if (!box) return;
   const old = $('#skPop'); if (old) old.remove();   // ui.skAt saxlanılır — menyu onun üçündür
@@ -2628,6 +2685,7 @@ function skHit(c, xmm, ymm) {
 }
 function skTap(cx, cy, px, py) {
   const c = C(); if (!c) return;
+  if (isFreeSk()) { frTap(cx, cy, px, py); return; }
   if (E.loftSketchOK(c)) {
     const [x, y] = skMMl(px, py), h = E.loftSketchHit(c, x, y, 16 / frontK), X = '<button type="button" class="iconbtn" data-act="skClose" aria-label="Bağla">×</button>';
     if (!h) {
@@ -2706,20 +2764,24 @@ function skMore() {
   ui.sec = at.si; ui.pane = 'sec'; showPane(); drawFront(); renderSecEd(); saveLocal();
   const el = $('#secEd'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
-function skStroke(pts) {
+function skStroke(pts, rc) {
+  if (isFreeSk()) { frStroke(pts, rc); return; }
   if (E.loftSketchOK(C())) {
     const mm = pts.map(q => skMMl(q[0], q[1])), loop = skLoop(mm) || skArch(mm);
     if (loop) { if (!skCommit(E.loftSketchApply(C(), S, loop))) drawFront(); return; }
     const l2 = E.sketchLine(mm); if (!l2) { drawFront(); toast('Xətt tanınmadı — düz xətt (rəf, dirək, metal xətt) və ya dairə çəkin'); return; }
     if (!skCommit(E.loftSketchApply(C(), S, l2))) drawFront(); return;
   }
+  // düzbucaqlı çəkiləndə: ortasındakı boşluq üçün menyu (siyirmə, rəf, qapı …)
+  if (ui.skMode !== 'door' && rc) { const lp = skLoop(pts.map(q => skMM(q[0], q[1])));
+    if (lp && lp.o === 'r') { const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]), px = (Math.min(...xs) + Math.max(...xs)) / 2, py = (Math.min(...ys) + Math.max(...ys)) / 2; drawFront(); skTap(rc.left + px, rc.top + py, px, py); return; } }
   const ln = E.sketchLine(pts.map(q => skMM(q[0], q[1])));
   if (ui.skMode === 'door') { if (!ln) { drawFront(); toast('Xətt tanınmadı — qapının üstündən düz xətt çəkin'); return; } if (!skCommit(E.sketchDoorCut(C(), S, ln))) drawFront(); return; }
   if (!ln) { drawFront(); toast('Xətt tanınmadı — düz xətt çəkin (üfüqi, şaquli və ya çəp)'); return; }
   if (!skCommit(E.sketchApply(C(), S, ln))) drawFront();
 }
 function skHoldStart(s0) {
-  if (s0.moved || s0.done || ui.skMode === 'door' || E.loftSketchOK(C())) return;
+  if (s0.moved || s0.done || ui.skMode === 'door' || E.loftSketchOK(C()) || isFreeSk()) return;
   const c = C(); if (!c) return;
   const [x, y] = skMM(s0.pts[0][0], s0.pts[0][1]), h = skHit(c, x, y);
   if (!h || !h.key || !/^(a?part:\d|d?sh:|xp:|antb?:|ks[ab]:)/.test(h.key)) return;
@@ -2753,7 +2815,7 @@ function skBind() {
     const svg = $('#front svg'); if (!svg) return;
     e.preventDefault(); skPopClose();
     const rc = svg.getBoundingClientRect();
-    st = { id: e.pointerId, rc, x: e.clientX, y: e.clientY, pts: [[e.clientX - rc.left, e.clientY - rc.top]], moved: false };
+    st = { id: e.pointerId, rc, x: e.clientX, y: e.clientY, pts: [[e.clientX - rc.left, e.clientY - rc.top]], moved: false, fr: isFreeSk() };
     try { fr.setPointerCapture(e.pointerId); } catch (er) { /* yox */ }
     // basıb saxlamaq (0,45 san): xəttin üstündədirsə — onu sürüşdürmək açılır
     const s0 = st; s0.timer = setTimeout(() => skHoldStart(s0), 450);
@@ -2764,14 +2826,14 @@ function skBind() {
     if (st.move) { st.move.px = e.clientX - st.rc.left; st.move.py = e.clientY - st.rc.top; if (!st.move.raf) { const s0 = st; s0.move.raf = requestAnimationFrame(() => { s0.move.raf = 0; skHoldMove(s0); }); } return; }
     st.pts.push([e.clientX - st.rc.left, e.clientY - st.rc.top]);
     if (!st.moved && Math.hypot(e.clientX - st.x, e.clientY - st.y) > 10) { st.moved = true; clearTimeout(st.timer); }
-    if (st.moved) { const p = ink(); if (p) p.setAttribute('d', 'M' + st.pts.map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L')); }
+    if (st.moved) { const p = ink(); if (p) { if (st.fr) { const xs = st.pts.map(q => q[0]), ys = st.pts.map(q => q[1]), a = Math.min(...xs).toFixed(1), z = Math.max(...xs).toFixed(1), u = Math.min(...ys).toFixed(1), v = Math.max(...ys).toFixed(1); p.setAttribute('d', `M${a} ${u}L${z} ${u}L${z} ${v}L${a} ${v}Z`); } else p.setAttribute('d', 'M' + st.pts.map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L')); } }
   }, { passive: false });
   const end = e => {
     if (!st || e.pointerId !== st.id) return;
     const s0 = st; st = null; clearTimeout(s0.timer);
     if (s0.move) { if (s0.move.raf) { cancelAnimationFrame(s0.move.raf); skHoldMove(s0); } skHoldEnd(s0, e); return; }
     if (e.type === 'pointercancel') { drawFront(); return; }
-    if (s0.moved) skStroke(s0.pts); else skTap(e.clientX, e.clientY, s0.pts[0][0], s0.pts[0][1]);
+    if (s0.moved) skStroke(s0.pts, s0.rc); else skTap(e.clientX, e.clientY, s0.pts[0][0], s0.pts[0][1]);
   };
   document.addEventListener('pointerup', end);
   document.addEventListener('pointercancel', end);
@@ -4179,16 +4241,26 @@ function keepLook(old, nw) {
     Object.keys(o.usr).forEach(f => [f].concat(LOOK_DEP[f] || []).forEach(g => { if (o[g] === undefined) delete q[g]; else q[g] = E.clone(o[g]); })); });
   return nw;
 }
+// panelləri şablonun yeni ayarı ilə yenidən qur. base — panellərin əvvəlki ayarı: varsa əl düzəlişləri (yer, ölçü, rəng, çəkilmiş / silinmiş detal) qalır
+function genRebuild(c, base) {
+  const r = base ? E.regenKeep(c.panels, base, c.gen, S) : null;
+  c.panels = r ? r.panels : keepLook(c.panels, E.genPanels(c.gen));
+  c.genBase = E.clone(c.gen); c.gen.edited = !!(r && r.edits);
+  return r;
+}
+const keptMsg = r => r && r.edits ? 'Əl ilə edilən düzəlişlər qaldı (' + r.edits + ')' + (r.lost ? ' — ' + r.lost + ' detal yeni ölçüdə yoxdur, onun düzəlişi tətbiq olunmadı' : '') : '';
 async function regenFree(force) {
   const c = C(); if (!c || !c.gen) return;
-  if (c.gen.edited && !force) {
+  const base = force === 'reset' ? null : c.genBase || ui.genPrev;
+  if (c.gen.edited && !force && !base) {
     const ok = await dialog('<p>Panellər nümunəyə görə yenidən qurulsun?</p><p class="info" style="margin:0">Panellərin əl ilə dəyişdirilmiş ölçü və yerləri nümunəyə qayıdacaq. Rəng, fasad, tutacaq kimi seçimlər qalır.</p>', [{ label: 'Ləğv et', v: false }, { label: 'Yenidən qur', v: true, cls: 'pri' }]);
     if (!ok) { if (ui.genPrev) { c.gen = ui.genPrev; touchP(); } ui.genPrev = null; renderCabArea(); toast('Dəyişiklik ləğv edildi — ölçü və kəsim əvvəlki kimi qaldı'); return; }   // yazılan rəqəm qalıb kəsim köhnə qalmasın
   }
   ui.genPrev = null;
-  c.gen.edited = false; c.panels = keepLook(c.panels, E.genPanels(c.gen));
+  const r = genRebuild(c, base);
   if (ui.part && ui.part.startsWith('fp:')) closeSheets();
   const pj = P(); pj.cabinets[ui.cab] = E.normCabinet(c, S); touchP(); mark3D(); V.fitKey = ''; renderCabArea(); renderTop(); renderChips();
+  if (force === 'reset') toast('Panellər nümunəyə qaytarıldı'); else if (keptMsg(r)) toast(keptMsg(r));
 }
 function freeDims() { const c = C(), el = $('#freeDims'); if (!c || !el) return; el.textContent = fmt(c.W) + ' × ' + fmt(c.H) + ' × ' + fmt(c.D) + ' mm'; }
 const fpMatName = (c, fp) => fp.mat === 'back' ? 'arxa (' + E.matById(S, c.back).name + ')' : fp.mat === 'body' ? 'korpus (' + E.matById(S, c.body).name + ')' : fp.mat === 'facade' ? 'fasad (' + E.matById(S, c.facade).name + ')' : E.matById(S, fp.mat).name;
@@ -4213,7 +4285,7 @@ function grpApply(key, f, v) {
   const c = C(); if (!c || !c.panels) return;
   const g = E.freeGroups(c, S).find(q => q.key === key); if (!g) return;
   const ax = (ui.grpAx || {})[key] || g.ax, o = E.tvGroupParam(c.gen, key, f, v, ax);
-  if (o) { Object.assign(c.gen, o); c.gen.edited = false; c.panels = keepLook(c.panels, E.genPanels(c.gen)); }
+  if (o) { const base = c.genBase; Object.assign(c.gen, o); genRebuild(c, base); }
   else { E.freeGroupResize(c, key, { [f]: v }, ax, S); if (c.gen) c.gen.edited = true; }
   const pj = P(); pj.cabinets[ui.cab] = E.normCabinet(c, S); touchP(); mark3D(); V.fitKey = '';
   toast(key + ': ' + { W: 'en', H: 'hündürlük', D: 'dərinlik' }[f] + ' ' + fmt(v) + ' mm — qalan hissələr yerində');
@@ -4322,13 +4394,13 @@ function fpCmd(a, t) {
   if (a === 'fpOpen') { openPart('fp:' + id); renderSecEd(); return; }
   if (a === 'fpAdd') {
     const b = E.build(c, S), o = b.origin || { x: 0, y: 0, z: 0 }, k = t.dataset.v, d = FP_DEF[k] || {};
-    const n = E.fpanel(Object.assign({ name: E.FREE_SHAPES[k] + ' ' + (c.panels.length + 1), shape: k }, d));
+    const n = E.fpanel(Object.assign({ name: E.FREE_SHAPES[k] + ' ' + (c.panels.length + 1), shape: k, own: 1 }, d));
     const half = k === 'ring' || k === 'curve' ? 0 : (n.w / 2);
     n.x = Math.round(o.x + (c.panels.length ? b.W : 0) + half + (c.panels.length ? 150 : 0)); n.z = Math.round(o.z + (c.panels.length ? b.D / 2 : 300)); n.y = k === 'curve' || k === 'leg' || k === 'soft' ? 0 : 700;
     c.panels.push(n); afterEdit('fp.add', 'btn'); openPart('fp:' + n.id); renderSecEd(); toast(E.FREE_SHAPES[k] + ' əlavə olundu — ölçü və yerini yazın'); return;
   }
   if (!fp) return;
-  if (a === 'fpDup') { const n = Object.assign(E.clone(fp), { id: E.uid(), name: fp.name + ' (kopya)', x: fp.x + 100 }); c.panels.splice(c.panels.indexOf(fp) + 1, 0, n); afterEdit('fp.dup', 'btn'); openPart('fp:' + n.id); renderSecEd(); toast('Panel kopyalandı (100 mm sağa)'); return; }
+  if (a === 'fpDup') { const n = Object.assign(E.clone(fp), { id: E.uid(), name: fp.name + ' (kopya)', x: fp.x + 100, own: 1 }); c.panels.splice(c.panels.indexOf(fp) + 1, 0, n); afterEdit('fp.dup', 'btn'); openPart('fp:' + n.id); renderSecEd(); toast('Panel kopyalandı (100 mm sağa)'); return; }
   if (a === 'fpDel') { c.panels.splice(c.panels.indexOf(fp), 1); if (ui.part === 'fp:' + fp.id) closeSheets(); afterEdit('fp.del', 'btn'); toast('Panel silindi'); return; }
   if (a === 'fpShape') { const k = t.dataset.v; fp.shape = k; const d = FP_DEF[k]; if (k === 'circle') { fp.h = fp.w; } if (k === 'ring' || k === 'curve') { Object.assign(fp, { R2: fp.R2 || d.R2, ang: fp.ang || d.ang }); if (k === 'curve' && fp.h < 100) fp.h = d.h; } afterEdit('fp.shape', 'btn'); return; }
   if (a === 'fpSet') { const f = t.dataset.f, v = t.dataset.v; if (f === 'sk' && fp.sk !== v) { fp.sd = v === 'panel' ? 40 : v === 'cushion' ? 60 : 400; if (v === 'cushion') fp.h = 60; if (v === 'pouf' && fp.h < 300) fp.h = 450; }
@@ -9383,7 +9455,13 @@ async function act(a, t) {
     case 'dealMethod': P().price.method = t.dataset.v; touchP(); renderDeal(); break;
     case 'dealWa': dealWa(); break;
     case 'dealCopy': try { await navigator.clipboard.writeText((ui.deal.info || {}).track || ''); toast('İzləmə linki kopyalandı'); } catch (e) { toast('Kopyalanmadı'); } break;
-    case 'skToggle': ui.sketch = !ui.sketch; skPopClose(); renderCabArea(); if (ui.sketch) toast('Eskiz: barmaqla çəkin — şaquli xətt arakəsmə, üfüqi xətt rəf'); break;
+    case 'skToggle': { const c0 = C(), fr0 = !!c0 && E.isFreeKind(c0.kind) && !E.loftSketchOK(c0); ui.sketch = fr0 ? !penOn(c0) : !ui.sketch; ui.skFree = fr0 && ui.sketch ? c0.id : null; } skPopClose(); renderCabArea(); if (ui.sketch) toast(isFreeSk() ? 'Qələm: düzbucaqlı çəkin — ora nə qoyulacağını seçəcəksiniz' : 'Eskiz: barmaqla çəkin — şaquli xətt arakəsmə, üfüqi xətt rəf'); break;
+    case 'frAdd': { const r = ui.frAt; if (!r) break; const res = E.freeRectAdd(C(), S, r, t.dataset.v, +t.dataset.n || 1); if (!res.ok) { toast(res.msg); break; } if (res.cab.gen) res.cab.gen.edited = true; skCommit(res); break; }
+    case 'frDel': { const c = C(), at = ui.skAt, fp = c && at && at.fp && c.panels.find(q => q.id === at.fp); if (!fp) { skPopClose(); break; }
+      const c2 = E.clone(c); c2.panels = c2.panels.filter(q => q.id !== fp.id && q.name.indexOf(fp.name + ':') !== 0); if (c2.gen) c2.gen.edited = true;
+      skCommit({ ok: true, cab: E.normCabinet(c2, S), msg: '«' + fp.name + '» silindi' }); break; }
+    case 'frOpen': { const at = ui.skAt; skPopClose(); if (at && at.fp) { openPart('fp:' + at.fp); renderSecEd(); } break; }
+    case 'genReset': { const ok = await dialog('<p>Əl ilə edilən düzəlişlər silinsin?</p><p class="info" style="margin:0">Çəkilmiş qapı, siyirmə, rəf və dəyişdirilmiş ölçülər silinəcək, panellər nümunəyə qayıdacaq. Rəng, fasad, tutacaq kimi seçimlər qalır. «↶ Geri» ilə qaytarmaq olar.</p>', [{ label: 'Ləğv et', v: false }, { label: 'Nümunəyə qaytar', v: true }]); if (ok) { skPush(); regenFree('reset'); } break; }
     case 'skDoor': { const c = C(); if (!c) break; skPush(); c.doors = { type: t.dataset.v, count: 0 }; c.sections.forEach(q => { delete q.dz; }); P().cabinets[ui.cab] = E.normCabinet(c, S); skDone('Qapı: ' + ({ none: 'yoxdur', hinged: 'petləli', sliding: 'kupe' })[t.dataset.v]); break; }
     case 'skUndo': { const u = (ui.skUndo || []).pop(); if (!u) break; const pp = P(); if (pp.id !== u.p || !pp.cabinets[u.i]) break; pp.cabinets[u.i] = E.normCabinet(JSON.parse(u.cab), S); ui.cab = u.i; skDone('Geri qaytarıldı'); break; }
     case 'skNew': skNew(); break;

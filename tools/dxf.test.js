@@ -52,7 +52,7 @@ const g = cut.groups[0], M = g.mat, row = g.rows.find(r => r.cL !== r.cW && r.cL
   const xs = sh.slice(0, 4).flatMap(e => [e[10], e[11]]), ys = sh.slice(0, 4).flatMap(e => [e[20], e[21]]);
   ok(Math.max(...xs) - Math.min(...xs) === QL && Math.max(...ys) - Math.min(...ys) === QW, 'qalıq lövhəsinin ölçüsü səhvdir');
   ok(es.some(e => e.type === 'TEXT' && String(e[1]).includes('Q-0007')), 'qalığın adı yazılmayıb');
-  ok(es.some(e => e.type === 'TEXT' && /1 list \+ 1 qalıq/.test(String(e[1]))), 'başlıqda list və qalıq sayı yoxdur');
+  ok(es.some(e => e.type === 'TEXT' && /1 list \+ 1 qal(ı|\\U\+0131)q/.test(String(e[1]))), 'başlıqda list və qalıq sayı yoxdur');
   // birinci lövhədəki çevrilmiş detalın CUT konturu: en = cW, hündürlük = cL; xəritədə yuxarıdan y → DXF-də aşağıdan QW - y - cL
   const cutL = es.filter(e => e.type === 'LINE' && e[8] === 'CUT' && Math.max(e[10], e[11]) <= QL && Math.max(e[20], e[21]) <= QW && Math.min(e[20], e[21]) >= 0);
   const cx = cutL.flatMap(e => [e[10], e[11]]), cy = cutL.flatMap(e => [e[20], e[21]]);

@@ -1012,6 +1012,15 @@ function chipDragBind() {
   document.addEventListener('keydown', e => { if (!(e.ctrlKey || e.metaKey) || e.altKey) return; const t = e.target, k = e.key.toLowerCase();
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;   // yazı sahəsində brauzerin öz geri-alması
     if (k === 'z' && !e.shiftKey) { e.preventDefault(); histGo(-1); } else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); histGo(1); } });
+  // Delete / Backspace: seçilmiş detallar (və ya açıq olan detal) silinir; Esc — seçim ləğv
+  document.addEventListener('keydown', e => { const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+    if (e.key === 'Escape' && ui.msel) { e.preventDefault(); mselClear(); return; }
+    if (e.key !== 'Delete' && e.key !== 'Backspace') return;
+    if ($('#dlg') && !$('#dlg').hidden) return;
+    const K = mselKeys(), one = !K.length && e.key === 'Delete' && ui.part && $('#shPart') && !$('#shPart').hidden ? [ui.part] : null;
+    if (!K.length && !one) return;
+    e.preventDefault(); mselDelete(one || K); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#decModal')) { e.stopPropagation(); decClose(); } }, true);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && ui.meas && !$('#decModal')) measToggle(false); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && chipDrag && chipDrag.on) stop(false); });
@@ -1039,6 +1048,7 @@ const mmIn = (k, v, min, max, id, unit, label) => `<div class="inpmm" data-u="${
 
 function renderCabArea() {
   const c = C(), el = $('#cabArea');
+  if (ui.msel && (!c || ui.all || ui.msel.cab !== c.id)) { ui.msel = null; const mb = $('#mselBar'); if (mb) mb.remove(); }   // başqa şkafa keçəndə seçim düşür
   if (ui.all && P().cabinets.length) { el.innerHTML = allHTML(); return; }
   if (!c) {
     if (P().plan && P().plan.on) { el.innerHTML = `<div class="card empty" style="margin-bottom:10px"><b>Otaq ölçülür</b><span class="mut small">Divarları və obyektləri yazın, sonra şkafları əlavə edin — seçilmiş divara düzüləcək.</span><button type="button" class="btn pri" data-act="addCabSheet">${ICO.plus} Şkaf əlavə et</button></div>${roomBoxHTML()}`; drawRoom(); return; }
@@ -1815,6 +1825,7 @@ function tap3D(e) {
   if (ui.cbPick) { pickNode3D(e); return; }
   if (ui.meas) { measTap(e); return; }
   const hit = pick3D(e);
+  if (hit && (mselMod(e) || (ui.msel && ui.msel.on))) { V.lastTap = null; mselTap3D(hit); return; }
   // iki dəfə toxunmaq: qapı açılır / bağlanır (siyirmə çıxır / girir). Qapıya bir toxunuş 300 ms gözləyir — ikinci gəlsə redaktor açılmır
   const lt = V.lastTap, now = Date.now();
   if (hit && lt && now - lt.t < 450 && Math.hypot(e.clientX - lt.x, e.clientY - lt.y) < 40 && dynToggle(hit.object)) { clearTimeout(lt.tm); V.lastTap = null;
@@ -2014,6 +2025,7 @@ function tapSel(hit) {
   let cid = null; for (let x = hit.object; x; x = x.parent) if (x.userData && x.userData.cabId !== undefined) cid = x.userData.cabId;
   const pj = P(), idx = pj.cabinets.findIndex(c => c.id === cid);
   if (idx >= 0 && (idx !== ui.cab || ui.all)) { ui.all = false; ui.cab = idx; ui.sec = 0; ensureCur(); renderChips(); renderCabArea(); mark3D(); }
+  if (ui.msel) mselClear();
   openPart(hit.object.userData.pkey); if ($('#secEd')) renderSecEd();
 }
 // toxunulan obyektin qapısı / siyirməsi (V.dyn) — açıq isə bağla, bağlı isə aç
@@ -2134,7 +2146,7 @@ function drawFront() {
   const want = Math.round(Math.max(260, Math.min(window.innerHeight * 0.56, (W - 56) * (b.isFree ? (b.H + b.D + Math.max(160, b.H * 0.12)) / b.W : b.isCorner ? (Math.max(b.corner.W2, b.Dtot) + 60) / (b.W + 60) : b.H / b.W) + 74, 640)));
   el.style.height = want + 'px';
   const skD = penOn(c) && !b.isFree && ui.skMode === 'door';
-  const fp = E.frontPrims(b, { sel: skD ? -1 : ui.sec, part: ui.part, hl: ui.skMv ? [ui.skMv] : ui.hl ? ui.hl.keys : null, doorPick: ui.pick === 'door' || skD, dsel: skD ? (ui.skSel || []) : null, partDims: ui.pdims !== false, qmod: ui.qr && ui.qr.cab === C().id ? [...ui.qr.mod] : null, qpart: ui.qr && ui.qr.cab === C().id ? ui.qr.part : null });
+  const fp = E.frontPrims(b, { sel: skD ? -1 : ui.sec, part: ui.part, hl: ui.skMv ? [ui.skMv] : mselKeys().length ? mselKeys().concat(ui.hl ? ui.hl.keys : []) : ui.hl ? ui.hl.keys : null, doorPick: ui.pick === 'door' || skD, dsel: skD ? (ui.skSel || []) : null, partDims: ui.pdims !== false, qmod: ui.qr && ui.qr.cab === C().id ? [...ui.qr.mod] : null, qpart: ui.qr && ui.qr.cab === C().id ? ui.qr.part : null });
   fp.prims.forEach(pr => { if (pr.t === 'badge') { const sc = b.secs[+pr.s - 1]; pr.w = sc ? sc.w : 0; } });
   // QR ilə oxudulan detal qapının / başqa detalın arxasında qalsa da görünsün: üstdən narıncı çərçivə
   if (ui.qr && ui.qr.cab === C().id) { const seen = new Set(); fp.prims.filter(pr => pr.part === ui.qr.part && (pr.t === 'rect' || pr.t === 'poly')).forEach(pr => { const k = pr.t === 'poly' ? JSON.stringify(pr.pts) : [pr.x, pr.y, pr.w, pr.h].map(Math.round).join(); if (seen.has(k)) return; seen.add(k); fp.prims.push(pr.t === 'poly' ? { t: 'poly', pts: pr.pts, fill: 'none', stroke: 'qpart', sw: 4, dash: [10, 5] } : { t: 'rect', x: pr.x, y: pr.y, w: pr.w, h: pr.h, fill: 'none', stroke: 'qpart', sw: 4, dash: [10, 5] }); }); }
@@ -2222,10 +2234,11 @@ function hl3D() {
   if (!V.hlMat) V.hlMat = new T.MeshStandardMaterial({ color: new T.Color('#f5b400').convertSRGBToLinear(), emissive: new T.Color('#5a3c00'), emissiveIntensity: 0.55, roughness: 0.5 });
   if (!V.qMod) { V.qMod = new T.MeshStandardMaterial({ color: new T.Color(PAL.qmod).convertSRGBToLinear(), emissive: new T.Color('#0b3a66'), emissiveIntensity: 0.35, roughness: 0.6 }); V.qPart = new T.MeshStandardMaterial({ color: new T.Color(PAL.qpart).convertSRGBToLinear(), emissive: new T.Color('#7a1e00'), emissiveIntensity: 0.6, roughness: 0.5 }); }
   const Q = ui.qr && C() && ui.qr.cab === C().id && !ui.all ? ui.qr : null;
+  const MS = new Set(mselKeys()), MSc = MS.size ? C().id : null;
   V.root.traverse(o => {
     if (!o.isMesh) return;
     const u = o.userData;
-    const onPart = !!pk && u.pkey === pk && (!curCab || cabOf(o) === curCab);
+    const onPart = (!!pk && u.pkey === pk && (!curCab || cabOf(o) === curCab)) || (!!u.pkey && MS.has(u.pkey) && cabOf(o) === MSc);
     const on = onPart || (!!H && !!u.pacc && u.pacc === H.item) || !!H && ((u.pkey && keys.has(u.pkey)) || (u.pdr && H.drs.includes(u.pdr) && o.parent && o.parent.userData.cabId === H.cab) || (u.rodY !== undefined && rods.some(r => r.sec === u.rodSec && Math.abs(r.y - u.rodY) < 0.6 && (!u.rodCab || u.rodCab === r.cab))));
     // QR ilə oxudulan detal: modulu mavi, detalın özü narıncı
     const qk = Q && u.pkey && cabOf(o) === Q.cab ? (u.pkey === Q.part ? V.qPart : Q.mod.has(u.pkey) ? V.qMod : null) : null;
@@ -2965,7 +2978,10 @@ function errLogHTML() {
     <pre style="white-space:pre-wrap;font-size:11px;max-height:220px;overflow:auto;background:var(--surf);padding:8px;border-radius:8px">${esc(l.slice(-10).map(x => x.t.slice(5, 16) + ' ' + x.w + ' ' + x.m + (x.s ? ' @ ' + x.s : '')).join('\n'))}</pre>
     <div class="row"><button type="button" class="btn" data-act="errCopy">Kopyala</button><button type="button" class="btn ghost" data-act="errClear">Təmizlə</button></div></div></details>` : '';
 }
-function renderPart() { renderPartInner(); tabify($('#partBody'), String(ui.part || '').startsWith('dr:') ? 'Siyirmə' : String(ui.part || '').startsWith('fp:') ? 'Forma' : 'Ölçü'); }
+function renderPart() { renderPartInner(); tabify($('#partBody'), String(ui.part || '').startsWith('dr:') ? 'Siyirmə' : String(ui.part || '').startsWith('fp:') ? 'Forma' : 'Ölçü');
+  // bir neçə detalı birlikdə silmək üçün (telefonda Ctrl yoxdur)
+  const k = String(ui.part || ''), pb = $('#partBody');
+  if (pb && (/^fp:[^:]+$/.test(k) || /^(a?part:\d+|xp:|antb?:|d?sh:)/.test(k)) && !pb.querySelector('.mselgo')) pb.insertAdjacentHTML('afterbegin', `<div class="row mselgo" style="margin:0 0 8px"><button type="button" class="btn ghost" data-act="mselStart">☑ Bir neçə detal seç</button><span class="info">Kompüterdə: Ctrl basıb toxunun</span></div>`); }
 // Paneli başlıqlara (h4.ph4) görə tablara bölür; .pinfo və .psk həmişə yuxarıda görünür, .keep — aşağıda
 function tabify(el, defLabel, key) {
   key = key || 'ptab';
@@ -5861,6 +5877,49 @@ function openSheet(id) {
   if (id === '#shSettings') renderSettings();
   const f = $(id).querySelector('button,input');
   if (f) setTimeout(() => f.focus({ preventScroll: true }), 30);
+}
+/* ---------- Bir neçə detal seçmək (Ctrl / Cmd + toxunuş, telefonda «Bir neçə seç») və birlikdə silmək ---------- */
+const mselMod = e => !!(e && (e.ctrlKey || e.metaKey || e.shiftKey));
+function mselKeys() { const c = C(); return ui.msel && c && !ui.all && ui.msel.cab === c.id ? ui.msel.keys : []; }
+function mselToggle(key) {
+  const c = C(); if (!c || !key) return;
+  if (!ui.msel || ui.msel.cab !== c.id) ui.msel = { cab: c.id, keys: [], on: !!(ui.msel && ui.msel.on) };
+  const K = ui.msel.keys, open = ui.part && $('#shPart') && !$('#shPart').hidden ? ui.part : null;
+  if (!K.length && open && open !== key) K.push(open);   // açıq olan detal da seçimə düşür
+  const i = K.indexOf(key); if (i >= 0) K.splice(i, 1); else K.push(key);
+  if (ui.part) closeSheets();
+  if (!K.length && !ui.msel.on) ui.msel = null;
+  mselRender();
+}
+function mselClear() { if (!ui.msel) return; ui.msel = null; mselRender(); }
+function mselBarHTML() {
+  const K = mselKeys(), on = !!(ui.msel && ui.msel.on);
+  if (!K.length && !on) return '';
+  return `<b>${K.length ? K.length + ' detal seçildi' : 'Detallara toxunun'}</b><button type="button" class="btn danger" data-act="mselDel"${K.length ? '' : ' disabled'}>🗑 Sil</button><button type="button" class="btn ghost" data-act="mselClear">Ləğv et</button>`
+    + `<span class="info">${on ? 'Toxunduqca seçilir, yenə toxunsanız — çıxır' : 'Ctrl basıb başqa detala da toxunun · Delete — sil · Esc — ləğv'}</span>`;
+}
+function mselRender() {
+  let el = $('#mselBar'); const h = mselBarHTML();
+  if (!h) { if (el) el.remove(); } else { if (!el) { el = document.createElement('div'); el.id = 'mselBar'; el.className = 'mselbar'; el.setAttribute('role', 'toolbar'); el.setAttribute('aria-label', 'Seçilmiş detallar'); document.body.appendChild(el); } el.innerHTML = h; }
+  try { drawFront(); } catch (e) { /* yox */ }
+  try { hl3D(); } catch (e) { /* yox */ }
+}
+function mselDelete(keys) {
+  const c = C(), K = keys || mselKeys(); if (!c || !K.length) return;
+  const r = E.partsDelete(c, S, K); if (!r.ok) { toast(r.msg); return; }
+  P().cabinets[ui.cab] = r.cab; ui.msel = null; if (ui.part) closeSheets();
+  touchP(); mark3D(); renderChips(); renderCabArea(); renderTop(); mselRender();
+  toast(r.msg + ' — qaytarmaq üçün ↶ (Ctrl+Z)');
+}
+// 3D-də: seçim yalnız bir şkafın detallarıdır
+function mselTap3D(hit) {
+  let cid = null; for (let x = hit.object; x; x = x.parent) if (x.userData && x.userData.cabId !== undefined) cid = x.userData.cabId;
+  const pj = P(), idx = pj.cabinets.findIndex(c => c.id === cid); if (idx < 0) return;
+  if (idx !== ui.cab || ui.all) {
+    if (mselKeys().length) { toast('Bir dəfədə bir şkafın detalları seçilir'); return; }
+    ui.all = false; ui.cab = idx; ui.sec = 0; ensureCur(); renderChips(); renderCabArea(); mark3D();
+  }
+  mselToggle(hit.object.userData.pkey);
 }
 function closeSheets() {
   const wasSettings = !$('#shSettings').hidden;
@@ -9473,6 +9532,9 @@ async function act(a, t) {
     case 'dealWa': dealWa(); break;
     case 'dealCopy': try { await navigator.clipboard.writeText((ui.deal.info || {}).track || ''); toast('İzləmə linki kopyalandı'); } catch (e) { toast('Kopyalanmadı'); } break;
     case 'skToggle': { const c0 = C(), fr0 = !!c0 && E.isFreeKind(c0.kind) && !E.loftSketchOK(c0); ui.sketch = fr0 ? !penOn(c0) : !ui.sketch; ui.skFree = fr0 && ui.sketch ? c0.id : null; } skPopClose(); renderCabArea(); if (ui.sketch) toast(isFreeSk() ? 'Qələm: düzbucaqlı çəkin — ora nə qoyulacağını seçəcəksiniz' : 'Eskiz: barmaqla çəkin — şaquli xətt arakəsmə, üfüqi xətt rəf'); break;
+    case 'mselDel': mselDelete(); break;
+    case 'mselClear': mselClear(); break;
+    case 'mselStart': { const c = C(), k = ui.part; if (!c) break; ui.msel = { cab: c.id, keys: k ? [k] : [], on: true }; closeSheets(); mselRender(); toast('Başqa detallara da toxunun, sonra «Sil»'); break; }
     case 'frAdd': { const r = ui.frAt; if (!r) break; const res = E.freeRectAdd(C(), S, r, t.dataset.v, +t.dataset.n || 1); if (!res.ok) { toast(res.msg); break; } if (res.cab.gen) res.cab.gen.edited = true; skCommit(res); break; }
     case 'frDel': { const c = C(), at = ui.skAt, fp = c && at && at.fp && c.panels.find(q => q.id === at.fp); if (!fp) { skPopClose(); break; }
       const c2 = E.clone(c); c2.panels = c2.panels.filter(q => q.id !== fp.id && q.name.indexOf(fp.name + ':') !== 0); if (c2.gen) c2.gen.edited = true;
@@ -9927,7 +9989,7 @@ function bind() {
   document.addEventListener('pointerdown', hlFrom);
   document.addEventListener('pointerdown', e => {
     const r = e.target.closest && e.target.closest('#front:not(.sk) .pt.drag');
-    if (r && (e.button === 0 || e.pointerType !== 'mouse')) dragStart(e, r.getAttribute('data-part'));
+    if (r && !mselMod(e) && !(ui.msel && ui.msel.on) && (e.button === 0 || e.pointerType !== 'mouse')) dragStart(e, r.getAttribute('data-part'));
   });
   // çertyojda iki dəfə toxunmaq — bölməni həmin yerdən böl (birinci toxunuşun yeri götürülür)
   let tapA = null;
@@ -9939,6 +10001,7 @@ function bind() {
       return;
     }
     tapA = null;
+    if (mselMod(e) || ui.msel) return;   // detal seçilərkən iki toxunuş bölməni bölməsin
     if (!(e.target.closest && e.target.closest('#front:not(.sk)')) || (e.pointerType === 'mouse' && e.button !== 0) || e.target.closest('.exth')) return;
     const c = C(); if (!c || E.isFreeKind(c.kind) || E.isCornerKind(c.kind)) return;
     const svg = $('#front svg'); if (!svg) return; const rc = svg.getBoundingClientRect();
@@ -9958,7 +10021,8 @@ function bind() {
     if (e.target.closest && (e.target.closest('#front.sk') || e.target.closest('#front .exth'))) return;   // eskiz / + tutacağı: öz işi var
     if (Date.now() - planDragged < 400 && e.target.closest && e.target.closest('#planSvg')) return;
     const ptEl = e.target.closest && e.target.closest('#front [data-part]');
-    if (ptEl) { openPart(ptEl.getAttribute('data-part')); return; }
+    if (ptEl && (mselMod(e) || (ui.msel && ui.msel.on))) { mselToggle(ptEl.getAttribute('data-part')); return; }
+    if (ptEl) { if (ui.msel) mselClear(); openPart(ptEl.getAttribute('data-part')); return; }
     const sec = e.target.closest && e.target.closest('#front [data-sec]');
     if (sec) { ui.sec = +sec.getAttribute('data-sec'); if (ui.pane !== 'sec') { ui.pane = 'sec'; showPane(); } drawFront(); renderSecEd(); saveLocal(); return; }
     const t = e.target.closest('[data-act],[data-set],[data-toggle],[data-tab],[data-door],[data-scope]');

@@ -8,8 +8,9 @@ const ovl = b => { const P = b.parts.filter(p => p.box && !p.hidden && !p.soft &
   for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) { const a = P[i].box, q = P[j].box;
     if (Math.min(a.x + a.sx, q.x + q.sx) - Math.max(a.x, q.x) > 1 && Math.min(a.y + a.sy, q.y + q.sy) - Math.max(a.y, q.y) > 1 && Math.min(a.z + a.sz, q.z + q.sz) - Math.max(a.z, q.z) > 1) n.push(P[i].name + ' × ' + P[j].name); }
   return n; };
-const apx = (b, g) => { const n = []; E.lauDeco(g).filter(d => d.t === 'appl').forEach(d => b.parts.filter(p => p.box && !p.hidden).forEach(p => { const a = p.box, x0 = d.x - d.w / 2, x1 = d.x + d.w / 2, z0 = d.z - d.d, z1 = d.z;
-  if (Math.min(a.x + a.sx, x1) - Math.max(a.x, x0) > 1 && Math.min(a.y + a.sy, d.y + d.h) - Math.max(a.y, d.y) > 1 && Math.min(a.z + a.sz, z1) - Math.max(a.z, z0) > 1) n.push(d.k + ' × ' + p.name); })); return n; };
+// maşınlar konstruksiyanın koordinatında: build sol-arxa küncü 0-a çəkir (b.origin), boş qalan yer solda olanda bu vacibdir
+const apx = (b, g) => { const n = [], o = b.origin || { x: 0, y: 0, z: 0 }; E.lauDeco(g).filter(d => d.t === 'appl').forEach(d => b.parts.filter(p => p.box && !p.hidden).forEach(p => { const a = p.box, x0 = d.x - o.x - d.w / 2, x1 = d.x - o.x + d.w / 2, z0 = d.z - o.z - d.d, z1 = d.z - o.z, y0 = d.y - o.y;
+  if (Math.min(a.x + a.sx, x1) - Math.max(a.x, x0) > 1 && Math.min(a.y + a.sy, y0 + d.h) - Math.max(a.y, y0) > 1 && Math.min(a.z + a.sz, z1) - Math.max(a.z, z0) > 1) n.push(d.k + ' × ' + p.name); })); return n; };
 const run = (tag, c0) => {
   const c = E.normCabinet(c0, S); c.panels = E.genPanels(c.gen); const n = E.normCabinet(c, S), b = E.build(n, S), g = n.gen, N = E.lauNorm(g, S, g.v), G = E.lauGeo(Object.assign({}, g, N));
   const o = ovl(b); ok(!o.length, tag + ': toqquşma ' + o.slice(0, 3).join(' | '));
@@ -40,5 +41,28 @@ for (let i = 0; i < 400; i++) {
     W: Math.round(650 + rnd() * 4000), H: Math.round(1900 + rnd() * 900), D: Math.round(500 + rnd() * 220), TH: Math.round(860 + rnd() * 300), ph: Math.round(rnd() * 550), aw: Math.round(560 + rnd() * 120), ah: Math.round(650 + rnd() * 300) });
   run('təsadüfi ' + i + ' ' + JSON.stringify({ lay: g.lay, W: g.W, H: g.H, D: g.D, ph: g.ph, ah: g.ah }), c);
 }
+// L-forma: hər tərəf dəyişilir — maşın yerinin eni, sütunun üst dolabı, penal solda / sağda / küncdə, qalan yer dolab və ya boş
+for (let i = 0; i < 300; i++) {
+  const k = pick(kinds), c = E.newCabinet(k, S), g = c.gen;
+  Object.assign(g, { lay: pick(Object.keys(E.LAU_LAY)), pos: pick(['L', 'R']), sw: pick(Object.keys(E.LAU_SW)), tall: pick(Object.keys(E.LAU_TALL)), rk: pick(['cab', 'empty']), co: pick(['door', 'open']),
+    nwx: rnd() < 0.5 ? 0 : Math.round(560 + rnd() * 700), ch: rnd() < 0.5 ? 0 : Math.round(rnd() * 1600), tw: Math.round(350 + rnd() * 450), sd: Math.round(200 + rnd() * 250), sg: Math.round(rnd() * 600), sl: Math.round(400 + rnd() * 2600), sy: Math.round(300 + rnd() * 1500),
+    W: Math.round(650 + rnd() * 4000), H: Math.round(1900 + rnd() * 900), D: Math.round(500 + rnd() * 220), ph: Math.round(rnd() * 550), cov: rnd() < 0.2, sink: rnd() < 0.3 });
+  run('L təsadüfi ' + i + ' ' + JSON.stringify({ lay: g.lay, pos: g.pos, sw: g.sw, tall: g.tall, rk: g.rk, nwx: g.nwx, ch: g.ch, W: g.W }), c);
+}
+{ const L = over => { const c0 = E.newCabinet('lauLshape', S); Object.assign(c0.gen, over); const c = E.normCabinet(c0, S); c.panels = E.genPanels(c.gen); const n = E.normCabinet(c, S), g = n.gen, N = E.lauNorm(g, S, g.v);
+    return { b: E.build(n, S), N, G: E.lauGeo(Object.assign({}, g, N)) }; };
+  const w = q => Math.round(q.x1 - q.x0);
+  let r = L({}); ok(w(r.G.niches[0]) > r.N.aw + 60, 'L-forma: əvvəlki kimi avtomatik en (' + w(r.G.niches[0]) + ')');
+  r = L({ nwx: 640 }); ok(w(r.G.niches[0]) === 640, 'L-forma: maşın yerinin eni əl ilə dəyişmir (' + w(r.G.niches[0]) + ')');
+  r = L({ nwx: 5000 }); ok(r.G.bx1 - r.G.bx0 <= r.G.xb - r.G.xa + 0.5, 'L-forma: böyük en sığmır, daralmalı');
+  r = L({ ch: 500 }); ok(Math.round(r.N.H - r.G.cs) === 500 && r.b.parts.some(p => /quruducunun üstü/.test(p.name)), 'L-forma: sütunun üst dolabı 500 mm deyil (' + Math.round(r.N.H - r.G.cs) + ')');
+  r = L({ ch: 1500 }); ok(r.G.cs === r.G.csMin, 'L-forma: üst dolab quruducuya girməməli');
+  ['L', 'R', 'K'].forEach(tl => { const q = L({ tall: tl }); ok(q.G.tall && q.b.parts.some(p => /^(Künc penalı|Penal) sol yan/.test(p.name)), 'L-forma: penal ' + tl + ' tərəfdə yoxdur'); });
+  r = L({ tall: 'K' }); ok(r.G.corner && r.G.tall.x0 === 0 && r.G.side.z0 >= r.G.dc + r.N.tw && r.G.side.z1 === Math.max(r.N.sl, r.G.side.z0 + 300), 'L-forma: künc penalı divardan başlamalı, rəflər onun qapısının önündən çəkilməli');
+  r = L({ tall: 'K', sl: 2400 }); ok(r.G.side.z1 === 2400 && r.b.parts.some(p => /divar rəfi: dikmə/.test(p.name)), 'L-forma: künc penalında rəflərin divar boyu uzunluğu dəyişməməli');
+  r = L({ tall: 'K', sw: 'none' }); ok(r.N.tall === 'L', 'L-forma: yan rəf yoxdursa künc penalı sola keçməli');
+  r = L({ tall: 'none', rk: 'empty' }); ok(r.G.rest >= 300 && !r.G.bases.length && !r.b.parts.some(p => /^Alt dolab/.test(p.name)), 'L-forma: «boş qalır» seçiləndə alt dolab olmamalı');
+  r = L({ tall: 'none', rk: 'cab' }); ok(r.G.bases.length > 0, 'L-forma: «alt dolablar» seçiləndə dolab olmalı');
+  r = L({ tall: 'R', W: 1100 }); ok(r.G.tallMiss, 'L-forma: penal sığmayanda xəbər verilməli'); }
 console.log(bad ? 'çamaşırxana: ' + bad + ' problem (' + checks + ' yoxlama)' : 'çamaşırxana: problem yoxdur (' + checks + ' yoxlama)');
 process.exit(bad ? 1 : 0);

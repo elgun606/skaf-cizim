@@ -3879,7 +3879,7 @@ function vanHTML(c) {
 }
 // Trümo: ölçülər, montaj, tumbalar, mərkəzi siyirmə, güzgü (lampalar, LED), üst rəflər, penal, pufik
 function truHTML(c) {
-  const g = c.gen, G = E.truGeo(Object.assign({}, g, E.truNorm(g, S, g.v)));
+  const g = c.gen, n = E.truNorm(g, S, g.v), G = E.truGeo(Object.assign({}, g, n));
   const sg = (k, items, cur, vt) => `<div class="seg" role="group" style="flex-wrap:wrap">${items.map(([v, l]) => `<button type="button" data-set="c.gen.${k}" data-v="${v}"${vt ? ` data-vt="${vt}"` : ''} aria-pressed="${String(cur) === String(v)}">${l}</button>`).join('')}</div>`;
   const ent = o => Object.entries(o);
   const box = (title, info, body) => `<div class="fld"><span>${title}${info ? `<br><span class="info">${info}</span>` : ''}</span>${body}</div>`;
@@ -3909,11 +3909,25 @@ function truHTML(c) {
       ${g.sup !== 'none' ? `<div class="dims">${stepFld('c.gen.sw2', 'Eni', g.sw2, 10, 180, 500)}${stepFld('c.gen.sh2', 'Hündürlüyü', g.sh2, 10, 300, 1300)}${stepFld('c.gen.sd2', 'Dərinliyi', g.sd2, 10, 150, 400)}</div>` : ''}</div>
     <div class="tvmp"><b>Yanında hündür penal</b>
       ${box('Tərəf', '', sg('tc', ent(E.TRU_TC), g.tc))}
-      ${g.tc !== 'none' ? box('Qapı', 'güzgü qapılı — tam boy güzgü', sg('tk2', ent(E.TRU_TK), g.tk2)) + `<div class="dims">${stepFld('c.gen.tw', 'Eni', g.tw, 10, 300, 700)}${stepFld('c.gen.th2', 'Hündürlüyü', g.th2, 10, 1200, 2600)}</div>` + penDrwHTML(g) : ''}</div>
+      ${g.tc !== 'none' ? box('Qapı', 'güzgü qapılı — tam boy güzgü', sg('tk2', ent(E.TRU_TK), g.tk2)) + `<div class="dims">${stepFld('c.gen.tw', 'Eni', g.tw, 10, 300, 700)}${stepFld('c.gen.th2', 'Hündürlüyü', g.th2, 10, 1200, 2600)}${stepFld('c.gen.tpd', 'Dərinliyi (0 — avto)', n.tpd, 10, 0, 700)}</div>`
+        + box('Bölgü', 'iki qapı — aşağı və yuxarı ayrıca, arada sabit rəf', sg('tsp', [['one', 'Bir qapı'], ['two', 'Aşağı + yuxarı qapı']], n.tsp))
+        + `<div class="dims">${n.tsp === 'two' ? stepFld('c.gen.tlh', 'Aşağı hissənin hündürlüyü (0 — masa/trümo boyu)', n.tlh, 10, 0, 1500) : ''}${stepFld('c.gen.tns', 'Rəf sayı (0 — avto)', n.tns, 1, 0, 8)}</div>` + penDrwHTML(g) : ''}</div>
+    <div class="tvmp"><b>Yazı masası (penalın o biri tərəfində)</b>
+      ${tg('dk', n.dk, 'Yazı masası əlavə et<br><span class="info">penal yoxdursa sağda penal da açılır</span>')}
+      ${n.dk ? `<div class="dims">${stepFld('c.gen.dw', 'Masanın eni', n.dw, 10, 600, 2400)}${stepFld('c.gen.dd', 'Dərinliyi (0 — trümo kimi)', n.dd, 10, 0, 800)}${stepFld('c.gen.dth', 'Hündürlüyü (0 — trümo kimi)', n.dth, 10, 0, 850)}</div>`
+        + box('Dayağı', 'yan panel, siyirməli tumba və ya divardan asma', sg('dsu', [['gable', 'Yan dayaq (panel)'], ['ped', 'Siyirməli tumba'], ['wall', 'Asma (divardan)']], n.dsu))
+        + (n.dsu === 'ped' ? `<div class="dims">${stepFld('c.gen.dpw', 'Tumbanın eni', n.dpw, 10, 300, 600)}</div>` + box('Tumbada siyirmə sayı', '', sg('dnd', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']], n.dnd, 'int')) : '')
+        + tg('dcd', n.dcd, 'Masanın ortasında nazik siyirmə') + (n.dcd ? `<div class="dims">${stepFld('c.gen.dcdh', 'Siyirmənin hündürlüyü', n.dcdh, 5, 80, 200)}</div>` : '')
+        + box('Masanın üstündə rəflər', 'divara bərkidilir', sg('dsf', [['none', 'Yoxdur'], ['plank', 'Düz asma rəf'], ['round', 'Yumru künclü rəf'], ['box', 'Yanlı qutu rəf']], n.dsf))
+        + (n.dsf !== 'none' ? `<div class="dims">${stepFld('c.gen.dsn', 'Rəf sayı', n.dsn, 1, 1, 5)}${stepFld('c.gen.dsl', 'Uzunluğu', n.dsl, 10, 300, 2400)}${stepFld('c.gen.dsd', 'Dərinliyi', n.dsd, 10, 120, 400)}${stepFld('c.gen.dsy', 'Masadan hündürlüyü', n.dsy, 10, 150, 1200)}${n.dsn > 1 ? stepFld('c.gen.dsg', 'Rəflər arası', n.dsg, 10, 200, 600) : ''}</div>`
+          + box('Yeri', '', sg('dsa', [['far', 'Kənarda'], ['center', 'Ortada'], ['near', 'Penalın yanında']], n.dsa)) : '') : ''}</div>
     <div class="tvmp"><b>Pufik</b>${tg('pouf', g.pouf, 'Pufik (diz yerinin altında)')}
       ${g.pouf ? fabHTML('hallFab', g.ft, g.fc) : ''}</div>
     ${box('Fasad üslubu', 'CNC xonça naxışı qapı və siyirmələrdə', sg('dsty', [['flat', 'Düz'], ['xonca', 'Xonça (CNC)']], g.dsty || 'flat')) + (g.dsty === 'xonca' ? sg('dpat', [['reedFull', 'Daraq'], ['ribs', 'Rif'], ['arch', 'Tağ'], ['wave', 'Dalğa'], ['chevron', 'Ziqzaq'], ['grid', 'Kvadrat'], ['circle', 'Dairə'], ['neoRound', 'Klassik']], g.dpat) : '')}
     <div class="fld"><span>Fasad rəngi<br><span class="info">indi: ${esc(E.matById(S, c.facade).name)}</span></span>${decPick('loftDecor', c.facade)}</div>
+    <div class="tvmp"><b>Siyirmələr</b>
+      ${box('Siyirmə üzünün forması', 'fasad kimi — qapılarla eyni; düz — naxışsız; qalanları CNC naxışı', sg('drp', [['', 'Fasad kimi'], ['flat', 'Düz'], ['reedFull', 'Daraq'], ['ribs', 'Rif'], ['arch', 'Tağ'], ['wave', 'Dalğa'], ['chevron', 'Ziqzaq'], ['grid', 'Kvadrat'], ['circle', 'Dairə'], ['neoRound', 'Klassik']], n.drp))}
+      <div class="fld"><span>Siyirmə rəngi<br><span class="info">${n.drmat ? 'indi: ' + esc(E.matById(S, n.drmat).name) : 'fasad rəngindədir'}</span></span>${decPick('genDrmat', n.drmat || c.facade)}<div class="seg wrap" role="group" style="margin-top:6px"><button type="button" data-act="genDrmat" data-v="" aria-pressed="${!n.drmat}">Fasad rəngi</button></div></div></div>
     ${genGlazeHTML(c)}
     <div class="fld"><span>Korpus və üstlük rəngi<br><span class="info">indi: ${esc(E.matById(S, c.body).name)}</span></span>${decPick('deskBody', c.body)}</div>`;
 }
@@ -6447,6 +6461,11 @@ function vanDeco3D(g, b) {
   const grpAt = (x, y, z) => { const q = new T.Group(); q.position.set(x - o.x, y - o.y, z - o.z); q.userData.deco = true; g.add(q); return q; };
   const shapeOf = (sh, w, h, inflate) => { const s = new T.Shape(), a = inflate || 0, W2 = w / 2 + a, H2 = h / 2 + a;
     if (sh === 'round') { s.absarc(0, 0, W2, 0, Math.PI * 2, false); return s; }
+    if (sh === 'oval') { s.absellipse(0, 0, W2, H2, 0, Math.PI * 2, false, 0); return s; }
+    if (sh === 'blob') { const N = 96, rr = q => 1 + 0.07 * Math.sin(2 * q + 0.6) + 0.045 * Math.sin(3 * q + 2.1) + 0.03 * Math.sin(5 * q + 0.4), P = [];
+      for (let i = 0; i < N; i++) { const q = i / N * Math.PI * 2, r = rr(q); P.push([r * Math.cos(q), r * Math.sin(q)]); }
+      const mx = Math.max(...P.map(p => Math.abs(p[0]))), my = Math.max(...P.map(p => Math.abs(p[1])));
+      P.forEach((p, i) => { const x = p[0] / mx * W2, y = p[1] / my * H2; if (i) s.lineTo(x, y); else s.moveTo(x, y); }); s.closePath(); return s; }
     if (sh === 'arch') { s.moveTo(-W2, -H2); s.lineTo(W2, -H2); s.lineTo(W2, H2 - W2); s.absarc(0, H2 - W2, W2, 0, Math.PI, false); s.lineTo(-W2, -H2); return s; }
     if (sh === 'pill') { s.moveTo(-W2, -H2 + W2); s.absarc(0, -H2 + W2, W2, Math.PI, Math.PI * 2, false); s.lineTo(W2, H2 - W2); s.absarc(0, H2 - W2, W2, 0, Math.PI, false); s.lineTo(-W2, -H2 + W2); return s; }
     const R = 20 + a; s.moveTo(-W2 + R, -H2); s.lineTo(W2 - R, -H2); s.absarc(W2 - R, -H2 + R, R, -Math.PI / 2, 0); s.lineTo(W2, H2 - R); s.absarc(W2 - R, H2 - R, R, 0, Math.PI / 2); s.lineTo(-W2 + R, H2); s.absarc(-W2 + R, H2 - R, R, Math.PI / 2, Math.PI); s.lineTo(-W2, -H2 + R); s.absarc(-W2 + R, -H2 + R, R, Math.PI, Math.PI * 1.5); return s; };
@@ -9584,6 +9603,7 @@ async function act(a, t) {
           g.gmode = 'custom'; g.gaps = L.gaps.slice(0, -1).map(x => Math.round(x)); if (g.v === 'cabinet') g.ch = g.gaps[0] || 0; }
         else g.gmode = 'eq'; regenFree(); } break; }
     case 'genDmat': { const c = C(); if (c && c.gen) { const id = t.dataset.v; if (id && E.ensureDecor(S, id)) touchS(); c.gen.dmat = id; regenFree(); } break; }
+    case 'genDrmat': { const c = C(); if (c && c.gen) { const id = t.dataset.v; if (id && E.ensureDecor(S, id)) touchS(); c.gen.drmat = id; regenFree(); } break; }
     case 'vwPick': { const no = +t.dataset.v; if (VIEW_Q && no >= 0 && no !== VW.no && !VW.busy) viewLoad(no); break; }
     case 'liveOpen': case 'liveClose': case 'liveSetup': case 'liveSetupX': case 'liveSave': case 'liveStart': case 'liveEnd': case 'liveMute': case 'liveCopy': case 'liveWa': case 'liveShare': case 'liveHPlay': case 'lgJoin': case 'lgJoinMute': case 'lgMic': case 'lgFollow': case 'lgPlay': liveAct(a); break;
     case 'deskBody': { const c = C(); if (c) { if (E.ensureDecor(S, t.dataset.v)) touchS(); c.body = t.dataset.v; const pj = P(); pj.cabinets[ui.cab] = E.normCabinet(c, S); touchP(); mark3D(); renderCabArea(); renderTop(); } break; }

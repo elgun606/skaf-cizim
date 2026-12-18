@@ -5823,6 +5823,12 @@ function liveSafeSettings(S) {
 }
 /* ================= CNC üçün DXF (R12, mm) ================= */
 // Laylar: CUT — kontur, DRILL — deşiklər, HINGE — petlə kasası Ø35, HANDLE — tutacaq deşikləri, GROOVE — kanal, CNC — fasad frezi, TEXT — yazılar, SHEET — list
+// R12 DXF mətni: fayl tam ASCII olur, ə ş ı ğ ö ü ç kimi hərflər AutoCAD-in \U+XXXX yazılışı ilə gedir
+// (UTF-8 baytları R12-də kod səhifəsinə görə oxunur və «É™» kimi pozulurdu)
+function dxfStr(s) {
+  return Array.from(String(s == null ? '' : s).replace(/[\r\n\t]+/g, ' ')).map(ch => { const c = ch.codePointAt(0);
+    return c < 32 ? '' : c < 127 ? ch : c <= 0xFFFF ? '\\U+' + c.toString(16).toUpperCase().padStart(4, '0') : '?'; }).join('');
+}
 function partGeom(r, S) {
   const p = r.sample || {}, o = r.ops || {}, L = r.cL, W = r.cW, out = { contour: [], circles: [], lines: [], polys: [] };
   const sub = v => { const m = S.edge.sub || 'none'; return m === 'all' ? (+v || 0) : m === 'thick' && v >= 1 ? v : 0; };
@@ -5852,7 +5858,7 @@ function dxfExport(project, S, mode, opt) {
   opt = opt || {};
   const cut = cutList(project, S, opt.byCab), E = [], f = v => (Math.round(v * 1000) / 1000).toString();
   const LAY = { CUT: 7, DRILL: 1, HINGE: 3, HANDLE: 6, GROOVE: 5, CNC: 4, TEXT: 8, SHEET: 8 };
-  const ent = (type, layer, kv) => { E.push('0', type, '8', layer); kv.forEach(([k, v]) => E.push(String(k), typeof v === 'number' ? f(v) : String(v))); };
+  const ent = (type, layer, kv) => { E.push('0', type, '8', layer); kv.forEach(([k, v]) => E.push(String(k), typeof v === 'number' ? f(v) : k === 1 ? dxfStr(v) : String(v))); };   // kod 1 — mətn
   const line = (layer, a, b) => ent('LINE', layer, [[10, a[0]], [20, a[1]], [30, 0], [11, b[0]], [21, b[1]], [31, 0]]);
   const circle = (layer, c, r) => ent('CIRCLE', layer, [[10, c[0]], [20, c[1]], [30, 0], [40, r]]);
   const text = (c, h, s) => ent('TEXT', 'TEXT', [[10, c[0]], [20, c[1]], [30, 0], [40, h], [1, String(s).replace(/[\r\n]/g, ' ')]]);
@@ -5911,7 +5917,7 @@ function dxfExport(project, S, mode, opt) {
     });
   }
   const layers = Object.keys(LAY).map(n => ['0', 'LAYER', '2', n, '70', '0', '62', String(LAY[n]), '6', 'CONTINUOUS']).flat();
-  return ['0', 'SECTION', '2', 'HEADER', '9', '$INSUNITS', '70', '4', '0', 'ENDSEC',
+  return ['0', 'SECTION', '2', 'HEADER', '9', '$ACADVER', '1', 'AC1009', '9', '$DWGCODEPAGE', '3', 'ANSI_1252', '9', '$INSUNITS', '70', '4', '0', 'ENDSEC',
     '0', 'SECTION', '2', 'TABLES', '0', 'TABLE', '2', 'LAYER', '70', String(Object.keys(LAY).length), ...layers, '0', 'ENDTAB', '0', 'ENDSEC',
     '0', 'SECTION', '2', 'ENTITIES', ...E, '0', 'ENDSEC', '0', 'EOF'].join('\r\n');
 }

@@ -4,7 +4,8 @@ const http = require('http'), fs = require('fs'), path = require('path'), os = r
 const ROOT = path.join(__dirname, 'www'), PORT = +process.env.PORT || 5173;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml' };
 http.createServer((req, res) => {
-  let p = decodeURIComponent(req.url.split('?')[0]);
+  let p;
+  try { p = decodeURIComponent(req.url.split('?')[0]); } catch (e) { res.writeHead(400); return res.end(); }   // səhv % simvolu serveri dayandırmasın
   if (p.endsWith('/')) p += 'index.html';
   const f = path.join(ROOT, path.normalize(p));
   if (!f.startsWith(ROOT)) { res.writeHead(403); return res.end(); }

@@ -2056,6 +2056,7 @@ function drag3DStart(e) {
     const inv = grp ? new T.Matrix4().copy(grp.matrixWorld).invert() : new T.Matrix4();
     const fp = C().panels.find(x => 'fp:' + x.id === ui.part); if (!fp) return;
     const plane = new T.Plane().setFromNormalAndCoplanarPoint(new T.Vector3(0, 1, 0), hit.point);
+    ui.fpPos = { id: fp.id, x: fp.x, z: fp.z };
     fDrag = { fpMove: true, id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, plane, inv, p0: hit.point.clone().applyMatrix4(inv), x0: fp.x, z0: fp.z, fid: fp.id, t0: Date.now(), ready: false };
     // təsadüfən yerindən oynamasın: detal yalnız barmaq bir az (≈0,4 s) saxlanandan sonra sürüşür
     { const d0 = fDrag; d0.tm = setTimeout(() => { if (fDrag === d0 && !d0.moved) { d0.ready = true; try { navigator.vibrate && navigator.vibrate(15); } catch (er) { } toast(fp.name + ': indi sürüşdürə bilərsiniz'); } }, FP_HOLD); }
@@ -2862,7 +2863,7 @@ function partInfo() {
 function partSecIndex() { const pi = partInfo(); return pi && pi.p.sec !== undefined ? pi.p.sec : -1; }
 function partItem() { const pi = partInfo(); if (!pi || !pi.p.item) return null; const s = pi.c.sections[pi.p.sec]; return s ? s.items.find(i => i.id === pi.p.item) || null : null; }
 function openPart(key) {
-  ui.part = key;
+  ui.part = key; { const c0 = C(), f0 = c0 && c0.panels && /^fp:/.test(key || '') ? c0.panels.find(q => 'fp:' + q.id === key) : null; ui.fpPos = f0 ? { id: f0.id, x: f0.x, z: f0.z } : null; }   // yerini dəyişəndə qonşular üçün
   const info = partInfo();
   if (!info) { ui.part = null; return; }
   if (info.p.sec !== undefined && info.p.sec !== ui.sec) { ui.sec = info.p.sec; renderSecEd(); }
@@ -4427,7 +4428,7 @@ function fpCmd(a, t) {
   }
   if (!fp) return;
   if (a === 'fpDup') { const n = Object.assign(E.clone(fp), { id: E.uid(), name: fp.name + ' (kopya)', x: fp.x + 100, own: 1 }); c.panels.splice(c.panels.indexOf(fp) + 1, 0, n); afterEdit('fp.dup', 'btn'); openPart('fp:' + n.id); renderSecEd(); toast('Panel kopyalandı (100 mm sağa)'); return; }
-  if (a === 'fpDel') { c.panels.splice(c.panels.indexOf(fp), 1); if (ui.part === 'fp:' + fp.id) closeSheets(); afterEdit('fp.del', 'btn'); toast('Panel silindi'); return; }
+  if (a === 'fpDel') { c.panels.splice(c.panels.indexOf(fp), 1); const F = E.freeFill(c, S, [{ rm: fp }]); c.panels = F.panels; if (ui.part === 'fp:' + fp.id) closeSheets(); afterEdit('fp.del', 'btn'); toast('Panel silindi' + (F.n ? ', ' + F.n + ' qonşu detal uyğunlaşdı' : '')); return; }
   if (a === 'fpShape') { const k = t.dataset.v; fp.shape = k; const d = FP_DEF[k]; if (k === 'circle') { fp.h = fp.w; } if (k === 'ring' || k === 'curve') { Object.assign(fp, { R2: fp.R2 || d.R2, ang: fp.ang || d.ang }); if (k === 'curve' && fp.h < 100) fp.h = d.h; } afterEdit('fp.shape', 'btn'); return; }
   if (a === 'fpSet') { const f = t.dataset.f, v = t.dataset.v; if (f === 'sk' && fp.sk !== v) { fp.sd = v === 'panel' ? 40 : v === 'cushion' ? 60 : 400; if (v === 'cushion') fp.h = 60; if (v === 'pouf' && fp.h < 300) fp.h = 450; }
     fp[f] = f === 'orient' || f === 'leg' || f === 'fin' || f === 'prof' || f === 'axis' || f === 'pat' || f === 'tk' || f === 'sk' || f === 'ft' || f === 'fc' ? v : f === 'flip' ? v === '1' : parseFloat(v); if (f === 'leg') fp.fin = (E.LEG_BY[v] || {}).fin; afterEdit('fp.' + f, 'btn'); return; }
@@ -9372,6 +9373,14 @@ function target(pre) {
   return null;
 }
 function getPath(k) { const a = k.split('.'); let o = target(a[0]); for (let i = 1; i < a.length && o != null; i++) o = o[a[i]]; return o; }
+// yan / arakəsmə yerini dəyişəndə: köhnə yerində silinmiş, yeni yerində əlavə olunmuş kimi — qonşu rəf, siyirmə, dizlik uzanır və ya qısalır
+function fpMoveFill() {
+  const c = C(), prev = ui.fpPos, id = (prev && prev.id) || (ui.part && ui.part.startsWith('fp:') ? ui.part.slice(3) : null), fp = c && c.panels && id ? c.panels.find(q => q.id === id) : null;
+  ui.fpPos = fp ? { id: fp.id, x: fp.x, z: fp.z } : null;
+  if (!fp || !prev || prev.id !== fp.id || fp.orient !== 'side' || fp.own || (Math.abs(prev.x - fp.x) < 0.5 && Math.abs(prev.z - fp.z) < 0.5)) return 0;
+  const F = E.freeFill(c, S, [{ mv: fp, from: prev }]); c.panels = F.panels;
+  if (F.n) toast(F.n + ' qonşu detal uyğunlaşdı — qaytarmaq üçün ↶'); return F.n;
+}
 function setPath(k, v) { if (k === 'c.W' && !pinOK()) { setTimeout(renderCabArea, 0); return; } if (k.startsWith('c.gen.') && C() && C().gen && !ui.genPrev) ui.genPrev = E.clone(C().gen);   // «Ləğv et» basılsa köhnə dəyər qayıtsın
   const a = k.split('.'); let o = target(a[0]); if (!o) return; for (let i = 1; i < a.length - 1; i++) { if (o[a[i]] == null) o[a[i]] = {}; o = o[a[i]]; } o[a[a.length - 1]] = v; }
 function parseVal(t, final) {
@@ -9409,6 +9418,7 @@ function afterEdit(k, src) {
   if (/^c\.gen\.(n|gmode|gaps|y0)\b/.test(k) && C() && C().gen && src !== 'input') delete C().gen.ys;
   if (k.startsWith('c.gen.')) { if (src !== 'input') regenFree(); return; }
   if (pre === 'fp') {
+    if (src !== 'input' && /^fp\.(x|z)$/.test(k)) fpMoveFill();
     { const c0 = C(); if (c0 && c0.gen && !/^fp\.(add|dup|del)$/.test(k)) c0.gen.edited = true;
       // rəng / fasad / tutacaq kimi seçimlər yadda saxlanılır: ölçü dəyişib panellər yenidən qurulanda eyni adlı panelə qaytarılır
       const f = k.slice(3), fp0 = c0 && c0.gen && ui.part && ui.part.startsWith('fp:') ? (c0.panels || []).find(q => 'fp:' + q.id === ui.part) : null;
@@ -9540,10 +9550,13 @@ async function act(a, t) {
     case 'mselDel': mselDelete(); break;
     case 'mselClear': mselClear(); break;
     case 'mselStart': { const c = C(), k = ui.part; if (!c) break; ui.msel = { cab: c.id, keys: k ? [k] : [], on: true }; closeSheets(); mselRender(); toast('Başqa detallara da toxunun, sonra «Sil»'); break; }
-    case 'frAdd': { const r = ui.frAt; if (!r) break; const res = E.freeRectAdd(C(), S, r, t.dataset.v, +t.dataset.n || 1); if (!res.ok) { toast(res.msg); break; } if (res.cab.gen) res.cab.gen.edited = true; skCommit(res); break; }
+    case 'frAdd': { const r = ui.frAt; if (!r) break; const res = E.freeRectAdd(C(), S, r, t.dataset.v, +t.dataset.n || 1); if (!res.ok) { toast(res.msg); break; } if (res.cab.gen) res.cab.gen.edited = true;
+      const old = new Set((C().panels || []).map(q => q.id)), F = E.freeFill(res.cab, S, (res.cab.panels || []).filter(q => !old.has(q.id)).map(q => ({ add: q })));   // yeni yanın yerinə girənlər qısalır
+      if (F.n) { res.cab.panels = F.panels; res.cab = E.normCabinet(res.cab, S); res.msg = (res.msg || '') + ', ' + F.n + ' qonşu detal uyğunlaşdı'; } skCommit(res); break; }
     case 'frDel': { const c = C(), at = ui.skAt, fp = c && at && at.fp && c.panels.find(q => q.id === at.fp); if (!fp) { skPopClose(); break; }
       const c2 = E.clone(c); c2.panels = c2.panels.filter(q => q.id !== fp.id && q.name.indexOf(fp.name + ':') !== 0); if (c2.gen) c2.gen.edited = true;
-      skCommit({ ok: true, cab: E.normCabinet(c2, S), msg: '«' + fp.name + '» silindi' }); break; }
+      const F = E.freeFill(c2, S, [{ rm: fp }]); c2.panels = F.panels;   // silinən yanın yerini qonşular doldurur
+      skCommit({ ok: true, cab: E.normCabinet(c2, S), msg: '«' + fp.name + '» silindi' + (F.n ? ', ' + F.n + ' qonşu detal uyğunlaşdı' : '') }); break; }
     case 'frOpen': { const at = ui.skAt; skPopClose(); if (at && at.fp) { openPart('fp:' + at.fp); renderSecEd(); } break; }
     case 'genReset': { const ok = await dialog('<p>Əl ilə edilən düzəlişlər silinsin?</p><p class="info" style="margin:0">Çəkilmiş qapı, siyirmə, rəf və dəyişdirilmiş ölçülər silinəcək, panellər nümunəyə qayıdacaq. Rəng, fasad, tutacaq kimi seçimlər qalır. «↶ Geri» ilə qaytarmaq olar.</p>', [{ label: 'Ləğv et', v: false }, { label: 'Nümunəyə qaytar', v: true }]); if (ok) { skPush(); regenFree('reset'); } break; }
     case 'skDoor': { const c = C(); if (!c) break; skPush(); c.doors = { type: t.dataset.v, count: 0 }; c.sections.forEach(q => { delete q.dz; }); P().cabinets[ui.cab] = E.normCabinet(c, S); skDone('Qapı: ' + ({ none: 'yoxdur', hinged: 'petləli', sliding: 'kupe' })[t.dataset.v]); break; }

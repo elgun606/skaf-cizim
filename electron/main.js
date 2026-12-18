@@ -16,7 +16,8 @@ function createWindow() {
     webPreferences: { contextIsolation: true, sandbox: true },
   });
   win.loadFile(path.join(__dirname, '..', 'www', 'index.html'));
-  win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
+  // xaricə yalnız veb, poçt və telefon linkləri açılır (file:, smb: və s. proqram işə sala bilər)
+  win.webContents.setWindowOpenHandler(({ url }) => { if (/^(https?:|mailto:|tel:)/i.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   // Səhifə çöksə (ağ ekran) — avtomatik yenidən yüklə; proqram son yerə qayıdır
   let reloads = 0, last = 0;
   win.webContents.on('render-process-gone', (e, d) => {

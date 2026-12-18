@@ -3939,7 +3939,7 @@ function lauHTML(c) {
       ${n.lay === 'stack' && !n.cov ? box('Sütunun üstü', 'quruducudan yuxarı', sg('co', ent(E.LAU_CO), n.co)) : ''}
       ${n.lay === 'stack' ? tg('ps', n.ps, 'Maşınların arasında çəkilən rəf<br><span class="info">quraşdırma dəsti ilə — səbəti qoymaq üçün</span>') + tg('cov', n.cov, 'Maşınlar qapı arxasında (gizli)<br><span class="info">dərinlik ən azı ' + fmt(n.ad + 90) + ' mm</span>') : ''}</div>
     <div class="tvmp"><b>Alt dolablar və üstlük</b>
-      ${G.rest >= 300 ? box('Maşınların yanında qalan yer', fmt(G.rest) + ' mm', sg('rk', [['cab', 'Alt dolablar'], ['empty', 'Boş qalır']], n.rk)) : ''}
+      ${G.rest >= 300 ? box('Maşınların yanında qalan yer', fmt(G.rest) + ' mm', sg('rk', [['cab', 'Alt dolablar'], ['empty', 'Boş qalır']], n.rk)) : G.rest > 0 ? '<p class="info" style="margin:0">Maşınların yanında ' + fmt(G.rest) + ' mm boşluq qalır (süpürgə, ütü taxtası üçün). Dolab üçün ən azı 300 mm lazımdır.</p>' : ''}
       ${G.bases.length ? box('İçi', '', sg('bk', ent(E.LAU_BK), n.bk)) : G.rest >= 300 ? '' : '<p class="info" style="margin:0">Alt dolab üçün yer qalmayıb — eni artırın.</p>'}
       ${G.bases.length ? tg('sink', n.sink, 'Çanaq (əl ilə yuma, ləkə çıxarma)') : ''}
       ${tg('thk', n.thk, 'Qalın üstlük (36 mm görünüş)')}</div>

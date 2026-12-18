@@ -4057,8 +4057,9 @@ function lauGeo(g) {
   const avail = xb - xa, keepEmpty = g.rk === 'empty';
   if (fixW) nw = Math.max(g.aw + 15, Math.min(nw, stack ? avail - 2 * t : (avail - outerT - t - (nm - 1) * t) / nm));   // əl ilə verilən en sığmırsa daralır
   let bw = stack ? nw + 2 * t : outerT + nm * nw + (nm - 1) * t, rest = avail - bw, innerT = 0;
-  // avtomatik: 300 mm-dən dar qalan yer maşın yerinə verilir. Əl ilə verilən endə maşın yeri dəyişmir: qalan yer alt dolab (300+ mm) və ya boşluq olur
-  if (!fixW && rest < 300) { if (!stack) { innerT = t; rest -= t; } nw += Math.max(0, rest) / nm; bw = avail; rest = 0; }
+  // avtomatik: maşın yeri maşının enindən 20 mm geniş olur; yalnız 100 mm-dən dar qalan yer maşın yerinə verilir (100–300 mm boşluq qalır — süpürgə, ütü taxtası üçün).
+  // Əl ilə verilən endə maşın yeri dəyişmir: qalan yer alt dolab (300+ mm) və ya boşluq olur
+  if (!fixW && rest < 100) { if (!stack) { innerT = t; rest -= t; } nw += Math.max(0, rest) / nm; bw = avail; rest = 0; }
   const nb = rest >= 300 && !keepEmpty ? Math.max(1, Math.ceil(rest / 650)) : 0;
   if (!stack && !nb && rest > 0.5) { innerT = t; bw += t; rest -= t; }   // yanında dolab yoxdursa maşın yerinin öz yan paneli
   const bx0 = L ? xa : xb - bw, bx1 = bx0 + bw, niches = [];

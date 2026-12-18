@@ -3996,7 +3996,8 @@ function truHTML(c) {
       ${hasPed && g.pk === 'drw' ? box('Siyirmə sayı', '', sg('nd', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']], g.nd, 'int')) : ''}
       ${g.mt === 'wall' && !hasPed ? '<p class="info" style="margin:0">Tumbasız asma trümo: üstlüyün altında asma siyirmə qutusu.</p>' : tg('cd', g.cd, 'Mərkəzi siyirmə (diz yerinin üstündə)<br><span class="info">zərgərlik, fırça və kosmetika üçün nazik siyirmə</span>')}
       ${G.cd ? `<div class="dims">${stepFld('c.gen.cdh', 'Mərkəzi siyirmənin hündürlüyü', g.cdh, 5, 80, 200)}</div>` : ''}
-      ${tg('tk', g.tk, 'Qalın üstlük (36 mm görünüş)')}${tg('rad', g.rad, 'Üstlüyün küncləri yumru')}</div>
+      ${tg('tk', g.tk, 'Qalın üstlük (36 mm görünüş)')}${tg('rad', g.rad, 'Üstlüyün küncləri yumru')}
+      ${tg('kback', g.kback !== false, 'Diz yerinin arxası bağlı<br><span class="info">tumbaları bağlayır, divar görünmür; söndürsən — açıq qalır, divar və soket görünür</span>')}</div>
     <div class="tvmp"><b>Güzgü və işıq</b>
       ${box('Güzgü', '', sg('mir', ent(E.TRU_MIR), g.mir))}
       ${g.mir !== 'none' ? (g.mir !== 'tri' ? box('Bərkidilməsi', 'lövhədə — arxasında fasad rəngində lövhə, çərçivə kimi görünür', sg('mm', ent(E.TRU_MM), g.mm)) : '') + `<div class="dims">${stepFld('c.gen.mw', 'Güzgünün eni (0 — avto)', g.mw, 10, 0, 2000)}${g.mir !== 'round' ? stepFld('c.gen.mh', 'Hündürlüyü (0 — avto)', g.mh, 10, 0, 1600) : ''}</div>`

@@ -3844,7 +3844,8 @@ const TRU_TK = { mirror: 'Güzgü qapılı', door: 'Qapılı', glass: 'Şüşə 
 const TRU_DEF = { W: 1200, D: 450, TH: 750, H: 300, mt: 'floor', lh: 180, leg: 'taper', lf: 'gold', pl: 60, ped: 'R', pk: 'drw', pw: 400, nd: 3, cd: true, cdh: 120, tk: false, rad: false,
   mir: 'rect', mm: 'wall', mw: 0, mh: 0, mled: false, bulb: false, led: false, ff: 'gold', sup: 'none', sw2: 300, sh2: 700, sd2: 250, tc: 'none', tw: 450, th2: 2000, tk2: 'mirror',
   pouf: true, ft: 'velur', fc: '#d9d4cb', mf: 'gold', tpd: 0, tsp: 'one', tlh: 0, tns: 0,
-  drp: '', drmat: '', dk: false, dw: 1200, dd: 0, dth: 0, dsu: 'gable', dpw: 400, dnd: 3, dcd: true, dcdh: 120, dsf: 'plank', dsn: 1, dsl: 800, dsd: 200, dsy: 450, dsg: 320, dsa: 'far', dsj: 'share', dgap: 20 };
+  drp: '', drmat: '', dk: false, dw: 1200, dd: 0, dth: 0, dsu: 'gable', dpw: 400, dnd: 3, dcd: true, dcdh: 120, dsf: 'plank', dsn: 1, dsl: 800, dsd: 200, dsy: 450, dsg: 320, dsa: 'far', dsj: 'share', dgap: 20,
+  kback: true };   // diz yerinin arxa paneli: açıq (true) — görünür, bağlı (false) — tumba arxaları görünür, divar açıqdır
 function truNorm(g0, S, v) {
   const V = Object.assign({}, TRU_DEF, TRU_V[v] || {}), q = k => g0[k] === undefined ? V[k] : g0[k], pick = (k, M) => M[q(k)] ? q(k) : V[k], b = k => { const x = q(k); return !!(+x || x === true); };
   const o = { W: clamp(num(q('W')), 600, 2400), D: clamp(num(q('D')), 300, 650), TH: clamp(num(q('TH')), 600, 850), H: clamp(num(q('H')), 150, 600), mt: pick('mt', TRU_MT), lh: clamp(num(q('lh')), 80, 600),
@@ -3858,7 +3859,7 @@ function truNorm(g0, S, v) {
     dpw: clamp(num(q('dpw')), 300, 600), dnd: clamp(int(q('dnd')), 1, 5), dcd: b('dcd'), dcdh: clamp(num(q('dcdh')), 80, 200), dsf: pick('dsf', TRU_DSF), dsn: clamp(int(q('dsn')), 1, 5),
     drp: q('drp') === 'flat' || CNC_IDS.includes(q('drp')) ? q('drp') : '', drmat: typeof q('drmat') === 'string' && (!S || S.materials.some(m => m.id === q('drmat'))) ? String(q('drmat')).slice(0, 40) : '',
     dsl: clamp(num(q('dsl')), 300, 2400), dsd: clamp(num(q('dsd')), 120, 400), dsy: clamp(num(q('dsy')), 150, 1200), dsg: clamp(num(q('dsg')), 200, 600), dsa: pick('dsa', TRU_DSA),
-    dsj: pick('dsj', TRU_DSJ), dgap: clamp(num(q('dgap')), 0, 200) };
+    dsj: pick('dsj', TRU_DSJ), dgap: clamp(num(q('dgap')), 0, 200), kback: b('kback') };
   penDrNorm(Object.assign({}, V, g0), o);
   if (o.dk && o.tc === 'none') o.tc = 'R';                                  // masa penalın o biri tərəfindədir: penal yoxdursa sağda qoyulur
   if (o.dsl > o.dw) o.dsl = o.dw;
@@ -3971,8 +3972,8 @@ function truPanels(g, F, Dc) {
     [[D - 40 - t / 2, 'ön'], [40 + t / 2, 'arxa']].filter(([, nm]) => nm === 'arxa' ? !G.cd || dc - 40 - t - 5 >= 250 : !G.cd).forEach(([zz, nm]) => A({ name: 'Çərçivə (' + nm + ')', shape: 'rect', w: W - 80, h: ah, orient: 'front', x: W / 2, y: ya, z: zz, edge: nm === 'ön' ? 0.4 : 0 }));   // arxa çərçivə siyirmənin relsinə yer qoymursa çıxarılır
     [40 + t / 2, W - 40 - t / 2].forEach((xx, i) => A({ name: 'Çərçivə (' + (i ? 'sağ' : 'sol') + ' yan)', shape: 'rect', w: D - 80 - 2 * t, h: ah, orient: 'side', x: xx, y: ya, z: D / 2 }));
     [40 + t + ld / 2, W - 40 - t - ld / 2].forEach(xx => [D - 40 - t - ld / 2, 40 + t + ld / 2].forEach(zz => A({ name: 'Masa ayağı', shape: 'leg', leg: g.leg, fin: g.lf, w: ld, h: ya, x: r1(xx), y: 0, z: r1(zz) }))); }
-  // diz yerinin arxa paneli (tumbaları bağlayır, masa yırğalanmır)
-  if (!G.fr && (G.peds.length || G.gable) && G.kneeW > 100) { const yb = G.cd && G.kneeW > 250 ? G.yT - g.cdh - 32 : yP, hb = Math.round(Math.min(350, yb - (G.gable ? 200 : G.y0 + 50)));
+  // diz yerinin arxa paneli (tumbaları bağlayır, masa yırğalanmır) — kback: false — panel qoyulmur (divar / soket görünür)
+  if (g.kback !== false && !G.fr && (G.peds.length || G.gable) && G.kneeW > 100) { const yb = G.cd && G.kneeW > 250 ? G.yT - g.cdh - 32 : yP, hb = Math.round(Math.min(350, yb - (G.gable ? 200 : G.y0 + 50)));
     if (hb > 60) A({ name: 'Arxa panel (diz yeri)', shape: 'rect', w: G.kneeW, h: hb, orient: 'front', x: (G.kx0 + G.kx1) / 2, y: Math.round(yb - hb), z: t / 2 + 20 }); }   // alt kənarı görünür — kromka
   // mərkəzi siyirmə (diz yerinin üstündə): tumba yoxdursa — üstlükdən asılan yan panellər
   if (G.cd && G.kneeW > 250) { let x0 = G.kx0, x1 = G.kx1; const hp = g.cdh + 30, yT = G.yT;

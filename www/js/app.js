@@ -10936,6 +10936,20 @@ function bind() {
       if (inDM && a0 === 'decCat') DP.tab = '';
       if (inDM) { if (a0 === 'decCat' || a0 === 'decGrp' || a0 === 'decMine') Promise.resolve(r).then(decModalRender); else if (pick) decClose(); } }
   });
+  // sahədən sahəyə keçəndə: birincinin «change»-i paneli yenidən çəkir və toxunulan sahə əvəzlənir — fokus yeni sahəyə qaytarılır
+  // (məs. X yazıb «Hündürlük»-ə toxunanda yazı itməsin, sonra künc düyməsi hər ikisini götürsün)
+  { let PD = null;   // toxunulan sahə (pointerdown «change»-dən əvvəl gəlir)
+    document.addEventListener('pointerdown', e => { const t = e.target, bt = t && t.closest && t.closest('button[data-act]');
+      PD = t && t.tagName === 'INPUT' && t.id ? { el: t, id: t.id, at: Date.now() } : bt ? { el: bt, btn: true, ds: JSON.stringify(Object.assign({}, bt.dataset)), txt: bt.textContent, at: Date.now() } : null; }, true);
+    // düymə basılanda əvvəlki sahənin «change»-i paneli yenidən çəkirsə — basılan düymə itir (silinmiş düymənin klik hadisəsi sənədə çatmır);
+    // eyni düymə yeni paneldə basılır. Siçanda change pointerdown-da, toxunuşda pointerup-dan sonra gəlir — hər ikisində yoxlanılır
+    const replay = () => { const pd = PD; if (!pd || !pd.btn || pd.done) return; setTimeout(() => { if (pd.done || pd.el.isConnected || Date.now() - pd.at > 2000) return; pd.done = true;
+      const L = [...document.querySelectorAll('button[data-act]')].filter(q => JSON.stringify(Object.assign({}, q.dataset)) === pd.ds), n = L.length > 1 ? L.find(q => q.textContent === pd.txt) : L[0]; if (n && (L.length === 1 || L.filter(q => q.textContent === pd.txt).length === 1)) n.click(); }, 30); };
+    document.addEventListener('click', e => { if (PD && PD.btn && PD.el.contains(e.target)) PD.done = true; }, true);
+    document.addEventListener('pointerup', replay, true); document.addEventListener('change', replay, true);
+    document.addEventListener('change', () => { const pd = PD; if (!pd) return;
+      setTimeout(() => { if (pd.el.isConnected || Date.now() - pd.at > 1500) return; const a = document.activeElement; if (a && a !== document.body) return;
+        const n = document.getElementById(pd.id); if (n && n.tagName === 'INPUT' && !n.disabled) { n.focus(); try { n.select(); } catch (er) { /* yox */ } } }, 0); }, true); }
   document.addEventListener('input', e => {
     const t = e.target;
     if (t.id === 'pSearch') { ui.q = t.value; renderPList(); return; }

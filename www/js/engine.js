@@ -5944,6 +5944,7 @@ function normFreePanel(p, S) {
   } else { delete o.dst; delete o.op; delete o.gl; delete o.pfc; delete o.pfw; normGlaze({}, o); }
   if (o.feet !== undefined) o.feet = clamp(int(o.feet), 0, 8);
   o.scr = clamp(int(o.scr || 0), 0, 50); if (!o.scr) delete o.scr;
+  if (!['over', 'half', 'inset'].includes(o.fit)) delete o.fit;   // qapı qoyuluşu: üstdən (nakladnoy) / yarım / içəri (vkladnoy) — yalnız görsəl işarə
   ['x', 'y', 'z'].forEach(k => { o[k] = clamp(num(o[k]), -5000, 12000); });
   o.rot = clamp(num(o.rot), -360, 360);
   o.edge = +o.edge === -1 ? -1 : (+o.edge === 0 || EDGE_TH.includes(+o.edge)) ? +o.edge : -1;

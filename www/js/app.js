@@ -4973,6 +4973,14 @@ function fpDoorHTML(fp) {
   const hpRow = `<div class="fld"><span>Tutacağın yeri${!fp.hp ? ' <span class="info">· ' + (isD && fp.op === 'up' ? 'yuxarı açılan qapıda aşağıda, ortada' : isD && fp.op === 'down' ? 'aşağı açılan qapıda yuxarıda, ortada' : 'avtomatik') + '</span>' : ''}</span><div class="seg" role="group" style="flex-wrap:wrap">${HP_OPTS.map(([v, l]) => b('hp', v, l, (fp.hp || '') === v)).join('')}</div></div>`;
   if (!isD) return h + (fp.hw ? hpRow : '');
   h += hpRow;
+  // qapının qoyuluşu: üstdən (nakladnoy) — yan və üstü örtür; içəri (vkladnoy) — korpusun içində, yanlarla eyni xətdə; yarım — ara
+  const fit = fp.fit || 'over';
+  const fitSVG = (id, on) => { const fr = 'fill="#2f6fdb" fill-opacity=".18" stroke="#2f6fdb" stroke-width="1.2"', fa = `fill="${on ? '#f1c232' : '#d6b45a'}" fill-opacity=".5" stroke="#8a6e1a" stroke-width="1"`;
+    if (id === 'over') return `<svg viewBox="0 0 60 42" aria-hidden="true"><rect x="12" y="4" width="36" height="34" ${fr}/><rect x="10" y="10" width="40" height="22" ${fa}/></svg>`;
+    if (id === 'inset') return `<svg viewBox="0 0 60 42" aria-hidden="true"><rect x="12" y="4" width="36" height="34" ${fr}/><rect x="14" y="6" width="32" height="30" ${fa}/></svg>`;
+    return `<svg viewBox="0 0 60 42" aria-hidden="true"><rect x="12" y="4" width="36" height="34" ${fr}/><rect x="12" y="8" width="36" height="26" ${fa}/></svg>`;
+  };
+  h += `<div class="fld"><span>Qoyuluşu<br><span class="info">yan və üst panellərə görə qapının yerləşməsi</span></span><div class="seg fitseg" role="group" style="flex-wrap:wrap">${[['over', 'Üstdən', 'yan və üstü örtür (nakladnoy)'], ['half', 'Yarım', 'yanlar içində, üst-alt örtülür'], ['inset', 'İçəri', 'korpusun içində — yanlar və üst xaricdə (vkladnoy)']].map(([v, l, tip]) => `<button type="button" title="${esc(tip)}" data-act="fpFit" data-v="${fp.id}" data-x="${v}" aria-pressed="${fit === v}" style="display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 10px">${fitSVG(v, fit === v)}<span>${l}</span></button>`).join('')}</div></div>`;
   h += `<div class="fld"><span>Qapının növü</span><div class="seg" role="group" style="flex-wrap:wrap">${b('dst', '', 'LDSP / MDF', !dst)}${b('dst', 'glass', 'Şüşə (çərçivəsiz)', dst === 'glass')}${b('dst', 'alu', 'Alüminium profil + şüşə', dst === 'alu')}</div></div>
     <div class="fld"><span>Açılış</span><div class="seg" role="group" style="flex-wrap:wrap">${b('op', 'L', 'Petlə solda', op === 'L' && !fp.op)}${b('op', 'R', 'Petlə sağda', op === 'R' && !fp.op)}${b('op', 'up', 'Yuxarı (qaldırıcı)', fp.op === 'up')}${b('op', 'down', 'Aşağı açılır', fp.op === 'down')}</div></div>`;
   if (dst) h += `<div class="fld"><span>Şüşə</span><div class="seg" role="group" style="flex-wrap:wrap">${E.GLASS_TYPES.map(([v, l]) => b('gl', v, l, fp.gl === v)).join('')}</div></div>`;
@@ -5010,6 +5018,11 @@ function fpCmd(a, t) {
     else fp[f] = x;
     afterEdit('fp.' + f, 'btn'); return; }
   if (a === 'fpRot') { let r = (fp.rot || 0) + parseFloat(t.dataset.v); while (r > 180) r -= 360; while (r < -180) r += 360; fp.rot = r; afterEdit('fp.rot', 'btn'); }
+  if (a === 'fpFit') { const x = t.dataset.x, b = E.build(c, S), me = (b.parts || []).find(p => p.fp === fp.id);
+    // qapı qoyuluşu: üstdən (yan və üstün önündə), yarım (yan içində, üst önündə), içəri (korpusun içində); t = panelin öz qalınlığı
+    const tFac = me && me.box ? me.box.sz : 18, prev = fp.fit || 'over', shift = { over: 0, half: -tFac / 2, inset: -tFac }[x] - { over: 0, half: -tFac / 2, inset: -tFac }[prev];
+    fp.fit = x; if (fp.z !== undefined) fp.z = Math.round((fp.z + shift) * 10) / 10;
+    afterEdit('fp.fit', 'btn'); toast(fp.name + ': ' + ({ over: 'üstdən (yanları örtür)', half: 'yarım', inset: 'içəri (vkladnoy)' }[x] || x)); }
 }
 function legIcon(style, fin) {
   const sil = E.legSil(style, 100, 40), F = E.LEG_FIN[fin] || {}, d = 'M' + sil.map(([x, y]) => f1(30 + x * 0.42) + ',' + f1(48 - y * 0.42)).join('L') + 'Z';
@@ -10391,7 +10404,7 @@ async function act(a, t) {
     case 'fitAll': setFit('*', t.dataset.v); break;
     case 'grpPick': { ui.grpKey = ui.grpKey === t.dataset.v ? '' : t.dataset.v; const el = $('#grpList'), c0 = C(); if (el && c0) el.innerHTML = grpListHTML(c0); break; }
     case 'grpAx': { ui.grpAx = ui.grpAx || {}; ui.grpAx[t.dataset.g] = t.dataset.v; ui.grpOpen = true; safeAll([() => { const el = $('#grpList'), c0 = C(); if (el && c0) el.innerHTML = grpListHTML(c0); }, () => { if (!$('#shPart').hidden && String(ui.part || '').startsWith('fp:')) renderPart(); }]); break; }
-    case 'fpOpen': case 'fpAdd': case 'fpDup': case 'fpDel': case 'fpShape': case 'fpSet': case 'fpRot': case 'fpCnc': case 'fpDoor': fpCmd(a, t); break;
+    case 'fpOpen': case 'fpAdd': case 'fpDup': case 'fpDel': case 'fpShape': case 'fpSet': case 'fpRot': case 'fpCnc': case 'fpDoor': case 'fpFit': fpCmd(a, t); break;
     case 'fpNudge': { const c = C(), id = ui.part; if (!c || !id) break;
       const fp = c.panels && c.panels.find(x => x.id === id); if (!fp) break;
       const stepEl = $('#fp-step'), step = Math.max(0.1, Math.min(1000, +(stepEl && stepEl.value.replace(',', '.')) || 50));

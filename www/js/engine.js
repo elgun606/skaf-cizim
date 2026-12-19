@@ -5512,11 +5512,14 @@ function freeRectAdd(c0, S, r0, kind, n, opt) {
     const dw = w / n, gE = opt.gE >= 0 && opt.gE !== null && opt.gE !== undefined && opt.gE !== '' ? clamp(num(opt.gE), 0, 10) : gp / 2, gM = opt.gM >= 0 && opt.gM !== null && opt.gM !== undefined && opt.gM !== '' ? clamp(num(opt.gM), 0, 20) : gp, gV = opt.gV >= 0 && opt.gV !== null && opt.gV !== undefined && opt.gV !== '' ? clamp(num(opt.gV), 0, 10) : gp / 2, r1 = v => Math.round(v * 10) / 10;
     // menteşə düzülüşü: pattern varsa istifadə edilir (hər qapı üçün L/R); yoxdursa defolt — sol yarısı L, sağ yarısı R (mərkəzdən açılan)
     const pat = typeof opt.pattern === 'string' && /^[LR]+$/.test(opt.pattern) && opt.pattern.length === n ? opt.pattern : (n > 1 ? Array.from({ length: n }, (_, i) => i < n / 2 ? 'L' : 'R').join('') : '');
+    const hp = ['top', 'center', 'bottom'].includes(opt.hp) ? opt.hp : '';
     for (let k = 0; k < n; k++) { const lg = k === 0 ? gE : gM / 2, rg = k === n - 1 ? gE : gM / 2, ww = dw - lg - rg;
       if (ww < 60) return { ok: false, msg: 'Qapı çox dar qalır (' + fmt(Math.round(ww)) + ' mm)' };
       const hg = pat ? pat[k] : (opt.hinge === 'R' || opt.hinge === 'L' ? opt.hinge : cx > b.W / 2 ? 'R' : 'L');
-      F({ name: nm(k + 1), shape: 'rect', orient: 'front', mat: 'facade', fac: true, hw: 'door', hinge: hg,
-        w: r1(ww), h: r1(h - 2 * gV), x: r1(r.x0 + k * dw + lg + ww / 2), y: r1(r.y0 + gV), z: zF + tf / 2 }, null); }
+      const o = { name: nm(k + 1), shape: 'rect', orient: 'front', mat: 'facade', fac: true, hw: 'door', hinge: hg,
+        w: r1(ww), h: r1(h - 2 * gV), x: r1(r.x0 + k * dw + lg + ww / 2), y: r1(r.y0 + gV), z: zF + tf / 2 };
+      if (hp) o.hp = hp;
+      F(o, null); }
   } else if (kind === 'drawer') {   // siyirmələr: fasad + qutu (yanlar, ön, arxa, dib) boş yerin içində
     const iw = inside(r.x0, r.x1), bw0 = iw.x1 - iw.x0;
     if (bw0 < 150) return { ok: false, msg: 'Siyirmə üçün yer dardır — boş yerin eni ' + fmt(Math.round(bw0)) + ' mm' };
@@ -5787,7 +5790,7 @@ function cadPlan(c, S, o) {
         if (!o.inset && allB) { const e = (outer) => outer ? t : t / 2; x0 -= e(q.x0 - t <= allB.x0 + 0.5); x1 += e(q.x1 + t >= allB.x1 - 0.5); y0 -= e(q.y0 - t <= allB.y0 + 0.5); y1 += e(q.y1 + t >= allB.y1 - 0.5); }
         res.auto.W = r1(x1 - x0); res.auto.H = r1(y1 - y0); A = { x: r1(x0), y: r1(y0), sx: 1, sy: 1 }; zr = null;
         const cs = S.cad || {}, gv = (k, d) => o[k] !== undefined && o[k] !== '' && o[k] !== null && isFinite(+o[k]) ? clamp(+o[k], 0, 20) : d, gE = gv('gE', cs.doorE !== undefined ? cs.doorE : 1.5);
-        extra = part === 'door' ? { gE, gM: gv('gM', S.doorGap !== undefined ? S.doorGap : 3), gV: gv('gV', cs.doorV !== undefined ? cs.doorV : 1.5), hinge: o.hinge === 'L' || o.hinge === 'R' ? o.hinge : '', inset: !!o.inset, pattern: typeof o.pattern === 'string' && /^[LR]+$/.test(o.pattern) ? o.pattern.slice(0, 6) : '', n: Math.max(1, Math.min(6, Math.round(num(o.n) || 1))) }
+        extra = part === 'door' ? { gE, gM: gv('gM', S.doorGap !== undefined ? S.doorGap : 3), gV: gv('gV', cs.doorV !== undefined ? cs.doorV : 1.5), hinge: o.hinge === 'L' || o.hinge === 'R' ? o.hinge : '', inset: !!o.inset, pattern: typeof o.pattern === 'string' && /^[LR]+$/.test(o.pattern) ? o.pattern.slice(0, 6) : '', hp: ['top', 'center', 'bottom'].includes(o.hp) ? o.hp : '', n: Math.max(1, Math.min(6, Math.round(num(o.n) || 1))) }
           : { gap: 2 * gE || 3, inset: !!o.inset, n: Math.max(1, Math.min(8, Math.round(num(o.n) || 1))) };
         res.door = extra;
       }

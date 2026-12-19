@@ -2998,12 +2998,12 @@ function cadDlgOpen(o) {
 }
 // nöqtədən rejimində cadAdd-a gedən dəyərlər
 function cadPtO(D) { const P0 = E.CAD_PARTS[D.part]; return Object.assign({ part: D.part, x: D.x, y: D.y, sx: D.sx, sy: D.sy, ts: D.ts, z0: D.z0 }, P0.ax === 'r' ? { W: +D.W, H: +D.H } : { L: +D.L, d: +D.d || P0.d || cadK().d },
-    D.part === 'door' ? { n: D.n, hinge: D.hinge, pattern: D.pattern, gE: D.gE, gM: D.gM, gV: D.gV, inset: D.inset } : D.part === 'drawer' ? { n: D.n, gap: D.gE !== '' ? 2 * D.gE : '', inset: D.inset } : D.part === 'back' ? { bmat: D.bm } : {}); }
+    D.part === 'door' ? { n: D.n, hinge: D.hinge, pattern: D.pattern, hp: D.hp, gE: D.gE, gM: D.gM, gV: D.gV, inset: D.inset } : D.part === 'drawer' ? { n: D.n, gap: D.gE !== '' ? 2 * D.gE : '', inset: D.inset } : D.part === 'back' ? { bmat: D.bm } : {}); }
 // yerləşdirmə planı (avtomatik rejim)
 function cadPlanD(D) {
   const K = cadK(), L0 = K.last || {};
   return E.cadPlan(C(), S, { part: D.part, kind: K.kind, d: D.d, L: D.L, W: D.W, H: D.H, jt: D.jt, jb: D.jb, js: D.js, za: D.za, zg: D.zg, cell: D.cell, off: D.off, n: D.n, gap: D.gap, inset: D.inset, d0: L0.d || K.d,
-    bm: D.bm, bf: D.bf, gw: D.gw, gh: D.gh, gE: D.gE, gM: D.gM, gV: D.gV, hinge: D.hinge, pattern: D.pattern });
+    bm: D.bm, bf: D.bf, gw: D.gw, gh: D.gh, gE: D.gE, gM: D.gM, gV: D.gV, hinge: D.hinge, pattern: D.pattern, hp: D.hp });
 }
 // bölmədə məsafə sahəsi
 const CAD_OFF = { part: ['Soldan', 'orta'], shelf: ['Aşağıdan', 'orta'], ant: ['Aşağıdan', 'orta'], rod: ['Yuxarıdan', '60'], drawer: ['Say', '1'] };
@@ -3043,6 +3043,12 @@ function cadBackSVG(bf, bm) {
       : `<rect x="8" y="9" width="44" height="5" ${ex}/><rect x="8" y="35" width="44" height="5" ${ex}/><rect x="8" y="14" width="${th}" height="21" ${nw}/>`) + `<text x="56" y="27" font-size="5.5" text-anchor="end" fill="var(--mut)">ön</text></svg>`;
 }
 // qapı: menteşə tərəfi (öndən görünüş, xətlər menteşədən açılır)
+// tutacağın yeri ikonu: qapının üstündə kiçik daire (dikəl tutacaq) müvafiq yerdə
+function handlePosSVG(pos) {
+  const fr = 'fill="#2f6fdb" fill-opacity=".18" stroke="#2f6fdb" stroke-width="1.2"', h = 'fill="var(--ink)"';
+  const yC = { top: 10, center: 21, bottom: 32, auto: 21 }[pos] || 21;
+  return `<svg viewBox="0 0 48 42" aria-hidden="true"><rect x="12" y="4" width="24" height="34" ${fr}/>${pos !== 'auto' ? `<rect x="28" y="${yC - 4}" width="2" height="8" ${h}/>` : '<text x="24" y="25" text-anchor="middle" font-size="10" fill="#2f6fdb">?</text>'}</svg>`;
+}
 // defolt qapı düzülüşü: 2+ qapı üçün mərkəzdən açılan (L R L R ...), ortadakı qapıların menteşəsi ən yaxın kənara görə
 function defDoorPattern(n) { return altPattern(n); }
 function altPattern(n) { let s = ''; for (let i = 0; i < n; i++) s += (i < n / 2 ? 'L' : 'R'); return s; }   // sol yarısı L, sağ yarısı R — tək sayda orta qapı sağa
@@ -3141,7 +3147,14 @@ function cadExtraGrp(D, ico) {
         const presets = [{ id: 'alt', pat: altPattern(n), lab: 'Mərkəzdən (L R L R)' }, { id: 'split', pat: splitPattern(n), lab: 'Bölük (L L R R)' }, { id: 'allL', pat: 'L'.repeat(n), lab: 'Hamısı soldan' }, { id: 'allR', pat: 'R'.repeat(n), lab: 'Hamısı sağdan' }];
         g.push(`<div class="cadgrp"><div class="cadgl">Menteşə düzülüşü <em>hazır nümunələr</em></div><div class="cadicos">${presets.map(p => `<button type="button" class="cadi" data-act="cadDoorPat" data-v="${p.pat}" aria-pressed="${pat === p.pat}">${hingeMiniSVG(p.pat)}<small>${p.lab}</small></button>`).join('')}</div></div>`);
         g.push(`<div class="cadgrp"><div class="cadgl">Və ya hər qapı ayrıca</div><div class="cadicos">${pat.split('').map((h, k) => `<button type="button" class="cadi" data-act="cadDoorHinge" data-v="${k}" aria-pressed="false" title="Qapı ${k + 1}">${cadHingeSVG(h, 1)}<small>${k + 1} · ${h === 'L' ? 'solda' : 'sağda'}</small></button>`).join('')}</div></div>`); }
-      g.push(`<div class="cadgrp"><div class="cadgl">Aralar, mm</div><div class="cadicos">${gIn('cdGE', 'Kənardan', D.gE, cs.doorE)}${n >= 2 ? gIn('cdGM', 'Ortada', D.gM, S.doorGap) : ''}${gIn('cdGV', 'Üst / alt', D.gV, cs.doorV)}</div></div>`); }
+      g.push(`<div class="cadgrp"><div class="cadgl">Aralar, mm</div><div class="cadicos">${gIn('cdGE', 'Kənardan', D.gE, cs.doorE)}${n >= 2 ? gIn('cdGM', 'Ortada', D.gM, S.doorGap) : ''}${gIn('cdGV', 'Üst / alt', D.gV, cs.doorV)}</div></div>`);
+      // tutacağın yeri (bütün qapılara birdən): yuxarı / orta / aşağı / auto; şkafın ümumi tutacaq modelinə əsaslanır
+      const hp = D.hp || 'auto';
+      g.push(`<div class="cadgrp"><div class="cadgl">Tutacağın yeri <em>bütün qapılara</em></div><div class="cadicos">${[['auto', 'Avto'], ['top', 'Yuxarıda'], ['center', 'Ortada'], ['bottom', 'Aşağıda']].map(([v, l]) => `<button type="button" class="cadi" data-act="cadHp" data-v="${v}" aria-pressed="${hp === v}">${handlePosSVG(v)}<small>${l}</small></button>`).join('')}</div></div>`);
+      // tutacağın ölçüsü: bar və skoba tipləri (ümumi tutacaq modelini dəyişir — bütün şkafın tutacaqlarına təsir edir)
+      const curH = (C() && C().handle) || { id: 'bar-128' }, curId = curH.id;
+      const sizeOpts = [['bar-96', '96'], ['bar-128', '128'], ['bar-160', '160'], ['bar-192', '192'], ['bar-256', '256'], ['bar-320', '320'], ['bar-448', '448'], ['bar-640', '640']];
+      g.push(`<div class="cadgrp"><div class="cadgl">Tutacağın ölçüsü <em>bütün şkafın tutacaqlarına</em></div><div class="cadicos cadsize">${sizeOpts.map(([v, l]) => `<button type="button" class="cadi" data-act="cadHsize" data-v="${v}" aria-pressed="${curId === v}"><small>${l} mm</small></button>`).join('')}<button type="button" class="cadi" data-act="cadHsize" data-v="knob-30" aria-pressed="${curId === 'knob-30'}"><small>Knopka</small></button><button type="button" class="cadi" data-act="cadHsize" data-v="push" aria-pressed="${curId === 'push'}"><small>Push-to-open</small></button></div></div>`); }
     else g.push(`<div class="cadgrp"><div class="cadgl">Aralar, mm</div><div class="cadicos">${gIn('cdGE', 'Kənardan', D.gE, cs.doorE)}</div></div>`);
   }
   if (D.part === 'back') {
@@ -3228,6 +3241,11 @@ function cadAct(a, t) {
     case 'cadDoor': { const D = K.dlg; if (!D) return true; const v = t.dataset.v, nn = +v; if (nn >= 2 && nn <= 6) { D.n = nn; D.hinge = ''; D.pattern = defDoorPattern(nn); } else { D.n = 1; D.hinge = v; D.pattern = ''; } cadRefresh(); return true; }
     case 'cadDoorPat': { const D = K.dlg; if (!D) return true; D.pattern = t.dataset.v; D.n = D.pattern.length; cadRefresh(); return true; }
     case 'cadDoorHinge': { const D = K.dlg; if (!D) return true; const k = +t.dataset.v, pat = (D.pattern && D.pattern.length === D.n ? D.pattern : defDoorPattern(D.n)).split(''); pat[k] = pat[k] === 'L' ? 'R' : 'L'; D.pattern = pat.join(''); cadRefresh(); return true; }
+    case 'cadHp': { const D = K.dlg; if (!D) return true; D.hp = t.dataset.v; cadRefresh(); return true; }
+    case 'cadHsize': { const c = C(); if (!c) return true;
+      const id = t.dataset.v, cur = c.handle || { id: 'bar-128', fin: 'black' };
+      c.handle = Object.assign({}, cur, { id, fin: id === 'push' ? undefined : (cur.fin || 'black') });
+      P().cabinets[ui.cab] = E.normCabinet(c, S); render(); cadRefresh(); toast('Tutacaq: ' + (E.HANDLE_BY[id] ? E.HANDLE_BY[id].name : id)); return true; }
     case 'cadBm': { const D = K.dlg; if (!D) return true; D.bm = t.dataset.v; D.gw = ''; D.gh = ''; if (D.bm === 'dvp' && !['over', 'inset', 'groove'].includes(D.bf)) D.bf = 'over'; cadRefresh(); return true; }
     case 'cadBf': { const D = K.dlg; if (!D) return true; D.bf = t.dataset.v; cadRefresh(); return true; }
     case 'cadHinge': { const c = C(), fp = c.panels.find(q => q.id === K.sel); if (!fp) return true; const cab = E.clone(c); cab.panels.find(q => q.id === fp.id).hinge = t.dataset.v;

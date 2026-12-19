@@ -2880,12 +2880,12 @@ function cadRender() {
     <div class="seg cad3sw" role="group" aria-label="Görünüş"><button type="button" data-act="cad3D" data-v="0" aria-pressed="${!K.v3}">2D</button><button type="button" data-act="cad3D" data-v="1" aria-pressed="${!!K.v3}">3D</button></div>
     <button type="button" class="iconbtn" data-act="skUndo" title="Geri" aria-label="Geri">↶</button><button type="button" class="iconbtn" data-act="cadFit" title="Hamısını göstər" aria-label="Hamısını göstər">⤢</button>
     <button type="button" class="btn pri" data-act="cadClose">Hazır</button></div>
-    <div class="cadpal" role="toolbar" aria-label="Detallar">${cadParts().map(p => `<button type="button" class="chip" data-act="cadArm" data-v="${p}" aria-pressed="${K.arm === p}">${esc(E.cadName(K.kind, p))}</button>`).join('')}</div>
+    <div class="cadpal" role="toolbar" aria-label="Detallar"><div class="seg cadrej" role="group" aria-label="Rejim">${[['part', '✏️ Detal'], ['mod', '📦 Modul'], ['div', '➗ Böl']].map(([v, l]) => `<button type="button" data-act="cadRej" data-v="${v}" aria-pressed="${(K.mode || 'part') === v}">${l}</button>`).join('')}</div>${K.mode === 'mod' ? cadModPal() : K.mode === 'div' ? cadDivPal() : cadParts().map(p => `<button type="button" class="chip" data-act="cadArm" data-v="${p}" aria-pressed="${K.arm === p}">${esc(E.cadName(K.kind, p))}</button>`).join('')}</div>
     <div class="cadsv" id="cadSv"><svg id="cadSvg" xmlns="http://www.w3.org/2000/svg"></svg>${K.v3 ? '<div class="cad3" id="cad3"></div>' : ''}<div class="cadxy" id="cadXY"></div><div class="cadhint" id="cadHint"></div></div>
     <div class="caddlg" id="cadDlg" hidden></div><div class="cadpop" id="cadPop" hidden></div>`;
   $('#cadKind', el).onchange = e => { K.kind = e.target.value; K.d = E.CAD_KINDS[K.kind].d; K.arm = null; if (K.last) delete K.last.d; cadRender(); };
   $('#cadD', el).onchange = e => { const v = Math.round(+e.target.value || 0); if (v >= 20 && v <= 1500) { K.d = v; if (K.last) delete K.last.d; } else e.target.value = K.d; };
-  if (K.dlg) cadDlgShow();
+  if (K.dlg) cadDlgShow(); else if (K.mdl) cadModShow();
   cadDraw();
   el.classList.toggle('c3', !!K.v3);
   if (K.v3) cad3Mount(); else cad3Drop();
@@ -2979,7 +2979,7 @@ function cadDraw() {
   svg.setAttribute('viewBox', `0 0 ${r.width} ${r.height}`); svg.innerHTML = out.join('');
   const xy = $('#cadXY'); if (xy) xy.textContent = K.cur ? 'X ' + fmt(Math.round(K.cur.x * 10) / 10) + '   Y ' + fmt(Math.round(K.cur.y * 10) / 10) + (K.cur.s === 'pt' ? '   • küncə yapışdı' : K.cur.s ? '   • xəttə yapışdı' : '') : '';
   const ch = $('#cadChk'); if (ch) { const n = (K.errs || []).length; ch.textContent = n ? '⚠ ' + n + ' səhv' : (b ? '✓ Səhv yoxdur' : 'Boş lövhə'); ch.classList.toggle('bad', !!n); }
-  const hn = $('#cadHint'); if (hn) hn.textContent = K.dlg && window.innerWidth < 600 ? '' : K.dlg ? 'Ölçünü yazın, işarələrlə yerini seçin — mavi ön baxış detalın yerini göstərir' : K.arm ? '«' + E.cadName(K.kind, K.arm) + '»: başlanğıc nöqtədən barmaqla çəkin və ya nöqtəyə toxunun' : b ? (K.corners && K.corners.length ? 'Mavi dairə — künc: toxunun, birləşməni dəyişin. ' : '') + 'Detala toxunun — sil / dəyiş (qapıda menteşə). Barmaqla düzbucaqlı çəkin — qapı / arxalıq. İki barmaq — böyüt.' : 'Başlayın: 0 nöqtəsinə toxunun və ilk detalı seçin (məs. «Alt panel» və ya «Sol yan»).';
+  const hn = $('#cadHint'); if (hn) hn.textContent = (K.dlg || K.mdl) && window.innerWidth < 600 ? '' : K.mdl ? 'Ölçüləri yazın, yerini seçin (sağına / soluna / üstünə) və ya lövhədə nöqtəyə toxunun — mavi qutu modulun yeridir' : K.mode === 'div' ? '«' + (K.divK === 'part' ? 'Arakəsmə ilə' : 'Rəflə') + ' ' + (K.divN || 3) + ' hissəyə»: bölünəcək boş bölməyə toxunun' : K.mode === 'mod' ? 'Yuxarıdan modul seçin — yanbayan düzmək üçün «Sağına»' : K.dlg ? 'Ölçünü yazın, işarələrlə yerini seçin — mavi ön baxış detalın yerini göstərir' : K.arm ? '«' + E.cadName(K.kind, K.arm) + '»: başlanğıc nöqtədən barmaqla çəkin və ya nöqtəyə toxunun' : b ? (K.corners && K.corners.length ? 'Mavi dairə — künc: toxunun, birləşməni dəyişin. ' : '') + 'Detala toxunun — sil / dəyiş (qapıda menteşə). Barmaqla düzbucaqlı çəkin — qapı / arxalıq. İki barmaq — böyüt.' : 'Başlayın: 0 nöqtəsinə toxunun və ilk detalı seçin (məs. «Alt panel» və ya «Sol yan»).';
   if (K.v3) cad3Sync();
 }
 // detal menyusu: nöqtədə (siyahı) və ya düzbucaqlı çəkiləndə — Qələm kimi (sürətli saylar)
@@ -3318,6 +3318,14 @@ function cadAct(a, t) {
       cadCommit(r.cab, r.msg); cadDraw(); const q = (K.corners || []).find(z => z.id === id); if (q) cadCornerPop(q, K.crnAt[0], K.crnAt[1]); return true; }
     case 'cadCrnPt': { const m = K.menu; K.crn = null; if (!m) return true; cadMenu(m.p0, K.crnAt[0], K.crnAt[1], cadParts(), null); return true; }
     case 'cadDlgX': cadDlgX(); return true;
+    case 'cadRej': { K.mode = t.dataset.v; K.arm = null; K.sel = null; if (K.dlg) cadDlgX(); cadModX(); cadPopX(); cadRender(); return true; }
+    case 'cadMod': cadModOpen(t.dataset.v); return true;
+    case 'cadModAt': { const M = K.mdl; if (!M) return true; M.at = t.dataset.v; if (M.at === 'U') { const B = cadOccBounds(); if (B) { M.W = Math.round((B.x1 - B.x0) * 10) / 10; M.n = 1; } } cadModShow(); return true; }
+    case 'cadModTg': { const M = K.mdl; if (!M) return true; M[t.dataset.v] = !M[t.dataset.v]; cadModShow(); return true; }
+    case 'cadModOk': cadModOk(); return true;
+    case 'cadModX': cadModX(); cadDraw(); return true;
+    case 'cadDivK': K.divK = t.dataset.v; cadRender(); return true;
+    case 'cadDivN': K.divN = +t.dataset.v; cadRender(); return true;
     case 'cadOk': cadOk(); return true;
     case 'cadSx': case 'cadSy': case 'cadTs': { const D = K.dlg; if (!D) return true; D[a === 'cadSx' ? 'sx' : a === 'cadSy' ? 'sy' : 'ts'] = +t.dataset.v; cadRefresh(); return true; }
     case 'cadRedo': {   // qapı / siyirmə: silinir, həmin bölmə seçilmiş halda pəncərə açılır (say, menteşə, aralar yenidən)
@@ -3363,7 +3371,7 @@ function cadBind(el) {
     if (!st) { if (e.pointerType === 'mouse' && !K.dlg) { K.cur = cadSnapPt(mm[0], mm[1], cadSn()); redraw(); } return; }
     if (st.id !== e.pointerId) return;
     if (!st.moved && Math.hypot(e.clientX - st.x, e.clientY - st.y) > 8) st.moved = true;
-    if (!st.moved || K.dlg) return;
+    if (!st.moved || K.dlg || K.mdl || K.mode === 'div') return;
     const g = cadDrag(st.p0, mm, K.arm); st.g = g;
     K.pv = Object.assign({ part: K.arm || CAD_AX[g.ax].find(p => cadParts().includes(p)) || CAD_AX[g.ax][0], x: st.p0.x, y: st.p0.y }, g);
     K.cur = g.ax === 'r' ? cadSnapPt(mm[0], mm[1], cadSn()) : g.ax === 'h' ? { x: st.p0.x + g.sx * g.L, y: st.p0.y, s: 'ln' } : { x: st.p0.x, y: st.p0.y + g.sx * g.L, s: 'ln' };
@@ -3374,6 +3382,8 @@ function cadBind(el) {
     if (!st) return; if (st.pinch) { if (!pts.size) st = null; return; }
     if (st.id !== e.pointerId) return; const s0 = st; st = null;
     if (e.type === 'pointercancel') { K.pv = K.dlg ? K.pv : null; cadDraw(); return; }
+    if (K.mdl) { if (!s0.moved) { Object.assign(K.mdl, { at: 'P', x: s0.p0.x, y: s0.p0.y }); cadModShow(); } return; }   // modul pəncərəsi: toxunuş — modulun sol alt küncü
+    if (K.mode === 'div' && !K.dlg) { if (!s0.moved) cadDivideAt(s0.mm[0], s0.mm[1]); else { K.pv = null; cadDraw(); } return; }   // böl: toxunulan bölmə bərabər bölünür
     if (K.dlg) { if (!s0.moved) { const D = K.dlg;   // dialoq açıqdır: bölməyə toxunuş onu seçir; nöqtədən rejimində — başlanğıc nöqtə
         if (D.mode === 'auto') { const q = D.plan && (D.plan.cells || []).find(z => s0.mm[0] >= z.x0 && s0.mm[0] <= z.x1 && s0.mm[1] >= z.y0 && s0.mm[1] <= z.y1); if (q) { D.cell = q.i; cadRefresh(); } }
         else { D.x = s0.p0.x; D.y = s0.p0.y; cadJRender(); cadRefresh(false); } } return; }   // dialoq açıqdır — toxunuş başlanğıc nöqtəni dəyişir
@@ -3413,7 +3423,91 @@ function cadBind(el) {
   el.addEventListener('wheel', e => { if (!e.target.closest('#cadSvg')) return; e.preventDefault(); const K = cadK(), v = K.view; if (!v) return; const sv = $('#cadSvg').getBoundingClientRect(), px = e.clientX - sv.left, py = e.clientY - sv.top;
     const f = Math.exp(-e.deltaY * 0.0015), k = Math.max(0.02, Math.min(8, v.k * f)), mx = (px - v.ox) / v.k, my = (v.oy - py) / v.k; K.view = { k, ox: px - mx * k, oy: py + my * k }; redraw(); }, { passive: false });
   window.addEventListener('resize', () => { const K = cadK(); if (K.open) { K.view = null; cadDraw(); } });
-  document.addEventListener('keydown', e => { const K = cadK(); if (!K.open || e.key !== 'Escape') return; if (K.dlg) cadDlgX(); else if (K.arm) { K.arm = null; cadRender(); } else cadPopX(); });
+  document.addEventListener('keydown', e => { const K = cadK(); if (!K.open || e.key !== 'Escape') return; if (K.mdl) { cadModX(); cadDraw(); } else if (K.dlg) cadDlgX(); else if (K.arm) { K.arm = null; cadRender(); } else cadPopX(); });
+}
+/* ---------- Çertyoj: hazır modullar (yanbayan) və bölməni bərabər bölmək ---------- */
+const CAD_MODS = [
+  ['box', 'Boş qutu', { W: 600, H: 720 }], ['shelf', 'Açıq rəf', { W: 800, H: 1800, sh: 4 }], ['door1', '1 qapılı', { W: 450, H: 720, sh: 1, dr: 1 }],
+  ['door2', '2 qapılı', { W: 800, H: 720, sh: 1, dr: 2 }], ['drw', 'Siyirməli', { W: 600, H: 720, dw: 3 }], ['drwdoor', 'Siyirmə + qapı', { W: 800, H: 2000, sh: 2, dr: 2, dw: 2 }],
+  ['wr', 'Qarderob', { W: 1000, H: 2400, D: 580, rod: true, dr: 2 }], ['penal', 'Penal', { W: 450, H: 2100, sh: 4, dr: 1 }], ['kb', 'Mətbəx alt', { W: 600, H: 820, D: 560, pl: 100, sh: 1, dr: 2 }],
+  ['kt', 'Mətbəx üst', { W: 600, H: 720, D: 300, sh: 1, dr: 2 }], ['ant', 'Antresol', { W: 800, H: 500, dr: 2, at: 'U' }]];
+const CAD_MOD_BY = Object.fromEntries(CAD_MODS.map(([k, l, o]) => [k, { k, l, o }]));
+// modulun mini sxemi (öndən): yanlar, rəflər, arakəsmələr, qapılar, siyirmələr, asılqan, sokol
+function cadModIcon(o) {
+  const W = 34, H = 34, x0 = 5, y0 = 3, pl = o.pl ? 3 : 0, P = [`<rect x="${x0}" y="${y0}" width="${W}" height="${H}" rx="1.5" fill="#f2e5c9" stroke="currentColor" stroke-width="1.4"/>`];
+  if (pl) P.push(`<path d="M${x0} ${y0 + H - pl}h${W}" stroke="currentColor" stroke-width="1"/>`);
+  const iy0 = y0 + 2, iy1 = y0 + H - pl - 2, dwH = o.dw ? (o.dr ? Math.min(14, o.dw * 4.5) : iy1 - iy0) : 0;
+  for (let i = 1; i <= (o.dw || 0); i++) { const yy = iy1 - i * dwH / o.dw; if (i < o.dw || o.dr) P.push(`<path d="M${x0} ${yy.toFixed(1)}h${W}" stroke="currentColor" stroke-width="1"/>`); P.push(`<path d="M${x0 + W / 2 - 4} ${(yy + dwH / o.dw / 2).toFixed(1)}h8" stroke="currentColor" stroke-width="1.6"/>`); }
+  const zt = iy1 - dwH, pt = o.pt || 0;
+  for (let i = 1; i <= pt; i++) P.push(`<path d="M${(x0 + i * W / (pt + 1)).toFixed(1)} ${iy0}V${zt.toFixed(1)}" stroke="currentColor" stroke-width="1" opacity=".55"/>`);
+  if (o.rod) P.push(`<path d="M${x0 + 2} ${iy0 + 6}h${W - 4}M${x0 + 3} ${iy0 + 9}h${W - 6}" stroke="currentColor" stroke-width="1" opacity=".7"/>`);
+  else for (let i = 1; i <= (o.sh || 0); i++) P.push(`<path d="M${x0} ${(iy0 + i * (zt - iy0) / ((o.sh || 0) + 1)).toFixed(1)}h${W}" stroke="currentColor" stroke-width="1" opacity=".55"/>`);
+  if (o.dr) { for (let i = 1; i < o.dr; i++) P.push(`<path d="M${(x0 + i * W / o.dr).toFixed(1)} ${y0}V${zt.toFixed(1)}" stroke="currentColor" stroke-width="1.3"/>`);
+    P.push(`<rect x="${x0}" y="${y0}" width="${W}" height="${(zt - y0).toFixed(1)}" fill="#cfe0ec" fill-opacity=".55" stroke="none"/>`); }
+  return `<svg viewBox="0 0 44 40" width="44" height="40" aria-hidden="true">${P.join('')}</svg>`;
+}
+function cadModPal() { return CAD_MODS.map(([k, l, o]) => `<button type="button" class="chip cadmchip" data-act="cadMod" data-v="${k}" aria-pressed="${!!(cadK().mdl && cadK().mdl.key === k)}">${cadModIcon(o)}<span>${esc(l)}</span></button>`).join(''); }
+function cadDivPal() { const K = cadK(), dk = K.divK || 'shelf', dn = K.divN || 3;
+  return `<div class="seg" role="group" aria-label="Nə ilə">${[['shelf', '☰ Rəflə'], ['part', '∥ Arakəsmə ilə']].map(([v, l]) => `<button type="button" data-act="cadDivK" data-v="${v}" aria-pressed="${dk === v}">${l}</button>`).join('')}</div>
+    <div class="seg" role="group" aria-label="Neçə hissə">${[2, 3, 4, 5, 6].map(n => `<button type="button" data-act="cadDivN" data-v="${n}" aria-pressed="${dn === n}">${n}</button>`).join('')}</div><span class="cadpalh">hissəyə — bölməyə toxunun</span>`; }
+// mövcud detalların tutduğu yer (panel koordinatı)
+function cadOccBounds() { const b = cadBuild(); if (!b) return null; const o = b.origin || { x: 0, y: 0 }, P0 = b.parts.filter(p => p.box && !p.hidden && !p.soft); if (!P0.length) return null;
+  return { x0: Math.min(...P0.map(p => p.box.x + o.x)), x1: Math.max(...P0.map(p => p.box.x + p.box.sx + o.x)), y0: Math.min(...P0.map(p => p.box.y + o.y)), y1: Math.max(...P0.map(p => p.box.y + p.box.sy + o.y)) }; }
+function cadModOpen(key) {
+  const K = cadK(), P0 = CAD_MOD_BY[key]; if (!P0) return; if (K.dlg) cadDlgX(); cadPopX();
+  const L0 = (K.mdlLast || {})[key] || {}, B = cadOccBounds();
+  K.mdl = Object.assign({ key, W: 600, H: 720, D: K.d, sh: 0, pt: 0, dr: 0, dw: 0, pl: 0, n: 1, rod: false, back: true, share: false, chain: true, x: 0, y: 0 }, P0.o, L0, { key });
+  const M = K.mdl; if (!P0.o.D && !L0.D) M.D = K.d;
+  M.at = !B ? 'P' : P0.o.at || L0.at || 'R'; if (M.at === 'U' && B) { M.W = Math.round((B.x1 - B.x0) * 10) / 10; M.n = 1; }
+  if (!B) { M.x = 0; M.y = 0; }
+  cadRender();
+}
+function cadModX() { const K = cadK(); if (!K.mdl) return; K.mdl = null; K.pv = null; const el = $('#cadDlg'); if (el) el.hidden = true; }
+function cadModPlace(M) {
+  const B = cadOccBounds(), tot = M.W * Math.max(1, M.n || 1);
+  if (!B || M.at === 'P') return { x: +M.x || 0, y: +M.y || 0 };
+  if (M.at === 'L') return { x: B.x0 - tot, y: B.y0, shareR: !!M.share };
+  if (M.at === 'U') return { x: B.x0, y: B.y1 };
+  return { x: B.x1, y: B.y0, shareL: !!M.share };
+}
+function cadModOpts(M) { return Object.assign({ W: +M.W, H: +M.H, D: +M.D, sh: +M.sh, pt: +M.pt, dr: +M.dr, dw: +M.dw, pl: +M.pl, n: +M.n || 1, rod: !!M.rod, back: !!M.back, chain: !!M.chain, z0: 0 }, cadModPlace(M)); }
+function cadModShow() {
+  const K = cadK(), M = K.mdl, el = $('#cadDlg'); if (!M || !el) return;
+  const B = cadOccBounds(), P0 = CAD_MOD_BY[M.key], act = document.activeElement, aid = act && act.id;
+  const fld = (k, lab, w) => `<label class="cadf"${w ? ` style="max-width:${w}px"` : ''}><span>${lab}</span><input class="inp num cadnum" id="mdF${k}" data-mk="${k}" type="text" inputmode="decimal" autocomplete="off" value="${M[k] === '' || M[k] === undefined ? '' : M[k]}"></label>`;
+  const tg = (k, lab) => `<button type="button" class="chip" data-act="cadModTg" data-v="${k}" aria-pressed="${!!M[k]}">${M[k] ? '✓ ' : ''}${lab}</button>`;
+  const at = [['R', '➡ Sağına'], ['L', '⬅ Soluna'], ['U', '⬆ Üstünə'], ['P', '📍 Nöqtədən']].filter(([v]) => B || v === 'P');
+  el.hidden = false;
+  el.innerHTML = `<div class="skh"><b>📦 ${esc(P0.l)}</b><button type="button" class="iconbtn" data-act="cadModX" aria-label="Bağla">×</button></div>
+    <div class="cadrow cadflds">${fld('W', 'En')}<span class="cadx">×</span>${fld('H', 'Hündürlük')}<span class="cadx">×</span>${fld('D', 'Dərinlik')}</div>
+    <div class="cadrow cadflds cadfs">${fld('sh', 'Rəf', 64)}${fld('pt', 'Arakəsmə', 74)}${fld('dr', 'Qapı', 64)}${fld('dw', 'Siyirmə', 70)}${fld('pl', 'Sokol', 64)}${fld('n', 'Say', 56)}</div>
+    <div class="cadgrp"><div class="cadgl">Yeri <em>və ya lövhədə nöqtəyə toxunun</em></div><div class="seg" role="group">${at.map(([v, l]) => `<button type="button" data-act="cadModAt" data-v="${v}" aria-pressed="${M.at === v}">${l}</button>`).join('')}</div>
+      ${M.at === 'P' ? `<div class="cadrow cadflds" style="margin-top:6px">${fld('x', 'X (sol)', 110)}${fld('y', 'Y (alt)', 110)}</div>` : ''}</div>
+    <div class="cadrow cadtgs">${B && (M.at === 'R' || M.at === 'L') ? tg('share', 'Ortaq yan (qonşu ilə)') : ''}${+M.n > 1 ? tg('chain', 'Öz aralarında ortaq yan') : ''}${tg('back', 'Arxalıq')}${tg('rod', 'Asılqan borusu')}</div>
+    <div class="cadrow cadfoot"><span id="cadMsg" class="cadmsg"></span><button type="button" class="btn pri" data-act="cadModOk">✓ Əlavə et</button></div>`;
+  el.querySelectorAll('[data-mk]').forEach(i => { i.oninput = () => { const k = i.dataset.mk, v = i.value.replace(',', '.').trim(); M[k] = v === '' || !isFinite(+v) ? '' : +v; cadModPv(); };
+    i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); cadModOk(); } else if (e.key === 'Escape') { cadModX(); cadDraw(); } }; });
+  if (aid) { const i = document.getElementById(aid); if (i && i !== act) { i.focus(); try { i.setSelectionRange(i.value.length, i.value.length); } catch (e) { /* yox */ } } }
+  cadModPv();
+}
+function cadModPv() {
+  const K = cadK(), M = K.mdl; if (!M) return; const o = cadModOpts(M), msg = $('#cadMsg');
+  K.pv = { part: 'box', ax: 'r', mod: true, x: o.x, y: o.y, sx: 1, sy: 1, W: o.W * o.n, H: o.H, d: o.D, z0: 0 };
+  const r = o.W >= 100 && o.H >= 100 ? E.cadModule(C(), S, o) : { ok: false, msg: 'En və hündürlüyü yazın' };
+  if (msg) { msg.textContent = r.ok ? '' : r.msg; msg.classList.toggle('bad', !r.ok); }
+  K.view = null; cadDraw();
+}
+function cadModOk() {
+  const K = cadK(), M = K.mdl; if (!M) return; const o = cadModOpts(M), r = E.cadModule(C(), S, o);
+  if (!r.ok) { toast(r.msg); return; }
+  cadCommit(r.cab, r.msg); K.mdlLast = K.mdlLast || {}; K.mdlLast[M.key] = Object.assign({}, M, { x: undefined, y: undefined });
+  if (M.at === 'P' || M.at === 'U') M.at = 'R';   // növbəti «Əlavə et» — yanbayan sağına
+  M.share = M.share || false; cadModShow();
+}
+function cadDivideAt(x, y) {
+  const K = cadK(), r = E.cadDivide(C(), S, { x, y, kind: K.divK || 'shelf', n: K.divN || 3 });
+  if (!r.ok) { toast(r.msg); return; }
+  cadCommit(r.cab, r.msg); cadDraw();
 }
 /* ---------- Çertyoj 3D: mebeli fırlat, üzə toxun — detal oraya qoyulur ---------- */
 let CAD3 = null;
@@ -3462,7 +3556,7 @@ function cad3Sync() {
   if (CAD3.pv) { CAD3.scene.remove(CAD3.pv); CAD3.pv.geometry.dispose(); CAD3.pv = null; }
   if (K.pv) { const R = cadRect(K.pv), P0 = E.CAD_PARTS[K.pv.part] || {}, d = +K.pv.d || P0.d || K.d || 400, o = CAD3.o;
     const z0 = K.pv.z0 !== undefined && K.pv.z0 !== '' && isFinite(+K.pv.z0) ? +K.pv.z0 : 0, ax = P0.ax || K.pv.ax;
-    const zA = ax === 'r' ? (K.pv.part === 'back' ? z0 - 4 : z0 + d) : z0, zB = ax === 'r' ? zA + (K.pv.part === 'back' ? 4 : cadT()) : z0 + d;
+    const zA = K.pv.mod ? z0 : ax === 'r' ? (K.pv.part === 'back' ? z0 - 4 : z0 + d) : z0, zB = K.pv.mod ? z0 + d : ax === 'r' ? zA + (K.pv.part === 'back' ? 4 : cadT()) : z0 + d;
     const sx = Math.max(2, R.x1 - R.x0), sy = Math.max(2, R.y1 - R.y0), sz = Math.max(2, zB - zA);
     const m = new T.Mesh(new T.BoxGeometry(sx, sy, sz), new T.MeshBasicMaterial({ color: 0x2f7bf5, transparent: true, opacity: 0.45, depthWrite: false }));
     m.position.set(R.x0 - o.x + sx / 2, R.y0 - o.y + sy / 2, zA - o.z + sz / 2); CAD3.pv = m; CAD3.scene.add(m); }
@@ -3487,6 +3581,13 @@ function cad3Hit(cx, cy) {
   const part = key && CAD3.b ? CAD3.b.parts.find(q => q.key === key) : null;
   return { x: r1(h.point.x + o.x), y: r1(h.point.y + o.y), z: r1(h.point.z + o.z), n: [n.x, n.y, n.z], part };
 }
+// boş yerə toxunuş: arxa divar müstəvisində (z = 0) nöqtə
+function cad3Plane(cx, cy) {
+  if (!CAD3 || !CAD3.cam || !CAD3.r) return null; const T = window.THREE, rc = CAD3.r.domElement.getBoundingClientRect(), o = CAD3.o || { x: 0, y: 0, z: 0 };
+  const ray = new T.Raycaster(); ray.setFromCamera(new T.Vector2((cx - rc.left) / rc.width * 2 - 1, -(cy - rc.top) / rc.height * 2 + 1), CAD3.cam);
+  const p = new T.Vector3(); if (!ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 0, 1), o.z), p)) return null;
+  return { x: Math.round(p.x + o.x), y: Math.max(0, Math.round(p.y + o.y)) };
+}
 // seçilmiş detal üçün toxunulan nöqtədən başlanğıc, istiqamət və qalınlığın tərəfi
 function cad3Place(part, H) {
   const K = cadK(), P0 = E.CAD_PARTS[part], ax = P0.ax, [nx, ny, nz] = H.n, S1 = v => v < 0 ? -1 : 1;
@@ -3507,6 +3608,8 @@ function cad3Cell(D, H) {   // toxunulan nöqtəni içinə alan bölmə (ən ki�
 }
 function cad3Tap(cx, cy) {
   const K = cadK(), H = cad3Hit(cx, cy);
+  if (K.mdl) { const Q = H || cad3Plane(cx, cy); if (!Q) return; Object.assign(K.mdl, { at: 'P', x: Q.x, y: Q.y }); cadModShow(); return; }
+  if (K.mode === 'div' && !K.dlg) { if (!H) { toast('Bölünəcək bölməyə toxunun'); return; } cadDivideAt(H.x + H.n[0] * 5, H.y + H.n[1] * 5); return; }
   if (K.dlg) { if (!H) return; const D = K.dlg;   // dialoq açıqdır: toxunuş yeri dəyişir
     if (['door', 'drawer', 'back'].includes(D.part) && D.mode === 'auto') { cad3Cell(D, H); return; }
     if (D.mode === 'auto') { cadDlgOpen(cad3Place(D.part, H)); return; }   // avto → toxunulan nöqtədən

@@ -442,12 +442,17 @@ function layoutSheet(sp, Wpx, pen, opt) {
     else if (p.t === 'label') {
       const bx = X(p.x), by = Y(p.y), bw = p.w * k, bh = p.h * k, cx = bx + bw / 2, cy = by + bh / 2, pad = 2 * s;
       if (p.ew !== undefined) {   // kəsim xəritəsi: hər tərəfin ölçüsü öz kənarında (yuxarı — en, sol — hündürlük), kromka xətləri, nömrə və ad ortada
-        if (p.ed) { const ins = 2.6 * s, sg = [[bx + ins, by + ins, bx + bw - ins, by + ins], [bx + ins, by + bh - ins, bx + bw - ins, by + bh - ins], [bx + ins, by + ins, bx + ins, by + bh - ins], [bx + bw - ins, by + ins, bx + bw - ins, by + bh - ins]];
-          p.ed.forEach((t, j) => { const q = t > 0 && xEdgeSt(t); if (q) pen.line(sg[j][0], sg[j][1], sg[j][2], sg[j][3], { stroke: q[1], sw: q[2] * 0.75 * s, dash: q[3] ? q[3].split(' ').map(v => v * 0.75) : null }); }); }
-        const ew = String(p.ew), eh = String(p.eh), pd = p.ed ? 5.5 * s : pad, ok = e => bw >= TW(ew, e) + 2 * pd && bh >= TW(eh, e) + 2 * pd && bw >= 2 * e + pd && bh >= 2 * e + pd;
+        // kromka: hər ölçünün altında o tərəfin neçə kənarına vurulduğu — «1 x» / «2 x» (qalın kromkada «2 x 2 mm»)
+        const kH = p.ed ? xEdgeCnt(p.ed[0], p.ed[1]) : null, kV = p.ed ? xEdgeCnt(p.ed[2], p.ed[3]) : null;
+        const ew = String(p.ew), eh = String(p.eh), pd = pad, ok = e => { const k = e * 0.9, gw = kV ? k + pd * 0.5 : 0, gh = kH ? k + pd * 0.5 : 0;
+          return bw >= Math.max(TW(ew, e), kH ? TW(kH.t, k) : 0) + 2 * pd + gw && bh >= Math.max(TW(eh, e), kV ? TW(kV.t, k) : 0) + 2 * pd + gh && bw >= 2 * e + pd + gw && bh >= 2 * e + pd + gh; };
         let es = 11 * s; while (es > 5.5 * s && !ok(es)) es -= 0.5 * s;
-        const has = ok(es), ox = has ? es + pd : 0, oy = has ? es + pd : 0;
-        if (has) { pen.text(cx, by + pd + es / 2, ew, { size: es, weight: 650, anchor: 'middle', baseline: 'middle' }); pen.text(bx + pd + es / 2, cy, eh, { size: es, weight: 650, anchor: 'middle', baseline: 'middle', rot: -90 }); }
+        const has = ok(es), ks = es * 0.9, ox = has ? es + pd + (kV ? ks + pd * 0.5 : 0) : 0, oy = has ? es + pd + (kH ? ks + pd * 0.5 : 0) : 0;
+        if (has) { pen.text(cx, by + pd + es / 2, ew, { size: es, weight: 650, anchor: 'middle', baseline: 'middle' }); pen.text(bx + pd + es / 2, cy, eh, { size: es, weight: 650, anchor: 'middle', baseline: 'middle', rot: -90 });
+          if (kH) pen.text(cx, by + pd + es + pd * 0.5 + ks / 2, kH.t, { size: ks, weight: 750, fill: kH.c, anchor: 'middle', baseline: 'middle' });
+          if (kV) pen.text(bx + pd + es + pd * 0.5 + ks / 2, cy, kV.t, { size: ks, weight: 750, fill: kV.c, anchor: 'middle', baseline: 'middle', rot: -90 }); }
+        else if (p.ed) { const ins = 2.6 * s, sg = [[bx + ins, by + ins, bx + bw - ins, by + ins], [bx + ins, by + bh - ins, bx + bw - ins, by + bh - ins], [bx + ins, by + ins, bx + ins, by + bh - ins], [bx + bw - ins, by + ins, bx + bw - ins, by + bh - ins]];   // yazı sığmayan çox kiçik detal: köhnə kimi xətt
+          p.ed.forEach((t, j) => { const q = t > 0 && xEdgeSt(t); if (q) pen.line(sg[j][0], sg[j][1], sg[j][2], sg[j][3], { stroke: q[1], sw: q[2] * 0.75 * s, dash: q[3] ? q[3].split(' ').map(v => v * 0.75) : null }); }); }
         const iw = bw - ox - pd, ih = bh - oy - pd, ms0 = Math.max(0, Math.min(13 * s, ih * 0.75, iw / (String(p.main).length * 0.6 + 0.3))), ms2 = Math.min(13 * s, bh * 0.6), nm = p.nm || '';
         if (has && ms0 < 10 * s && ms2 > ms0 && bw / 2 + TW(ew, es) / 2 + TW(p.main, ms2) + 3 * pd < bw) {   // nazik detal: nömrə sağda, ad solda
           pen.text(bx + bw - pd - TW(p.main, ms2) / 2, cy, p.main, { size: ms2, weight: 750, anchor: 'middle', baseline: 'middle' });
@@ -5606,11 +5611,18 @@ function xInfo(g, A) {
 // kromka: kənarın qalınlığına görə xətt (2 mm — qırmızı qalın, 1 mm — narıncı, 0,4–0,8 mm — göy qırıq)
 const XEDGE = [[1.5, '#dc2626', 4.5, ''], [0.8, '#ea580c', 3.5, ''], [0.01, '#2563eb', 3, '7 4']];
 const xEdgeSt = t => XEDGE.find(q => t >= q[0]) || null;
+// bir tərəfin iki kənarı (a, b — kromka qalınlığı, mm): «1 x», «2 x», qalında «2 x 2 mm», fərqlidə «1 x 2 mm + 1 x»
+function xEdgeCnt(a, b) {
+  const L = [a, b].filter(t => t > 0); if (!L.length) return null;
+  const th = t => t >= 0.8 ? ' ' + String(Math.round(t * 10) / 10).replace('.', ',') + ' mm' : '';
+  const t = L.length === 2 && th(L[0]) === th(L[1]) ? '2 x' + th(L[0]) : L.map(v => '1 x' + th(v)).join(' + ');
+  return { t, c: xEdgeSt(Math.max(...L))[1] };
+}
 // [yuxarı, aşağı, sol, sağ]: detal çevrilməyibsə uzun tərəflər üfüqidir
 const xSides = (e, r) => r ? [e[2], e[3], e[0], e[1]] : [e[0], e[1], e[2], e[3]];
 function xEdgeLegend() {
   const li = (q, lab) => `<span class="xel"><svg width="34" height="10" aria-hidden="true"><line x1="2" y1="5" x2="32" y2="5" stroke="${q[1]}" stroke-width="${q[2] * 0.8}"${q[3] ? ` stroke-dasharray="${q[3]}"` : ''}/></svg>${lab}</span>`;
-  return `<div class="xleg xkr"><b>Kromka:</b>${li(XEDGE[0], '2 mm (qalın)')}${li(XEDGE[1], '1 mm')}${li(XEDGE[2], '0,4–0,8 mm (nazik)')}<span class="xel mut">xətt yoxdur — kromka yoxdur</span></div>`;
+  return `<div class="xleg xkr"><b>Kromka:</b><span class="xel">ölçünün altında <b>1 x</b> — o tərəfin bir kənarına, <b>2 x</b> — iki kənarına</span><span class="xel"><b style="color:${XEDGE[0][1]}">2 x 2 mm</b> — qalın kromka; mm yazılmayıbsa — nazik (0,4–0,8 mm)</span><span class="xel mut">yazı yoxdur — kromka yoxdur · çox kiçik detalda xətt: ${li(XEDGE[0], '2 mm')}${li(XEDGE[2], 'nazik')}</span></div>`;
 }
 function xSzKey(p) { return Math.min(p.w, p.h) + '×' + Math.max(p.w, p.h); }
 function xColors(L) { const sz = {}; let i = 0; L.boards.forEach(b => b.pieces.forEach(p => { const k = xSzKey(p); if (sz[k] === undefined) sz[k] = i++; })); return sz; }
@@ -5672,13 +5684,17 @@ function xBoardSvg(L, b, gi, bi, W, sz) {
     s += `<g data-pi="${pi}" data-g="${gi}" data-b="${bi}" transform="translate(${p.x},${p.y})" style="cursor:grab"><title>№${p.n} ${esc(L.names[p.n] || '')} — ${fmt(p.w)}×${fmt(p.h)}</title><rect width="${p.w}" height="${p.h}" fill="${XCOL[sz[xSzKey(p)] % XCOL.length]}" stroke="#1e3a8a" stroke-width="${xn(2 / sc)}"/>`;
     if (c.tex) s += `<rect width="${p.w}" height="${p.h}" fill="url(#xtx${gi}_${bi})" style="pointer-events:none"/>`;
     const I = (L.info && L.info[p.n]) || { name: L.names[p.n] || '', edges: [0, 0, 0, 0], cab: '' }, sd = xSides(I.edges, p.r);
-    // kromka xətləri: detalın içində, kənara yapışıq
-    { const ins = 3.2 / sc, segs = [[ins, ins, p.w - ins, ins], [ins, p.h - ins, p.w - ins, p.h - ins], [ins, ins, ins, p.h - ins], [p.w - ins, ins, p.w - ins, p.h - ins]];
-      sd.forEach((t, k) => { const q = t > 0 && xEdgeSt(t); if (q) s += `<line class="xedge" data-e="${k}" x1="${xn(segs[k][0])}" y1="${xn(segs[k][1])}" x2="${xn(segs[k][2])}" y2="${xn(segs[k][3])}" stroke="${q[1]}" stroke-width="${xn(q[2] / sc)}"${q[3] ? ` stroke-dasharray="${q[3].split(' ').map(v => xn(v / sc)).join(' ')}"` : ''} stroke-linecap="butt" style="pointer-events:none"/>`; }); }
     // ölçülər öz kənarında: yuxarıda — üfüqi tərəf, solda (şaquli yazı) — şaquli tərəf; nömrə və ad qalan yerin ortasında
-    { const ew = fmt(p.w), eh = fmt(p.h), pad = 7 / sc, tw = (t2, f) => String(t2).length * f * 0.58, ok = f => p.w >= tw(ew, f) + 2 * pad && p.h >= tw(eh, f) + 2 * pad && p.w >= 2 * f + pad && p.h >= 2 * f + pad;
+    // kromka: ölçünün altında o tərəfin neçə kənarına vurulduğu — «1 x» / «2 x» (qalında «2 x 2 mm»); yazı sığmayan kiçik detalda — köhnə kimi xətt
+    { const ew = fmt(p.w), eh = fmt(p.h), pad = 7 / sc, tw = (t2, f) => String(t2).length * f * 0.58, kH = xEdgeCnt(sd[0], sd[1]), kV = xEdgeCnt(sd[2], sd[3]);
+      const ok = f => { const k = f * 0.9, gw = kV ? k + pad * 0.5 : 0, gh = kH ? k + pad * 0.5 : 0; return p.w >= Math.max(tw(ew, f), kH ? tw(kH.t, k) : 0) + 2 * pad + gw && p.h >= Math.max(tw(eh, f), kV ? tw(kV.t, k) : 0) + 2 * pad + gh && p.w >= 2 * f + pad + gw && p.h >= 2 * f + pad + gh; };
       let es = 12 / sc; while (es > 6 / sc && !ok(es)) es -= 0.5 / sc;
-      const has = ok(es), ox = has ? es + pad : 0, oy = has ? es + pad : 0, iw = p.w - ox - pad, ih = p.h - oy - pad, lab = p.n + (p.r ? '↻' : ''), ms = Math.max(0, Math.min(13 / sc, ih * 0.75, iw / (lab.length * 0.62 + 0.3)));
+      const has = ok(es), ks = es * 0.9;
+      if (!has) { const ins = 3.2 / sc, segs = [[ins, ins, p.w - ins, ins], [ins, p.h - ins, p.w - ins, p.h - ins], [ins, ins, ins, p.h - ins], [p.w - ins, ins, p.w - ins, p.h - ins]];
+        sd.forEach((t, k) => { const q = t > 0 && xEdgeSt(t); if (q) s += `<line class="xedge" data-e="${k}" x1="${xn(segs[k][0])}" y1="${xn(segs[k][1])}" x2="${xn(segs[k][2])}" y2="${xn(segs[k][3])}" stroke="${q[1]}" stroke-width="${xn(q[2] / sc)}"${q[3] ? ` stroke-dasharray="${q[3].split(' ').map(v => xn(v / sc)).join(' ')}"` : ''} stroke-linecap="butt" style="pointer-events:none"/>`; }); }
+      if (has && kH) s += `<text class="xek" x="${xn(p.w / 2)}" y="${xn(pad + es + pad * 0.5 + ks / 2)}" font-size="${xn(ks)}" font-weight="750" text-anchor="middle" dominant-baseline="middle" fill="${kH.c}" style="pointer-events:none">${esc(kH.t)}</text>`;
+      if (has && kV) s += `<text class="xek" transform="translate(${xn(pad + es + pad * 0.5 + ks / 2)},${xn(p.h / 2)}) rotate(-90)" font-size="${xn(ks)}" font-weight="750" text-anchor="middle" dominant-baseline="middle" fill="${kV.c}" style="pointer-events:none">${esc(kV.t)}</text>`;
+      const ox = has ? es + pad + (kV ? ks + pad * 0.5 : 0) : 0, oy = has ? es + pad + (kH ? ks + pad * 0.5 : 0) : 0, iw = p.w - ox - pad, ih = p.h - oy - pad, lab = p.n + (p.r ? '↻' : ''), ms = Math.max(0, Math.min(13 / sc, ih * 0.75, iw / (lab.length * 0.62 + 0.3)));
       const T = (x, y, f, txt, o) => `<text x="${xn(x)}" y="${xn(y)}" font-size="${xn(f)}" text-anchor="${(o && o.a) || 'middle'}" dominant-baseline="middle"${o && o.w ? ` font-weight="${o.w}"` : ''} fill="${(o && o.c) || '#0f172a'}"${o && o.i ? ' font-style="italic"' : ''} style="pointer-events:none">${esc(txt)}</text>`;
       if (has) s += T(p.w / 2, pad + es / 2, es, ew, { w: 600 }) + `<text transform="translate(${xn(pad + es / 2)},${xn(p.h / 2)}) rotate(-90)" font-size="${xn(es)}" font-weight="600" text-anchor="middle" dominant-baseline="middle" fill="#0f172a" style="pointer-events:none">${eh}</text>`;
       const cx = ox + iw / 2, cy = oy + ih / 2, nm = I.name || '', nf = Math.min(11 / sc, ih * 0.3, iw / (nm.length * 0.56 + 0.4)), cf = Math.min(9.5 / sc, ih * 0.22, iw / ((I.cab || '').length * 0.56 + 0.4));
@@ -9995,12 +10011,11 @@ function svgImg(svg) {
 }
 // PDF: kromka işarələrinin izahı (detalın kənarındakı xətt)
 function pEdgeLegend(doc) {
-  needH(doc, 50); const x = doc.ctx, y = doc.y + 22; let cx = PG.m;
-  x.font = `700 23px ${FONT}`; x.fillStyle = '#1b1c1e'; x.textAlign = 'left'; x.fillText('Kromka:', cx, y + 8); cx += x.measureText('Kromka:').width + 22;
-  [[XEDGE[0], '2 mm (qalın)'], [XEDGE[1], '1 mm'], [XEDGE[2], '0,4–0,8 mm (nazik)'], [null, 'xətt yoxdur — kromka yoxdur']].forEach(([q, l]) => {
-    if (q) { x.save(); x.strokeStyle = q[1]; x.lineWidth = q[2] * 1.5; x.setLineDash(q[3] ? q[3].split(' ').map(v => v * 1.6) : []); x.beginPath(); x.moveTo(cx, y); x.lineTo(cx + 54, y); x.stroke(); x.restore(); cx += 66; }
-    x.font = `500 22px ${FONT}`; x.fillStyle = q ? '#1b1c1e' : '#66686d'; x.fillText(l, cx, y + 8); cx += x.measureText(l).width + 30; });
-  doc.y += 50;
+  const L = [['ölçünün altında «1 x» — o tərəfin bir kənarına, «2 x» — iki kənarına', '#1b1c1e'], ['«2 mm» yazılıbsa — qalın, yazılmayıbsa — nazik (0,4–0,8)', '#1b1c1e'], ['yazı yoxdur — kromka yoxdur', '#66686d']];
+  needH(doc, 90); const x = doc.ctx; let y = doc.y + 22, cx = PG.m;
+  x.font = `700 23px ${FONT}`; x.fillStyle = '#1b1c1e'; x.textAlign = 'left'; x.fillText('Kromka:', cx, y + 8); cx += x.measureText('Kromka:').width + 22; const x0 = cx;
+  L.forEach(([l, c]) => { x.font = `500 22px ${FONT}`; const w = x.measureText(l).width; if (cx > x0 && cx + w > PG.w - PG.m) { cx = x0; y += 34; } x.fillStyle = c; x.fillText(l, cx, y + 8); cx += w + 30; });
+  doc.y = y + 28;
 }
 async function buildMapPages() {
   if (!mapLay) reNest();

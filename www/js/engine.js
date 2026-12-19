@@ -1557,7 +1557,7 @@ function build(cab, S) {
     if (hd.none) { p.handle = { none: true, off: true }; return; }
     if (cab.elev > 0 && (cab.fdrop > 0 || cab.golaU > 0) && !md.handle) { p.handle = { none: true, off: true }; return; }   // altdan tutulur — tutacaq və push yoxdur
     const bx = p.box, lift = isDoor && p.lift, open = isDoor && !lift ? (p.hinge === 'L' ? 'R' : 'L') : 'C';   // qaldırıcılı qapı — tutacaq siyirmədəki kimi ortada
-    const rw = p.free && p.free.rot && p.free.plane === 'xy' && Array.isArray(p.free.loop) ? Math.max(...p.free.loop.map(q => q[0])) - Math.min(...p.free.loop.map(q => q[0])) : bx.sx;   // fırlanmış sərbəst fasad (yan divarda): öz eni
+    const rw = p.free && (p.free.rot || p.free.rx || p.free.rz) && p.free.plane === 'xy' && Array.isArray(p.free.loop) ? Math.max(...p.free.loop.map(q => q[0])) - Math.min(...p.free.loop.map(q => q[0])) : bx.sx;   // fırlanmış sərbəst fasad (yan divarda): öz eni
     const pl = placeHandle(hd, lift ? 'lift' : isDoor && p.flap ? 'flap' : isDoor ? 'door' : 'drawer', rw, bx.sy, open, (cab.elev || 0) + bx.y, cab);
     if (!pl) return;
     p.handle = pl; hw.handles++;
@@ -5411,7 +5411,7 @@ function genPanels0(g) {
    hissəni bütöv böyüdüb-kiçiltmək: yalnız o hissənin panelləri dəyişir, qalan hissələr yerində qalır */
 const grpKey = fp => String(fp.name || '').trim().split(/\s+/)[0].replace(/[^\p{L}\p{N}-]/gu, '');
 function fpExt(fp, t) {   // panelin tutduğu yer: [x0,x1],[y0,y1],[z0,z1] — qalınlıq (t) daxil
-  const P = v => [v, v], h = (t || 18) / 2; if (fp.shape !== 'rect' || +fp.rot) return { x: P(fp.x), y: P(fp.y), z: P(fp.z) };
+  const P = v => [v, v], h = (t || 18) / 2; if (fp.shape !== 'rect' || +fp.rot || fpTilt(fp)) return { x: P(fp.x), y: P(fp.y), z: P(fp.z) };
   if (fp.orient === 'front') return { x: [fp.x - fp.w / 2, fp.x + fp.w / 2], y: [fp.y, fp.y + fp.h], z: [fp.z - h, fp.z + h] };
   if (fp.orient === 'side') return { x: [fp.x - h, fp.x + h], y: [fp.y, fp.y + fp.h], z: [fp.z - fp.w / 2, fp.z + fp.w / 2] };
   return { x: [fp.x - fp.w / 2, fp.x + fp.w / 2], y: [fp.y, fp.y + 2 * h], z: [fp.z - fp.h / 2, fp.z + fp.h / 2] };
@@ -5445,12 +5445,12 @@ function freeGroupResize(cab, key, dim, ax, S) {
   const mx = g.W > 1 ? grpMap(b.x0, b.x1, nx0, nx0 + W, 40) : v => v + (nx0 - b.x0), my = g.H > 1 ? grpMap(b.y0, b.y1, b.y0, b.y0 + H, 40) : v => v, mz = g.D > 1 ? grpMap(b.z0, b.z1, b.z0, b.z0 + D, 40) : v => v;
   const ids = new Set(g.ids), kx = g.W > 1 ? W / g.W : 1, ser = new Map();
   // eyni ölçülü, bərabər addımla düzülən qapılar (siyirmələr): hamısı bərabər qalır, aralarındakı boşluq dəyişmir
-  { const bk = new Map(); cab.panels.forEach(fp => { if (!ids.has(fp.id) || fp.shape !== 'rect' || +fp.rot || fp.orient === 'flat') return; const k = fp.orient + '|' + Math.round(fp.w) + '|' + Math.round(fp.y) + '|' + Math.round(fp.h) + '|' + Math.round(fp.z); if (!bk.has(k)) bk.set(k, []); bk.get(k).push(fp); });
+  { const bk = new Map(); cab.panels.forEach(fp => { if (!ids.has(fp.id) || fp.shape !== 'rect' || +fp.rot || fpTilt(fp) || fp.orient === 'flat') return; const k = fp.orient + '|' + Math.round(fp.w) + '|' + Math.round(fp.y) + '|' + Math.round(fp.h) + '|' + Math.round(fp.z); if (!bk.has(k)) bk.set(k, []); bk.get(k).push(fp); });
     bk.forEach(L => { if (L.length < 2) return; L.sort((u, v) => u.x - v.x); const pt = (L[L.length - 1].x - L[0].x) / (L.length - 1), fr = L[0].orient === 'front'; if ((fr && (pt < L[0].w - 0.5 || pt - L[0].w > 12)) || (!fr && L.some(q => q.x - b.x0 < 30 || b.x1 - q.x < 30)) || L.some((q, i) => Math.abs(q.x - L[0].x - i * pt) > 1)) return; L.forEach(q => ser.set(q.id, fr ? pt - q.w : null)); }); }
   cab.panels.forEach(fp => { if (!ids.has(fp.id)) return; if (ser.has(fp.id) && g.W > 1) { const gp = ser.get(fp.id), Y = [fp.y, fp.y + fp.h].map(my); fp.x = Math.round((nx0 + (fp.x - b.x0) * kx) * 10) / 10; fp.y = Y[0]; fp.h = Math.max(20, Y[1] - Y[0]);
       if (gp === null) { const Z = [fp.z - fp.w / 2, fp.z + fp.w / 2].map(mz); fp.z = (Z[0] + Z[1]) / 2; fp.w = Math.max(20, Z[1] - Z[0]); } else { fp.w = Math.max(20, Math.round(((fp.w + gp) * kx - gp) * 10) / 10); fp.z = Math.round(mz(fp.z) * 10) / 10; } return; }
     const t = fpThick(cab, fp, S), e = fpExt(fp, t), X = e.x.map(mx), Y = e.y.map(my), Z = e.z.map(mz), c = A => (A[0] + A[1]) / 2;
-    if (fp.shape !== 'rect' || +fp.rot) { fp.x = X[0]; fp.y = Y[0]; fp.z = Z[0]; return; }
+    if (fp.shape !== 'rect' || +fp.rot || fpTilt(fp)) { fp.x = X[0]; fp.y = Y[0]; fp.z = Z[0]; return; }
     if (fp.orient === 'front') { fp.x = c(X); fp.w = Math.max(20, X[1] - X[0]); fp.y = Y[0]; fp.h = Math.max(20, Y[1] - Y[0]); fp.z = c(Z); }
     else if (fp.orient === 'side') { fp.x = c(X); fp.y = Y[0]; fp.h = Math.max(20, Y[1] - Y[0]); fp.z = c(Z); fp.w = Math.max(20, Z[1] - Z[0]); }
     else { fp.x = c(X); fp.w = Math.max(20, X[1] - X[0]); fp.y = c(Y) - t / 2; fp.z = c(Z); fp.h = Math.max(20, Z[1] - Z[0]); }
@@ -5997,11 +5997,16 @@ function freeOutline(p, t) {
 }
 const polyLen = (pts, closed) => { let s = 0; for (let i = 1; i < pts.length; i++) s += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (closed && pts.length > 2) s += Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]); return s; };
 // müstəvi nöqtəsini (u, v, d — qalınlıq istiqaməti) şkafın koordinatına
+// fırlanma: əvvəl Z (yan yıxan), sonra X (önə-arxa yıxan), sonra Y (yuxarıdan) — 3D-də Euler 'YXZ' ilə eynidir
+function fpTilt(fp) { return !!(+fp.rotX || +fp.rotZ); }
+const fpRxz = fp => { const o = {}; if (+fp.rotX) o.rx = +fp.rotX * Math.PI / 180; if (+fp.rotZ) o.rz = +fp.rotZ * Math.PI / 180; return o; };
 function freeXf(F) {
-  const cs = Math.cos(F.rot), sn = Math.sin(F.rot);
+  const cs = Math.cos(F.rot || 0), sn = Math.sin(F.rot || 0), cx = Math.cos(F.rx || 0), sx = Math.sin(F.rx || 0), cz = Math.cos(F.rz || 0), sz = Math.sin(F.rz || 0);
   return (u, v, d) => {
     let x, y, z;
     if (F.plane === 'xz') { x = u; y = d; z = v; } else if (F.plane === 'xy') { x = u; y = v; z = d; } else { x = d; y = v; z = u; }
+    if (F.rz) { const x1 = x * cz - y * sz; y = x * sz + y * cz; x = x1; }
+    if (F.rx) { const y1 = y * cx - z * sx; z = y * sx + z * cx; y = y1; }
     return [F.c.x + x * cs + z * sn, F.c.y + y, F.c.z - x * sn + z * cs];
   };
 }
@@ -6019,7 +6024,7 @@ function backInsetFree(cab, S, bodyM, facM, backM) {
   const list = cab.panels || [];
   if (cab.backIn === false || !list.length) return list;
   const tOf = fp => (fp.mat === 'body' ? bodyM : fp.mat === 'facade' ? facM : fp.mat === 'back' ? backM : matById(S, fp.mat)).t;
-  const plain = fp => fp.shape === 'rect' && !(+fp.rot) && !fp.hw && (!fp.tk || fp.tk === 'none');
+  const plain = fp => fp.shape === 'rect' && !(+fp.rot || fpTilt(fp)) && !fp.hw && (!fp.tk || fp.tk === 'none');
   const out = list.map(fp => fp);
   const ov = (a0, a1, b0, b1) => Math.max(0, Math.min(a1, b1) - Math.max(a0, b0));
   list.forEach((bp, bi) => {
@@ -6059,7 +6064,7 @@ function buildFree(cab, S) {
   backInsetFree(cab, S, bodyM, facM, backM).forEach(fp => {
     if (fp.shape === 'soft') {   // parça: önü fp.w × fp.h, dərinliyi fp.sd; x — mərkəz, y — alt, z — mərkəz
       const w = fp.w, h = fp.h, d = fp.sd, loop = [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]];
-      const F = { loop, plane: 'xy', depth: d, c: { x: fp.x, y: fp.y + h / 2, z: fp.z }, rot: rad(fp.rot) };
+      const F = { loop, plane: 'xy', depth: d, c: { x: fp.x, y: fp.y + h / 2, z: fp.z }, rot: rad(fp.rot), ...fpRxz(fp) };
       const area = 2 * (w * h + w * d + h * d) / 1e6 * (fp.sk === 'panel' ? 0.6 : 1) * 1.3, sq = w * h / 1e6;   // panel: arxası parçasız
       parts.push({ key: 'fp:' + fp.id, fp: fp.id, name: fp.name, soft: { k: fp.sk, t: fp.ft, c: fp.fc, w, h, d, area: Math.round(area * 100) / 100 }, noCut: true, mat: 'body', L: r05(Math.max(w, h)), Wd: r05(Math.min(w, h)), edges: [0, 0, 0, 0], free: F, group: 'free',
         box: { x: fp.x - w / 2, y: fp.y, z: fp.z - d / 2, sx: w, sy: h, sz: d } });
@@ -6071,7 +6076,7 @@ function buildFree(cab, S) {
     }
     if (fp.shape === 'leg') {
       const d = Math.min(fp.w, 200), N = 24, loop = []; for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2; loop.push([d / 2 * Math.cos(a), d / 2 * Math.sin(a)]); }
-      const F = { loop, plane: 'xz', depth: fp.h, c: { x: fp.x, y: fp.y + fp.h / 2, z: fp.z }, rot: rad(fp.rot) };
+      const F = { loop, plane: 'xz', depth: fp.h, c: { x: fp.x, y: fp.y + fp.h / 2, z: fp.z }, rot: rad(fp.rot), ...fpRxz(fp) };
       parts.push({ key: 'fp:' + fp.id, fp: fp.id, name: fp.name, leg: { style: fp.leg, fin: fp.fin, h: fp.h, d }, noCut: true, mat: 'body', L: fp.h, Wd: d, edges: [0, 0, 0, 0], free: F, group: 'free',
         box: { x: fp.x - d / 2, y: fp.y, z: fp.z - d / 2, sx: d, sy: fp.h, sz: d } });
       legsPos.push({ fp: fp.id, style: fp.leg, fin: fp.fin, h: fp.h });
@@ -6103,10 +6108,10 @@ function buildFree(cab, S) {
       if (fp.shape === 'brace') {
         // X bərkitmə: w × h düzbucaqlının iki diaqonalı (zolaq), öndən (xy) və ya yandan (zy) müstəvidə
         const hh = fp.h, plane = fp.orient === 'side' ? 'zy' : 'xy';
-        F = { loop: [[-L / 2, -hh / 2], [L / 2, -hh / 2], [L / 2, hh / 2], [-L / 2, hh / 2]], plane, depth: a, c: { x: fp.x, y: fp.y + hh / 2, z: fp.z }, rot: rad(fp.rot), brace: true };
-      } else if (fp.axis === 'y') F = { loop: [[-a / 2, -L / 2], [a / 2, -L / 2], [a / 2, L / 2], [-a / 2, L / 2]], plane: 'xy', depth: bb, c: { x: fp.x, y: fp.y + L / 2, z: fp.z }, rot: rad(fp.rot) };
-      else if (fp.axis === 'x') F = { loop: [[-L / 2, -bb / 2], [L / 2, -bb / 2], [L / 2, bb / 2], [-L / 2, bb / 2]], plane: 'xy', depth: a, c: { x: fp.x, y: fp.y + bb / 2, z: fp.z }, rot: rad(fp.rot) };
-      else F = { loop: [[-L / 2, -bb / 2], [L / 2, -bb / 2], [L / 2, bb / 2], [-L / 2, bb / 2]], plane: 'zy', depth: a, c: { x: fp.x, y: fp.y + bb / 2, z: fp.z }, rot: rad(fp.rot) };
+        F = { loop: [[-L / 2, -hh / 2], [L / 2, -hh / 2], [L / 2, hh / 2], [-L / 2, hh / 2]], plane, depth: a, c: { x: fp.x, y: fp.y + hh / 2, z: fp.z }, rot: rad(fp.rot), ...fpRxz(fp), brace: true };
+      } else if (fp.axis === 'y') F = { loop: [[-a / 2, -L / 2], [a / 2, -L / 2], [a / 2, L / 2], [-a / 2, L / 2]], plane: 'xy', depth: bb, c: { x: fp.x, y: fp.y + L / 2, z: fp.z }, rot: rad(fp.rot), ...fpRxz(fp) };
+      else if (fp.axis === 'x') F = { loop: [[-L / 2, -bb / 2], [L / 2, -bb / 2], [L / 2, bb / 2], [-L / 2, bb / 2]], plane: 'xy', depth: a, c: { x: fp.x, y: fp.y + bb / 2, z: fp.z }, rot: rad(fp.rot), ...fpRxz(fp) };
+      else F = { loop: [[-L / 2, -bb / 2], [L / 2, -bb / 2], [L / 2, bb / 2], [-L / 2, bb / 2]], plane: 'zy', depth: a, c: { x: fp.x, y: fp.y + bb / 2, z: fp.z }, rot: rad(fp.rot), ...fpRxz(fp) };
       const xf = freeXf(F), P3 = []; F.loop.forEach(([u, v]) => { P3.push(xf(u, v, -F.depth / 2), xf(u, v, F.depth / 2)); });
       const mn = [0, 1, 2].map(i => Math.min(...P3.map(q => q[i]))), mx = [0, 1, 2].map(i => Math.max(...P3.map(q => q[i])));
       const bars = fp.shape === 'brace' ? braceBars(fp.pat, L, fp.h, fp.nb, fp.flip) : null;
@@ -6125,7 +6130,7 @@ function buildFree(cab, S) {
     const depth = curve ? fp.h : thick ? 2 * t : t;
     const vert = plane !== 'xz';
     const c = { x: fp.x, y: fp.y + (vert ? fp.h / 2 : depth / 2), z: fp.z };
-    const F = { loop, plane, depth, c, rot: rad(fp.rot), curve };
+    const F = { loop, plane, depth, c, rot: rad(fp.rot), ...fpRxz(fp), curve };
     const xf = freeXf(F), P3 = [];
     loop.forEach(([u, v]) => { P3.push(xf(u, v, -depth / 2), xf(u, v, depth / 2)); });
     const mn = [0, 1, 2].map(i => Math.min(...P3.map(q => q[i]))), mx = [0, 1, 2].map(i => Math.max(...P3.map(q => q[i])));
@@ -6345,6 +6350,10 @@ function buildFree(cab, S) {
     if (g.v === 'lamTower' || g.v === 'lamTop' || g.v === 'mTop') W1('Hündür hissəni divara bərkidin (bucaq / anker) — aşmasın');
   }
   // başlanğıc nöqtə: konstruksiyanın sol-arxa-alt küncü
+  parts.forEach(p => { const F = p.free; if (!F || !(F.rx || F.rz) || !Array.isArray(F.loop) || !(p.soft || p.leg)) return;   // əyilmiş parça / ayaq: qutunu yenidən hesabla
+    const xf = freeXf(F), P3 = []; F.loop.forEach(([u, v]) => { P3.push(xf(u, v, -F.depth / 2), xf(u, v, F.depth / 2)); });
+    const mn = [0, 1, 2].map(i => Math.min(...P3.map(q => q[i]))), mx = [0, 1, 2].map(i => Math.max(...P3.map(q => q[i])));
+    p.box = { x: mn[0], y: mn[1], z: mn[2], sx: mx[0] - mn[0], sy: mx[1] - mn[1], sz: mx[2] - mn[2] }; });
   const mnx = parts.length ? Math.min(...parts.map(p => p.box.x)) : 0, mnz = parts.length ? Math.min(...parts.map(p => p.box.z)) : 0, mny = Math.min(0, ...parts.map(p => p.box.y));
   parts.forEach(p => { p.box.x -= mnx; p.box.z -= mnz; p.box.y -= mny; p.free.c = { x: p.free.c.x - mnx, y: p.free.c.y - mny, z: p.free.c.z - mnz }; });
   const W = Math.max(100, ...parts.map(p => p.box.x + p.box.sx)), H = Math.max(100, ...parts.map(p => p.box.y + p.box.sy)), D = Math.max(10, ...parts.map(p => p.box.z + p.box.sz));
@@ -6362,7 +6371,7 @@ function buildFree(cab, S) {
 // Sərbəst / şablon siyirmə: qutunun hissələri hansı fasada aiddir (3D-də fasadla birlikdə açılır) — { qutu hissəsinin key: fasadın key }
 const DRAWER_BOX3D = /qutu (yan|arx|ön|dib)|Siyirmə (yan|ön\/arx|arx|dib)/i;   // ad 40 hərfdə kəsilə bilər — «qutu yan»
 function drawerBoxOwner(parts) {
-  const out = {}, fr = parts.filter(p => !p.hidden && p.free && p.fhw === 'drawer' && p.free.plane === 'xy' && !p.free.rot);
+  const out = {}, fr = parts.filter(p => !p.hidden && p.free && p.fhw === 'drawer' && p.free.plane === 'xy' && !(p.free.rot || p.free.rx || p.free.rz));
   if (fr.length) parts.forEach(q => { if (q.hidden || !q.free || q.fhw || !DRAWER_BOX3D.test(q.name || '')) return; const Q = q.box;
     const f = fr.find(f0 => { const F = f0.box; return Q.x >= F.x - 30 && Q.x + Q.sx <= F.x + F.sx + 30 && Q.y >= F.y - 40 && Q.y + Q.sy <= F.y + F.sy + 10 && Q.z + Q.sz <= F.z + 1 && Q.z >= F.z - (f0.fsl || 600) - 80; });
     if (f) out[q.key] = f.key; });

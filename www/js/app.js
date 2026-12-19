@@ -3161,7 +3161,7 @@ function cadExtraGrp(D, ico) {
   const P = D.plan, cs = S.cad || {}, gIn = (id, lab, v, ph) => `<label class="cadf cadzg"><span>${lab}</span><input class="inp num cadnum${v === '' ? ' av' : ''}" id="${id}" type="text" inputmode="decimal" value="${v === '' ? fmtN(ph) : v}"></label>`, g = [];
   if (D.part === 'door' || D.part === 'drawer') {
     g.push(`<div class="cadgrp"><div class="cadgl">Fasad</div><div class="cadicos">${ico('cadIn', '0', cadInsetSVG(false), 'Üstdən', !D.inset)}${ico('cadIn', '1', cadInsetSVG(true), 'İçəri', D.inset)}</div></div>`);
-    if (D.part === 'door') { const n = clamp(+D.n || 1, 1, 6), hg = D.hinge || (P && P.add && P.add.x + (P.add.W || 0) / 2 > ((E.build(C(), S) || {}).W || 0) / 2 + ((E.build(C(), S).origin || {}).x || 0) ? 'R' : 'L');
+    if (D.part === 'door') { const n = E.clamp(+D.n || 1, 1, 6), hg = D.hinge || (P && P.add && P.add.x + (P.add.W || 0) / 2 > ((E.build(C(), S) || {}).W || 0) / 2 + ((E.build(C(), S).origin || {}).x || 0) ? 'R' : 'L');
       // qapı sayı: 1 (solda/sağda), 2, 3, 4, 5, 6 — hər qapıya əlavə menteşə yeri seçilə bilər
       g.push(`<div class="cadgrp"><div class="cadgl">Qapı sayı</div><div class="cadicos">${ico('cadDoor', 'L', cadHingeSVG('L', 1), '1 · solda', n === 1 && hg === 'L')}${ico('cadDoor', 'R', cadHingeSVG('R', 1), '1 · sağda', n === 1 && hg === 'R')}${[2, 3, 4, 5, 6].map(k => ico('cadDoor', String(k), cadHingeSVG('', k), k + ' qapı', n === k)).join('')}</div></div>`);
       if (n >= 2) { const pat = (D.pattern && D.pattern.length === n) ? D.pattern : defDoorPattern(n);
@@ -3275,7 +3275,7 @@ function cadAct(a, t) {
     case 'cadHsize': { const c = C(); if (!c) return true;
       const id = t.dataset.v, cur = c.handle || { id: 'bar-128', fin: 'black' };
       c.handle = Object.assign({}, cur, { id, fin: id === 'push' ? undefined : (cur.fin || 'black') });
-      P().cabinets[ui.cab] = E.normCabinet(c, S); render(); cadRefresh(); toast('Tutacaq: ' + (E.HANDLE_BY[id] ? E.HANDLE_BY[id].name : id)); return true; }
+      P().cabinets[ui.cab] = E.normCabinet(c, S); touchP(); mark3D(); safeAll([drawFront, renderWarn]); cadRefresh(); toast('Tutacaq: ' + (E.HANDLE_BY[id] ? E.HANDLE_BY[id].name : id)); return true; }
     case 'cadBm': { const D = K.dlg; if (!D) return true; D.bm = t.dataset.v; D.gw = ''; D.gh = ''; if (D.bm === 'dvp' && !['over', 'inset', 'groove'].includes(D.bf)) D.bf = 'over'; cadRefresh(); return true; }
     case 'cadBf': { const D = K.dlg; if (!D) return true; D.bf = t.dataset.v; cadRefresh(); return true; }
     case 'cadHinge': { const c = C(), fp = c.panels.find(q => q.id === K.sel); if (!fp) return true; const cab = E.clone(c); cab.panels.find(q => q.id === fp.id).hinge = t.dataset.v;
@@ -4901,11 +4901,6 @@ function fabHTML(act, ft, fc, attrs) {
   return `<div class="fld"><span>Parça növü <span class="info">· ${E.fabPrice(S, ft)} ₼/m²</span></span><div class="seg" role="group" style="flex-wrap:wrap">${E.FAB_TYPES.map(([k, l]) => fb('ft', k, ft === k, esc(l))).join('')}</div></div>
     <div class="fld"><span>Parçanın rəngi <span class="info">· ${esc((E.FAB_COLORS.find(x => x[0] === fc) || [0, fc])[1])}</span></span><div class="fins cols fabs" role="group" aria-label="Parçanın rəngi">${E.FAB_COLORS.map(([c0, n]) => fb('fc', c0, fc === c0, `<i style="background:${c0}"></i>${esc(n)}`, 'fin', n)).join('')}</div></div>`;
 }
-// panel anchor: hansı nöqtəyə görə yerləşir — mərkəz (CC) defolt, künclər (TL/TR/BL/BR) və orta nöqtələr (TC/BC/CL/CR)
-function fpAnchorDx(fp) { const a = ui.fpAnch || 'CC'; const sx = a[1] === 'L' ? -1 : a[1] === 'R' ? 1 : 0; return sx * (fp.w || 0) / 2; }
-function fpAnchorDy(fp) { const a = ui.fpAnch || 'CC'; const sy = a[0] === 'T' ? 1 : a[0] === 'B' ? -1 : 0; return sy * (fp.h || 0) / 2; }
-function fpAnchorX(fp) { return Math.round((fp.x + fpAnchorDx(fp)) * 10) / 10; }
-function fpAnchorZ(fp) { return fp.z; }   // z anchor hazırda dəyişmir — panel qalınlığı az olduğundan
 function fpEdHTML(c, b, p) {
   const fp = c.panels.find(x => x.id === p.fp); if (!fp) return '';
   const sh = fp.shape, rr = sh === 'ring' || sh === 'curve' || sh === 'leg' || sh === 'tube' || sh === 'brace';
@@ -4948,9 +4943,9 @@ function fpEdHTML(c, b, p) {
     <h4 class="ph4" data-tl="Yer">Yeri</h4>
     <p class="info" style="margin:0">${rr ? 'X və Z — qövsün dairə mərkəzi' : 'X və Z — panelin <b>mərkəzi</b>'}; hündürlük — panelin alt kənarı döşəmədən. Küncə görə yerləşdirmək üçün aşağıdakı düymələrdən istifadə edin.</p>
     ${nf('x', 'X — soldan sağa', fp.x, -5000, 12000)}${nf('z', 'Z — arxadan önə', fp.z, -5000, 12000)}${nf('y', 'Hündürlük (altı)', fp.y, -5000, 12000)}
-    <div class="fld"><span>Künc / orta nöqtəyə görə yerləşdir<br><span class="info">tini tıqlayın, sonra X və Y yazın — panel həmin tin o yerdə olacaq</span></span>
+    <div class="fld"><span>Künc / orta nöqtəyə görə yerləşdir<br><span class="info">əvvəl X və Hündürlük yazın, sonra tini basın — panelin həmin tini o nöqtəyə oturur</span></span>
       <div class="seg" role="group" style="flex-wrap:wrap" aria-label="Anchor">${[['TL', '↖'], ['TC', '↑'], ['TR', '↗'], ['CL', '←'], ['CC', '●'], ['CR', '→'], ['BL', '↙'], ['BC', '↓'], ['BR', '↘']].map(([v, l]) => `<button type="button" data-act="fpMove" data-v="${v}" title="Bu küncü X və Y-ə oturt">${l}</button>`).join('')}</div>
-      <p class="info" style="margin:0">Hazırda mərkəz (${fmt(fp.x)}, ${fmt(fp.y)}); sol alt künc (${fmt(fp.x - (fp.w || 0) / 2)}, ${fmt(fp.y)}); sağ üst (${fmt(fp.x + (fp.w || 0) / 2)}, ${fmt(fp.y + (fp.h || 0))})</p></div>
+      ${p && p.box ? (o0 => `<p class="info" style="margin:0">Hazırda: sol alt tin (${fmt(p.box.x + o0.x)}, ${fmt(p.box.y + o0.y)}); sağ üst tin (${fmt(p.box.x + o0.x + p.box.sx)}, ${fmt(p.box.y + o0.y + p.box.sy)})</p>`)((b && b.origin) || { x: 0, y: 0 }) : ''}</div>
     <div class="fld"><span>Sürüşdür <em style="font-weight:normal;color:#666">— oxla ya da addım yaz</em></span>
       <div class="row" style="gap:4px;flex-wrap:wrap;align-items:center">
         <input class="inp num" id="fp-step" type="text" inputmode="decimal" value="${ui.fpStep || 50}" style="max-width:70px" placeholder="50" aria-label="Addım mm">
@@ -7092,7 +7087,7 @@ function softMesh(p) {
   const key = 'fab' + s0.t + s0.c; let m = matCache.get(key);
   if (!m) { const P = { color: new T.Color(s0.c).convertSRGBToLinear(), envMapIntensity: 0.25, roughness: s0.t === 'eko' ? 0.55 : 0.95, metalness: 0 }; m = new T.MeshStandardMaterial(P); matCache.set(key, m); }
   const mesh = new T.Mesh(geo, m); mesh.userData.own = true; mesh.userData.pkey = p.key; mesh.castShadow = true; mesh.receiveShadow = true;
-  mesh.position.set(F.c.x, F.c.y, F.c.z); mesh.rotation.y = F.rot; return mesh;
+  mesh.position.set(F.c.x, F.c.y, F.c.z); mesh.rotation.set(F.rx || 0, F.rot || 0, F.rz || 0, 'YXZ'); return mesh;
 }
 function freeMesh(p, mat) {
   const T = window.THREE, F = p.free, sh = new T.Shape();
@@ -7113,7 +7108,7 @@ function freeMesh(p, mat) {
   if (!p.metal) { geo.computeBoundingBox(); const bb = geo.boundingBox; woodUV(geo, longAx(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z)); }
   const m = new T.Mesh(geo, mat); m.userData.own = true; m.userData.pkey = p.key;
   const ln = new T.LineSegments(new T.EdgesGeometry(geo, 25), V.lineMat); ln.userData.own = true; m.add(ln);
-  m.position.set(F.c.x, F.c.y, F.c.z); m.rotation.y = F.rot; m.castShadow = true; m.receiveShadow = true;
+  m.position.set(F.c.x, F.c.y, F.c.z); m.rotation.set(F.rx || 0, F.rot || 0, F.rz || 0, 'YXZ'); m.castShadow = true; m.receiveShadow = true;
   return m;
 }
 function shapeMesh(p, mat) {
@@ -7323,18 +7318,18 @@ function cabGroup(b, withDims) {
     if (p.soft) { g.add(softMesh(p)); return; }
     if (p.stone) { g.add(freeMesh(p, stoneMat(p.stone))); return; }
     if (p.basin) { g.add(basinMesh(p, p.basin.bt === 'integ' ? b.parts.find(q => q.stone && q.free && q.free.plane === 'xz') : null)); return; }
-    if (p.leg) { const m = legMesh(p.leg.style, p.leg.h, p.leg.d, p.leg.fin, b.mats.body.color); m.position.set(p.free.c.x, p.free.c.y - p.leg.h / 2, p.free.c.z); m.rotation.y = p.free.rot; m.traverse(o => { if (o.isMesh) o.userData.pkey = p.key; }); g.add(m); return; }
+    if (p.leg) { const m = legMesh(p.leg.style, p.leg.h, p.leg.d, p.leg.fin, b.mats.body.color); m.position.set(p.free.c.x, p.free.c.y - p.leg.h / 2, p.free.c.z); m.rotation.set(p.free.rx || 0, p.free.rot || 0, p.free.rz || 0, 'YXZ'); m.traverse(o => { if (o.isMesh) o.userData.pkey = p.key; }); g.add(m); return; }
     if (p.metal) { const mm = metalMat(p.metal.fin);
       if (p.metal.brace) { const F = p.free, pr = E.METAL_BY[p.metal.prof] || {}, grp = new T.Group();
         (F.bars || []).forEach(q => { const d = Math.hypot(q[2] - q[0], q[3] - q[1]), geo = pr.rod ? new T.CylinderGeometry(pr.a / 2, pr.a / 2, d, 10) : new T.BoxGeometry(pr.b || 20, d, F.depth);
           const m = new T.Mesh(geo, mm); m.userData.own = true; m.userData.pkey = p.key; m.position.set((q[0] + q[2]) / 2, (q[1] + q[3]) / 2, 0); m.rotation.z = Math.atan2(q[3] - q[1], q[2] - q[0]) - Math.PI / 2; grp.add(m); });
-        if (F.plane === 'zy') grp.rotation.y = -Math.PI / 2; const outer = new T.Group(); outer.add(grp); outer.position.set(F.c.x, F.c.y, F.c.z); outer.rotation.y = F.rot; g.add(outer); }
+        if (F.plane === 'zy') grp.rotation.y = -Math.PI / 2; const outer = new T.Group(); outer.add(grp); outer.position.set(F.c.x, F.c.y, F.c.z); outer.rotation.set(F.rx || 0, F.rot || 0, F.rz || 0, 'YXZ'); g.add(outer); }
       else if (p.free) g.add(freeMesh(p, mm));
       else { const geo = new T.BoxGeometry(bx.sx, bx.sy, bx.sz), m = new T.Mesh(geo, mm); m.position.set(bx.x + bx.sx / 2, bx.y + bx.sy / 2, bx.z + bx.sz / 2); m.userData.own = true; m.userData.pkey = p.key; m.castShadow = true; m.receiveShadow = true; const ln = new T.LineSegments(new T.EdgesGeometry(geo, 25), V.lineMat); ln.userData.own = true; m.add(ln); g.add(m); }
       return; }
     if (p.slant) { g.add(freeMesh({ key: p.key, free: p.slant }, p.matId ? surfMat(E.matById(S, p.matId)) : mB)); return; }
     // sərbəst konstruksiyada qapı / siyirmə fasadı: adi şkaflardakı kimi açılır (petlə tərəfindən, yuxarı, aşağı; siyirmə önə çəkilir)
-    if (p.free && p.fhw && p.free.plane === 'xy' && !p.free.rot) {
+    if (p.free && p.fhw && p.free.plane === 'xy' && !(p.free.rot || p.free.rx || p.free.rz)) {
       const glassy = p.style === 'glass' || p.style === 'alu', fm = p.matId ? surfMat(E.matById(S, p.matId)) : p.mat === 'facade' ? mF : p.mat === 'back' ? mK : mB;
       const obj = glassy ? glassDoor(p) : freeMesh(p, fm), cx = bx.x + bx.sx / 2, cy = bx.y + bx.sy / 2;
       if (glassy) obj.traverse(o2 => { if (o2.isMesh) o2.userData.pkey = p.key; });
@@ -7349,9 +7344,9 @@ function cabGroup(b, withDims) {
       V.dyn.push(Object.assign({ k: 'door', o: pivot, sign: hs === 'L' ? -1 : 1, cur: 0, tg: 0, pkey: p.key }, hs === 'T' ? { lift: true } : hs === 'B' ? { down: true } : {}));
       return; }
     if (p.free) { const fm = p.matId ? surfMat(E.matById(S, p.matId)) : p.mat === 'facade' ? mF : p.mat === 'back' ? mK : mB; (dOwner[p.key] ? getDG(dOwner[p.key]) : g).add(freeMesh(p, fm));
-      if (p.handle && p.free.rot && p.free.plane === 'xy' && Array.isArray(p.free.loop)) {   // yan divardakı (fırlanmış) fasad: tutacaq öz ön üzündə
+      if (p.handle && (p.free.rot || p.free.rx || p.free.rz) && p.free.plane === 'xy' && Array.isArray(p.free.loop)) {   // yan divardakı (fırlanmış) fasad: tutacaq öz ön üzündə
         const F = p.free, xs = F.loop.map(q => q[0]), ys = F.loop.map(q => q[1]), w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys), d = F.depth, hg = new T.Group();
-        hg.position.set(F.c.x, F.c.y, F.c.z); hg.rotation.y = F.rot; addHandle3D({ handle: p.handle, box: { x: Math.min(...xs), y: Math.min(...ys), z: -d / 2, sx: w, sy: h, sz: d } }, hg, 0, 0, 0); g.add(hg); }
+        hg.position.set(F.c.x, F.c.y, F.c.z); hg.rotation.set(F.rx || 0, F.rot || 0, F.rz || 0, 'YXZ'); addHandle3D({ handle: p.handle, box: { x: Math.min(...xs), y: Math.min(...ys), z: -d / 2, sx: w, sy: h, sz: d } }, hg, 0, 0, 0); g.add(hg); }
       else if (p.handle) addHandle3D(p, g, 0, 0, 0);
       // «xonça» CNC naxışı: ön üzdə yivlər (qapı kimi pivot koordinatlarında)
       if (p.ops && p.ops.cnc && p.free.plane === 'xy') { const bx = p.box, pv = new T.Group(); pv.position.set(p.hinge === 'L' ? bx.x : bx.x + bx.sx, bx.y + bx.sy / 2, bx.z); addGrooves(p, pv, fm); g.add(pv); }
@@ -10419,23 +10414,22 @@ async function act(a, t) {
     case 'grpPick': { ui.grpKey = ui.grpKey === t.dataset.v ? '' : t.dataset.v; const el = $('#grpList'), c0 = C(); if (el && c0) el.innerHTML = grpListHTML(c0); break; }
     case 'grpAx': { ui.grpAx = ui.grpAx || {}; ui.grpAx[t.dataset.g] = t.dataset.v; ui.grpOpen = true; safeAll([() => { const el = $('#grpList'), c0 = C(); if (el && c0) el.innerHTML = grpListHTML(c0); }, () => { if (!$('#shPart').hidden && String(ui.part || '').startsWith('fp:')) renderPart(); }]); break; }
     case 'fpOpen': case 'fpAdd': case 'fpDup': case 'fpDel': case 'fpShape': case 'fpSet': case 'fpRot': case 'fpCnc': case 'fpDoor': case 'fpFit': case 'fpRotAx': fpCmd(a, t); break;
-    case 'fpAnch': { ui.fpAnch = t.dataset.v; renderSecEd(); break; }
-    case 'fpMove': { const c = C(), id = ui.part; if (!c || !id) break;
-      const fp = c.panels && c.panels.find(x => x.id === id); if (!fp) break;
-      // fp.x və fp.y mərkəzdir, amma istifadəçinin basdığı tin x/y koordinatlarında olmalıdır
-      const v = t.dataset.v, sx = v[1] === 'L' ? -1 : v[1] === 'R' ? 1 : 0, sy = v[0] === 'T' ? 1 : v[0] === 'B' ? -1 : 0;
-      // hazırki X/Y sahələrinin dəyərini oxu və bunları yeni tin mövqeyi say
-      const x0 = +((document.querySelector('[data-k="fp.x"]') || {}).value || fp.x), y0 = +((document.querySelector('[data-k="fp.y"]') || {}).value || fp.y);
-      fp.x = Math.round((x0 - sx * (fp.w || 0) / 2) * 10) / 10;
-      fp.y = Math.round((y0 - (sy > 0 ? (fp.h || 0) : 0)) * 10) / 10;
-      afterEdit('fp.anchor', 'btn'); toast(fp.name + ': ' + v + ' → (' + fmt(x0) + ', ' + fmt(y0) + ')'); break; }
-    case 'fpNudge': { const c = C(), id = ui.part; if (!c || !id) break;
-      const fp = c.panels && c.panels.find(x => x.id === id); if (!fp) break;
+    case 'fpMove': { const c = C(); if (!c || !ui.part) break;
+      const fp = c.panels && c.panels.find(x => 'fp:' + x.id === ui.part); if (!fp) break;
+      // yazılan X / Y — basılan tinin (və ya orta nöqtənin) yeni yeri; tin panelin real 3D qutusundan götürülür (fırlanma və istiqamət nəzərə alınır)
+      const bb = E.build(c, S), me = (bb.parts || []).find(q => q.key === ui.part && q.box); if (!me) break;
+      const o = bb.origin || { x: 0, y: 0, z: 0 }, v = t.dataset.v, bx = { x: me.box.x + o.x, y: me.box.y + o.y, sx: me.box.sx, sy: me.box.sy }, rd = q => { const el = document.querySelector('[data-k="fp.' + q + '"]'), n = el ? parseFloat(String(el.value).replace(',', '.')) : NaN; return isFinite(n) ? n : fp[q]; };
+      const X = rd('x'), Y = rd('y');
+      const cx = bx.x + (v[1] === 'L' ? 0 : v[1] === 'R' ? bx.sx : bx.sx / 2), cy = bx.y + (v[0] === 'B' ? 0 : v[0] === 'T' ? bx.sy : bx.sy / 2);
+      fp.x = Math.round((fp.x + X - cx) * 10) / 10; fp.y = Math.round((fp.y + Y - cy) * 10) / 10;
+      afterEdit('fp.anchor', 'btn'); toast(fp.name + ': ' + v + ' → (' + fmt(X) + ', ' + fmt(Y) + ')'); break; }
+    case 'fpNudge': { const c = C(); if (!c || !ui.part) break;
+      const fp = c.panels && c.panels.find(x => 'fp:' + x.id === ui.part); if (!fp) break;
       const stepEl = $('#fp-step'), step = Math.max(0.1, Math.min(1000, +(stepEl && stepEl.value.replace(',', '.')) || 50));
       ui.fpStep = step;
       const ax = t.dataset.ax, dir = +t.dataset.dir;
       fp[ax] = Math.round((fp[ax] + step * dir) * 10) / 10;
-      P().cabinets[ui.cab] = E.normCabinet(c, S); render(); toast(fp.name + ': ' + ax.toUpperCase() + ' ' + fmt(fp[ax]) + ' mm'); break; }
+      afterEdit('fp.' + ax, 'btn'); toast(fp.name + ': ' + ax.toUpperCase() + ' ' + fmt(fp[ax]) + ' mm'); break; }
     case 'legStyle': { const c = C(); c.plinth.leg = Object.assign({}, c.plinth.leg || {}, { style: t.dataset.v, fin: (E.LEG_BY[t.dataset.v] || {}).fin, d: 0 }); const L0 = E.LEG_BY[t.dataset.v]; if (L0 && (c.plinth.h < L0.h[0] || c.plinth.h > L0.h[1])) c.plinth.h = Math.max(L0.h[0], Math.min(L0.h[1], c.plinth.h)); afterEdit('c.plinth.leg', 'btn'); break; }
     case 'loftCbAdd': { const c = C(); if (c && c.gen) { ui.cbPick = { cab: c.id, A: null }; renderCabArea(); if (!window.matchMedia('(min-width: 1000px)').matches) setTab('3d'); placeViewer(); pickBar(); mark3D(); } break; }
     case 'loftFr': { const c = C(); if (c && c.gen) { const f = E.loftFrame(c.gen), k = t.dataset.v; if (k === 'none') c.gen.fr = { f: false, b: false, m: false, s: false }; else { f[k] = !f[k]; c.gen.fr = f; } delete c.gen.fmode; regenFree(); } break; }

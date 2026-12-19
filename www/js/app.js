@@ -11366,6 +11366,8 @@ function embApply(d) {
   REV++; ensureCur(); render3DTools();
   if (V.ok) { rebuild3D(true); if (key !== EMB.key || d.view) fitCam(d.view === 'front' ? 'front' : 'iso'); applyMode(true); } else mark3D();
   EMB.key = key; liveGate(null); embPost({ ev: 'shown' });
+  // kataloq şəkli: dərhal çəkilib geri göndərilir (axca.az kartları üçün)
+  if (d.shot && V.ok) { try { if (V.ctl) V.ctl.update(); V.r.render(V.scene, V.cam); embPost({ ev: 'shot', id: String(d.shot).slice(0, 80), url: V.r.domElement.toDataURL('image/webp', 0.86) }); } catch (er) { embPost({ ev: 'shot', id: String(d.shot), err: String(er && er.message || er) }); } }
 }
 function embStart() {
   document.body.classList.add('liveguest', 'viewguest', 'embshop');

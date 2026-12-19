@@ -2989,7 +2989,8 @@ function cadMenu(p0, cx, cy, list, pre, hit) {
       + `<div class="skr"><span>Siyirmə</span>${n('drawer', 4)}</div>`
       + `<div class="skr"><span>Rəf</span>${n('shelf', 3)}</div>`
       + `<div class="skr"><span>Arakəsmə</span>${n('part', 3)}</div>`
-      + `<div class="skr"><button type="button" class="btn" data-act="cadPickN" data-v="box" data-n="1">▭ Açıq qutu</button><button type="button" class="btn" data-act="cadPickN" data-v="panel" data-n="1">Düz panel</button></div>`;
+      + `<div class="skr"><button type="button" class="btn" data-act="cadPickN" data-v="box" data-n="1">▭ Açıq qutu</button><button type="button" class="btn" data-act="cadPickN" data-v="panel" data-n="1">Düz panel</button></div>`
+      + `<div class="skr"><button type="button" class="btn" data-act="cadPickN" data-v="fplank" data-n="1">▬ Fasad planka</button><button type="button" class="btn" data-act="cadPickN" data-v="back" data-n="1">Arxalıq (DVP)</button></div>`;
   } else {
     body = `<div class="skh"><b>Nöqtə: X ${fmt(p0.x)} · Y ${fmt(p0.y)}</b><button type="button" class="iconbtn" data-act="cadPopX" aria-label="Bağla">×</button></div>${hb}<div class="cadml">${list.map(p => `<button type="button" class="btn" data-act="cadPick" data-v="${p}">${esc(E.cadName(K.kind, p))}</button>`).join('')}</div>`;
   }
@@ -3371,9 +3372,18 @@ function cadBind(el) {
       if ((g.ax === 'r' ? Math.min(g.W, g.H) : g.L) < 20) { K.pv = null; cadDraw(); return; }
       // Qələm kimi: yuxarı barda part seçilib + düzbucaqlı çəkilib — dərhal əlavə et, dialoq açmır
       if (K.arm && g.ax === 'r') {
-        const parts = ['door', 'drawer', 'shelf', 'part', 'box', 'panel'];
+        const parts = ['door', 'drawer', 'shelf', 'part', 'box', 'panel', 'fplank', 'back'];
         if (parts.includes(K.arm)) {
           const r = E.cadAdd(C(), S, Object.assign({ kind: K.kind, part: K.arm, x: s0.p0.x, y: s0.p0.y, n: 1, d: K.d }, pre));
+          if (r.ok) { cadCommit(r.cab, r.msg); K.pv = null; cadPopX(); return; }
+          toast(r.msg);
+        }
+      }
+      // Qələm kimi: yuxarı barda plank / rəf / arakəsmə seçilib + düz xətt (üfüqi / şaquli) çəkilib — dərhal əlavə et
+      if (K.arm && (g.ax === 'h' || g.ax === 'v') && g.L >= 60) {
+        const parts = ['plank', 'shelf', 'part', 'rod'];
+        if (parts.includes(K.arm)) {
+          const r = E.cadAdd(C(), S, Object.assign({ kind: K.kind, part: K.arm, x: s0.p0.x, y: s0.p0.y, d: K.d }, pre));
           if (r.ok) { cadCommit(r.cab, r.msg); K.pv = null; cadPopX(); return; }
           toast(r.msg);
         }

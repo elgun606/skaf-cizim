@@ -5590,16 +5590,18 @@ const CAD_PARTS = {
   part: { name: 'Arakəsmə', ax: 'v', ts: 1, many: 1 }, shelf: { name: 'Rəf', ax: 'h', ts: 1, many: 1 }, ant: { name: 'Antresol rəfi', ax: 'h', ts: 1, many: 1 },
   plank: { name: 'Bağlayıcı planka', ax: 'h', ts: -1, many: 1, d: 100 }, rod: { name: 'Asılqan borusu', ax: 'h', ts: 1, many: 1, rod: 1 },
   door: { name: 'Qapı', ax: 'r', many: 1 }, drawer: { name: 'Siyirmə', ax: 'r', many: 1 }, back: { name: 'Arxalıq (DVP)', ax: 'r', many: 1 },
-  plinth: { name: 'Sokol', ax: 'r', many: 1, H: 80 }, fplank: { name: 'Fasad planka', ax: 'r', many: 1 } };
+  plinth: { name: 'Sokol', ax: 'r', many: 1, H: 80 }, fplank: { name: 'Fasad planka', ax: 'r', many: 1 },
+  // qələm funksiyaları: açıq qutu (yan+alt+üst+arxa) və düz panel (dekor / planka)
+  box: { name: 'Açıq qutu', ax: 'r', many: 1 }, panel: { name: 'Düz panel', ax: 'r', many: 1 } };
 const CAD_KINDS = {
-  tv: { name: 'TV stend', d: 400, parts: ['top', 'bot', 'sideL', 'sideR', 'part', 'shelf', 'door', 'drawer', 'back', 'plinth', 'fplank'] },
-  wr: { name: 'Şkaf / qarderob', d: 580, parts: ['top', 'bot', 'sideL', 'sideR', 'part', 'shelf', 'ant', 'rod', 'door', 'drawer', 'back', 'plinth', 'fplank'] },
-  kb: { name: 'Mətbəx alt modulu', d: 560, parts: ['bot', 'sideL', 'sideR', 'plank', 'part', 'shelf', 'door', 'drawer', 'back', 'plinth', 'worktop'] },
-  kt: { name: 'Mətbəx üst modulu', d: 300, parts: ['top', 'bot', 'sideL', 'sideR', 'part', 'shelf', 'door', 'back'] },
-  ko: { name: 'Komod / tumba', d: 450, parts: ['top', 'bot', 'sideL', 'sideR', 'part', 'shelf', 'drawer', 'door', 'back', 'plinth'] },
-  ds: { name: 'Yazı masası', d: 600, parts: ['worktop', 'sideL', 'sideR', 'part', 'shelf', 'drawer', 'door', 'back', 'plank'], names: { worktop: 'Masa üstü' } },
-  hl: { name: 'Dəhliz / asılqan', d: 400, parts: ['top', 'bot', 'sideL', 'sideR', 'part', 'shelf', 'rod', 'door', 'drawer', 'back', 'plinth'] },
-  st: { name: 'Rəf / kitab rəfi', d: 300, parts: ['top', 'bot', 'sideL', 'sideR', 'part', 'shelf', 'back'] } };
+  tv: { name: 'TV stend', d: 400, parts: ['top', 'bot', 'sideL', 'sideR', 'part', 'shelf', 'door', 'drawer', 'back', 'plinth', 'fplank', 'box', 'panel'] },
+  wr: { name: 'Şkaf / qarderob', d: 580, parts: ['top', 'bot', 'sideL', 'sideR', 'part', 'shelf', 'ant', 'rod', 'door', 'drawer', 'back', 'plinth', 'fplank', 'box', 'panel'] },
+  kb: { name: 'Mətbəx alt modulu', d: 560, parts: ['bot', 'sideL', 'sideR', 'plank', 'part', 'shelf', 'door', 'drawer', 'back', 'plinth', 'worktop', 'box', 'panel'] },
+  kt: { name: 'Mətbəx üst modulu', d: 300, parts: ['top', 'bot', 'sideL', 'sideR', 'part', 'shelf', 'door', 'back', 'box', 'panel'] },
+  ko: { name: 'Komod / tumba', d: 450, parts: ['top', 'bot', 'sideL', 'sideR', 'part', 'shelf', 'drawer', 'door', 'back', 'plinth', 'box', 'panel'] },
+  ds: { name: 'Yazı masası', d: 600, parts: ['worktop', 'sideL', 'sideR', 'part', 'shelf', 'drawer', 'door', 'back', 'plank', 'box', 'panel'], names: { worktop: 'Masa üstü' } },
+  hl: { name: 'Dəhliz / asılqan', d: 400, parts: ['top', 'bot', 'sideL', 'sideR', 'part', 'shelf', 'rod', 'door', 'drawer', 'back', 'plinth', 'box', 'panel'] },
+  st: { name: 'Rəf / kitab rəfi', d: 300, parts: ['top', 'bot', 'sideL', 'sideR', 'part', 'shelf', 'back', 'box', 'panel'] } };
 const cadName = (kind, part) => ((CAD_KINDS[kind] || {}).names || {})[part] || (CAD_PARTS[part] || {}).name || 'Panel';
 // lövhə detalı — öndən görünüşdə düzbucaqlı (fasad, arxalıq, metal, siyirmə qutusu sayılmır)
 const cadBoardOf = p => p.box && !p.hidden && !p.soft && !p.leg && !p.metal && p.mat !== 'back' && p.group !== 'free-f' && !p.fac && !/:/.test(p.name || '');
@@ -5666,6 +5668,13 @@ function cadAdd(c0, S, o) {
   } else {
     const W = num(o.W), H = num(o.H) || P0.H || 0; if (!(W >= 20 && H >= 20)) return { ok: false, msg: 'En və hündürlük ən azı 20 mm olmalıdır' };
     const x0 = sx > 0 ? x : x - W, y0 = sy > 0 ? y : y - H, rc = { x0, x1: x0 + W, y0, y1: y0 + H };
+    if (o.part === 'box' || o.part === 'panel') {   // qələmdən gələn tiplər: açıq qutu (yan+alt+üst+arxa) və ya tək düz panel
+      if (!(c.panels || []).length) return { ok: false, msg: 'Əvvəlcə korpusu çəkin — ' + base.toLowerCase() + ' korpusun içində qoyulur' };
+      const b = build(c, S), oo = b.origin || { x: 0, y: 0 };
+      const r2 = freeRectAdd(c, S, { x0: rc.x0 - oo.x, x1: rc.x1 - oo.x, y0: rc.y0 - oo.y, y1: rc.y1 - oo.y }, o.part, 1, { d: o.d || P0.d || 400 });
+      if (!r2.ok) return r2;
+      return Object.assign(r2, { msg: base + ' ' + fmt(Math.round(W)) + ' × ' + fmt(Math.round(H)) + ' mm əlavə olundu' });
+    }
     if (o.part === 'door' || o.part === 'drawer') {   // qapı / siyirmə: qələmin qaydası (fasad 3 mm ara ilə, siyirmənin qutusu, dərinlik yanlara görə)
       if (!(c.panels || []).length) return { ok: false, msg: 'Əvvəlcə korpusu çəkin (yan, üst, alt) — ' + base.toLowerCase() + ' korpusun önünə qoyulur' };
       const b = build(c, S), oo = b.origin || { x: 0, y: 0 }, r = freeRectAdd(c, S, { x0: rc.x0 - oo.x, x1: rc.x1 - oo.x, y0: rc.y0 - oo.y, y1: rc.y1 - oo.y }, o.part, o.part === 'drawer' ? Math.max(1, Math.min(8, Math.round(num(o.n) || 1))) : o.part === 'door' ? Math.max(1, Math.min(2, Math.round(num(o.n) || 1))) : 1, { gap: num(o.gap), inset: !!o.inset, gE: o.gE, gM: o.gM, gV: o.gV, hinge: o.hinge });

@@ -228,7 +228,17 @@ body.viewguest .vtools [data-scope=one]{display:none}
 .cadml{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.cadml .btn{text-align:left;font-size:14px;padding:8px 10px}
 .caderr{margin:0;padding-left:18px;font-size:14px;max-height:50vh;overflow:auto}.caderr li{margin:4px 0}
 body.cadon{overflow:hidden}
-@media (max-width:600px){.cadh{gap:6px;padding:6px 8px}.cadt,.cadf>span{display:none}#cadKind{max-width:150px}.cadh .cadf .num{width:76px;padding-left:8px;padding-right:4px}.cadh .cadf em{display:none}.cadh .cadsp{display:none}.cadchk{margin-left:auto}.cadpal{padding:6px 8px}.cadhint{font-size:12px;top:6px}}
+.caddlg{max-height:min(70vh,620px);overflow:auto}
+.cadjh{font-size:13px;color:var(--mut);margin:10px 0 4px;font-weight:600}
+.cadjl{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px}
+.cadjo{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:8px 10px;border-radius:12px;border:1.5px solid var(--rule);background:var(--bg);color:var(--ink);font:inherit;cursor:pointer}
+.cadjo b{font-size:14px;font-weight:600}.cadjo span{font-size:12px;color:var(--mut)}
+.cadjo.on{border-color:#2f6fdb;background:color-mix(in srgb,#2f6fdb 10%,var(--bg));box-shadow:0 0 0 1px #2f6fdb}
+.cadjo.no{opacity:.5}.cadjo.no span{color:var(--warn)}
+#cadSvg .cell{fill:none;stroke:#2f6fdb;stroke-width:1;stroke-dasharray:4 4;opacity:.5}#cadSvg .cell.on{opacity:1;stroke-width:1.5}
+#cadSvg .celln circle{fill:var(--bg);stroke:#2f6fdb;stroke-width:1.2}#cadSvg .celln text{font-size:12px;font-weight:700;fill:#2f6fdb;text-anchor:middle}
+#cadSvg .celln.on circle{fill:#2f6fdb}#cadSvg .celln.on text{fill:#fff}
+@media (max-width:600px){.cadh{gap:6px;padding:6px 8px}.cadt,.cadh .cadf>span{display:none}#cadKind{max-width:150px}.cadh .cadf .num{width:76px;padding-left:8px;padding-right:4px}.cadh .cadf em{display:none}.cadh .cadsp{display:none}.cadchk{margin-left:auto}.cadpal{padding:6px 8px}.cadhint{font-size:12px;top:6px}}
 .cadsel{display:flex;align-items:center;gap:6px;margin-bottom:8px;padding:4px 4px 4px 10px;border-radius:10px;background:var(--surf);font-size:14px}.cadsel span{flex:1;font-weight:600}.cadsel .btn{padding:4px 10px}
 </style>
 </head>

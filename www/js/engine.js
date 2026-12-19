@@ -5607,7 +5607,7 @@ function cadAdd(c0, S, o) {
     const x0 = sx > 0 ? x : x - W, y0 = sy > 0 ? y : y - H, rc = { x0, x1: x0 + W, y0, y1: y0 + H };
     if (o.part === 'door' || o.part === 'drawer') {   // qapı / siyirmə: qələmin qaydası (fasad 3 mm ara ilə, siyirmənin qutusu, dərinlik yanlara görə)
       if (!(c.panels || []).length) return { ok: false, msg: 'Əvvəlcə korpusu çəkin (yan, üst, alt) — ' + base.toLowerCase() + ' korpusun önünə qoyulur' };
-      const b = build(c, S), oo = b.origin || { x: 0, y: 0 }, r = freeRectAdd(c, S, { x0: rc.x0 - oo.x, x1: rc.x1 - oo.x, y0: rc.y0 - oo.y, y1: rc.y1 - oo.y }, o.part, 1);
+      const b = build(c, S), oo = b.origin || { x: 0, y: 0 }, r = freeRectAdd(c, S, { x0: rc.x0 - oo.x, x1: rc.x1 - oo.x, y0: rc.y0 - oo.y, y1: rc.y1 - oo.y }, o.part, o.part === 'drawer' ? Math.max(1, Math.min(8, Math.round(num(o.n) || 1))) : 1);
       if (!r.ok) return r;
       return Object.assign(r, { msg: base + ' ' + fmt(Math.round(W)) + ' × ' + fmt(Math.round(H)) + ' mm əlavə olundu' }); }
     if (o.part === 'back') fp = fpanel({ name, shape: 'rect', orient: 'front', mat: 'back', w: Math.round(W), h: Math.round(H), x: r1(x0 + W / 2), y: r1(y0), z: -2, edge: 0, own: 1 });
@@ -5633,6 +5633,94 @@ function cadCheck(c, S) {
     if (oy >= 1 && ox < -0.5 && ox >= -40) { const x0 = a.x + a.sx <= q.x ? a.x + a.sx : q.x + q.sx; out.push({ t: 'gap', msg: A + ' ilə ' + Q + ' arasında ' + f(-ox) + ' mm aralıq', x: x0 - ox / 2 + o.x, y: Math.max(a.y, q.y) + oy / 2 + o.y }); }
     else if (ox >= 1 && oy < -0.5 && oy >= -40) { const y0 = a.y + a.sy <= q.y ? a.y + a.sy : q.y + q.sy; out.push({ t: 'gap', msg: A + ' ilə ' + Q + ' arasında ' + f(-oy) + ' mm aralıq', x: Math.max(a.x, q.x) + ox / 2 + o.x, y: y0 - oy / 2 + o.y }); } }
   if (B.length > 1) B.forEach((p, i) => { if (!touch.has(i) && !out.some(e => e.t === 'gap' && e.msg.indexOf(p.name) >= 0)) out.push({ t: 'free', msg: p.name + ' heç bir detala bağlı deyil', x: p.box.x + p.box.sx / 2 + o.x, y: p.box.y + p.box.sy / 2 + o.y }); });
+  return out;
+}
+// birləşmə seçimləri: yeni detal mövcud detallara necə oturur (üst panel yanların üstündə / arasında, rəf bölmədə və s.).
+// o: { part, kind, L, d, W, H, off (bölmədə məsafə: arakəsmə — soldan, rəf — aşağıdan, boru — yuxarıdan), n (siyirmə sayı) }.
+// Qaytarır: [{ id, label, note, o: {x, y, sx, sy, ts, L?, W?, H?, n?}, ok, msg }] — o cadAdd-a verilir
+function cadCells(b, oo) {
+  const ps = b.parts.filter(cadBoardOf), xs = new Set(), ys = new Set();
+  ps.forEach(p => { xs.add(p.box.x); xs.add(p.box.x + p.box.sx); ys.add(p.box.y); ys.add(p.box.y + p.box.sy); });
+  const X = [...xs].sort((a, q) => a - q), Y = [...ys].sort((a, q) => a - q), out = [], seen = new Set();
+  for (let i = 0; i + 1 < X.length; i++) for (let j = 0; j + 1 < Y.length; j++) {
+    if (X[i + 1] - X[i] < 60 || Y[j + 1] - Y[j] < 60) continue;
+    const mx = (X[i] + X[i + 1]) / 2, my = (Y[j] + Y[j + 1]) / 2;
+    if (ps.some(p => mx > p.box.x && mx < p.box.x + p.box.sx && my > p.box.y && my < p.box.y + p.box.sy)) continue;
+    const f = freeOpening(b, mx, my), w = f.walls; if ((w.L && w.R ? 1 : 0) + (w.B && w.T ? 1 : 0) < 1 || [w.L, w.R, w.B, w.T].filter(Boolean).length < 3) continue;
+    const r = v => Math.round(v * 10) / 10, k = [f.x0, f.x1, f.y0, f.y1].map(r).join(',');
+    if (seen.has(k)) continue; seen.add(k);
+    out.push({ x0: r(f.x0 + oo.x), x1: r(f.x1 + oo.x), y0: r(f.y0 + oo.y), y1: r(f.y1 + oo.y), w: r(f.x1 - f.x0), h: r(f.y1 - f.y0), cov: f.cover.length > 0 });
+  }
+  out.sort((a, q) => (a.x0 - q.x0) || (a.y0 - q.y0));
+  return out;
+}
+function cadJoins(c, S, o) {
+  const P0 = CAD_PARTS[o.part]; if (!P0 || !isObj(c) || !(c.panels || []).length) return [];
+  const b = build(c, S), oo = b.origin || { x: 0, y: 0 }, t = matById(S, c.body).t || 18, r1 = v => Math.round(v * 10) / 10, f = v => fmt(r1(v));
+  const B = b.parts.filter(cadBoardOf).map(p => ({ n: p.name, x0: r1(p.box.x + oo.x), x1: r1(p.box.x + p.box.sx + oo.x), y0: r1(p.box.y + oo.y), y1: r1(p.box.y + p.box.sy + oo.y), v: p.box.sy > p.box.sx }));
+  const V = B.filter(q => q.v).sort((a, q) => a.x0 - q.x0), H = B.filter(q => !q.v).sort((a, q) => a.y0 - q.y0);
+  const isTopN = q => /^(Üst panel|Üstlük|Masa üstü)/.test(q.n), L = num(o.L), out = [], off = o.off === '' || o.off === undefined || o.off === null ? null : num(o.off);
+  let hTop = null, hBot = null;
+  if (H.length >= 2) { hBot = H[0]; hTop = H.reduce((a, q) => q.y1 > a.y1 ? q : a, H[0]); if (hTop === hBot) hTop = null; }
+  else if (H.length === 1) { if (isTopN(H[0])) hTop = H[0]; else hBot = H[0]; }
+  if (hTop && !isTopN(hTop) && hBot && hTop.y0 - hBot.y1 < 0) hTop = null;
+  const add = (id, label, q, note) => out.push({ id, label, note: note || '', o: q });
+  const nm = q => q.n, gen = q => { const n = q.n.replace(/ \d+$/, ''), m = { 'Üstlük': 'üstlüyün', 'Masa üstü': 'masa üstünün' }; return m[n] || n.toLowerCase() + 'in'; };
+  const ax = P0.ax, part = o.part;
+  if (part === 'sideL' || part === 'sideR') {
+    const R = part === 'sideR', end = q => R ? q.x1 : q.x0, tsOn = R ? -1 : 1, tsIn = R ? 1 : -1;
+    if (hTop && hBot) {   // iki tərəfə bağlı: uzunluq özü hesablanır
+      const xsC = []; [[hTop, tsOn], [hTop, tsIn], [hBot, tsOn], [hBot, tsIn]].forEach(([h, ts]) => { const x = end(h), xa = ts > 0 ? x : x - t; if (!xsC.some(u => Math.abs(u.xa - xa) < 0.5)) xsC.push({ x, ts, xa }); });
+      xsC.forEach(({ x, ts, xa }) => {
+        const ov = h => Math.min(xa + t, h.x1) - Math.max(xa, h.x0) > 0.5, up = ov(hTop) ? hTop.y0 : hTop.y1, lo = ov(hBot) ? hBot.y1 : hBot.y0, Lc = r1(up - lo);
+        if (Lc < 20) return;
+        add('tb' + xa, (ov(hTop) ? nm(hTop) + ' yanın üstündə' : nm(hTop) + ' yanların arasında') + ' · ' + (ov(hBot) ? 'yan ' + gen(hBot) + ' üstündə' : nm(hBot).toLowerCase() + ' yanların arasında'),
+          { x, y: lo, sx: 1, ts, L: Lc }, 'Uzunluq avtomatik: ' + f(Lc) + ' mm'); });
+    }
+    if (hTop) {
+      add('ton', nm(hTop) + ' yanın üstündə oturur', { x: end(hTop), y: hTop.y0, sx: -1, ts: tsOn }, 'Yan ' + gen(hTop) + ' altından aşağı');
+      add('tin', nm(hTop) + ' yanların arasında (yan çöldə)', { x: end(hTop), y: hTop.y1, sx: -1, ts: tsIn }, 'Yanın üstü ' + nm(hTop).toLowerCase() + ' ilə bir səviyyədə');
+    }
+    if (hBot) {
+      add('bon', 'Yan ' + gen(hBot) + ' üstündə oturur', { x: end(hBot), y: hBot.y1, sx: 1, ts: tsOn }, 'Yan ' + gen(hBot) + ' üstündən yuxarı');
+      add('bin', nm(hBot) + ' yanların arasında (yan çöldə)', { x: end(hBot), y: hBot.y0, sx: 1, ts: tsIn }, 'Yanın altı ' + nm(hBot).toLowerCase() + ' ilə bir səviyyədə');
+    }
+    if (!hTop && !hBot && V.length) {   // yalnız qarşı yan var: eyni hündürlükdə, L — yanlar arası çöldən-çölə
+      const v0 = R ? V[0] : V[V.length - 1], Lw = L;
+      if (Lw > 2 * t) add('vv', 'Qarşı yanla eyni hündürlükdə, çöldən-çölə ' + f(Lw) + ' mm', { x: R ? v0.x0 + Lw : v0.x1 - Lw, y: v0.y0, sx: 1, ts: tsOn, L: r1(v0.y1 - v0.y0) }, 'İkinci rəqəm — yanlar arası ümumi en');
+    }
+  } else if (part === 'top' || part === 'bot' || part === 'worktop') {
+    const T = part !== 'bot';
+    if (V.length >= 2) {
+      const vL = V[0], vR = V[V.length - 1], yOut = T ? Math.max(vL.y1, vR.y1) : Math.min(vL.y0, vR.y0), yIn = T ? Math.min(vL.y1, vR.y1) : Math.max(vL.y0, vR.y0);
+      const Lo = r1(vR.x1 - vL.x0), Li = r1(vR.x0 - vL.x1);
+      add('on', T ? 'Yanların üstündə (yanları örtür)' : 'Yanların altında (yanlar üstündə oturur)', { x: vL.x0, y: yOut, sx: 1, ts: T ? 1 : -1, L: Lo }, 'Uzunluq avtomatik: ' + f(Lo) + ' mm');
+      if (Li >= 20) add('in', 'Yanların arasında', { x: vL.x1, y: yIn, sx: 1, ts: T ? -1 : 1, L: Li }, 'Uzunluq avtomatik: ' + f(Li) + ' mm');
+    } else if (V.length === 1) {
+      const v = V[0], R = /^Sağ/.test(v.n), y = T ? v.y1 : v.y0;
+      add('on', T ? 'Yanın üstündə (yanı örtür)' : 'Yanın altında', { x: R ? v.x1 : v.x0, y, sx: R ? -1 : 1, ts: T ? 1 : -1 }, (R ? 'Sola' : 'Sağa') + ' ' + f(L) + ' mm');
+      add('in', 'Yanın yanında (yan çöldə qalır)', { x: R ? v.x0 : v.x1, y, sx: R ? -1 : 1, ts: T ? -1 : 1 }, (R ? 'Sola' : 'Sağa') + ' ' + f(L) + ' mm');
+    } else if (H.length) {   // yalnız qarşı panel var (məs. alt panel): üst panel onun üstündə, L — hündürlük deyil, uzunluq
+      const h = T ? H[0] : H[H.length - 1];
+      add('hh', T ? nm(h) + ' ilə eyni uzunluqda, üstündə' : nm(h) + ' ilə eyni uzunluqda, altında', { x: h.x0, y: T ? h.y1 : h.y0, sx: 1, ts: T ? 1 : -1, L: r1(h.x1 - h.x0) }, 'Arası açıq qalır — sonra yanları çəkin');
+    }
+  } else {
+    const cells = cadCells(b, oo), cl = (cel, i) => 'Bölmə ' + (i + 1) + ' (' + f(cel.w) + '×' + f(cel.h) + ')';
+    cells.forEach((cel, i) => { const n0 = out.length; (() => {
+      if (cel.cov && (part === 'door' || part === 'drawer')) return;   // artıq qapı / siyirmə ilə örtülüb
+      if (part === 'part') { const x = off !== null ? cel.x0 + off : cel.x0 + (cel.w - t) / 2; add('c' + i, cl(cel, i), { x: r1(x), y: cel.y0, sx: 1, ts: 1, L: cel.h }, (off !== null ? 'Soldan ' + f(off) + ' mm' : 'Ortada') + ' · hündürlük ' + f(cel.h) + ' mm'); }
+      else if (part === 'shelf' || part === 'ant') { const y = off !== null ? cel.y0 + off : cel.y0 + (cel.h - t) / 2; add('c' + i, cl(cel, i), { x: cel.x0, y: r1(y), sx: 1, ts: 1, L: cel.w }, (off !== null ? 'Aşağıdan ' + f(off) + ' mm' : 'Ortada') + ' · uzunluq ' + f(cel.w) + ' mm'); }
+      else if (part === 'rod') { const y = cel.y1 - (off !== null ? off : 60); add('c' + i, cl(cel, i), { x: cel.x0, y: r1(y), sx: 1, ts: 1, L: cel.w }, 'Yuxarıdan ' + f(off !== null ? off : 60) + ' mm · uzunluq ' + f(cel.w) + ' mm'); }
+      else if (part === 'plank') add('c' + i, cl(cel, i), { x: cel.x0, y: cel.y1, sx: 1, ts: -1, L: cel.w }, 'Bölmənin üstündə · uzunluq ' + f(cel.w) + ' mm');
+      else if (part === 'door' || part === 'drawer' || part === 'back') { const n = part === 'drawer' ? Math.max(1, Math.min(8, Math.round(num(o.n) || 1))) : 1;
+        add('c' + i, cl(cel, i), Object.assign({ x: cel.x0, y: cel.y0, sx: 1, sy: 1, W: cel.w, H: cel.h }, part === 'drawer' ? { n } : {}), part === 'drawer' ? n + ' siyirmə' : part === 'back' ? 'Bölmənin arxası' : 'Bölməni örtür'); }
+    })(); if (out.length > n0) out[out.length - 1].cell = cel; });
+    if (part === 'back' && B.length) { const x0 = Math.min(...B.map(q => q.x0)), x1 = Math.max(...B.map(q => q.x1)), y0 = Math.min(...B.map(q => q.y0)), y1 = Math.max(...B.map(q => q.y1));
+      out.unshift({ id: 'all', label: 'Bütün arxa (çöldən-çölə)', note: f(x1 - x0) + ' × ' + f(y1 - y0) + ' mm', o: { x: x0, y: y0, sx: 1, sy: 1, W: r1(x1 - x0), H: r1(y1 - y0) } }); }
+    if (part === 'plinth' && V.length >= 2 && hBot) { const vL = V[0], vR = V[V.length - 1], h = r1(hBot.y0 - Math.max(vL.y0, vR.y0));
+      if (h >= 20) add('pl', 'Alt panelin altında, yanların arasında', { x: vL.x1, y: Math.max(vL.y0, vR.y0), sx: 1, sy: 1, W: r1(vR.x0 - vL.x1), H: h }, f(vR.x0 - vL.x1) + ' × ' + f(h) + ' mm'); }
+  }
+  out.forEach(j => { const r = cadAdd(c, S, Object.assign({ kind: o.kind, d: o.d, L: o.L, W: o.W, H: o.H }, { part }, j.o)); j.ok = !!r.ok; j.msg = r.ok ? '' : r.msg; });
   return out;
 }
 function tvGroupParam(g, key, f, v, ax) {
@@ -9781,7 +9869,7 @@ function erpHesabat(project, S) {
   return out;
 }
 const hasThickBack = (c, S, fpId) => { if (!Array.isArray(c.panels)) return false; const c2 = Object.assign({}, c); delete c2.backIn; const o = backInsetFree(c2, S, matById(S, c.body), matById(S, c.facade), matById(S, c.back)); return o.some((p, i) => p !== c.panels[i] && /arxa/i.test(p.note || '') && (!fpId || p.id === fpId)); };   // laminat arxa içəri sala bilinərmi
-const api = { CAD_PARTS, CAD_KINDS, cadName, cadSnap, cadAdd, cadCheck, partsDelete, normFreePanel, genSync, genStamp, genStale, GEN_VER, regenKeep, FREE_ADD, freeOpening, freeSnapRect, freeRectAdd, freeGroups, freeGroupResize, tvGroupParam, BED_SIDE, BED_TY, BED_MT, BED_FO, BED_HB, BED_HBW, BED_DEF, BED_V, BED_TPL, BED_KIND, bedNorm, bedGeo, bedDeco, SHOP_COL, SHOP_CNT, SHOP_CPOS, SHOP_ISL, SHOP_DEF, SHOP_V, SHOP_TPL, SHOP_KIND, shopNorm, shopGeo, shopDeco, WIC_SHP, WIC_COL, WIC_DR, WIC_ISL, WIC_DEF, WIC_V, WIC_TPL, WIC_KIND, wicNorm, wicGeo, wicDeco, LAU_LAY, LAU_POS, LAU_BK, LAU_UP, LAU_TALL, LAU_TK, LAU_TDO, LAU_DRY, LAU_SW, LAU_CO, PEN_DRN, LAU_DEF, LAU_V, LAU_TPL, LAU_KIND, lauNorm, lauGeo, lauDeco, GZ_TYPES, GZ_SIDE, GZ_IN_MIN, GZ_WIN_F, normGlaze, glazeOf, logicIssues, hasThickBack, cutOvKey, EMBA_DECORS, DECOR_CATS, ALL_DECORS, decorById, TPL_LOOK, tplLook, FAB_TYPES, FAB_COLORS, FAB_BY, SOFT_K, fabPrice, shopExtraRows, drawerBoxOwner, HALL_TPL, HALL_V, HALL_K, HALL_IN, WR_KINDS, KUPE_INS, KUPE_FILL, KUPE_MT, kupeSegs, KUPE_KINDS, tplDecors, HALL_BACK, HALL_BENCH, HALL_COL, HALL_KIND, VAN_V, VAN_TPL, VAN_KIND, TRU_V, TRU_TPL, TRU_KIND, TRU_DEF, TRU_MT, TRU_PED, TRU_PK, TRU_MIR, TRU_MM, TRU_SUP, TRU_TC, TRU_TK, TRU_DSU, TRU_DSF, TRU_DSA, TRU_DSJ, TRU_TSP, truNorm, truDesk, truGeo, truMirrors, truDeco, VAN_DEF, VAN_STONE, VAN_TOP, VAN_BT, VAN_BS, VAN_BC, VAN_MT, VAN_FR, VAN_SH, VAN_SD, VAN_MIR, VAN_FC, vanNorm, vanGeo, vanBasins, vanDeco, hallCol, hallInfo, hallDeco, hallKeys, kitOpenSides, KTAC_TYPES, kitchenStrips, normKtac, normKlight, doorCheck, doorGroups, doorHingeN, DOOR_KIT, BTOP_KEEP, isFrontPart, cabWhere, FAC_GROUPS, facGroupOf, setDoorColor, CNC_LINES, CNC_STEP, cncStepOf, GLASS_TYPES, GLASS_NAME, PROF_COLORS, PROF_W, LOCK_TYPES, LOCK_BY, FAC_COLORS, kitMount, WT_TYPES, WT_PROPS, wtPrice, kitCollide, kitCollideFix, HW_ITEMS, HW_BRANDS, hwItem, kitIdeal, kitRules, kitchenVariants, kitFixed, KBASE_ROLES, kitRoleOf, kitModOpts, kitModNoOven, kitchenModRebuild, KMOD_ROLES, kitModGaps, kitModGrow, kitQuickInfo, kitQuick, KQ_ACC, kitchenPlinth, kitchenExt, worktopPlan, computePlanLayout, KAPP, KAPP_COL, KIT_WT, LOFT_SHAPE, loftShape, loftSketchAuto, loftCell, loftCellAt: (c, x, y) => loftSketchOK(c) ? loftCell(loftSk(c), x, y) : null, KIT_DEF, KIT_OVEN_Y, KIT_MW_Y, KIT_MW_UP, normKitchen, kitchenRoom, kitchenPlan, kitchenApply, loftSketchOK, loftSketchBlank, loftSketchApply, loftSketchHit, loftSketchEdit, freeFrontOff, sketchMove, doorRect, sketchDoorCut, sketchDoorMerge, sketchDoorRemove, skComp, skBoards, extendPart, secToManual, sortSecItems, sketchLine, sketchApply, sketchCell, sketchCellAt, sketchPart, sketchBlank, erpHesabat, KOMBI_DEF, normKombi, kombiRange, kombiShelf, kombiTopClr, SHELF_KINDS, planFreeSegs, shelfFit, planShelfPlan, planShelfFill, ASM_STEPS, assemblyPlan, asmStepOf, ACC, SEC_PRESETS, secPreset, cabCombos, drawerZone, HINGE_ZONE, PLAN_OBJ, PLAN_NAMES, normPlan, planGeom, planClose, planFromPoints, polyHit, MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, TVM_DEF, tvMediaZones, tvMediaLed, TVS_DEF, tvSymZones, tvSymLed, slatSpan, TVD_STY, TVD_OPEN, tvDoorKeys, SLAT_DEF, SLAT_PROF, slatLayout, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, dxfXf, liveSafeSettings, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
+const api = { CAD_PARTS, CAD_KINDS, cadName, cadSnap, cadAdd, cadCheck, cadJoins, partsDelete, normFreePanel, genSync, genStamp, genStale, GEN_VER, regenKeep, FREE_ADD, freeOpening, freeSnapRect, freeRectAdd, freeGroups, freeGroupResize, tvGroupParam, BED_SIDE, BED_TY, BED_MT, BED_FO, BED_HB, BED_HBW, BED_DEF, BED_V, BED_TPL, BED_KIND, bedNorm, bedGeo, bedDeco, SHOP_COL, SHOP_CNT, SHOP_CPOS, SHOP_ISL, SHOP_DEF, SHOP_V, SHOP_TPL, SHOP_KIND, shopNorm, shopGeo, shopDeco, WIC_SHP, WIC_COL, WIC_DR, WIC_ISL, WIC_DEF, WIC_V, WIC_TPL, WIC_KIND, wicNorm, wicGeo, wicDeco, LAU_LAY, LAU_POS, LAU_BK, LAU_UP, LAU_TALL, LAU_TK, LAU_TDO, LAU_DRY, LAU_SW, LAU_CO, PEN_DRN, LAU_DEF, LAU_V, LAU_TPL, LAU_KIND, lauNorm, lauGeo, lauDeco, GZ_TYPES, GZ_SIDE, GZ_IN_MIN, GZ_WIN_F, normGlaze, glazeOf, logicIssues, hasThickBack, cutOvKey, EMBA_DECORS, DECOR_CATS, ALL_DECORS, decorById, TPL_LOOK, tplLook, FAB_TYPES, FAB_COLORS, FAB_BY, SOFT_K, fabPrice, shopExtraRows, drawerBoxOwner, HALL_TPL, HALL_V, HALL_K, HALL_IN, WR_KINDS, KUPE_INS, KUPE_FILL, KUPE_MT, kupeSegs, KUPE_KINDS, tplDecors, HALL_BACK, HALL_BENCH, HALL_COL, HALL_KIND, VAN_V, VAN_TPL, VAN_KIND, TRU_V, TRU_TPL, TRU_KIND, TRU_DEF, TRU_MT, TRU_PED, TRU_PK, TRU_MIR, TRU_MM, TRU_SUP, TRU_TC, TRU_TK, TRU_DSU, TRU_DSF, TRU_DSA, TRU_DSJ, TRU_TSP, truNorm, truDesk, truGeo, truMirrors, truDeco, VAN_DEF, VAN_STONE, VAN_TOP, VAN_BT, VAN_BS, VAN_BC, VAN_MT, VAN_FR, VAN_SH, VAN_SD, VAN_MIR, VAN_FC, vanNorm, vanGeo, vanBasins, vanDeco, hallCol, hallInfo, hallDeco, hallKeys, kitOpenSides, KTAC_TYPES, kitchenStrips, normKtac, normKlight, doorCheck, doorGroups, doorHingeN, DOOR_KIT, BTOP_KEEP, isFrontPart, cabWhere, FAC_GROUPS, facGroupOf, setDoorColor, CNC_LINES, CNC_STEP, cncStepOf, GLASS_TYPES, GLASS_NAME, PROF_COLORS, PROF_W, LOCK_TYPES, LOCK_BY, FAC_COLORS, kitMount, WT_TYPES, WT_PROPS, wtPrice, kitCollide, kitCollideFix, HW_ITEMS, HW_BRANDS, hwItem, kitIdeal, kitRules, kitchenVariants, kitFixed, KBASE_ROLES, kitRoleOf, kitModOpts, kitModNoOven, kitchenModRebuild, KMOD_ROLES, kitModGaps, kitModGrow, kitQuickInfo, kitQuick, KQ_ACC, kitchenPlinth, kitchenExt, worktopPlan, computePlanLayout, KAPP, KAPP_COL, KIT_WT, LOFT_SHAPE, loftShape, loftSketchAuto, loftCell, loftCellAt: (c, x, y) => loftSketchOK(c) ? loftCell(loftSk(c), x, y) : null, KIT_DEF, KIT_OVEN_Y, KIT_MW_Y, KIT_MW_UP, normKitchen, kitchenRoom, kitchenPlan, kitchenApply, loftSketchOK, loftSketchBlank, loftSketchApply, loftSketchHit, loftSketchEdit, freeFrontOff, sketchMove, doorRect, sketchDoorCut, sketchDoorMerge, sketchDoorRemove, skComp, skBoards, extendPart, secToManual, sortSecItems, sketchLine, sketchApply, sketchCell, sketchCellAt, sketchPart, sketchBlank, erpHesabat, KOMBI_DEF, normKombi, kombiRange, kombiShelf, kombiTopClr, SHELF_KINDS, planFreeSegs, shelfFit, planShelfPlan, planShelfFill, ASM_STEPS, assemblyPlan, asmStepOf, ACC, SEC_PRESETS, secPreset, cabCombos, drawerZone, HINGE_ZONE, PLAN_OBJ, PLAN_NAMES, normPlan, planGeom, planClose, planFromPoints, polyHit, MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, TVM_DEF, tvMediaZones, tvMediaLed, TVS_DEF, tvSymZones, tvSymLed, slatSpan, TVD_STY, TVD_OPEN, tvDoorKeys, SLAT_DEF, SLAT_PROF, slatLayout, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, dxfXf, liveSafeSettings, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
   build, cutList, edgeCode, rowEdges, packMaterial, nestAll, costing, frontPrims, sheetPrims, sampleProject, matById, CAT };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

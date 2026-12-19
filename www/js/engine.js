@@ -4027,7 +4027,7 @@ function truPanels(g, F, Dc) {
     const nm = 'Mərkəzi siyirmə', y1 = yT - 2, y0 = y1 - g.cdh, sl = drawer(nm, x0, x1, y0, y1, 0, G.apron ? 40 + t + 4 : !G.peds.length && !G.gable && (needL || needR || onP) ? t + 5 : 0, true); front(nm, G.kx0, G.kx1, y0, y1 + 1, { hw: 'drawer', sl }); }
   if (g.led && G.kneeW > 100) deco({ t: 'led', x0: G.kx0 + 30, x1: G.kx1 - 30, y: (G.cd ? G.cdy : yP) - 2, z: dc - 40 });
   // üstündə rəf qüllələri (güzgünün yanlarında)
-  if (g.sup !== 'none') { const sd = Math.min(g.sd2, D - 60) - (g.sup === 'cab' ? t : 0), hh = g.sh2, ns = Math.max(1, Math.round(hh / 230) - 1);
+  if (g.sup !== 'none') { const sd = Math.min(g.sd2 - (g._bk || 0), D - 60) - (g.sup === 'cab' ? t : 0), hh = g.sh2, ns = Math.max(1, Math.round(hh / 230) - 1);
     [[0, g.sw2, 'sol'], [W - g.sw2, W, 'sağ']].forEach(([x0, x1, s]) => { const pre = 'Üst rəf (' + s + ')', w = x1 - x0;
       A({ name: pre + ' sol yan', shape: 'rect', w: sd, h: hh, orient: 'side', x: x0 + t / 2, y: TH, z: sd / 2 });
       A({ name: pre + ' sağ yan', shape: 'rect', w: sd, h: hh, orient: 'side', x: x1 - t / 2, y: TH, z: sd / 2 });

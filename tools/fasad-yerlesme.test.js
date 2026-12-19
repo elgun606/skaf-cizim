@@ -20,8 +20,8 @@ kinds.forEach(k => { const { c, b } = mk(k), V = b.parts.filter(p => p.box && !p
     if (!ns.length) return; units++; const back = Math.min(...ns.map(q => q.box.z)), dep = f.z + f.sz - back, car0 = f.z - back;
     const hit = PK.filter(p => typeof c.gen[p] === 'number' && c.gen[p] > 100 && Math.abs(car0 - c.gen[p]) <= 1.5 && dep > c.gen[p] + 5);
     ok(!hit.length, k + ': ' + F.name + ' yazılan dərinliyin (' + hit.map(h => h + '=' + c.gen[h]).join(', ') + ') üstünə gəlir — cəmi ' + Math.round(dep)); }); });
-// dəqiq hallar: yazılan rəqəm = gövdənin arxasından fasadın önünə qədər
-const tot = (b, side, front) => { const s = P(b, side)[0], f = P(b, front)[0]; return s && f ? Math.round(f.box.z + f.box.sz - s.box.z) : -1; };
+// dəqiq hallar: yazılan rəqəm çöldən çölədir — divardan (arxa HDF daxil) fasadın önünə qədər
+const tot = (b, side, front) => { const s = P(b, side)[0], f = P(b, front)[0], wall = Math.min(...b.parts.filter(p => p.box && !p.soft).map(p => p.box.z)); return s && f ? Math.round(f.box.z + f.box.sz - wall) : -1; };
 [['truDesk', { tpd: 500 }, /^Penal sol yan$/, /^Penal qapısı/, 500, 'trümo penalı'],
  ['truDesk', { tpd: 420 }, /^Penal sol yan$/, /^Penal qapısı/, 420, 'trümo penalı'],
  ['truCabinets', { sd2: 250 }, /^Üst rəf \(sol\) sol yan$/, /^Üst rəf \(sol\) qapısı$/, 250, 'trümonun qapılı üst rəfi'],
@@ -36,28 +36,32 @@ kinds.forEach(k => { const { c, b } = mk(k), g = c.gen;
 
 // ── 2) fasadın yerləşməsi: masa siyirməsi (istifadəçinin nümunəsi)
 { const base = mk('truDesk'), dr = 'Mərkəzi siyirmə';
-  ok(sz(base.b, dr) === '1061×118', 'masa siyirməsi şablonda arasındadır: ' + sz(base.b, dr));
+  ok(sz(base.b, dr) === '1079×118', 'masa siyirməsi şablonda arasındadır: ' + sz(base.b, dr));
   const o = mk('truDesk', null, { s: 'over', b: 'over' });
   ok(sz(o.b, dr) === '1097×146.5' || sz(o.b, dr) === '1097×146', 'yanların və altın üstünə: siyirmə ' + sz(o.b, dr));
-  ok(sz(o.b, 'Yan dayaq (sol)') === '732×462' && sz(o.b, 'Mərkəzi siyirmə: alt panel') === '1064×462', 'üstünə gələndə yan dayaq və alt panel fasadın arxasına qısalır: ' + sz(o.b, 'Yan dayaq (sol)') + ', ' + sz(o.b, 'Mərkəzi siyirmə: alt panel'));
+  ok(sz(o.b, 'Yan dayaq (sol)') === '732×462' && sz(o.b, 'Mərkəzi siyirmə: alt panel') === '1082×462', 'üstünə gələndə yan dayaq və alt panel fasadın arxasına qısalır: ' + sz(o.b, 'Yan dayaq (sol)') + ', ' + sz(o.b, 'Mərkəzi siyirmə: alt panel'));
   const f0 = P(base.b, /^Mərkəzi siyirmə$/)[0].box, f1 = P(o.b, /^Mərkəzi siyirmə$/)[0].box; ok(Math.abs(f0.z - f1.z) < 0.01 && Math.abs(f0.sz - f1.sz) < 0.01, 'fasadın müstəvisi yerində qalır');
-  const ob = mk('truDesk', null, { b: 'over' }); ok(sz(ob.b, dr) === '1061×146.5' || sz(ob.b, dr) === '1061×146', 'yalnız altın üstünə: ' + sz(ob.b, dr));
-  const ot = mk('truDesk', null, { t: 'over' }); ok(sz(ot.b, dr) === '1061×118' && (ot.b.warn || []).some(w => /Üstlük fasaddan önə çıxır/.test(w)), 'masanın üstlüyü önə çıxır — üstünə gələ bilməz, xəbərdarlıq olmalı');
+  const ob = mk('truDesk', null, { b: 'over' }); ok(sz(ob.b, dr) === '1079×146.5' || sz(ob.b, dr) === '1079×146', 'yalnız altın üstünə: ' + sz(ob.b, dr));
+  const ot = mk('truDesk', null, { t: 'over' }); ok(sz(ot.b, dr) === '1079×118' && (ot.b.warn || []).some(w => /Üstlük fasaddan önə çıxır/.test(w)), 'masanın üstlüyü önə çıxır — üstünə gələ bilməz, xəbərdarlıq olmalı');
   // fasadın öz kənarı: yalnız solda üstünə
   let c = E.normCabinet(E.newCabinet('truDesk', S), S); const fp = c.panels.find(p => p.name === dr); fp.ffit = { l: 'over' }; c = E.normCabinet(c, S);
-  const b1 = E.build(c, S); ok(sz(b1, dr) === '1079.5×118' || sz(b1, dr) === '1079×118', 'fasadın öz seçimi (sol kənar üstünə): ' + sz(b1, dr));
-  ok(sz(b1, 'Yan dayaq (sol)') === '732×462' && sz(b1, 'Yan dayaq (sağ)') === '732×480', 'yalnız sol yan qısalır');
+  const b1 = E.build(c, S); ok(sz(b1, dr) === '1097.5×118' || sz(b1, dr) === '1097×118', 'fasadın öz seçimi (sol kənar üstünə): ' + sz(b1, dr));
+  ok(sz(b1, 'Yan dayaq (sol)') === '732×462' && sz(b1, 'Masa: Yan dayaq (sağ)') === '732×480', 'yalnız sol yan qısalır');
   // fasadın öz seçimi şkafın seçimindən üstündür
-  c.ffit = { s: 'over' }; c = E.normCabinet(c, S); c.panels.find(p => p.name === dr).ffit = { r: 'in' }; c = E.normCabinet(c, S);
-  const b2 = E.build(c, S); ok(sz(b2, 'Yan dayaq (sağ)') === '732×480' && sz(b2, 'Yan dayaq (sol)') === '732×462', 'fasadın öz seçimi şkafın seçimindən üstün olmalı: ' + sz(b2, 'Yan dayaq (sol)') + ' / ' + sz(b2, 'Yan dayaq (sağ)'));
+  c.ffit = { s: 'over' }; c = E.normCabinet(c, S); c.panels.find(p => p.name === dr).ffit = { l: 'in' }; c = E.normCabinet(c, S);
+  const b2 = E.build(c, S); ok(sz(b2, 'Yan dayaq (sol)') === '732×480' && sz(b2, 'Masa: Yan dayaq (sağ)') === '732×462', 'fasadın öz seçimi şkafın seçimindən üstün olmalı: ' + sz(b2, 'Yan dayaq (sol)') + ' / ' + sz(b2, 'Masa: Yan dayaq (sağ)'));
   // şablon yenidən qurulanda seçim qalır
-  const r = E.regenKeep(c.panels, c.genBase, Object.assign({}, c.gen, { W: c.gen.W + 100 }), S); ok((r.panels.find(p => p.name === dr) || {}).ffit && r.panels.find(p => p.name === dr).ffit.r === 'in', 'ölçü dəyişəndə fasadın seçimi qalmalı');
+  const r = E.regenKeep(c.panels, c.genBase, Object.assign({}, c.gen, { W: c.gen.W + 100 }), S); ok((r.panels.find(p => p.name === dr) || {}).ffit && r.panels.find(p => p.name === dr).ffit.l === 'in', 'ölçü dəyişəndə fasadın seçimi qalmalı');
   // normallaşma: səhv dəyər atılır, boş seçim saxlanmır
   let c3 = E.normCabinet(Object.assign(E.normCabinet(E.newCabinet('truDesk', S), S), { ffit: { s: 'x', t: 'in', q: 'over' } }), S); ok(JSON.stringify(c3.ffit) === '{"t":"in"}', 'şkaf seçimi normallaşması: ' + JSON.stringify(c3.ffit));
   c3 = E.normCabinet(Object.assign(c3, { ffit: {} }), S); ok(!('ffit' in c3), 'boş seçim saxlanmamalı');
   const sh = c3.panels.find(p => !p.hw); sh.ffit = { l: 'in' }; c3 = E.normCabinet(c3, S); ok(!c3.panels.find(p => p.id === sh.id).ffit, 'adi paneldə fasad seçimi olmamalı');
   // qapı «arasına»: petlə növü
   const pin = mk('truDesk', null, { s: 'in', m: 'in' }); ok(pin.b.hw.hingeKinds.inset > 0, 'arasına oturan qapıda vkladnoy petlə sayılmalı');
+  // qapının «Qoyuluşu» (fp.fit) seçimi də petlə növünü dəyişir (kənar seçimi yoxdursa)
+  { let c4 = E.normCabinet(E.newCabinet('truDesk', S), S); c4.panels.filter(p => p.hw === 'door').forEach(p => { p.fit = 'inset'; }); c4 = E.normCabinet(c4, S);
+    const h4 = E.build(c4, S).hw.hingeKinds; ok(h4.inset > 0 && !h4.full, 'içəri qoyulan qapıda vkladnoy petlə: ' + JSON.stringify(h4));
+    c4.panels.filter(p => p.hw === 'door').forEach(p => { p.fit = 'half'; }); c4 = E.normCabinet(c4, S); ok(E.build(c4, S).hw.hingeKinds.half > 0, 'yarım qoyulan qapıda yarım petlə'); }
 }
 // penal: qapı yanların üstündədir → arasına
 { const a = mk('truDesk'), i = mk('truDesk', null, { s: 'in', m: 'in', b: 'in' }), q = 'Penal qapısı (aşağı)';
@@ -85,7 +89,7 @@ ok(tplCh.size >= 150, 'seçim çox az şablonda işləyir: ' + tplCh.size);
 { const src = fs.readFileSync(require('path').join(__dirname, '../www/js/app.js'), 'utf8').split('\n');
   const grab = name => { const i = src.findIndex(l => l.startsWith('function ' + name + '(')); let j = i + 1; while (j < src.length && !/^(async function |function |const |let |\/\/|\/\*)/.test(src[j])) j++; return src.slice(i, j).join('\n'); };
   let edits = [], cab = E.normCabinet(E.newCabinet('truDesk', S), S);
-  const ctx = { E, S, C: () => cab, ui: {}, HP_OPTS: [['', 'Avto']], glazeHTML: () => '', afterEdit: k => edits.push(k), console, Object, String, Math, JSON };
+  const ctx = { E, S, C: () => cab, ui: {}, HP_OPTS: [['', 'Avto']], glazeHTML: () => '', afterEdit: k => edits.push(k), esc: x => String(x), console, Object, String, Math, JSON };
   vm.createContext(ctx); vm.runInContext(grab('levelOf') + '\n' + grab('fpDoorHTML') + '\n' + grab('fpCmd'), ctx);
   ok(ctx.levelOf('c.ffit.s') === 'cons', 'şkaf seçimi menyunu yeniləməli');
   const fp = cab.panels.find(p => p.name === 'Mərkəzi siyirmə'), h = ctx.fpDoorHTML(fp);

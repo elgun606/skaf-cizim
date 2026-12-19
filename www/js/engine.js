@@ -363,10 +363,11 @@ function normCabinet(c, S) {
   o.plinth.setback = clamp(num(o.plinth.setback), 0, 200);
   o.plinth.sides = ['none', 'left', 'right', 'both'].includes(o.plinth.sides) ? o.plinth.sides : 'none';
   o.plinth.mat = ['body', 'facade'].includes(o.plinth.mat) ? o.plinth.mat : null;
-  // yeni: panel sokol üçün — yerləşmə (yanlar arasına / yanların önünə), arxada əlavə planka, ortada dayaq
+  // yeni: panel sokol üçün — yerləşmə (yanlar arasına / yanların önünə), arxada əlavə planka, ortada dayaq, yanların uzunluğu
   o.plinth.fit = ['inside', 'infront'].includes(o.plinth.fit) ? o.plinth.fit : 'inside';   // yanlar arasına / yanların önünə
   o.plinth.back = !!o.plinth.back;                                                          // arxada əlavə sokol planka (arxa tərəfə)
   o.plinth.mid = ['auto', 'on', 'off'].includes(o.plinth.mid) ? o.plinth.mid : 'auto';     // ortada dayaq: auto — geniş şkafda avto; on — həmişə; off — yoxdur
+  o.plinth.sideReach = ['floor', 'top'].includes(o.plinth.sideReach) ? o.plinth.sideReach : 'floor';   // yanların uzunluğu: floor — döşəməyə qədər (içində sokol); top — sokolun üstünədək (sokol altında ayrı dayanır, üstünə oturur)
   { const lg = isObj(o.plinth.leg) ? o.plinth.leg : {}; o.plinth.leg = { style: LEG_BY[lg.style] ? lg.style : 'std', fin: LEG_FIN[lg.fin] ? lg.fin : (LEG_BY[lg.style] || LEGS[0]).fin, d: clamp(num(lg.d, 0), 0, 120), n: clamp(int(lg.n), 0, 12) }; }
   o.wall = Object.assign({ bh: 0, bt: 15, lh: 0, lt: 15, rh: 0, rt: 15 }, isObj(o.wall) ? o.wall : {});
   ['bh', 'lh', 'rh'].forEach(k => { o.wall[k] = clamp(num(o.wall[k]), 0, 300); });
@@ -723,7 +724,8 @@ function build(cab, S) {
   const bottom = pt === 'panel' ? 'between' : cab.bottom;
   const top = cab.top;
   const Y0 = P;
-  const sideBot = pt === 'panel' ? 0 : (bottom === 'under' ? Y0 + t : Y0);
+  // yanlar: panel sokolda — döşəməyə qədər (sokol içində); əgər sideReach='top' — sokolun üstünə qədər (sokol yanların altında ayrı dayanır, sides üstünə oturur)
+  const sideBot = pt === 'panel' ? (cab.plinth.sideReach === 'top' ? Y0 : 0) : (bottom === 'under' ? Y0 + t : Y0);
   const sideTop = top === 'over' ? H - t : H;
   const innerBot = Y0 + t, innerTop = H - t, innerH = innerTop - innerBot;
   if (innerH < 120) W1('Hündürlük korpus üçün çox kiçikdir');
@@ -1235,13 +1237,16 @@ function build(cab, S) {
   const backOff = WL.bh > 0 ? WL.bt + 2 : 0;
   if (pt === 'panel' && P > 0) {
     const sbk = Math.min(PL.setback, D / 2);
-    // yerləşmə: inside (yanlar arasına) — W - 2t enlidir; infront (yanların önünə) — tam W enlidir, yan panellərin önündə dayanır
+    // yerləşmə: inside (yanlar arasına) — W - 2t enlidir; infront (yanların önünə) — tam W enlidir
+    // sideReach='top' (yanlar yalnız sokolun üstünə qədər) — sokol ayrı dayanır, yanlar altına düşmür → sokol tam W enlidir
+    const underSides = PL.sideReach === 'top';
     const fit = PL.fit === 'infront' ? 'infront' : 'inside';
-    const len = fit === 'infront' ? W : W - 2 * t;
-    const x0 = fit === 'infront' ? 0 : t;
+    const len = (fit === 'infront' || underSides) ? W : W - 2 * t;
+    const x0 = (fit === 'infront' || underSides) ? 0 : t;
     add({ key: 'plinth', name: 'Sokol', mat: plK, L: len, Wd: P, edges: [TP, 0, 0, 0], box: { x: x0, y: 0, z: D - pts - sbk, sx: len, sy: P, sz: pts } });
     // arxada əlavə sokol planka: arxalıqla paralel dayanır, arxa divardan backOff mm aralıqda
-    if (PL.back) add({ name: 'Sokol (arxa)', mat: plK, L: W - 2 * t, Wd: P, edges: [TP, 0, 0, 0], box: { x: t, y: 0, z: backOff, sx: W - 2 * t, sy: P, sz: pts } });
+    const backLen = (fit === 'infront' || underSides) ? W : W - 2 * t, backX = (fit === 'infront' || underSides) ? 0 : t;
+    if (PL.back) add({ name: 'Sokol (arxa)', mat: plK, L: backLen, Wd: P, edges: [TP, 0, 0, 0], box: { x: backX, y: 0, z: backOff, sx: backLen, sy: P, sz: pts } });
     const sd = D - pts - sbk - backOff - (PL.back ? pts : 0), sz0 = backOff + (PL.back ? pts : 0);
     const supX = secs.slice(0, -1).map(sc => sc.ex1);
     // ortadakı dayaq: auto — geniş şkafda (W > 1000, n === 1) avto, on — həmişə, off — heç vaxt

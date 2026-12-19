@@ -2991,7 +2991,13 @@ function cadDlgOpen(o) {
     jt: L0.jt || 'on', jb: L0.jb || 'in', js: undefined, za: 'eq', zg: L0.zg || 20, gap: '', inset: !!L0.inset, bm: L0.bm || 'dvp', bf: L0.bf || 'over', gw: '', gh: '', gE: '', gM: '', gV: '', hinge: '' }, o);
   const D = K.dlg;
   if (D.mode === 'pt') {   // nöqtədən: ölçü sahələrində yadda qalan / verilən dəyər
-    if (ax === 'r') { D.W = o.W || L0.W || 400; D.H = o.H || P0.H || L0.H || 600; } else { D.L = o.L || L0['L' + ax] || (ax === 'h' ? 800 : 720); D.d = o.d || P0.d || L0.d || K.d; }
+    if (ax === 'r') { D.W = o.W || L0.W || 400; D.H = o.H || P0.H || L0.H || 600; }
+    else {
+      D.d = o.d || P0.d || L0.d || K.d;
+      // avtomatik uzunluq: nöqtədən növbəti detala qədər, keçmədən. İstifadəçi istədiyi halda artıra bilər.
+      const autoL = !o.L && !o.edit ? E.cadMaxL(C(), S, Object.assign({ kind: K.kind }, cadPtO(D))) : null;
+      D.L = o.L || autoL || L0['L' + ax] || (ax === 'h' ? 800 : 720);
+    }
     if (ax !== 'r' && !P0.rod && !o.edit && o.ts === undefined) { const ok = ts => E.cadAdd(C(), S, Object.assign({ kind: K.kind }, cadPtO(D), { ts })).ok; if (!ok(D.ts) && ok(-D.ts)) D.ts = -D.ts; }
   }
   cadPopX(); cadDlgShow();

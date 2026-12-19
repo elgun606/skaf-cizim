@@ -5657,6 +5657,14 @@ function cadAdd(c0, S, o) {
   const zb = o.z0 !== undefined && o.z0 !== null && o.z0 !== '' && isFinite(+o.z0) ? +o.z0 : 0, zc = r1(zb + d / 2);   // z0 — detalın arxa üzü (panel koordinatı)
   const nmOf = () => { if ((!P0.many || o.part === 'back') && !c.panels.some(q => q.name === base || q.name.indexOf(base + ' ') === 0)) return base; const re = new RegExp('^' + base.replace(/[()]/g, '\\$&') + ' (\\d+)$'); let n = 0; c.panels.forEach(q => { const m = re.exec(q.name); if (m) n = Math.max(n, +m[1]); }); return base + ' ' + (n + 1); };
   const name = nmOf(); let fp, label;
+  // qələm kimi: rəf / arakəsmə düzbucaqlı + say ilə gəldikdə (W və H var, L yoxdur) — freeRectAdd-ə yönləndirilir
+  if ((o.part === 'shelf' || o.part === 'part') && num(o.W) >= 20 && num(o.H) >= 20 && !num(o.L)) {
+    if (!(c.panels || []).length) return { ok: false, msg: 'Əvvəlcə korpusu çəkin — ' + base.toLowerCase() + ' korpusun içində qoyulur' };
+    const W0 = num(o.W), H0 = num(o.H), x0 = sx > 0 ? x : x - W0, y0 = sy > 0 ? y : y - H0;
+    const b = build(c, S), oo = b.origin || { x: 0, y: 0 };
+    const nn = Math.max(1, Math.min(8, Math.round(num(o.n) || 1)));
+    return freeRectAdd(c, S, { x0: x0 - oo.x, x1: x0 + W0 - oo.x, y0: y0 - oo.y, y1: y0 + H0 - oo.y }, o.part, nn, { d: d });
+  }
   if (P0.ax === 'h' || P0.ax === 'v') {
     const L = num(o.L); if (!(L >= 20 && L <= 6000)) return { ok: false, msg: 'Uzunluq 20–6000 mm olmalıdır' };
     if (P0.rod) { const x0 = sx > 0 ? x : x - L; fp = fpanel({ name, shape: 'tube', prof: '20x20', fin: 'chrome', axis: 'x', w: Math.round(L), x: r1(x0 + L / 2), y: r1(y), z: zc, own: 1 }); label = name + ' ' + fmt(Math.round(L)) + ' mm'; }
@@ -5668,16 +5676,17 @@ function cadAdd(c0, S, o) {
   } else {
     const W = num(o.W), H = num(o.H) || P0.H || 0; if (!(W >= 20 && H >= 20)) return { ok: false, msg: 'En və hündürlük ən azı 20 mm olmalıdır' };
     const x0 = sx > 0 ? x : x - W, y0 = sy > 0 ? y : y - H, rc = { x0, x1: x0 + W, y0, y1: y0 + H };
-    if (o.part === 'box' || o.part === 'panel') {   // qələmdən gələn tiplər: açıq qutu (yan+alt+üst+arxa) və ya tək düz panel
+    if (o.part === 'box' || o.part === 'panel' || o.part === 'shelf' || o.part === 'part') {   // qələmdən gələn tiplər: düzbucaqlı + say ilə əlavə edilir
       if (!(c.panels || []).length) return { ok: false, msg: 'Əvvəlcə korpusu çəkin — ' + base.toLowerCase() + ' korpusun içində qoyulur' };
       const b = build(c, S), oo = b.origin || { x: 0, y: 0 };
-      const r2 = freeRectAdd(c, S, { x0: rc.x0 - oo.x, x1: rc.x1 - oo.x, y0: rc.y0 - oo.y, y1: rc.y1 - oo.y }, o.part, 1, { d: o.d || P0.d || 400 });
+      const nn = Math.max(1, Math.min(8, Math.round(num(o.n) || 1)));
+      const r2 = freeRectAdd(c, S, { x0: rc.x0 - oo.x, x1: rc.x1 - oo.x, y0: rc.y0 - oo.y, y1: rc.y1 - oo.y }, o.part, nn, { d: o.d || P0.d || 400 });
       if (!r2.ok) return r2;
       return Object.assign(r2, { msg: base + ' ' + fmt(Math.round(W)) + ' × ' + fmt(Math.round(H)) + ' mm əlavə olundu' });
     }
     if (o.part === 'door' || o.part === 'drawer') {   // qapı / siyirmə: qələmin qaydası (fasad 3 mm ara ilə, siyirmənin qutusu, dərinlik yanlara görə)
       if (!(c.panels || []).length) return { ok: false, msg: 'Əvvəlcə korpusu çəkin (yan, üst, alt) — ' + base.toLowerCase() + ' korpusun önünə qoyulur' };
-      const b = build(c, S), oo = b.origin || { x: 0, y: 0 }, r = freeRectAdd(c, S, { x0: rc.x0 - oo.x, x1: rc.x1 - oo.x, y0: rc.y0 - oo.y, y1: rc.y1 - oo.y }, o.part, o.part === 'drawer' ? Math.max(1, Math.min(8, Math.round(num(o.n) || 1))) : o.part === 'door' ? Math.max(1, Math.min(2, Math.round(num(o.n) || 1))) : 1, { gap: num(o.gap), inset: !!o.inset, gE: o.gE, gM: o.gM, gV: o.gV, hinge: o.hinge });
+      const b = build(c, S), oo = b.origin || { x: 0, y: 0 }, r = freeRectAdd(c, S, { x0: rc.x0 - oo.x, x1: rc.x1 - oo.x, y0: rc.y0 - oo.y, y1: rc.y1 - oo.y }, o.part, o.part === 'drawer' ? Math.max(1, Math.min(8, Math.round(num(o.n) || 1))) : o.part === 'door' ? Math.max(1, Math.min(6, Math.round(num(o.n) || 1))) : 1, { gap: num(o.gap), inset: !!o.inset, gE: o.gE, gM: o.gM, gV: o.gV, hinge: o.hinge, pattern: o.pattern, hp: o.hp });
       if (!r.ok) return r;
       return Object.assign(r, { msg: base + ' ' + fmt(Math.round(W)) + ' × ' + fmt(Math.round(H)) + ' mm əlavə olundu' }); }
     if (o.part === 'back') {   // arxalıq: DVP (mat back) və ya laminat lövhə; bz0 — arxalığın arxa üzü

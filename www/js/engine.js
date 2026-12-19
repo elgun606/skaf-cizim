@@ -5947,6 +5947,8 @@ function normFreePanel(p, S) {
   if (!['over', 'half', 'inset'].includes(o.fit)) delete o.fit;   // qapı qoyuluşu: üstdən (nakladnoy) / yarım / içəri (vkladnoy) — yalnız görsəl işarə
   ['x', 'y', 'z'].forEach(k => { o[k] = clamp(num(o[k]), -5000, 12000); });
   o.rot = clamp(num(o.rot), -360, 360);
+  if (o.rotX !== undefined) { o.rotX = clamp(num(o.rotX), -360, 360); if (!o.rotX) delete o.rotX; }
+  if (o.rotZ !== undefined) { o.rotZ = clamp(num(o.rotZ), -360, 360); if (!o.rotZ) delete o.rotZ; }
   o.edge = +o.edge === -1 ? -1 : (+o.edge === 0 || EDGE_TH.includes(+o.edge)) ? +o.edge : -1;
   if (o.shape === 'ring' || o.shape === 'curve' || o.shape === 'leg' || o.shape === 'tube') o.orient = 'flat';
   if (o.shape === 'soft') { o.orient = 'front'; o.sk = SOFT_K[o.sk] ? o.sk : 'pouf'; o.sd = clamp(num(o.sd, o.sk === 'panel' ? 40 : o.sk === 'cushion' ? 60 : 400), 10, 1500);

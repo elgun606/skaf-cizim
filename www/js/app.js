@@ -4901,6 +4901,11 @@ function fabHTML(act, ft, fc, attrs) {
   return `<div class="fld"><span>Parça növü <span class="info">· ${E.fabPrice(S, ft)} ₼/m²</span></span><div class="seg" role="group" style="flex-wrap:wrap">${E.FAB_TYPES.map(([k, l]) => fb('ft', k, ft === k, esc(l))).join('')}</div></div>
     <div class="fld"><span>Parçanın rəngi <span class="info">· ${esc((E.FAB_COLORS.find(x => x[0] === fc) || [0, fc])[1])}</span></span><div class="fins cols fabs" role="group" aria-label="Parçanın rəngi">${E.FAB_COLORS.map(([c0, n]) => fb('fc', c0, fc === c0, `<i style="background:${c0}"></i>${esc(n)}`, 'fin', n)).join('')}</div></div>`;
 }
+// panel anchor: hansı nöqtəyə görə yerləşir — mərkəz (CC) defolt, künclər (TL/TR/BL/BR) və orta nöqtələr (TC/BC/CL/CR)
+function fpAnchorDx(fp) { const a = ui.fpAnch || 'CC'; const sx = a[1] === 'L' ? -1 : a[1] === 'R' ? 1 : 0; return sx * (fp.w || 0) / 2; }
+function fpAnchorDy(fp) { const a = ui.fpAnch || 'CC'; const sy = a[0] === 'T' ? 1 : a[0] === 'B' ? -1 : 0; return sy * (fp.h || 0) / 2; }
+function fpAnchorX(fp) { return Math.round((fp.x + fpAnchorDx(fp)) * 10) / 10; }
+function fpAnchorZ(fp) { return fp.z; }   // z anchor hazırda dəyişmir — panel qalınlığı az olduğundan
 function fpEdHTML(c, b, p) {
   const fp = c.panels.find(x => x.id === p.fp); if (!fp) return '';
   const sh = fp.shape, rr = sh === 'ring' || sh === 'curve' || sh === 'leg' || sh === 'tube' || sh === 'brace';
@@ -4941,8 +4946,11 @@ function fpEdHTML(c, b, p) {
     ${sh === 'rect' && fp.orient === 'front' ? fpDoorHTML(fp) : ''}
     ${sh === 'curve' ? '<p class="info" style="margin:0">Əyri panel: kəsim siyahısına açılmış ölçü (qövs uzunluğu × hündürlük) düşür. Flex MDF, əyilən fanera və ya arxadan yarıq (kerf) kəsimi ilə əyilir.</p>' : ''}
     <h4 class="ph4" data-tl="Yer">Yeri</h4>
-    <p class="info" style="margin:0">${rr ? 'X və Z — qövsün dairə mərkəzi' : 'X və Z — panelin mərkəzi'}; hündürlük — panelin alt kənarı döşəmədən.</p>
+    <p class="info" style="margin:0">${rr ? 'X və Z — qövsün dairə mərkəzi' : 'X və Z — panelin <b>mərkəzi</b>'}; hündürlük — panelin alt kənarı döşəmədən. Küncə görə yerləşdirmək üçün aşağıdakı düymələrdən istifadə edin.</p>
     ${nf('x', 'X — soldan sağa', fp.x, -5000, 12000)}${nf('z', 'Z — arxadan önə', fp.z, -5000, 12000)}${nf('y', 'Hündürlük (altı)', fp.y, -5000, 12000)}
+    <div class="fld"><span>Künc / orta nöqtəyə görə yerləşdir<br><span class="info">tini tıqlayın, sonra X və Y yazın — panel həmin tin o yerdə olacaq</span></span>
+      <div class="seg" role="group" style="flex-wrap:wrap" aria-label="Anchor">${[['TL', '↖'], ['TC', '↑'], ['TR', '↗'], ['CL', '←'], ['CC', '●'], ['CR', '→'], ['BL', '↙'], ['BC', '↓'], ['BR', '↘']].map(([v, l]) => `<button type="button" data-act="fpMove" data-v="${v}" title="Bu küncü X və Y-ə oturt">${l}</button>`).join('')}</div>
+      <p class="info" style="margin:0">Hazırda mərkəz (${fmt(fp.x)}, ${fmt(fp.y)}); sol alt künc (${fmt(fp.x - (fp.w || 0) / 2)}, ${fmt(fp.y)}); sağ üst (${fmt(fp.x + (fp.w || 0) / 2)}, ${fmt(fp.y + (fp.h || 0))})</p></div>
     <div class="fld"><span>Sürüşdür <em style="font-weight:normal;color:#666">— oxla ya da addım yaz</em></span>
       <div class="row" style="gap:4px;flex-wrap:wrap;align-items:center">
         <input class="inp num" id="fp-step" type="text" inputmode="decimal" value="${ui.fpStep || 50}" style="max-width:70px" placeholder="50" aria-label="Addım mm">
@@ -4954,8 +4962,13 @@ function fpEdHTML(c, b, p) {
         <button type="button" class="btn ghost" data-act="fpNudge" data-ax="z" data-dir="-1" title="Arxaya" style="min-height:34px;min-width:34px">⤴</button>
         <button type="button" class="btn ghost" data-act="fpNudge" data-ax="z" data-dir="1" title="Önə" style="min-height:34px;min-width:34px">⤵</button>
       </div></div>
-    ${nf('rot', 'Fırlanma', fp.rot, -360, 360, '°', 'yuxarıdan baxanda')}
+    ${nf('rot', 'Fırlanma Y (yuxarıdan)', fp.rot, -360, 360, '°', 'yuxarıdan baxanda — ətraflı fırlanma')}
     <div class="row">${[-90, -15, 15, 90].map(v => `<button type="button" class="btn ghost" data-act="fpRot" data-v="${v}" style="min-height:34px">${v > 0 ? '+' : '−'}${Math.abs(v)}°</button>`).join('')}</div>
+    ${nf('rotX', 'Fırlanma X (önə-arxa yıxan)', fp.rotX || 0, -360, 360, '°', 'panel öndən geriyə əyilir — rəfi yana çevirmək üçün')}
+    <div class="row">${[-90, -15, 15, 90].map(v => `<button type="button" class="btn ghost" data-act="fpRotAx" data-ax="rotX" data-v="${v}" style="min-height:34px">${v > 0 ? '+' : '−'}${Math.abs(v)}°</button>`).join('')}</div>
+    ${nf('rotZ', 'Fırlanma Z (yan yıxan)', fp.rotZ || 0, -360, 360, '°', 'panel soldan sağa əyilir — şaquli paneli üfüqi etmək')}
+    <div class="row">${[-90, -15, 15, 90].map(v => `<button type="button" class="btn ghost" data-act="fpRotAx" data-ax="rotZ" data-v="${v}" style="min-height:34px">${v > 0 ? '+' : '−'}${Math.abs(v)}°</button>`).join('')}</div>
+    <div class="row">${[['rotX', 90, '⬆ 90° önə'], ['rotX', -90, '⬇ 90° arxaya'], ['rotZ', 90, '↻ 90° saat əqrəbi'], ['rotZ', -90, '↺ 90° əks']].map(([ax, v, l]) => `<button type="button" class="btn ghost" data-act="fpRotAx" data-ax="${ax}" data-v="${v}" style="min-height:34px">${l}</button>`).join('')}</div>
     ${sh === 'soft' ? '<div hidden>' : `<h4 class="ph4" data-tl="Material">Material və kromka</h4>
     ${matPickHTML('fp.mat', fp.mat === 'body' ? c.body : fp.mat === 'facade' ? c.facade : fp.mat === 'back' ? c.back : fp.mat, [['body', 'Korpus rəngi', fp.mat === 'body'], ['facade', 'Fasad rəngi', fp.mat === 'facade']].concat(fp.mat === 'back' || /arxa/i.test(fp.name) ? [['back', 'Arxa (DVP)', fp.mat === 'back']] : []), `<select class="inp" data-k="fp.mat" aria-label="Material">${mats}</select>`)}`}
     ${fp.orient === 'front' && (fp.mat === 'back' || /arxası/i.test(fp.name)) ? E.hasThickBack(c, S, fp.id) ? `<div class="fld"><span>Laminat arxa necə vurulsun?<br><span class="info">içəridən: yanların, altın və üstün arasına oturur, rəf və arakəsmələr arxa qalınlığı qədər qısa kəsilir; arxadan üstə: bütün qutunu arxadan örtür</span></span><div class="seg" role="group"><button type="button" data-set="c.backIn" data-vt="int" data-v="1" aria-pressed="${c.backIn !== false}">İçəridən</button><button type="button" data-set="c.backIn" data-vt="int" data-v="0" aria-pressed="${c.backIn === false}">Arxadan üstə</button></div></div>` : '' : ''}
@@ -5018,6 +5031,7 @@ function fpCmd(a, t) {
     else fp[f] = x;
     afterEdit('fp.' + f, 'btn'); return; }
   if (a === 'fpRot') { let r = (fp.rot || 0) + parseFloat(t.dataset.v); while (r > 180) r -= 360; while (r < -180) r += 360; fp.rot = r; afterEdit('fp.rot', 'btn'); }
+  if (a === 'fpRotAx') { const ax = t.dataset.ax, dv = parseFloat(t.dataset.v); let r = (fp[ax] || 0) + dv; while (r > 180) r -= 360; while (r < -180) r += 360; fp[ax] = r; afterEdit('fp.' + ax, 'btn'); toast(fp.name + ': ' + ax + ' = ' + r + '°'); }
   if (a === 'fpFit') { const x = t.dataset.x, b = E.build(c, S), me = (b.parts || []).find(p => p.fp === fp.id);
     // qapı qoyuluşu: üstdən (yan və üstün önündə), yarım (yan içində, üst önündə), içəri (korpusun içində); t = panelin öz qalınlığı
     const tFac = me && me.box ? me.box.sz : 18, prev = fp.fit || 'over', shift = { over: 0, half: -tFac / 2, inset: -tFac }[x] - { over: 0, half: -tFac / 2, inset: -tFac }[prev];
@@ -10404,7 +10418,17 @@ async function act(a, t) {
     case 'fitAll': setFit('*', t.dataset.v); break;
     case 'grpPick': { ui.grpKey = ui.grpKey === t.dataset.v ? '' : t.dataset.v; const el = $('#grpList'), c0 = C(); if (el && c0) el.innerHTML = grpListHTML(c0); break; }
     case 'grpAx': { ui.grpAx = ui.grpAx || {}; ui.grpAx[t.dataset.g] = t.dataset.v; ui.grpOpen = true; safeAll([() => { const el = $('#grpList'), c0 = C(); if (el && c0) el.innerHTML = grpListHTML(c0); }, () => { if (!$('#shPart').hidden && String(ui.part || '').startsWith('fp:')) renderPart(); }]); break; }
-    case 'fpOpen': case 'fpAdd': case 'fpDup': case 'fpDel': case 'fpShape': case 'fpSet': case 'fpRot': case 'fpCnc': case 'fpDoor': case 'fpFit': fpCmd(a, t); break;
+    case 'fpOpen': case 'fpAdd': case 'fpDup': case 'fpDel': case 'fpShape': case 'fpSet': case 'fpRot': case 'fpCnc': case 'fpDoor': case 'fpFit': case 'fpRotAx': fpCmd(a, t); break;
+    case 'fpAnch': { ui.fpAnch = t.dataset.v; renderSecEd(); break; }
+    case 'fpMove': { const c = C(), id = ui.part; if (!c || !id) break;
+      const fp = c.panels && c.panels.find(x => x.id === id); if (!fp) break;
+      // fp.x və fp.y mərkəzdir, amma istifadəçinin basdığı tin x/y koordinatlarında olmalıdır
+      const v = t.dataset.v, sx = v[1] === 'L' ? -1 : v[1] === 'R' ? 1 : 0, sy = v[0] === 'T' ? 1 : v[0] === 'B' ? -1 : 0;
+      // hazırki X/Y sahələrinin dəyərini oxu və bunları yeni tin mövqeyi say
+      const x0 = +((document.querySelector('[data-k="fp.x"]') || {}).value || fp.x), y0 = +((document.querySelector('[data-k="fp.y"]') || {}).value || fp.y);
+      fp.x = Math.round((x0 - sx * (fp.w || 0) / 2) * 10) / 10;
+      fp.y = Math.round((y0 - (sy > 0 ? (fp.h || 0) : 0)) * 10) / 10;
+      afterEdit('fp.anchor', 'btn'); toast(fp.name + ': ' + v + ' → (' + fmt(x0) + ', ' + fmt(y0) + ')'); break; }
     case 'fpNudge': { const c = C(), id = ui.part; if (!c || !id) break;
       const fp = c.panels && c.panels.find(x => x.id === id); if (!fp) break;
       const stepEl = $('#fp-step'), step = Math.max(0.1, Math.min(1000, +(stepEl && stepEl.value.replace(',', '.')) || 50));

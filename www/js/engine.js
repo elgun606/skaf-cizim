@@ -379,6 +379,7 @@ function normCabinet(c, S) {
   o.doors = Object.assign({ type: 'none', count: 0 }, isObj(o.doors) ? o.doors : {});
   if (!['none', 'hinged', 'sliding'].includes(o.doors.type)) o.doors.type = 'none';
   o.doors.count = clamp(int(o.doors.count), 0, 8);
+  if (!['std', 'soft'].includes(o.hingeKind)) delete o.hingeKind;   // şkaf səviyyəsində petlə növü (çertyoj seçimi); boş — standart (hwSoft ayarına baxılır)
   if (!['internal', 'facade'].includes(o.drawerType)) o.drawerType = 'internal';
   if (!JOINS[o.join]) delete o.join;
   o.obst = (Array.isArray(o.obst) ? o.obst : []).filter(isObj).slice(0, 10).map(b => { const ty = ['pipe', 'beam'].includes(b.type) ? b.type : 'column';

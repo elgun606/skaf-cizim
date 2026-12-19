@@ -3223,9 +3223,17 @@ function cadHit(mm) {
 function cadSelPop(p, cx, cy) {
   const K = cadK(), c = C(), fp = c.panels.find(q => q.id === p.fp); if (!fp) return; K.sel = fp.id;
   const pop = $('#cadPop'); pop.hidden = false; const ed = cadEditOf(fp);
+  const isDoor = fp.hw === 'door', isDrw = fp.hw === 'drawer';
+  const curH = c.handle || { id: 'bar-128' }, hid = curH.id;
+  // qapı / siyirmə üçün geniş pop-up: menteşə, tutacaq yeri, tutacaq ölçüsü, rels növü (siyirmə), petlə növü (qapı)
+  const doorOpts = isDoor ? `<div class="cadgl">Menteşə yeri</div><div class="cadicos">${['L', 'R'].map(h => `<button type="button" class="cadico${(fp.hinge || 'L') === h ? ' on' : ''}" data-act="cadHinge" data-v="${h}" aria-pressed="${(fp.hinge || 'L') === h}">${cadHingeSVG(h, 1)}<span>${h === 'L' ? 'Solda' : 'Sağda'}</span></button>`).join('')}</div>` : '';
+  const hpOpts = (isDoor || isDrw) ? `<div class="cadgl">Tutacağın yeri</div><div class="cadicos">${[['', 'Avto'], ['top', 'Yuxarı'], ['center', 'Orta'], ['bottom', 'Aşağı']].map(([v, l]) => `<button type="button" class="cadico${(fp.hp || '') === v ? ' on' : ''}" data-act="cadFpHp" data-v="${v}">${handlePosSVG(v || 'auto')}<small>${l}</small></button>`).join('')}</div>` : '';
+  const slideOpts = isDrw ? `<div class="cadgl">Siyirmə relsi</div><div class="cadicos">${[['ball', 'Şarikli (yandan)'], ['hidden', 'Gizli damperli (altdan)'], ['tip', 'Gizli + itələ-aç']].map(([v, l]) => { const cur = fp.sk === 'A' ? (fp.tip ? 'tip' : 'hidden') : 'ball'; return `<button type="button" class="cadico${cur === v ? ' on' : ''}" data-act="cadFpSlide" data-v="${v}"><small>${l}</small></button>`; }).join('')}</div>` : '';
+  const hingeKindOpts = isDoor ? `<div class="cadgl">Petlə növü <em>bütün şkafa</em></div><div class="cadicos">${[['std', 'Standart'], ['soft', 'Damperli (yumşaq)']].map(([v, l]) => `<button type="button" class="cadico${((c.hingeKind || 'std')) === v ? ' on' : ''}" data-act="cadHingeKind" data-v="${v}"><small>${l}</small></button>`).join('')}</div>` : '';
+  const hSizeOpts = (isDoor || isDrw) ? `<div class="cadgl">Tutacaq <em>bütün şkafa</em></div><div class="cadicos">${[['bar-96', '96'], ['bar-128', '128'], ['bar-160', '160'], ['bar-192', '192'], ['bar-256', '256'], ['bar-448', '448'], ['knob-30', 'Knopka'], ['push', 'Push-to-open']].map(([v, l]) => `<button type="button" class="cadico${hid === v ? ' on' : ''}" data-act="cadFpHsize" data-v="${v}"><small>${l}${/^bar-\d+$/.test(v) ? ' mm' : ''}</small></button>`).join('')}</div>` : '';
   pop.innerHTML = `<div class="skh"><b>${esc(fp.name)} · ${fmt(Math.round(p.box.sx * 10) / 10)} × ${fmt(Math.round(p.box.sy * 10) / 10)} mm</b><button type="button" class="iconbtn" data-act="cadPopX" aria-label="Bağla">×</button></div>
-    ${fp.hw === 'door' ? `<div class="cadgl">Menteşə</div><div class="cadicos">${['L', 'R'].map(h => `<button type="button" class="cadico${(fp.hinge || 'L') === h ? ' on' : ''}" data-act="cadHinge" data-v="${h}" aria-pressed="${(fp.hinge || 'L') === h}">${cadHingeSVG(h, 1)}<span>${h === 'L' ? 'Solda' : 'Sağda'}</span></button>`).join('')}</div>` : ''}
-    <div class="cadml">${ed ? '<button type="button" class="btn" data-act="cadEdit">✏️ Ölçü / yer</button>' : ''}${fp.hw === 'door' || fp.hw === 'drawer' ? '<button type="button" class="btn" data-act="cadRedo">↺ Yenidən qur</button>' : ''}<button type="button" class="btn" data-act="cadDel">🗑 Sil</button></div>`;
+    ${doorOpts}${hpOpts}${slideOpts}${hSizeOpts}${hingeKindOpts}
+    <div class="cadml">${ed ? '<button type="button" class="btn" data-act="cadEdit">✏️ Ölçü / yer</button>' : ''}${isDoor || isDrw ? '<button type="button" class="btn" data-act="cadRedo">↺ Yenidən qur</button>' : ''}<button type="button" class="btn" data-act="cadDel">🗑 Sil</button></div>`;
   K.selAt = [cx, cy]; cadPopPos(pop, cx, cy); cadDraw();
 }
 // paneldən dialoqun dəyərləri (qapı / siyirmə — yalnız silmək)
@@ -3271,6 +3279,19 @@ function cadAct(a, t) {
     case 'cadBf': { const D = K.dlg; if (!D) return true; D.bf = t.dataset.v; cadRefresh(); return true; }
     case 'cadHinge': { const c = C(), fp = c.panels.find(q => q.id === K.sel); if (!fp) return true; const cab = E.clone(c); cab.panels.find(q => q.id === fp.id).hinge = t.dataset.v;
       cadCommit(E.normCabinet(cab, S), fp.name + ': menteşə ' + (t.dataset.v === 'R' ? 'sağda' : 'solda')); const r = K.selAt || [200, 200], hit = (cadBuild().parts || []).find(p => p.fp === fp.id); if (hit) cadSelPop(hit, r[0], r[1]); return true; }
+    case 'cadFpHp': { const c = C(), fp = c.panels.find(q => q.id === K.sel); if (!fp) return true; const cab = E.clone(c), q = cab.panels.find(z => z.id === fp.id);
+      if (t.dataset.v) q.hp = t.dataset.v; else delete q.hp;
+      cadCommit(E.normCabinet(cab, S), fp.name + ': tutacaq ' + (t.dataset.v || 'avto')); const ra = K.selAt || [200, 200], h2 = (cadBuild().parts || []).find(p => p.fp === fp.id); if (h2) cadSelPop(h2, ra[0], ra[1]); return true; }
+    case 'cadFpSlide': { const c = C(), fp = c.panels.find(q => q.id === K.sel); if (!fp || fp.hw !== 'drawer') return true; const cab = E.clone(c), q = cab.panels.find(z => z.id === fp.id), v = t.dataset.v;
+      if (v === 'ball') { delete q.sk; delete q.tip; } else if (v === 'hidden') { q.sk = 'A'; delete q.tip; } else if (v === 'tip') { q.sk = 'A'; q.tip = true; }
+      cadCommit(E.normCabinet(cab, S), fp.name + ': rels ' + v); const ra = K.selAt || [200, 200], h3 = (cadBuild().parts || []).find(p => p.fp === fp.id); if (h3) cadSelPop(h3, ra[0], ra[1]); return true; }
+    case 'cadFpHsize': { const c = C(); if (!c) return true; const cab = E.clone(c), cur = cab.handle || { id: 'bar-128', fin: 'black' }, id = t.dataset.v;
+      cab.handle = Object.assign({}, cur, { id, fin: id === 'push' ? undefined : (cur.fin || 'black') });
+      cadCommit(E.normCabinet(cab, S), 'Tutacaq: ' + (E.HANDLE_BY[id] ? E.HANDLE_BY[id].name : id));
+      const fp = c.panels.find(q => q.id === K.sel), ra = K.selAt || [200, 200]; if (fp) { const h4 = (cadBuild().parts || []).find(p => p.fp === fp.id); if (h4) cadSelPop(h4, ra[0], ra[1]); } return true; }
+    case 'cadHingeKind': { const c = C(); if (!c) return true; const cab = E.clone(c); cab.hingeKind = t.dataset.v;
+      cadCommit(E.normCabinet(cab, S), 'Petlə: ' + (t.dataset.v === 'soft' ? 'damperli' : 'standart'));
+      const fp = c.panels.find(q => q.id === K.sel), ra = K.selAt || [200, 200]; if (fp) { const h5 = (cadBuild().parts || []).find(p => p.fp === fp.id); if (h5) cadSelPop(h5, ra[0], ra[1]); } return true; }
     case 'cadCell': { const D = K.dlg; if (!D) return true; D.cell = +t.dataset.v; cadRefresh(); return true; }
     case 'cadMode': { const D = K.dlg; if (!D) return true; const o = Object.assign({}, D, { mode: t.dataset.v, fromPt: t.dataset.v === 'pt', plan: null });
       if (t.dataset.v === 'pt' && D.plan && D.plan.add) Object.assign(o, { x: D.plan.add.x, y: D.plan.add.y, sx: D.plan.add.sx, sy: D.plan.add.sy, ts: D.plan.add.ts, z0: D.plan.add.z0, d: D.plan.add.d || D.d, L: D.plan.add.L || D.L, W: D.plan.add.W || D.W, H: D.plan.add.H || D.H });

@@ -42,6 +42,48 @@ let c4 = start(); { let r = E.cadModule(c4, S, { x: 0, y: 0, W: 1000, H: 1800, D
   t(errs(c4).length === 0, 'bölünmüş modul səhvsiz: ' + JSON.stringify(errs(c4)));
   r = E.cadDivide(c4, S, { x: 5000, y: 5000, kind: 'shelf', n: 2 }); t(!r.ok, 'boş yerdə bölmə olmamalı');
   r = E.cadDivide(c4, S, { x: 500, y: ys[0] + 100, kind: 'shelf', n: 10 }); t(!r.ok || errs(r.cab).length === 0, 'çox kiçik bölmə'); }
+// 9) modulu dəyiş / təkrarla / sil
+{ let k = start(); let r = E.cadModule(k, S, { x: 0, y: 0, W: 600, H: 820, D: 560, pl: 100, dr: 2, sh: 1, n: 3, chain: true, key: 'kb' }); k = r.cab;
+  const ids = [...new Set(k.panels.map(p => p.mod))]; t(ids.length === 3 && k.panels.every(p => p.mod), 'hər detal modula aid olmalı: ' + ids.length);
+  t(k.panels.filter(p => p.hw === 'door').every(p => p.mod), 'qapılar da modula aid');
+  const I1 = E.cadModInfo(k, k.panels.find(p => p.name === 'Modul 2 alt').mod); t(I1 && I1.mp && I1.mp.x === 600 && I1.mp.shareL && I1.num === 2, 'modul 2 məlumatı: ' + JSON.stringify(I1 && I1.mp));
+  // ortadakını genişlət: sağdakı sürüşməli
+  r = E.cadModEdit(k, S, I1.id, { W: 800, dr: 1, sh: 2 }); t(r.ok, 'dəyiş: ' + r.msg); k = r.cab;
+  t(errs(k).length === 0, 'dəyişəndən sonra səhvsiz: ' + JSON.stringify(errs(k)));
+  { const B = bounds(k); t(Math.abs(B.x1 - B.x0 - 2000) < 0.5, 'ümumi en 2000 olmalı: ' + (B.x1 - B.x0)); }
+  t(k.panels.filter(p => p.hw === 'door').length === 5, 'qapı sayı 2+1+2: ' + k.panels.filter(p => p.hw === 'door').length);
+  t(k.panels.some(p => p.name === 'Modul 2 alt'), 'nömrə saxlanmalı');
+  // daralt
+  r = E.cadModEdit(k, S, I1.id, { W: 450 }); t(r.ok, 'daralt: ' + r.msg); k = r.cab; t(errs(k).length === 0, 'daraltdıqdan sonra səhvsiz: ' + JSON.stringify(errs(k)));
+  { const B = bounds(k); t(Math.abs(B.x1 - B.x0 - 1650) < 0.5, 'ümumi en 1650: ' + (B.x1 - B.x0)); }
+  // təkrarla sağına və üstünə
+  const last = k.panels.find(p => p.name === 'Modul 3 alt').mod;
+  r = E.cadModCopy(k, S, last, 'R'); t(r.ok, 'təkrarla: ' + r.msg); k = r.cab; t(errs(k).length === 0, 'təkrardan sonra səhvsiz: ' + JSON.stringify(errs(k)));
+  r = E.cadModCopy(k, S, last, 'U'); t(r.ok, 'üstünə təkrarla: ' + r.msg); k = r.cab;
+  r = E.cadModCopy(k, S, last, 'R'); t(!r.ok, 'dolu yerə təkrar olmamalı');
+  // ortadakını sil: sağdakı (ortaq yanlı) öz yanını saxlamalı
+  const n0 = k.panels.length; r = E.cadModDel(k, S, I1.id); t(r.ok, 'sil: ' + r.msg); k = r.cab;
+  t(k.panels.length < n0 && !k.panels.some(p => p.mod === I1.id), 'modul silinməli');
+  const m3 = k.panels.filter(p => /^Modul 3 /.test(p.name)); t(m3.some(p => p.name === 'Modul 3 sol yan'), 'qonşu ortaq yanı saxlamalı: ' + m3.map(p => p.name));
+  t(errs(k).length === 0, 'silindikdən sonra səhvsiz: ' + JSON.stringify(errs(k)));
+  const I3 = E.cadModInfo(k, m3[0].mod); t(I3.mp.shareL === false, 'qonşu artıq ortaq yan istifadə etmir');
+  r = E.cadModEdit(k, S, I3.id, { sh: 3 }); t(r.ok && errs(r.cab).length === 0, 'qonşunu sonra dəyiş: ' + r.msg + JSON.stringify(r.ok && errs(r.cab)));
+  t(r.ok && r.cab.panels.filter(p => / yan$/.test(p.name) && /^Modul 3 /.test(p.name)).length === 2, 'qonşu 2 yanla qurulmalı');
+  // normCabinet mod / mp saxlayır
+  const nk = E.normCabinet(JSON.parse(JSON.stringify(k)), S); t(nk.panels.filter(p => p.mp).length === k.panels.filter(p => p.mp).length, 'saxlanma: mp itməməli'); }
+// 10) doldur: qapı / siyirmə; tor
+{ let k = start(); let r = E.cadModule(k, S, { x: 0, y: 0, W: 1000, H: 1800, D: 400 }); k = r.cab;
+  r = E.cadDivide(k, S, { x: 500, y: 900, kind: 'grid', n: 2, m: 3 }); t(r.ok, 'tor: ' + r.msg); k = r.cab;
+  t(k.panels.filter(p => /^Arakəsmə/.test(p.name)).length === 1 && k.panels.filter(p => /^Rəf \d/.test(p.name)).length === 4, 'tor 2×3: 1 arakəsmə, 4 rəf');
+  t(errs(k).length === 0, 'tor səhvsiz: ' + JSON.stringify(errs(k)));
+  r = E.cadFill(k, S, { x: 250, y: 200, kind: 'drawer', n: 2 }); t(r.ok, 'siyirmə ilə doldur: ' + r.msg); k = r.cab;
+  r = E.cadFill(k, S, { x: 750, y: 200, kind: 'door', n: 1 }); t(r.ok, 'qapı ilə doldur: ' + r.msg); k = r.cab;
+  r = E.cadFill(k, S, { x: 750, y: 200, kind: 'door', n: 1 }); t(!r.ok, 'ikinci dəfə olmamalı');
+  t(errs(k).length === 0, 'doldurulmuş səhvsiz: ' + JSON.stringify(errs(k)));
+  const b = E.build(k, S), o = b.origin, d = b.parts.find(p => p.hw === 'door' || (p.group === 'free-f' && /Qapı/.test(p.name)));
+  // sağ alt xana: sağda xarici yan (tam örtür), solda arakəsmə (yarı), altda alt panel (tam), üstdə rəf (yarı)
+  if (d) { const x0 = d.box.x + o.x, x1 = d.box.x + d.box.sx + o.x; t(x1 > 1000 - 3 && x1 <= 1000, 'qapı xarici yanı örtür: ' + x1); t(Math.abs(x0 - 500) < 3, 'qapı arakəsmənin yarısına: ' + x0); } else t(false, 'qapı tapılmadı');
+  r = E.cadFill(k, S, { x: 5000, y: 5000, kind: 'door' }); t(!r.ok, 'korpusdan kənarda doldurma olmamalı'); }
 // 8) təsadüfi: müxtəlif modullar yanbayan / üstünə
 let n = 0;
 for (let k = 0; k < 150; k++) { let cc = start(), last = null; const R = (a, b) => a + Math.floor(Math.random() * (b - a + 1));

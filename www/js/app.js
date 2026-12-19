@@ -35,9 +35,13 @@ const LS = {
 };
 // canlı baxış linki (?live=otaq#qoşulma): müştərinin cihazında öz yaddaşı oxunmur və yazılmır
 // eskiz baxışı (?bax=sifariş&k=açar&v=variant#e=ERP): müştəri ERP-də saxlanmış variantlara yalnız baxır (fırladır, yaxınlaşdırır), heç nə dəyişmir
-const VIEW_Q = (() => { try { const q = new URLSearchParams(location.search), id = +q.get('bax'), k = q.get('k') || '', m = /(?:^|[#&])e=([A-Za-z0-9_-]{8,400})/.exec(location.hash || '');
+const VIEW_Q0 = (() => { try { const q = new URLSearchParams(location.search), id = +q.get('bax'), k = q.get('k') || '', m = /(?:^|[#&])e=([A-Za-z0-9_-]{8,400})/.exec(location.hash || '');
   if (!(id > 0 && /^[a-f0-9]{8,64}$/.test(k) && m)) return null; const erp = decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))));
   return /^(https:\/\/[A-Za-z0-9.:-]+|http:\/\/(127\.0\.0\.1|localhost)(:\d+)?)(\/[\w.~%/-]*)?$/.test(erp) ? { view: true, id, k, v: Math.max(0, +q.get('v') || 0), erp: erp.replace(/\/+$/, '') } : null; } catch (e) { return null; } })();
+// mağaza görünüşü (?emb=shop): axca.az saytı iframe-də açır, layihə və ayarlar postMessage ilə gəlir — yalnız 3D baxış, yaddaş oxunmur və yazılmır
+const EMB_ORIGINS = /^https:\/\/(www\.)?axca\.az$|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+const EMB_Q = (() => { try { return new URLSearchParams(location.search).get('emb') === 'shop' && window.parent !== window ? { view: true, emb: true } : null; } catch (e) { return null; } })();
+const VIEW_Q = VIEW_Q0 || EMB_Q;
 const LIVE_Q0 = (() => { try { const r = new URLSearchParams(location.search).get('live'); return r && /^[a-z0-9]{10,20}$/.test(r) ? { room: r, cfg: location.hash.slice(1) } : null; } catch (e) { return null; } })();
 const LIVE_Q = LIVE_Q0 || VIEW_Q;   // müştəri cihazı (canlı və ya eskiz baxışı): öz yaddaşı oxunmur və yazılmır
 let S = E.normSettings(LIVE_Q ? null : LS.get(K.s));
@@ -11346,6 +11350,36 @@ async function viewLoad(no) {
   } catch (e) { logErr(e, 'view'); if (e.list && e.list.length && no) { VW.busy = false; return viewLoad(e.list[e.list.length - 1].no); } liveGate(esc(e.message || 'Eskiz açılmadı.'), false); }
   VW.busy = false; viewBar();
 }
+/* ===== Mağaza görünüşü (axca.az): ana səhifə layihəni göndərir, burada yalnız 3D göstərilir ===== */
+const EMB = { src: null, origin: '', key: '' };
+function embPost(m) { try { if (EMB.src && EMB.origin) EMB.src.postMessage(Object.assign({ t: 'skaf' }, m), EMB.origin); } catch (e) { /* yox */ } }
+function embApply(d) {
+  if (d.settings && typeof d.settings === 'object') { S = E.normSettings(d.settings); matCache.clear(); }
+  if (d.project && typeof d.project === 'object') {
+    const np = E.normProject(d.project, S); np.id = 'emb'; projects.clear(); projects.set(np.id, np);
+    ui.cur = np.id; ui.cab = 0; ui.sec = 0; ui.all = true;
+  }
+  if (['closed', 'open', 'hidden'].includes(d.door)) ui.door = d.door;
+  if (typeof d.dims === 'boolean') ui.dims = d.dims;
+  if (!projects.size) return;
+  const p = P(), b = p && p.cabinets[0] ? p.cabinets[0] : null, key = b ? b.kind + '|' + Math.round(b.W / 200) + '|' + Math.round(b.H / 200) : '';
+  REV++; ensureCur(); render3DTools();
+  if (V.ok) { rebuild3D(true); if (key !== EMB.key || d.view) fitCam(d.view === 'front' ? 'front' : 'iso'); applyMode(true); } else mark3D();
+  EMB.key = key; liveGate(null); embPost({ ev: 'shown' });
+}
+function embStart() {
+  document.body.classList.add('liveguest', 'viewguest', 'embshop');
+  ui.warn3d = false; ui.meas = false;   // müştəriyə ustanın xəbərdarlıqları və ölçmə aləti göstərilmir
+  document.documentElement.style.setProperty('--lbh', '10px');
+  liveGate('3D hazırlanır…', false);
+  window.addEventListener('message', e => {
+    if (e.source !== window.parent || !EMB_ORIGINS.test(e.origin)) return;
+    const d = e.data; if (!d || typeof d !== 'object' || d.t !== 'skaf') return;
+    EMB.src = e.source; EMB.origin = e.origin;
+    try { embApply(d); } catch (er) { logErr(er, 'emb'); embPost({ ev: 'error', msg: String(er && er.message || er) }); }
+  });
+  try { window.parent.postMessage({ t: 'skaf', ev: 'ready' }, '*'); } catch (e) { /* yox */ }
+}
 function viewGuestStart() {
   document.body.classList.add('liveguest', 'viewguest');
   liveGate('Eskiz yüklənir…', false); viewBar(); viewLoad(VIEW_Q.v);
@@ -11371,7 +11405,7 @@ function start(hot) {
   });
   initCloud();
   setTimeout(() => qSync(true).then(ch => { if (ch && ui.tab === 'xerite') renderXerite(); }), 2500);   // qalıq anbarı ERP ilə
-  if (VIEW_Q) viewGuestStart(); else if (LIVE_Q) liveGuestStart(); else liveHostInit();
+  if (VIEW_Q && VIEW_Q.emb) embStart(); else if (VIEW_Q) viewGuestStart(); else if (LIVE_Q) liveGuestStart(); else liveHostInit();
   // ERP-dən «Tətbiqdə aç» linki: .../#erp=123
   const erpHash = () => { const m = /(?:^|[#&])erp=(\d{1,9})/.exec(location.hash || ''); if (!m || LIVE_Q) return; history.replaceState(null, '', location.pathname + location.search); setTimeout(() => { const c = erpCfg(); if (c.url && c.key) erpOrder(+m[1]); else { erpOpenSheet(); toast('Əvvəl ERP bağlantısını qurun'); } }, 300); };
   erpHash(); window.addEventListener('hashchange', erpHash);

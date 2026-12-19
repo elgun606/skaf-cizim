@@ -3005,7 +3005,11 @@ function cadCornerSVG(q) {
   const on = q.v === 'on', Hr = on ? [6, 10, 48, 10] : [6, 10, 38, 10], Vr = on ? [44, 20, 10, 34] : [44, 10, 10, 44];
   const nw = 'fill="#2f6fdb" fill-opacity=".35" stroke="#2f6fdb" stroke-width="1.5"', ex = 'fill="var(--board)" stroke="var(--ink)" stroke-width="1"';
   const tr = [q.at === 'L' ? 'translate(60 0) scale(-1 1)' : '', q.pos === 'B' ? 'translate(0 60) scale(1 -1)' : ''].filter(Boolean).join(' ');
-  return `<svg viewBox="0 0 60 60" aria-hidden="true"><g${tr ? ` transform="${tr}"` : ''}><rect x="${Hr[0]}" y="${Hr[1]}" width="${Hr[2]}" height="${Hr[3]}" ${q.nw === 'h' ? nw : ex}/><rect x="${Vr[0]}" y="${Vr[1]}" width="${Vr[2]}" height="${Vr[3]}" ${q.nw === 'v' ? nw : ex}/></g></svg>`;
+  // yazılar çevrilmir: yeri əl ilə hesablanır
+  const fx = x => q.at === 'L' ? 60 - x : x, fy = y => q.pos === 'B' ? 60 - y : y, hn = q.pos === 'T' ? 'üst' : 'alt';
+  const tH = `<text x="${fx(Hr[0] + Hr[2] / 2 - 4)}" y="${fy(Hr[1] + 7.5) + (q.pos === 'B' ? 5 : 0)}" font-size="7" font-weight="700" text-anchor="middle" fill="${q.nw === 'h' ? '#1d4fae' : 'var(--ink)'}">${hn}</text>`;
+  const tV = `<text x="${fx(Vr[0] + 5)}" y="${fy(Vr[1] + Vr[3] / 2)}" font-size="7" font-weight="700" text-anchor="middle" fill="${q.nw === 'v' ? '#1d4fae' : 'var(--ink)'}" transform="rotate(-90 ${fx(Vr[0] + 5)} ${fy(Vr[1] + Vr[3] / 2)})" dy="2.5">yan</text>`;
+  return `<svg viewBox="0 0 60 60" aria-hidden="true"><g${tr ? ` transform="${tr}"` : ''}><rect x="${Hr[0]}" y="${Hr[1]}" width="${Hr[2]}" height="${Hr[3]}" ${q.nw === 'h' ? nw : ex}/><rect x="${Vr[0]}" y="${Vr[1]}" width="${Vr[2]}" height="${Vr[3]}" ${q.nw === 'v' ? nw : ex}/></g>${tH}${tV}</svg>`;
 }
 // dərinlik işarəsi: yandan görünüş, ön — sağda
 function cadDepthSVG(v) {
@@ -3048,7 +3052,7 @@ function cadRefresh(redrawJ) {
     if (!man) { i.value = av === '' ? '' : fmtN(av); i.classList.toggle('av', av !== ''); } });
   if (redrawJ !== false) cadJRender(); else cadJMark();
   const msg = $('#cadMsg', el); if (msg) { const m = P ? (P.ok ? '' : P.msg) : ''; msg.textContent = m; }
-  K.pv = P ? (P.add ? Object.assign({}, P.add) : null) : Object.assign({ part: D.part }, cadPtO(D));
+  K.pv = P ? (P.add && !P.need ? Object.assign({}, P.add) : null) : Object.assign({ part: D.part }, cadPtO(D));
   cadDraw();
 }
 const fmtN = v => String(Math.round(v * 10) / 10);
@@ -3060,8 +3064,11 @@ function cadJRender() {
   let h = '';
   if (P) {
     const grp = [];
-    if (P.corners.length) grp.push(`<div class="cadgrp"><div class="cadgl">Künc <em>toxun — dəyiş</em></div><div class="cadicos">${P.corners.map(q => ico('cadCorner', q.k, cadCornerSVG(q), q.pos === 'T' ? 'Üst' : 'Alt', true)).join('')}</div></div>`);
-    if (P.depth) grp.push(`<div class="cadgrp"><div class="cadgl">Dərinlikdə</div><div class="cadicos">${[['eq', 'Bərabər'], ['f', 'Öndən'], ['b', 'Arxadan']].map(([v, l]) => ico('cadZa', v, cadDepthSVG(v), l, (D.za || 'eq') === v)).join('')}
+    // künc: vəziyyət sözlə də (mavi — yeni detal)
+    const cLab = q => q.nw === 'v' ? (q.v === 'on' ? (q.pos === 'T' ? 'Üst panel yanı örtür' : 'Yan alt panelin üstündə') : (q.pos === 'T' ? 'Yan üst paneli örtür' : 'Yan alt paneli örtür'))
+      : (q.v === 'on' ? (q.pos === 'T' ? 'Yanların üstündə' : 'Yanların altında') : 'Yanların arasında');
+    if (P.corners.length) grp.push(`<div class="cadgrp"><div class="cadgl">Künc <em><i class="cadnew"></i> mavi — ${esc(E.cadName(K.kind, D.part).toLowerCase())} · toxun — dəyiş</em></div><div class="cadicos">${P.corners.map(q => ico('cadCorner', q.k, cadCornerSVG(q), cLab(q), true)).join('')}</div></div>`);
+    if (P.depth) grp.push(`<div class="cadgrp"><div class="cadgl">Dərinlikdə <em><i class="cadnew"></i> mavi — ${esc(E.cadName(K.kind, D.part).toLowerCase())}, boz — bağlandığı detal</em></div><div class="cadicos">${[['eq', 'Bərabər'], ['f', 'Öndən'], ['b', 'Arxadan']].map(([v, l]) => ico('cadZa', v, cadDepthSVG(v), l, (D.za || 'eq') === v)).join('')}
       ${D.za === 'f' || D.za === 'b' ? `<label class="cadf cadzg"><span>Boşluq</span><input class="inp num cadnum" id="cdZ" type="text" inputmode="decimal" value="${D.zg}"></label>` : ''}</div></div>`);
     if (D.part === 'door' || D.part === 'drawer') grp.push(`<div class="cadgrp"><div class="cadgl">Fasad</div><div class="cadicos">${ico('cadIn', '0', cadInsetSVG(false), 'Üstdən', !D.inset)}${ico('cadIn', '1', cadInsetSVG(true), 'İçəri', D.inset)}</div></div>`);
     if (P.cells && P.cells.length) grp.push(`<div class="cadgrp"><div class="cadgl">Bölmə <em>və ya lövhədə toxun</em></div><div class="cadcells">${D.part === 'back' ? `<button type="button" class="chip" data-act="cadCell" data-v="-1" aria-pressed="${P.cell === -1}">Hamısı</button>` : ''}${P.cells.map(q => `<button type="button" class="chip" data-act="cadCell" data-v="${q.i}" aria-pressed="${P.cell === q.i}">${q.i + 1}</button>`).join('')}</div></div>`);

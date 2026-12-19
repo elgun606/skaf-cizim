@@ -4877,6 +4877,17 @@ function fpEdHTML(c, b, p) {
     <h4 class="ph4" data-tl="Yer">Yeri</h4>
     <p class="info" style="margin:0">${rr ? 'X və Z — qövsün dairə mərkəzi' : 'X və Z — panelin mərkəzi'}; hündürlük — panelin alt kənarı döşəmədən.</p>
     ${nf('x', 'X — soldan sağa', fp.x, -5000, 12000)}${nf('z', 'Z — arxadan önə', fp.z, -5000, 12000)}${nf('y', 'Hündürlük (altı)', fp.y, -5000, 12000)}
+    <div class="fld"><span>Sürüşdür <em style="font-weight:normal;color:#666">— oxla ya da addım yaz</em></span>
+      <div class="row" style="gap:4px;flex-wrap:wrap;align-items:center">
+        <input class="inp num" id="fp-step" type="text" inputmode="decimal" value="${ui.fpStep || 50}" style="max-width:70px" placeholder="50" aria-label="Addım mm">
+        <span class="info">mm</span>
+        <button type="button" class="btn ghost" data-act="fpNudge" data-ax="x" data-dir="-1" title="Sola" style="min-height:34px;min-width:34px">←</button>
+        <button type="button" class="btn ghost" data-act="fpNudge" data-ax="x" data-dir="1" title="Sağa" style="min-height:34px;min-width:34px">→</button>
+        <button type="button" class="btn ghost" data-act="fpNudge" data-ax="y" data-dir="1" title="Yuxarı" style="min-height:34px;min-width:34px">↑</button>
+        <button type="button" class="btn ghost" data-act="fpNudge" data-ax="y" data-dir="-1" title="Aşağı" style="min-height:34px;min-width:34px">↓</button>
+        <button type="button" class="btn ghost" data-act="fpNudge" data-ax="z" data-dir="-1" title="Arxaya" style="min-height:34px;min-width:34px">⤴</button>
+        <button type="button" class="btn ghost" data-act="fpNudge" data-ax="z" data-dir="1" title="Önə" style="min-height:34px;min-width:34px">⤵</button>
+      </div></div>
     ${nf('rot', 'Fırlanma', fp.rot, -360, 360, '°', 'yuxarıdan baxanda')}
     <div class="row">${[-90, -15, 15, 90].map(v => `<button type="button" class="btn ghost" data-act="fpRot" data-v="${v}" style="min-height:34px">${v > 0 ? '+' : '−'}${Math.abs(v)}°</button>`).join('')}</div>
     ${sh === 'soft' ? '<div hidden>' : `<h4 class="ph4" data-tl="Material">Material və kromka</h4>
@@ -10315,6 +10326,13 @@ async function act(a, t) {
     case 'grpPick': { ui.grpKey = ui.grpKey === t.dataset.v ? '' : t.dataset.v; const el = $('#grpList'), c0 = C(); if (el && c0) el.innerHTML = grpListHTML(c0); break; }
     case 'grpAx': { ui.grpAx = ui.grpAx || {}; ui.grpAx[t.dataset.g] = t.dataset.v; ui.grpOpen = true; safeAll([() => { const el = $('#grpList'), c0 = C(); if (el && c0) el.innerHTML = grpListHTML(c0); }, () => { if (!$('#shPart').hidden && String(ui.part || '').startsWith('fp:')) renderPart(); }]); break; }
     case 'fpOpen': case 'fpAdd': case 'fpDup': case 'fpDel': case 'fpShape': case 'fpSet': case 'fpRot': case 'fpCnc': case 'fpDoor': fpCmd(a, t); break;
+    case 'fpNudge': { const c = C(), id = ui.part; if (!c || !id) break;
+      const fp = c.panels && c.panels.find(x => x.id === id); if (!fp) break;
+      const stepEl = $('#fp-step'), step = Math.max(0.1, Math.min(1000, +(stepEl && stepEl.value.replace(',', '.')) || 50));
+      ui.fpStep = step;
+      const ax = t.dataset.ax, dir = +t.dataset.dir;
+      fp[ax] = Math.round((fp[ax] + step * dir) * 10) / 10;
+      P().cabinets[ui.cab] = E.normCabinet(c, S); render(); toast(fp.name + ': ' + ax.toUpperCase() + ' ' + fmt(fp[ax]) + ' mm'); break; }
     case 'legStyle': { const c = C(); c.plinth.leg = Object.assign({}, c.plinth.leg || {}, { style: t.dataset.v, fin: (E.LEG_BY[t.dataset.v] || {}).fin, d: 0 }); const L0 = E.LEG_BY[t.dataset.v]; if (L0 && (c.plinth.h < L0.h[0] || c.plinth.h > L0.h[1])) c.plinth.h = Math.max(L0.h[0], Math.min(L0.h[1], c.plinth.h)); afterEdit('c.plinth.leg', 'btn'); break; }
     case 'loftCbAdd': { const c = C(); if (c && c.gen) { ui.cbPick = { cab: c.id, A: null }; renderCabArea(); if (!window.matchMedia('(min-width: 1000px)').matches) setTab('3d'); placeViewer(); pickBar(); mark3D(); } break; }
     case 'loftFr': { const c = C(); if (c && c.gen) { const f = E.loftFrame(c.gen), k = t.dataset.v; if (k === 'none') c.gen.fr = { f: false, b: false, m: false, s: false }; else { f[k] = !f[k]; c.gen.fr = f; } delete c.gen.fmode; regenFree(); } break; }

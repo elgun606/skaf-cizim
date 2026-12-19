@@ -202,6 +202,9 @@ body.viewguest .vtools [data-scope=one]{display:none}
 .cadpal{display:flex;gap:6px;padding:8px 10px;overflow-x:auto;border-bottom:1px solid var(--rule);scrollbar-width:thin}
 .cadpal .chip{flex:none;white-space:nowrap}.cadpal .chip[aria-pressed=true]{background:var(--acc);color:var(--accink);border-color:var(--acc);font-weight:600}
 .cadsv{position:relative;overflow:hidden;background:var(--surf)}
+.cad3{position:absolute;inset:0;z-index:2;touch-action:none;background:#e9e6df}.cad.c3 #cadSvg{visibility:hidden}.cad3 canvas{display:block}.cad3sw button{min-width:44px}
+@media (min-width:900px){.cad.c3 .caddlg{left:auto;right:12px;top:140px;bottom:auto;transform:none;width:400px;max-height:calc(100vh - 160px)}}
+@media (max-width:899px){.cad.c3 .caddlg{max-height:42vh}}
 #cadSvg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none;font-family:inherit}
 #cadSvg .g0{stroke:var(--grid);stroke-width:.5;opacity:.35}#cadSvg .g1{stroke:var(--grid);stroke-width:.7;opacity:.7}#cadSvg .g2{stroke:var(--grid);stroke-width:1.2}
 #cadSvg .g0ax{stroke:var(--mut);stroke-width:1;stroke-dasharray:4 4;opacity:.6}

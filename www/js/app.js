@@ -2864,7 +2864,7 @@ function cadOpen() {
   let el = $('#cad'); if (!el) { el = document.createElement('div'); el.id = 'cad'; el.className = 'cad'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Çertyoj lövhəsi'); document.body.appendChild(el); cadBind(el); }
   el.hidden = false; document.body.classList.add('cadon'); cadRender();
 }
-function cadClose() { const el = $('#cad'); if (el) el.hidden = true; document.body.classList.remove('cadon'); const K = cadK(); K.open = false; K.dlg = null; K.pv = null; renderAll(); }
+function cadClose() { cad3Drop(); const el = $('#cad'); if (el) el.hidden = true; document.body.classList.remove('cadon'); const K = cadK(); K.open = false; K.dlg = null; K.pv = null; renderAll(); }
 function cadParts() { const K = cadK(); return (E.CAD_KINDS[K.kind] || E.CAD_KINDS.tv).parts; }
 function cadRender() {
   const el = $('#cad'), K = cadK(); if (!el || el.hidden) return;
@@ -2872,15 +2872,18 @@ function cadRender() {
   el.innerHTML = `<div class="cadh"><b class="cadt">📐 Çertyoj</b><label class="cadf"><span>Mebel</span><select class="inp" id="cadKind">${kinds}</select></label>
     <label class="cadf"><span>Dərinlik</span><input class="inp num" id="cadD" type="number" inputmode="numeric" value="${K.d}"><em>mm</em></label>
     <span class="cadsp"></span><button type="button" class="btn cadchk" id="cadChk" data-act="cadErr"></button>
+    <div class="seg cad3sw" role="group" aria-label="Görünüş"><button type="button" data-act="cad3D" data-v="0" aria-pressed="${!K.v3}">2D</button><button type="button" data-act="cad3D" data-v="1" aria-pressed="${!!K.v3}">3D</button></div>
     <button type="button" class="iconbtn" data-act="skUndo" title="Geri" aria-label="Geri">↶</button><button type="button" class="iconbtn" data-act="cadFit" title="Hamısını göstər" aria-label="Hamısını göstər">⤢</button>
     <button type="button" class="btn pri" data-act="cadClose">Hazır</button></div>
     <div class="cadpal" role="toolbar" aria-label="Detallar">${cadParts().map(p => `<button type="button" class="chip" data-act="cadArm" data-v="${p}" aria-pressed="${K.arm === p}">${esc(E.cadName(K.kind, p))}</button>`).join('')}</div>
-    <div class="cadsv" id="cadSv"><svg id="cadSvg" xmlns="http://www.w3.org/2000/svg"></svg><div class="cadxy" id="cadXY"></div><div class="cadhint" id="cadHint"></div></div>
+    <div class="cadsv" id="cadSv"><svg id="cadSvg" xmlns="http://www.w3.org/2000/svg"></svg>${K.v3 ? '<div class="cad3" id="cad3"></div>' : ''}<div class="cadxy" id="cadXY"></div><div class="cadhint" id="cadHint"></div></div>
     <div class="caddlg" id="cadDlg" hidden></div><div class="cadpop" id="cadPop" hidden></div>`;
   $('#cadKind', el).onchange = e => { K.kind = e.target.value; K.d = E.CAD_KINDS[K.kind].d; K.arm = null; if (K.last) delete K.last.d; cadRender(); };
   $('#cadD', el).onchange = e => { const v = Math.round(+e.target.value || 0); if (v >= 20 && v <= 1500) { K.d = v; if (K.last) delete K.last.d; } else e.target.value = K.d; };
   if (K.dlg) cadDlgShow();
   cadDraw();
+  el.classList.toggle('c3', !!K.v3);
+  if (K.v3) cad3Mount(); else cad3Drop();
 }
 // ekran ↔ mm
 const cadV = () => cadK().view;
@@ -2972,6 +2975,7 @@ function cadDraw() {
   const xy = $('#cadXY'); if (xy) xy.textContent = K.cur ? 'X ' + fmt(Math.round(K.cur.x * 10) / 10) + '   Y ' + fmt(Math.round(K.cur.y * 10) / 10) + (K.cur.s === 'pt' ? '   • küncə yapışdı' : K.cur.s ? '   • xəttə yapışdı' : '') : '';
   const ch = $('#cadChk'); if (ch) { const n = (K.errs || []).length; ch.textContent = n ? '⚠ ' + n + ' səhv' : (b ? '✓ Səhv yoxdur' : 'Boş lövhə'); ch.classList.toggle('bad', !!n); }
   const hn = $('#cadHint'); if (hn) hn.textContent = K.dlg && window.innerWidth < 600 ? '' : K.dlg ? 'Ölçünü yazın, işarələrlə yerini seçin — mavi ön baxış detalın yerini göstərir' : K.arm ? '«' + E.cadName(K.kind, K.arm) + '»: başlanğıc nöqtədən barmaqla çəkin və ya nöqtəyə toxunun' : b ? (K.corners && K.corners.length ? 'Mavi dairə — künc: toxunun, birləşməni dəyişin. ' : '') + 'Detala toxunun — sil / dəyiş (qapıda menteşə). Barmaqla düzbucaqlı çəkin — qapı / arxalıq. İki barmaq — böyüt.' : 'Başlayın: 0 nöqtəsinə toxunun və ilk detalı seçin (məs. «Alt panel» və ya «Sol yan»).';
+  if (K.v3) cad3Sync();
 }
 // detal menyusu: nöqtədə (siyahı) və ya düzbucaqlı çəkiləndə — Qələm kimi (sürətli saylar)
 function cadMenu(p0, cx, cy, list, pre, hit) {
@@ -3263,7 +3267,8 @@ function cadAct(a, t) {
   switch (a) {
     case 'cadOpen': cadOpen(); return true;
     case 'cadClose': cadClose(); return true;
-    case 'cadFit': K.view = null; cadDraw(); return true;
+    case 'cadFit': K.view = null; if (K.v3 && CAD3) CAD3.fit = false; cadDraw(); return true;
+    case 'cad3D': { K.v3 = t.dataset.v === '1'; K.pv = K.dlg ? K.pv : null; cadPopX(); cadRender(); if (K.v3) toast('3D: barmaqla fırladın, detalı yuxarıdan seçib istədiyiniz üzə toxunun'); return true; }
     case 'cadArm': K.arm = null; K.sel = null; cadDlgOpen({ part: t.dataset.v, x: 0, y: 0, fromPt: false }); return true;   // detal düyməsi: ölçü pəncərəsi birləşmə seçimləri ilə
     case 'cadCorner': { const D = K.dlg; if (!D || !D.plan) return true; const q = D.plan.corners.find(z => z.k === t.dataset.v); if (!q) return true; D[q.k] = q.v === 'on' ? 'in' : 'on'; cadRefresh(); cadFit(); cadDraw(); return true; }
     case 'cadZa': { const D = K.dlg; if (!D) return true; D.za = t.dataset.v; if (D.za !== 'eq' && !(D.zg > 0)) D.zg = 20; cadRefresh(); return true; }
@@ -3405,6 +3410,112 @@ function cadBind(el) {
   window.addEventListener('resize', () => { const K = cadK(); if (K.open) { K.view = null; cadDraw(); } });
   document.addEventListener('keydown', e => { const K = cadK(); if (!K.open || e.key !== 'Escape') return; if (K.dlg) cadDlgX(); else if (K.arm) { K.arm = null; cadRender(); } else cadPopX(); });
 }
+/* ---------- Çertyoj 3D: mebeli fırlat, üzə toxun — detal oraya qoyulur ---------- */
+let CAD3 = null;
+function cad3Drop() { if (!CAD3) return; try { CAD3.ro && CAD3.ro.disconnect(); CAD3.ctl && CAD3.ctl.dispose(); if (CAD3.root) CAD3.scene.remove(CAD3.root); CAD3.r.dispose(); CAD3.r.domElement.remove(); } catch (e) { /* yox */ } CAD3 = null; }
+function cad3Mount() {
+  const host = $('#cad3'); if (!host) return; const T = window.THREE;
+  if (CAD3 && CAD3.host === host) { cad3Sync(); return; }
+  cad3Drop(); if (!T || !T.OrbitControls) { toast('3D bu cihazda işləmir'); return; }
+  let r; try { r = new T.WebGLRenderer({ antialias: true, alpha: false }); } catch (e) { toast('3D bu cihazda işləmir (WebGL yoxdur)'); cadK().v3 = false; cadRender(); return; }
+  r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); r.outputEncoding = T.sRGBEncoding; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 0.9; host.appendChild(r.domElement);
+  const scene = new T.Scene(); scene.background = new T.Color(0xe9e6df);
+  scene.add(new T.HemisphereLight(0xffffff, 0x8f8a80, 0.85));
+  const d1 = new T.DirectionalLight(0xfff6ea, 0.75); d1.position.set(-0.55, 1.1, 1); scene.add(d1);
+  const d2 = new T.DirectionalLight(0xffffff, 0.3); d2.position.set(1, 0.35, -0.7); scene.add(d2);
+  const cam = new T.PerspectiveCamera(35, 1, 10, 80000), ctl = new T.OrbitControls(cam, r.domElement);
+  ctl.enableDamping = false; ctl.screenSpacePanning = true; ctl.minDistance = 150; ctl.maxDistance = 30000;
+  CAD3 = { host, r, scene, cam, ctl, root: null, pv: null, key: '', fit: false };
+  const draw = () => { if (CAD3 && CAD3.r === r) r.render(scene, cam); };
+  CAD3.draw = draw; ctl.addEventListener('change', draw);
+  const size = () => { const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return; r.setSize(w, h, false); r.domElement.style.width = '100%'; r.domElement.style.height = '100%'; cam.aspect = w / h; cam.updateProjectionMatrix(); draw(); };
+  CAD3.size = size; CAD3.ro = new ResizeObserver(size); CAD3.ro.observe(host);
+  // toxunuş: sürüşdürmədən buraxılan barmaq — seçim; sürüşdürmə — fırlatma (OrbitControls)
+  let st = null;
+  r.domElement.addEventListener('pointerdown', e => { st = { x: e.clientX, y: e.clientY, id: e.pointerId, n: (st && st.n || 0) + 1 }; });
+  r.domElement.addEventListener('pointerup', e => { const s0 = st; st = null; if (!s0 || s0.id !== e.pointerId || Math.hypot(e.clientX - s0.x, e.clientY - s0.y) > 6) return; cad3Tap(e.clientX, e.clientY); });
+  size(); cad3Sync();
+}
+// cabGroup əsas 3D baxış üçün yazılıb — onun yığdığı hərəkətli hissələri burada ayrıca saxlayırıq
+function cad3Group(b) {
+  const T = window.THREE, dyn = V.dyn; V.dyn = []; if (!V.lineMat) V.lineMat = new T.LineBasicMaterial({ color: 0x26272a, transparent: true, opacity: 0.38 });
+  try { return cabGroup(b, false); } finally { V.dyn = dyn; }
+}
+function cad3Sync() {
+  if (!CAD3) return; const T = window.THREE, K = cadK(), c = C(), b = cadBuild();
+  const key = c ? c.id + '|' + JSON.stringify(c.panels || []) + '|' + JSON.stringify(c.handle || '') + c.body + c.facade : '';
+  if (key !== CAD3.key) {
+    if (CAD3.root) CAD3.scene.remove(CAD3.root); CAD3.root = null; CAD3.key = key;
+    if (b) { try { CAD3.root = cad3Group(b); CAD3.scene.add(CAD3.root); } catch (e) { logErr(e, 'cad3'); } }
+  }
+  CAD3.b = b; CAD3.o = b ? b.origin || { x: 0, y: 0, z: 0 } : { x: 0, y: 0, z: 0 };
+  // seçilmiş detal — sarı işıqla
+  if (CAD3.root) CAD3.root.traverse(m => { if (!m.isMesh || !m.material || !m.material.emissive) return; const on = K.sel && m.userData.pkey === 'fp:' + K.sel;
+    if (on && !m.userData.c3sel) { m.userData.c3mat = m.material; m.material = m.material.clone(); m.material.emissive = new T.Color(0x6a5200); m.userData.c3sel = true; }
+    else if (!on && m.userData.c3sel) { m.material = m.userData.c3mat; m.userData.c3sel = false; } });
+  // ön baxış (mavi qutu)
+  if (CAD3.pv) { CAD3.scene.remove(CAD3.pv); CAD3.pv.geometry.dispose(); CAD3.pv = null; }
+  if (K.pv) { const R = cadRect(K.pv), P0 = E.CAD_PARTS[K.pv.part] || {}, d = +K.pv.d || P0.d || K.d || 400, o = CAD3.o;
+    const z0 = K.pv.z0 !== undefined && K.pv.z0 !== '' && isFinite(+K.pv.z0) ? +K.pv.z0 : 0, ax = P0.ax || K.pv.ax;
+    const zA = ax === 'r' ? (K.pv.part === 'back' ? z0 - 4 : z0 + d) : z0, zB = ax === 'r' ? zA + (K.pv.part === 'back' ? 4 : cadT()) : z0 + d;
+    const sx = Math.max(2, R.x1 - R.x0), sy = Math.max(2, R.y1 - R.y0), sz = Math.max(2, zB - zA);
+    const m = new T.Mesh(new T.BoxGeometry(sx, sy, sz), new T.MeshBasicMaterial({ color: 0x2f7bf5, transparent: true, opacity: 0.45, depthWrite: false }));
+    m.position.set(R.x0 - o.x + sx / 2, R.y0 - o.y + sy / 2, zA - o.z + sz / 2); CAD3.pv = m; CAD3.scene.add(m); }
+  if (!CAD3.fit) cad3Fit();
+  CAD3.draw();
+}
+function cad3Fit() {
+  if (!CAD3) return; const T = window.THREE, bb = new T.Box3();
+  if (CAD3.root) bb.setFromObject(CAD3.root); if (bb.isEmpty()) bb.set(new T.Vector3(0, 0, 0), new T.Vector3(1200, 750, 400));
+  const ctr = bb.getCenter(new T.Vector3()), sz = bb.getSize(new T.Vector3()), R = Math.max(sz.x, sz.y, sz.z, 400);
+  const dist = R / (2 * Math.tan(CAD3.cam.fov * Math.PI / 360) * Math.min(1, CAD3.cam.aspect || 1)) * 1.35;   // dar (telefon) ekranda da eninə sığsın
+  CAD3.cam.position.set(ctr.x + dist * 0.45, ctr.y + dist * 0.35, ctr.z + dist * 0.85); CAD3.ctl.target.copy(ctr); CAD3.ctl.update(); CAD3.fit = !!CAD3.root;
+}
+// toxunulan üz: nöqtə (panel koordinatı) və üzün normalı
+function cad3Hit(cx, cy) {
+  if (!CAD3 || !CAD3.root) return null; const T = window.THREE, rc = CAD3.r.domElement.getBoundingClientRect();
+  const ray = new T.Raycaster(); ray.setFromCamera(new T.Vector2((cx - rc.left) / rc.width * 2 - 1, -(cy - rc.top) / rc.height * 2 + 1), CAD3.cam);
+  const vis = o => { for (let x = o; x; x = x.parent) if (x.visible === false) return false; return true; };
+  const h = ray.intersectObject(CAD3.root, true).find(q => q.object.isMesh && q.face && vis(q.object) && !(q.object.material && q.object.material.transparent && q.object.material.opacity < 0.3)); if (!h) return null;
+  let key = null; for (let x = h.object; x && !key; x = x.parent) key = x.userData && x.userData.pkey;
+  const n = h.face.normal.clone().transformDirection(h.object.matrixWorld), o = CAD3.o, r1 = v => Math.round(v * 10) / 10;
+  const part = key && CAD3.b ? CAD3.b.parts.find(q => q.key === key) : null;
+  return { x: r1(h.point.x + o.x), y: r1(h.point.y + o.y), z: r1(h.point.z + o.z), n: [n.x, n.y, n.z], part };
+}
+// seçilmiş detal üçün toxunulan nöqtədən başlanğıc, istiqamət və qalınlığın tərəfi
+function cad3Place(part, H) {
+  const K = cadK(), P0 = E.CAD_PARTS[part], ax = P0.ax, [nx, ny, nz] = H.n, S1 = v => v < 0 ? -1 : 1;
+  const o = { part, x: H.x, y: H.y, fromPt: true }, gap = q => E.cadMaxL(C(), S, Object.assign({ kind: K.kind, part, d: K.d }, q));
+  if (ax === 'h') {
+    if (Math.abs(nx) > 0.5) o.sx = S1(nx);   // yan üzə toxunub: rəf o üzdən içəri uzanır
+    else { o.ts = Math.abs(ny) > 0.5 ? S1(ny) : 1; const g = gap({ x: H.x, y: H.y, sx: -1, ts: o.ts }); if (g) o.x = Math.round((H.x - g) * 10) / 10; o.sx = 1; }   // üfüqi üzə: soldakı boşluğun kənarından
+  } else if (ax === 'v') {
+    if (Math.abs(ny) > 0.5) o.sx = S1(ny);   // alt / üst üzə toxunub: arakəsmə ordan yuxarı / aşağı
+    else { o.ts = Math.abs(nx) > 0.5 ? S1(nx) : 1; const g = gap({ x: H.x, y: H.y, sx: -1, ts: o.ts }); if (g) o.y = Math.round((H.y - g) * 10) / 10; o.sx = 1; }
+  }
+  if (ax !== 'r' && nz > 0.5 && H.part && H.part.mat === 'back') o.z0 = H.z;   // arxalığa toxunub — detal arxalığın önündən başlayır
+  return o;
+}
+function cad3Cell(D, H) {   // toxunulan nöqtəni içinə alan bölmə (ən kiçiyi)
+  const L = ((D.plan || cadPlanD(D)).cells || []).filter(z => H.x >= z.x0 - 1 && H.x <= z.x1 + 1 && H.y >= z.y0 - 1 && H.y <= z.y1 + 1).sort((a, q) => (a.x1 - a.x0) * (a.y1 - a.y0) - (q.x1 - q.x0) * (q.y1 - q.y0));
+  if (L[0]) { D.cell = L[0].i; cadRefresh(); } else toast('Bu nöqtədə boş bölmə tapılmadı');
+}
+function cad3Tap(cx, cy) {
+  const K = cadK(), H = cad3Hit(cx, cy);
+  if (K.dlg) { if (!H) return; const D = K.dlg;   // dialoq açıqdır: toxunuş yeri dəyişir
+    if (['door', 'drawer', 'back'].includes(D.part) && D.mode === 'auto') { cad3Cell(D, H); return; }
+    if (D.mode === 'auto') { cadDlgOpen(cad3Place(D.part, H)); return; }   // avto → toxunulan nöqtədən
+    Object.assign(D, cad3Place(D.part, H)); delete D.fromPt; if (E.CAD_PARTS[D.part].ax !== 'r') { const L = E.cadMaxL(C(), S, Object.assign({ kind: K.kind }, cadPtO(D))); if (L) D.L = L; } cadDlgShow(); return; }
+  cadPopX();
+  if (K.arm) {
+    if (!H) { toast('Mebelin bir üzünə toxunun — «' + E.cadName(K.kind, K.arm) + '» oraya qoyulacaq'); return; }
+    const P0 = E.CAD_PARTS[K.arm];
+    if (P0.ax === 'r' && ['door', 'drawer', 'back'].includes(K.arm)) {   // qapı / siyirmə / arxalıq: toxunulan bölmə avtomatik seçilir
+      cadDlgOpen({ part: K.arm }); if (K.dlg && K.dlg.mode === 'auto') cad3Cell(K.dlg, H); return; }
+    cadDlgOpen(cad3Place(K.arm, H)); return; }
+  if (H && H.part && H.part.fp) { cadSelPop(H.part, cx, cy); return; }
+  K.sel = null; cadDraw(); toast('Yuxarıdan detalı seçin, sonra mebelin üzünə toxunun');
+}
 /* ---------- Detal paneli ---------- */
 function partInfo() {
   const c = C(); if (!c || !ui.part) return null;
@@ -3516,7 +3627,7 @@ function recover(e, where) {
 }
 function installGuards() {
   window.__skafCloud = { Cloud, projects, live, touchP, touchS, pull: () => erpCloudPull(), init: () => initErpCloud() };
-  window.__skaf = { viewError, calc: () => calc(), cutMode: () => cutMode(), qsync: f => qSync(f), regen: f => regenFree(f), qr: { cutLabels: () => cutLabels(), show: o => qrShow(o), pdf: (it, sz) => buildLabelPdf(it, sz), parse: s => qrFromText(s), stock: () => qStock(), qlabel: i => qLabelItem(i), reg: () => qRegister(), matches: () => qMatches(), draw: (...a) => drawLabel(...a) }, renderAll, openPart: k => openPart(k), logErr, V: () => V, P: () => P(), ui: () => ui, C: () => C(), S: () => S, pts: () => PTS, map: () => mapLay, asmPages: () => buildAsmPages(), mapPages: async () => (await buildMapPages()).pages.map(c => c.toDataURL('image/jpeg', 0.75)), erpSend: () => erpSend(), front: () => ({ k: frontK, ox: frontOX, x0: frontX0, oy: frontOY, fh: frontFH }) };
+  window.__skaf = { viewError, cad3: () => CAD3, cadK: () => cadK(), calc: () => calc(), cutMode: () => cutMode(), qsync: f => qSync(f), regen: f => regenFree(f), qr: { cutLabels: () => cutLabels(), show: o => qrShow(o), pdf: (it, sz) => buildLabelPdf(it, sz), parse: s => qrFromText(s), stock: () => qStock(), qlabel: i => qLabelItem(i), reg: () => qRegister(), matches: () => qMatches(), draw: (...a) => drawLabel(...a) }, renderAll, openPart: k => openPart(k), logErr, V: () => V, P: () => P(), ui: () => ui, C: () => C(), S: () => S, pts: () => PTS, map: () => mapLay, asmPages: () => buildAsmPages(), mapPages: async () => (await buildMapPages()).pages.map(c => c.toDataURL('image/jpeg', 0.75)), erpSend: () => erpSend(), front: () => ({ k: frontK, ox: frontOX, x0: frontX0, oy: frontOY, fh: frontFH }) };
   window.addEventListener('error', ev => recover(ev.error || ev.message, 'error'));
   window.addEventListener('unhandledrejection', ev => recover(ev.reason, 'promise'));
   // bağlananda / arxa plana keçəndə dərhal yadda saxla

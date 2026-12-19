@@ -5496,7 +5496,7 @@ function freeSnapRect(b, r, tol) {
 function freeRectAdd(c0, S, r0, kind, n, opt) {
   if (!isObj(c0) || !isFreeKind(c0.kind)) return { ok: false, msg: 'Bu şkafda qələm işləmir' };
   if (!FREE_ADD[kind]) return { ok: false, msg: 'Nə əlavə ediləcəyi seçilməyib' };
-  opt = opt || {}; n = clamp(int(n || 1), 1, kind === 'door' ? 2 : 6);
+  opt = opt || {}; n = clamp(int(n || 1), 1, 6);
   const c = clone(c0), b = build(c, S), o = b.origin || { x: 0, y: 0, z: 0 }, t = matById(S, c.body).t || 18, tf = matById(S, c.facade).t || 18;
   const r = { x0: Math.min(r0.x0, r0.x1), x1: Math.max(r0.x0, r0.x1), y0: Math.min(r0.y0, r0.y1), y1: Math.max(r0.y0, r0.y1) }, w = r.x1 - r.x0, h = r.y1 - r.y0;
   if (w < 60 || h < 60) return { ok: false, msg: 'Düzbucaqlı çox kiçikdir — ən azı 60 × 60 mm çəkin' };
@@ -5510,9 +5510,12 @@ function freeRectAdd(c0, S, r0, kind, n, opt) {
   const gp = opt.gap > 0 ? clamp(num(opt.gap), 0.5, 10) : 3, zF = opt.inset ? zf - tf : zf;   // fasadlar arası ara; içəri (vkladnoy) fasad korpusun içində
   if (kind === 'door') {   // fasad: çəkilən yeri örtür; aralar — kənardan (gE), qapılar arası (gM), üst / alt (gV); şkafın önündə
     const dw = w / n, gE = opt.gE >= 0 && opt.gE !== null && opt.gE !== undefined && opt.gE !== '' ? clamp(num(opt.gE), 0, 10) : gp / 2, gM = opt.gM >= 0 && opt.gM !== null && opt.gM !== undefined && opt.gM !== '' ? clamp(num(opt.gM), 0, 20) : gp, gV = opt.gV >= 0 && opt.gV !== null && opt.gV !== undefined && opt.gV !== '' ? clamp(num(opt.gV), 0, 10) : gp / 2, r1 = v => Math.round(v * 10) / 10;
+    // menteşə düzülüşü: pattern varsa istifadə edilir (hər qapı üçün L/R); yoxdursa defolt — sol yarısı L, sağ yarısı R (mərkəzdən açılan)
+    const pat = typeof opt.pattern === 'string' && /^[LR]+$/.test(opt.pattern) && opt.pattern.length === n ? opt.pattern : (n > 1 ? Array.from({ length: n }, (_, i) => i < n / 2 ? 'L' : 'R').join('') : '');
     for (let k = 0; k < n; k++) { const lg = k === 0 ? gE : gM / 2, rg = k === n - 1 ? gE : gM / 2, ww = dw - lg - rg;
       if (ww < 60) return { ok: false, msg: 'Qapı çox dar qalır (' + fmt(Math.round(ww)) + ' mm)' };
-      F({ name: nm(k + 1), shape: 'rect', orient: 'front', mat: 'facade', fac: true, hw: 'door', hinge: n > 1 ? (k ? 'R' : 'L') : (opt.hinge === 'R' || opt.hinge === 'L' ? opt.hinge : cx > b.W / 2 ? 'R' : 'L'),
+      const hg = pat ? pat[k] : (opt.hinge === 'R' || opt.hinge === 'L' ? opt.hinge : cx > b.W / 2 ? 'R' : 'L');
+      F({ name: nm(k + 1), shape: 'rect', orient: 'front', mat: 'facade', fac: true, hw: 'door', hinge: hg,
         w: r1(ww), h: r1(h - 2 * gV), x: r1(r.x0 + k * dw + lg + ww / 2), y: r1(r.y0 + gV), z: zF + tf / 2 }, null); }
   } else if (kind === 'drawer') {   // siyirmələr: fasad + qutu (yanlar, ön, arxa, dib) boş yerin içində
     const iw = inside(r.x0, r.x1), bw0 = iw.x1 - iw.x0;
@@ -5784,7 +5787,7 @@ function cadPlan(c, S, o) {
         if (!o.inset && allB) { const e = (outer) => outer ? t : t / 2; x0 -= e(q.x0 - t <= allB.x0 + 0.5); x1 += e(q.x1 + t >= allB.x1 - 0.5); y0 -= e(q.y0 - t <= allB.y0 + 0.5); y1 += e(q.y1 + t >= allB.y1 - 0.5); }
         res.auto.W = r1(x1 - x0); res.auto.H = r1(y1 - y0); A = { x: r1(x0), y: r1(y0), sx: 1, sy: 1 }; zr = null;
         const cs = S.cad || {}, gv = (k, d) => o[k] !== undefined && o[k] !== '' && o[k] !== null && isFinite(+o[k]) ? clamp(+o[k], 0, 20) : d, gE = gv('gE', cs.doorE !== undefined ? cs.doorE : 1.5);
-        extra = part === 'door' ? { gE, gM: gv('gM', S.doorGap !== undefined ? S.doorGap : 3), gV: gv('gV', cs.doorV !== undefined ? cs.doorV : 1.5), hinge: o.hinge === 'L' || o.hinge === 'R' ? o.hinge : '', inset: !!o.inset, n: Math.max(1, Math.min(2, Math.round(num(o.n) || 1))) }
+        extra = part === 'door' ? { gE, gM: gv('gM', S.doorGap !== undefined ? S.doorGap : 3), gV: gv('gV', cs.doorV !== undefined ? cs.doorV : 1.5), hinge: o.hinge === 'L' || o.hinge === 'R' ? o.hinge : '', inset: !!o.inset, pattern: typeof o.pattern === 'string' && /^[LR]+$/.test(o.pattern) ? o.pattern.slice(0, 6) : '', n: Math.max(1, Math.min(6, Math.round(num(o.n) || 1))) }
           : { gap: 2 * gE || 3, inset: !!o.inset, n: Math.max(1, Math.min(8, Math.round(num(o.n) || 1))) };
         res.door = extra;
       }

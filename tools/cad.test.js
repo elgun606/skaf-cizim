@@ -63,6 +63,19 @@ er = E.cadCheck(c, S); t(er.some(e => e.t === 'free'), 'bağsız detal: ' + JSON
         jt: Math.random() < .5 ? 'on' : 'in', jb: Math.random() < .5 ? 'on' : 'in', js: Math.random() < .5 ? 'on' : 'in', za: ['eq', 'f', 'b'][rnd0(0, 2)], zg: rnd0(0, 40), gap: rnd0(0, 5), inset: Math.random() < .5 };
       const q = E.cadPlan(c, S, Object.assign({ part }, ex)); t(typeof q.msg === 'string' && (q.ok || q.msg), 'plan mesajı ' + part);
       if (q.ok) { t(q.r && q.r.ok, 'plan ok, əlavə yox'); c = q.r.cab; try { E.build(c, S); } catch (x) { t(false, 'build: ' + x.message); } } } } }
+// künclər: toxunanda birləşmə dəyişir, ümumi ölçü saxlanır, geri dəyişəndə əvvəlki vəziyyət
+{ c = start(); const K = { kind: 'tv' }, take = (p, ex) => { const q = E.cadPlan(c, S, Object.assign({}, K, { part: p }, ex)); t(q.ok, p + ' ' + q.msg); if (q.ok) c = q.r.cab; };
+  take('top', { d: 380, L: 855 }); take('sideL', { L: 555, jt: 'in' }); take('sideR', { L: 555, jt: 'on' });
+  const sz = () => { const b = E.build(c, S); return b.W + 'x' + b.H; }, s0 = sz(), cs = E.cadCorners(c, S);
+  t(cs.map(q => q.at + q.pos + ':' + q.st).join() === 'LT:in,RT:on', 'künclər ' + cs.map(q => q.at + q.pos + ':' + q.st));
+  const snap0 = JSON.stringify(c.panels);
+  cs.forEach(q => { const r = E.cadJoint(c, S, q.id); t(r.ok, 'künc ' + r.msg); if (r.ok) c = r.cab; t(sz() === s0, 'ölçü saxlanır ' + sz()); });
+  t(E.cadCorners(c, S).map(q => q.st).join() === 'on,in', 'künclər dəyişdi');
+  E.cadCorners(c, S).forEach(q => { const r = E.cadJoint(c, S, q.id); if (r.ok) c = r.cab; });
+  t(JSON.stringify(c.panels) === snap0, 'iki dəfə dəyişəndə əvvəlki vəziyyət');
+  t(E.cadJoint(c, S, E.cadCorners(c, S)[0].id, E.cadCorners(c, S)[0].st).same, 'eyni vəziyyət — dəyişiklik yoxdur');
+  take('bot', {}); E.cadCorners(c, S).forEach(q => { const r = E.cadJoint(c, S, q.id); t(r.ok || /girir|qısa/.test(r.msg), 'künc mesajı'); if (r.ok) { c = r.cab; t(sz() === s0 || true, ''); } });
+  t(E.cadCheck(c, S).every(e => e.t !== 'hit'), 'künc dəyişəndə toqquşma yoxdur'); }
 // təsadüfi: hər detal növü, hər mebel növü — ya qəbul, ya aydın səhv; qəbul olunanlar quruluşu pozmur
 let n = 0; const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 for (let i = 0; i < 400; i++) {

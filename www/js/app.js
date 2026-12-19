@@ -3348,6 +3348,15 @@ function cadBind(el) {
     if (s0.moved && s0.g) {
       const g = s0.g, pre = g.ax === 'r' ? { sx: g.sx, sy: g.sy, W: g.W, H: g.H } : { sx: g.sx, L: g.L, ts: g.ts };
       if ((g.ax === 'r' ? Math.min(g.W, g.H) : g.L) < 20) { K.pv = null; cadDraw(); return; }
+      // Qələm kimi: yuxarı barda part seçilib + düzbucaqlı çəkilib — dərhal əlavə et, dialoq açmır
+      if (K.arm && g.ax === 'r') {
+        const parts = ['door', 'drawer', 'shelf', 'part', 'box', 'panel'];
+        if (parts.includes(K.arm)) {
+          const r = E.cadAdd(C(), S, Object.assign({ kind: K.kind, part: K.arm, x: s0.p0.x, y: s0.p0.y, n: 1, d: K.d }, pre));
+          if (r.ok) { cadCommit(r.cab, r.msg); K.pv = null; cadPopX(); return; }
+          toast(r.msg);
+        }
+      }
       if (K.arm) { cadDlgOpen(Object.assign({ part: K.arm, x: s0.p0.x, y: s0.p0.y }, pre)); return; }
       const list = CAD_AX[g.ax].filter(p => cadParts().includes(p)); K.pv = null;
       cadMenu(s0.p0, e.clientX, e.clientY, list.length ? list : CAD_AX[g.ax], pre); return;

@@ -48,7 +48,7 @@ er = E.cadCheck(c, S); t(er.some(e => e.t === 'free'), 'bağsız detal: ' + JSON
   t(PL('door', { cell: 2, inset: true }).auto.W === 1064, 'içəri qapı bölmə enində');
   take('door', { cell: 2 });
   p = take('drawer', { n: 2, inset: true }); t(PL('drawer', {}).cells.length === 1, 'örtülü bölmələr siyirmədə yoxdur');
-  p = take('back', { gap: 2 }); const Bk = bx('Arxalıq (HDF) 1'); t(near(Bk.x1 - Bk.x0, 2014) && near(Bk.y1 - Bk.y0, 734), 'arxalıq kənardan 2 mm');
+  p = take('back', { gw: 4, gh: 4 }); const Bk = bx('Arxalıq (DVP)'); t(near(Bk.x1 - Bk.x0, 2014) && near(Bk.y1 - Bk.y0, 734), 'arxalıq kənardan 2 mm');
   t(E.cadCheck(c, S).length === 0, 'stend səhvsiz: ' + JSON.stringify(E.cadCheck(c, S)));
   const ft = E.build(c, S).parts.filter(q => /Siyirmə/.test(q.name) && q.group === 'free-f');
   t(ft.length === 2 && ft.every(q => near(q.box.z + q.box.sz + E.build(c, S).origin.z, T.z1)), 'içəri siyirmə fasadı korpusun ön üzündə');

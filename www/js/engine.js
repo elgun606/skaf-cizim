@@ -39,6 +39,7 @@ const DEFAULTS = {
   doorGap: 3, kupeOverlap: 30, kupeDeduct: 40, kupeZone: 100,
   hingeEdge: 22, hingeOffset: 100, frameW: 60, cncStep: 100, aluDeduct: 30, aluProfileW: 20,
   slideGap: 13, underGap: 5, underGroove: 8, drawerH: 200, shelfSetback: 10, backGap: 2, railW: 100,
+  cad: { dvpW: 5, dvpH: 5, ldspW: 0, ldspH: 0, doorE: 1.5, doorV: 1.5 },   // çertyoj lövhəsi: arxalığın ümumi ölçüdən kiçikliyi (cəmi, mm), qapının kənar / üst-alt arası (hər tərəf)
   hw: { pouf: 40, softM2: 30, cush: 20, obstCut: 4, obstHole: 3, railHang: 7, hanger: 3, golaL: 18, golaC: 22, hinge: 3, slide: 14, slideUnder: 35, plinthClip: 1, plinthCorner: 1.5, plinthJoin: 1, hingeGlass: 7, hingeAlu: 6, hingeFold: 6, lockCam: 6, lockGlass: 9, lockPush: 5, lockRfid: 35, lockMag: 4, cncM2: 25, patinaM2: 15, vent: 6, acc: { trouser: 45, lift: 85, pullRod: 25, tray: 25, basket: 30, shoe: 28, laundry: 35, iron: 90, belt: 18, mirror: 40, led: 12 }, glassM2: 40, mirrorM2: 50, aluM: 9, handle: 5, leg: 2, rod: 8, rodHolder: 1, support: 0.1, confirmat: 0.1, minifix: 0.35, dowel: 0.03, worktopM: 45, paintM2: 12, weld: 1, metalFoot: 0.8, metalScrew: 0.05, backNail: 0.01, grooveM: 0.5, hProfileM: 2, corner: 0.15, cornerScrew: 0.02, kupeSet: 70, kupeRail: 12 },
   handlePrices: {},
   std: {},
@@ -104,6 +105,7 @@ function normSettings(s) {
   if (!['none', 'thick', 'all'].includes(ed.sub)) ed.sub = 'none';
   if (!JOINS[out.join]) out.join = 'confirmat';
   if (!['nail', 'groove'].includes(out.backMount)) out.backMount = 'nail';
+  { const q = isObj(out.cad) ? out.cad : {}, f = (k, d, mx) => clamp(num(q[k], d), 0, mx); out.cad = { dvpW: f('dvpW', 5, 40), dvpH: f('dvpH', 5, 40), ldspW: f('ldspW', 0, 40), ldspH: f('ldspH', 0, 40), doorE: f('doorE', 1.5, 10), doorV: f('doorV', 1.5, 10) }; }
   { const gr = isObj(out.groove) ? out.groove : {}; out.groove = { off: clamp(num(gr.off, 16), 4, 60), d: clamp(num(gr.d, 8), 3, 14), w: clamp(num(gr.w, 4), 2, 12), gap: clamp(num(gr.gap, 1), 0, 4) }; }
   ed.subtract = ed.sub !== 'none';
   ed.extra = clamp(num(ed.extra, 30), 0, 200); ed.waste = clamp(num(ed.waste, 0), 0, 50);
@@ -5506,10 +5508,12 @@ function freeRectAdd(c0, S, r0, kind, n, opt) {
   const nm = k => nm0 + ' ' + (same + k);
   const inside = (x0, x1) => ({ x0: Math.max(x0, op.x0), x1: Math.min(x1, op.x1) });
   const gp = opt.gap > 0 ? clamp(num(opt.gap), 0.5, 10) : 3, zF = opt.inset ? zf - tf : zf;   // fasadlar arası ara; içəri (vkladnoy) fasad korpusun içində
-  if (kind === 'door') {   // fasad: çəkilən yeri örtür, 3 mm ara; şkafın önündə
-    const dw = w / n;
-    for (let k = 0; k < n; k++) F({ name: nm(k + 1), shape: 'rect', orient: 'front', mat: 'facade', fac: true, hw: 'door', hinge: n > 1 ? (k ? 'R' : 'L') : (opt.hinge === 'R' ? 'R' : cx > b.W / 2 ? 'R' : 'L'),
-      w: Math.round((dw - gp) * 10) / 10, h: Math.round((h - gp) * 10) / 10, x: r.x0 + k * dw + dw / 2, y: r.y0 + gp / 2, z: zF + tf / 2 }, null);
+  if (kind === 'door') {   // fasad: çəkilən yeri örtür; aralar — kənardan (gE), qapılar arası (gM), üst / alt (gV); şkafın önündə
+    const dw = w / n, gE = opt.gE >= 0 && opt.gE !== null && opt.gE !== undefined && opt.gE !== '' ? clamp(num(opt.gE), 0, 10) : gp / 2, gM = opt.gM >= 0 && opt.gM !== null && opt.gM !== undefined && opt.gM !== '' ? clamp(num(opt.gM), 0, 20) : gp, gV = opt.gV >= 0 && opt.gV !== null && opt.gV !== undefined && opt.gV !== '' ? clamp(num(opt.gV), 0, 10) : gp / 2, r1 = v => Math.round(v * 10) / 10;
+    for (let k = 0; k < n; k++) { const lg = k === 0 ? gE : gM / 2, rg = k === n - 1 ? gE : gM / 2, ww = dw - lg - rg;
+      if (ww < 60) return { ok: false, msg: 'Qapı çox dar qalır (' + fmt(Math.round(ww)) + ' mm)' };
+      F({ name: nm(k + 1), shape: 'rect', orient: 'front', mat: 'facade', fac: true, hw: 'door', hinge: n > 1 ? (k ? 'R' : 'L') : (opt.hinge === 'R' || opt.hinge === 'L' ? opt.hinge : cx > b.W / 2 ? 'R' : 'L'),
+        w: r1(ww), h: r1(h - 2 * gV), x: r1(r.x0 + k * dw + lg + ww / 2), y: r1(r.y0 + gV), z: zF + tf / 2 }, null); }
   } else if (kind === 'drawer') {   // siyirmələr: fasad + qutu (yanlar, ön, arxa, dib) boş yerin içində
     const iw = inside(r.x0, r.x1), bw0 = iw.x1 - iw.x0;
     if (bw0 < 150) return { ok: false, msg: 'Siyirmə üçün yer dardır — boş yerin eni ' + fmt(Math.round(bw0)) + ' mm' };
@@ -5562,7 +5566,7 @@ const CAD_PARTS = {
   sideL: { name: 'Sol yan', ax: 'v', ts: 1 }, sideR: { name: 'Sağ yan', ax: 'v', ts: -1 },
   part: { name: 'Arakəsmə', ax: 'v', ts: 1, many: 1 }, shelf: { name: 'Rəf', ax: 'h', ts: 1, many: 1 }, ant: { name: 'Antresol rəfi', ax: 'h', ts: 1, many: 1 },
   plank: { name: 'Bağlayıcı planka', ax: 'h', ts: -1, many: 1, d: 100 }, rod: { name: 'Asılqan borusu', ax: 'h', ts: 1, many: 1, rod: 1 },
-  door: { name: 'Qapı', ax: 'r', many: 1 }, drawer: { name: 'Siyirmə', ax: 'r', many: 1 }, back: { name: 'Arxalıq (HDF)', ax: 'r', many: 1 },
+  door: { name: 'Qapı', ax: 'r', many: 1 }, drawer: { name: 'Siyirmə', ax: 'r', many: 1 }, back: { name: 'Arxalıq (DVP)', ax: 'r', many: 1 },
   plinth: { name: 'Sokol', ax: 'r', many: 1, H: 80 }, fplank: { name: 'Fasad planka', ax: 'r', many: 1 } };
 const CAD_KINDS = {
   tv: { name: 'TV stend', d: 400, parts: ['top', 'bot', 'sideL', 'sideR', 'part', 'shelf', 'door', 'drawer', 'back', 'plinth', 'fplank'] },
@@ -5592,9 +5596,9 @@ function cadAdd(c0, S, o) {
   if (!isObj(c0) || !isFreeKind(c0.kind)) return { ok: false, msg: 'Çertyoj lövhəsi yalnız sərbəst konstruksiyada işləyir' };
   const P0 = CAD_PARTS[o.part]; if (!P0) return { ok: false, msg: 'Detal seçilməyib' };
   const c = clone(c0), t = matById(S, c.body).t || 18, r1 = v => Math.round(v * 10) / 10, x = num(o.x), y = num(o.y), sx = o.sx < 0 ? -1 : 1, sy = o.sy < 0 ? -1 : 1;
-  const ts = o.ts ? (o.ts < 0 ? -1 : 1) : P0.ts || 1, d = clamp(num(o.d) || P0.d || 400, 20, 1500), base = cadName(o.kind, o.part);
+  const ts = o.ts ? (o.ts < 0 ? -1 : 1) : P0.ts || 1, d = clamp(num(o.d) || P0.d || 400, 20, 1500), ldB = o.part === 'back' && o.bmat === 'ldsp', base = ldB ? 'Arxa lövhə (laminat)' : cadName(o.kind, o.part);
   const zb = o.z0 !== undefined && o.z0 !== null && o.z0 !== '' && isFinite(+o.z0) ? +o.z0 : 0, zc = r1(zb + d / 2);   // z0 — detalın arxa üzü (panel koordinatı)
-  const nmOf = () => { if (!P0.many && !c.panels.some(q => q.name === base)) return base; const re = new RegExp('^' + base.replace(/[()]/g, '\\$&') + ' (\\d+)$'); let n = 0; c.panels.forEach(q => { const m = re.exec(q.name); if (m) n = Math.max(n, +m[1]); }); return base + ' ' + (n + 1); };
+  const nmOf = () => { if ((!P0.many || o.part === 'back') && !c.panels.some(q => q.name === base || q.name.indexOf(base + ' ') === 0)) return base; const re = new RegExp('^' + base.replace(/[()]/g, '\\$&') + ' (\\d+)$'); let n = 0; c.panels.forEach(q => { const m = re.exec(q.name); if (m) n = Math.max(n, +m[1]); }); return base + ' ' + (n + 1); };
   const name = nmOf(); let fp, label;
   if (P0.ax === 'h' || P0.ax === 'v') {
     const L = num(o.L); if (!(L >= 20 && L <= 6000)) return { ok: false, msg: 'Uzunluq 20–6000 mm olmalıdır' };
@@ -5609,27 +5613,37 @@ function cadAdd(c0, S, o) {
     const x0 = sx > 0 ? x : x - W, y0 = sy > 0 ? y : y - H, rc = { x0, x1: x0 + W, y0, y1: y0 + H };
     if (o.part === 'door' || o.part === 'drawer') {   // qapı / siyirmə: qələmin qaydası (fasad 3 mm ara ilə, siyirmənin qutusu, dərinlik yanlara görə)
       if (!(c.panels || []).length) return { ok: false, msg: 'Əvvəlcə korpusu çəkin (yan, üst, alt) — ' + base.toLowerCase() + ' korpusun önünə qoyulur' };
-      const b = build(c, S), oo = b.origin || { x: 0, y: 0 }, r = freeRectAdd(c, S, { x0: rc.x0 - oo.x, x1: rc.x1 - oo.x, y0: rc.y0 - oo.y, y1: rc.y1 - oo.y }, o.part, o.part === 'drawer' ? Math.max(1, Math.min(8, Math.round(num(o.n) || 1))) : 1, { gap: num(o.gap), inset: !!o.inset });
+      const b = build(c, S), oo = b.origin || { x: 0, y: 0 }, r = freeRectAdd(c, S, { x0: rc.x0 - oo.x, x1: rc.x1 - oo.x, y0: rc.y0 - oo.y, y1: rc.y1 - oo.y }, o.part, o.part === 'drawer' ? Math.max(1, Math.min(8, Math.round(num(o.n) || 1))) : o.part === 'door' ? Math.max(1, Math.min(2, Math.round(num(o.n) || 1))) : 1, { gap: num(o.gap), inset: !!o.inset, gE: o.gE, gM: o.gM, gV: o.gV, hinge: o.hinge });
       if (!r.ok) return r;
       return Object.assign(r, { msg: base + ' ' + fmt(Math.round(W)) + ' × ' + fmt(Math.round(H)) + ' mm əlavə olundu' }); }
-    if (o.part === 'back') fp = fpanel({ name, shape: 'rect', orient: 'front', mat: 'back', w: r1(W), h: r1(H), x: r1(x0 + W / 2), y: r1(y0), z: r1(zb - 2), edge: 0, own: 1 });
+    if (o.part === 'back') {   // arxalıq: DVP (mat back) və ya laminat lövhə; bz0 — arxalığın arxa üzü
+      const tb = ldB ? t : ((matById(S, c.back || (S.def || {}).back) || {}).t || 4), bz = o.bz0 !== undefined && o.bz0 !== null && isFinite(+o.bz0) ? +o.bz0 : null;
+      fp = fpanel(Object.assign({ name, shape: 'rect', orient: 'front', w: r1(W), h: r1(H), x: r1(x0 + W / 2), y: r1(y0), z: bz !== null ? r1(bz + tb / 2) : r1(zb - 2), own: 1 }, ldB ? { edge: 0.4 } : { mat: 'back', edge: 0 })); }
     else { const zf = zb + (o.part === 'plinth' ? Math.max(t / 2, d - 40 - t / 2) : d + t / 2);   // sokol önündən 40 mm içəridə; fasad planka korpusun önündə
       fp = fpanel(Object.assign({ name, shape: 'rect', orient: 'front', w: Math.round(W), h: Math.round(H), x: r1(x0 + W / 2), y: r1(y0), z: r1(zf), own: 1 }, o.part === 'fplank' ? { mat: 'facade', fac: true } : { edge: 0.4 })); }
     label = name + ' ' + fmt(Math.round(W)) + ' × ' + fmt(Math.round(H)) + ' mm';
   }
   c.panels = (c.panels || []).concat([fp]);
+  // içəri girən arxa lövhə: toqquşduğu lövhələri (rəf, arakəsmə, üst / alt, yanlar) arxadan qısaldır
+  const trimmed = [];
+  if (o.trim) { const bt = build(normCabinet(c, S), S), ot = bt.origin || { x: 0, y: 0, z: 0 }, me = bt.parts.find(p => p.fp === fp.id && p.box);
+    if (me) bt.parts.forEach(p => { if (!p.box || p.fp === fp.id || !cadBoardOf(p)) return; const q = c.panels.find(z => z.id === p.fp); if (!q || q.shape !== 'rect' || (q.orient !== 'flat' && q.orient !== 'side')) return;
+      const u = p.box, v = me.box, ox = Math.min(u.x + u.sx, v.x + v.sx) - Math.max(u.x, v.x), oy = Math.min(u.y + u.sy, v.y + v.sy) - Math.max(u.y, v.y), oz = Math.min(u.z + u.sz, v.z + v.sz) - Math.max(u.z, v.z);
+      if (ox <= 0.5 || oy <= 0.5 || oz <= 0.5 || u.z + u.sz <= v.z + v.sz) return;   // yalnız arxası arxalığa düşən lövhə
+      const cut = r1(v.z + v.sz - u.z); if (q.orient === 'flat') { q.h = r1(q.h - cut); } else { q.w = r1(q.w - cut); } q.z = r1(q.z + cut / 2); trimmed.push(q.name); }); }
   const cab = normCabinet(c, S), b2 = build(cab, S), mine = b2.parts.filter(p => p.fp === fp.id && p.box), A = b2.parts.filter(p => p.box && p.fp !== fp.id && !p.hidden && !p.soft && !p.leg);
   const hit = A.find(q => mine.some(p => { const u = p.box, v = q.box; return Math.min(u.x + u.sx, v.x + v.sx) - Math.max(u.x, v.x) > 0.5 && Math.min(u.y + u.sy, v.y + v.sy) - Math.max(u.y, v.y) > 0.5 && Math.min(u.z + u.sz, v.z + v.sz) - Math.max(u.z, v.z) > 0.5; }));
-  if (hit) return { ok: false, msg: name + ' «' + hit.name + '» detalına girir — nöqtəni və ya ölçünü yoxlayın' };
-  return { ok: true, cab, added: [fp.id], msg: label + ' əlavə olundu' };
+  if (hit && !o.nohit) return { ok: false, msg: name + ' «' + hit.name + '» detalına girir — nöqtəni və ya ölçünü yoxlayın' };
+  return { ok: true, cab, added: [fp.id], trimmed, msg: label + ' əlavə olundu' + (trimmed.length ? ' · dərinliyi qısaldı: ' + trimmed.join(', ') : '') };
 }
 // yoxlama: lövhələr arasında aralıq (0,5–40 mm), bir-birinə girmə, heç nəyə bağlı olmayan detal. x, y — işarənin yeri (panel koordinatı)
 function cadCheck(c, S) {
   const out = []; if (!(c.panels || []).length) return out;
   const b = build(c, S), o = b.origin || { x: 0, y: 0 }, B = b.parts.filter(cadBoardOf), f = v => fmt(Math.round(v * 10) / 10), touch = new Map();
   for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) {
-    const a = B[i].box, q = B[j].box, oz = Math.min(a.z + a.sz, q.z + q.sz) - Math.max(a.z, q.z); if (oz <= 1) continue;
+    const a = B[i].box, q = B[j].box, oz = Math.min(a.z + a.sz, q.z + q.sz) - Math.max(a.z, q.z);
     const ox = Math.min(a.x + a.sx, q.x + q.sx) - Math.max(a.x, q.x), oy = Math.min(a.y + a.sy, q.y + q.sy) - Math.max(a.y, q.y), A = B[i].name, Q = B[j].name;
+    if (oz <= 1) { if (oz >= -0.5 && ox > 0.5 && oy > 0.5) { touch.set(i, 1); touch.set(j, 1); } continue; }   // arxadan / öndən üz-üzə vurulan lövhə
     if (ox > 0.5 && oy > 0.5) { out.push({ t: 'hit', msg: A + ' və ' + Q + ' bir-birinə girir (' + f(Math.min(ox, oy)) + ' mm)', x: Math.max(a.x, q.x) + ox / 2 + o.x, y: Math.max(a.y, q.y) + oy / 2 + o.y }); continue; }
     if (ox >= -0.5 && oy >= -0.5) { touch.set(i, 1); touch.set(j, 1); continue; }   // bitişik (kənar-kənara və ya üz-üzə)
     if (oy >= 1 && ox < -0.5 && ox >= -40) { const x0 = a.x + a.sx <= q.x ? a.x + a.sx : q.x + q.sx; out.push({ t: 'gap', msg: A + ' ilə ' + Q + ' arasında ' + f(-ox) + ' mm aralıq', x: x0 - ox / 2 + o.x, y: Math.max(a.y, q.y) + oy / 2 + o.y }); }
@@ -5651,7 +5665,7 @@ function cadCells(b, oo) {
     const f = freeOpening(b, mx, my), w = f.walls; if ((w.L && w.R ? 1 : 0) + (w.B && w.T ? 1 : 0) < 1 || [w.L, w.R, w.B, w.T].filter(Boolean).length < 3) continue;
     const r = v => Math.round(v * 10) / 10, k = [f.x0, f.x1, f.y0, f.y1].map(r).join(',');
     if (seen.has(k)) continue; seen.add(k);
-    out.push({ x0: r(f.x0 + oo.x), x1: r(f.x1 + oo.x), y0: r(f.y0 + oo.y), y1: r(f.y1 + oo.y), w: r(f.x1 - f.x0), h: r(f.y1 - f.y0), z0: r(f.z0 + (oo.z || 0)), z1: r(f.z1 + (oo.z || 0)), cov: f.cover.length > 0 });
+    out.push({ x0: r(f.x0 + oo.x), x1: r(f.x1 + oo.x), y0: r(f.y0 + oo.y), y1: r(f.y1 + oo.y), w: r(f.x1 - f.x0), h: r(f.y1 - f.y0), z0: r(f.z0 + (oo.z || 0)), z1: r(f.z1 + (oo.z || 0)), cov: b.parts.some(p => p.box && !p.hidden && p.group === 'free-f' && Math.max(0, Math.min(p.box.x + p.box.sx, f.x1) - Math.max(p.box.x, f.x0)) * Math.max(0, Math.min(p.box.y + p.box.sy, f.y1) - Math.max(p.box.y, f.y0)) > 0.3 * (f.x1 - f.x0) * (f.y1 - f.y0)) });
   }
   out.sort((a, q) => (a.x0 - q.x0) || (a.y0 - q.y0));
   return out;
@@ -5743,20 +5757,36 @@ function cadPlan(c, S, o) {
     const allB = B.length ? { x0: Math.min(...B.map(q => q.x0)), x1: Math.max(...B.map(q => q.x1)), y0: Math.min(...B.map(q => q.y0)), y1: Math.max(...B.map(q => q.y1)), z0: Math.min(...B.map(q => q.z0)) } : null;
     if (part === 'plinth') {
       if (V.length >= 2 && hBot) { const vL = V[0], vR = V[V.length - 1], y0 = Math.max(vL.y0, vR.y0); res.auto.W = r1(vR.x0 - vL.x1); res.auto.H = r1(hBot.y0 - y0); A = { x: vL.x1, y: y0, sx: 1, sy: 1 }; zr = vL; }
-    } else if (part === 'back' && (o.cell === undefined || o.cell === null || +o.cell < 0 || !cells[+o.cell])) {
-      if (allB) { const g = Math.max(0, num(o.gap) || 0); res.cell = -1; res.auto.W = r1(allB.x1 - allB.x0 - 2 * g); res.auto.H = r1(allB.y1 - allB.y0 - 2 * g); A = { x: allB.x0 + g, y: allB.y0 + g, sx: 1, sy: 1 }; extra.z0 = allB.z0; }
+    } else if (part === 'back') {
+      // arxalıq: DVP (arxadan / içəri / kanala) və ya laminat lövhə (arxadan / dörd tərəfdən içəri / yanlar arasında / üst-alt arasında)
+      const bm = o.bm === 'ldsp' ? 'ldsp' : 'dvp', fits = bm === 'dvp' ? ['over', 'inset', 'groove'] : ['over', 'inset', 'sides', 'tb'], bf = fits.includes(o.bf) ? o.bf : 'over';
+      const ci = o.cell !== undefined && o.cell !== null && +o.cell >= 0 && cells[+o.cell] ? +o.cell : -1; res.cell = ci; res.back = { bm, bf, fits };
+      if (allB) {
+        let inner, outer;
+        if (ci < 0) { const vL = V[0], vR = V[V.length - 1]; outer = allB; inner = { x0: V.length >= 2 ? vL.x1 : allB.x0, x1: V.length >= 2 ? vR.x0 : allB.x1, y0: hBot ? hBot.y1 : allB.y0, y1: hTop ? hTop.y0 : allB.y1 }; }
+        else { const q = cells[ci]; inner = q; outer = { x0: Math.max(allB.x0, q.x0 - t), x1: Math.min(allB.x1, q.x1 + t), y0: Math.max(allB.y0, q.y0 - t), y1: Math.min(allB.y1, q.y1 + t) }; }
+        const gd = S.groove ? Math.max(0, S.groove.d - S.groove.gap) : 7, cs = S.cad || {};
+        const R0 = { over: outer, inset: inner, groove: { x0: inner.x0 - gd, x1: inner.x1 + gd, y0: inner.y0 - gd, y1: inner.y1 + gd }, sides: { x0: inner.x0, x1: inner.x1, y0: outer.y0, y1: outer.y1 }, tb: { x0: outer.x0, x1: outer.x1, y0: inner.y0, y1: inner.y1 } }[bf];
+        const gw = o.gw !== undefined && o.gw !== '' && o.gw !== null && isFinite(+o.gw) ? clamp(+o.gw, 0, 40) : (bm === 'dvp' ? cs.dvpW : cs.ldspW) || 0, gh = o.gh !== undefined && o.gh !== '' && o.gh !== null && isFinite(+o.gh) ? clamp(+o.gh, 0, 40) : (bm === 'dvp' ? cs.dvpH : cs.ldspH) || 0;
+        res.auto.W = r1(R0.x1 - R0.x0 - gw); res.auto.H = r1(R0.y1 - R0.y0 - gh); res.back.gw = gw; res.back.gh = gh;
+        A = { x: r1(R0.x0 + gw / 2), y: r1(R0.y0 + gh / 2), sx: 1, sy: 1 };
+        const tb = bm === 'ldsp' ? t : ((matById(S, c.back || (S.def || {}).back) || {}).t || 4), zc = allB.z0;
+        extra = { bmat: bm, bz0: r1(bf === 'over' ? zc - tb : bf === 'groove' ? zc + (S.groove ? S.groove.off : 16) : zc), trim: bf === 'inset' || bf === 'sides' || bf === 'tb', nohit: bf === 'groove' };
+      }
     } else if (cells.length) {
       const i = o.cell !== undefined && o.cell !== null && cells[+o.cell] ? +o.cell : 0, q = cells[i]; res.cell = i; zr = q;
       if (part === 'part') { res.auto.L = q.h; A = { x: r1(q.x0 + (offV !== null ? offV : (q.w - t) / 2)), y: q.y0, sx: 1, ts: 1 }; }
       else if (part === 'shelf' || part === 'ant') { res.auto.L = q.w; A = { x: q.x0, y: r1(q.y0 + (offV !== null ? offV : (q.h - t) / 2)), sx: 1, ts: 1 }; }
       else if (part === 'rod') { res.auto.L = q.w; A = { x: q.x0, y: r1(q.y1 - (offV !== null ? offV : 60)), sx: 1, ts: 1 }; }
       else if (part === 'plank') { res.auto.L = q.w; A = { x: q.x0, y: q.y1, sx: 1, ts: -1 }; }
-      else if (part === 'back') { const g = Math.max(0, num(o.gap) || 0); res.auto.W = r1(q.w - 2 * g); res.auto.H = r1(q.h - 2 * g); A = { x: q.x0 + g, y: q.y0 + g, sx: 1, sy: 1 }; extra.z0 = q.z0; zr = null; }
       else if (part === 'door' || part === 'drawer') {   // üstdən (nakladnoy): çöl lövhəni tam, arakəsməni yarıya qədər örtür; içəri: bölmənin içində
         let x0 = q.x0, x1 = q.x1, y0 = q.y0, y1 = q.y1;
         if (!o.inset && allB) { const e = (outer) => outer ? t : t / 2; x0 -= e(q.x0 - t <= allB.x0 + 0.5); x1 += e(q.x1 + t >= allB.x1 - 0.5); y0 -= e(q.y0 - t <= allB.y0 + 0.5); y1 += e(q.y1 + t >= allB.y1 - 0.5); }
         res.auto.W = r1(x1 - x0); res.auto.H = r1(y1 - y0); A = { x: r1(x0), y: r1(y0), sx: 1, sy: 1 }; zr = null;
-        extra = { gap: num(o.gap) > 0 ? num(o.gap) : 3, inset: !!o.inset, n: part === 'drawer' ? Math.max(1, Math.min(8, Math.round(num(o.n) || 1))) : 1 };
+        const cs = S.cad || {}, gv = (k, d) => o[k] !== undefined && o[k] !== '' && o[k] !== null && isFinite(+o[k]) ? clamp(+o[k], 0, 20) : d, gE = gv('gE', cs.doorE !== undefined ? cs.doorE : 1.5);
+        extra = part === 'door' ? { gE, gM: gv('gM', S.doorGap !== undefined ? S.doorGap : 3), gV: gv('gV', cs.doorV !== undefined ? cs.doorV : 1.5), hinge: o.hinge === 'L' || o.hinge === 'R' ? o.hinge : '', inset: !!o.inset, n: Math.max(1, Math.min(2, Math.round(num(o.n) || 1))) }
+          : { gap: 2 * gE || 3, inset: !!o.inset, n: Math.max(1, Math.min(8, Math.round(num(o.n) || 1))) };
+        res.door = extra;
       }
     }
   }

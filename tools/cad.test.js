@@ -28,30 +28,41 @@ add({ part: 'shelf', x: 1009, y: 350, L: 970 });                         // sağ
 let er = E.cadCheck(c, S); t(er.length === 1 && er[0].t === 'gap' && /3 mm/.test(er[0].msg), 'aralıq: ' + JSON.stringify(er));
 c = c0; add({ part: 'sideL', x: 2500, y: 0, L: 600 });
 er = E.cadCheck(c, S); t(er.some(e => e.t === 'free'), 'bağsız detal: ' + JSON.stringify(er));
-// birləşmələr: üst panel → yanlar (üstündə / arasında) → alt (uzunluq avtomatik) → arakəsmə, rəf, qapı, siyirmə, arxa — səhvsiz
-{ c = start(); const K = { kind: 'tv', d: 340 }, J = (part, ex) => E.cadJoins(c, S, Object.assign({}, K, { part }, ex));
-  const take = (part, ex, id) => { const j = J(part, ex), q = j.find(z => id ? z.id === id : z.ok); t(q && q.ok, part + ' birləşməsi ' + id + ': ' + JSON.stringify(j.map(z => z.id + ':' + z.ok))); if (!q) return null; const r = E.cadAdd(c, S, Object.assign({}, K, { part }, ex, q.o)); t(r.ok, r.msg); if (r.ok) c = r.cab; return q; };
-  t(J('sideR', { L: 720 }).length === 0, 'boş lövhədə birləşmə yoxdur');
-  c = E.cadAdd(c, S, Object.assign({}, K, { part: 'top', x: 0, y: 720, L: 2000, ts: 1 })).cab;
-  const jr = J('sideR', { L: 720 }); t(jr.map(z => z.id).join() === 'ton,tin', 'sağ yan seçimləri ' + jr.map(z => z.id));
-  take('sideR', { L: 720 }, 'ton'); take('sideL', { L: 720 }, 'tin');
-  let bb = E.build(c, S), sr = bb.parts.find(p => p.name === 'Sağ yan'), sl = bb.parts.find(p => p.name === 'Sol yan'), o0 = bb.origin;
-  t(Math.abs(sr.box.x + sr.box.sx + o0.x - 2000) < 0.2 && Math.abs(sr.box.y + sr.box.sy + o0.y - 720) < 0.2, 'sağ yan üst panelin altında, çöl üzü bir xətdə');
-  t(Math.abs(sl.box.x + o0.x + 18) < 0.2 && Math.abs(sl.box.y + sl.box.sy + o0.y - 738) < 0.2, 'sol yan çöldə, üstü üst panellə bir səviyyədə');
-  const jb = J('bot', {}); t(jb.some(z => z.id === 'in' && z.o.L === 1982 && z.ok), 'alt panel arasında: ' + JSON.stringify(jb.map(z => [z.id, z.o.L])));
-  take('bot', {}, 'in');
-  take('part', { off: 600 }); take('shelf', { off: 250 }, 'c1'); take('door', {}, 'c0'); take('drawer', { n: 3 }); take('back', {}, 'all');
-  t(E.cadCheck(c, S).length === 0, 'birləşmələrlə çəkilən stend səhvsiz: ' + JSON.stringify(E.cadCheck(c, S)));
-  t(!J('door', {}).some(z => z.cell && z.cell.cov), 'örtülü bölmə qapı seçimində yoxdur');
-  // yanlar əvvəl, sonra üst panel: üstündə / arasında, uzunluq avtomatik
-  c = start(); c = E.cadAdd(c, S, Object.assign({}, K, { part: 'sideL', x: 0, y: 0, L: 700 })).cab; c = E.cadAdd(c, S, Object.assign({}, K, { part: 'sideR', x: 1000, y: 0, L: 700, ts: -1 })).cab;
-  const jt = J('top', {}); t(jt.find(z => z.id === 'on').o.L === 1000 && jt.find(z => z.id === 'in').o.L === 964, 'üst panel uzunluğu ' + JSON.stringify(jt.map(z => z.o.L)));
-  take('top', {}, 'on'); take('bot', {}, 'in'); t(E.cadCheck(c, S).length === 0, 'yanlardan başlanan korpus səhvsiz');
-  // təsadüfi birləşmələr: seçimlər həmişə ok / aydın səhv, qəbul olunanlar quruluşu pozmur
-  for (let i = 0; i < 150; i++) { c = start(); c = E.cadAdd(c, S, Object.assign({}, K, { part: ['top', 'bot', 'sideL'][i % 3], x: 0, y: 0, L: rnd0(300, 2400) })).cab;
-    for (let j = 0; j < 10; j++) { const parts = E.CAD_KINDS.wr.parts, part = parts[rnd0(0, parts.length - 1)], ex = { L: rnd0(100, 2400), off: Math.random() < .5 ? '' : rnd0(0, 900), n: rnd0(1, 4), kind: 'wr' };
-      const jj = E.cadJoins(c, S, Object.assign({}, K, ex, { part })); jj.forEach(z => t(typeof z.label === 'string' && z.label && (z.ok || z.msg), 'birləşmə etiketi'));
-      const ok = jj.filter(z => z.ok); if (!ok.length) continue; const q = ok[rnd0(0, ok.length - 1)], r = E.cadAdd(c, S, Object.assign({}, K, ex, { part }, q.o)); t(r.ok, 'ok seçim əlavə olunmadı: ' + part + ' ' + q.id + ' ' + r.msg); if (r.ok) c = r.cab; } } }
+// ağıllı yerləşdirmə (cadPlan): üst panel → yanlar (künc: üstündə / arasında) → alt (uzunluq avtomatik) → arakəsmə, rəf, qapı, siyirmə, arxa
+{ c = start(); const K = { kind: 'tv' }, PL = (part, ex) => E.cadPlan(c, S, Object.assign({}, K, { part }, ex));
+  const take = (part, ex) => { const p = PL(part, ex); t(p.ok, part + ': ' + p.msg + ' ' + JSON.stringify(p.add)); if (p.ok) c = p.r.cab; return p; };
+  const bx = n => { const b = E.build(c, S), p = b.parts.find(q => q.name === n), o = b.origin; return p && { x0: p.box.x + o.x, x1: p.box.x + p.box.sx + o.x, y0: p.box.y + o.y, y1: p.box.y + p.box.sy + o.y, z0: p.box.z + o.z, z1: p.box.z + p.box.sz + o.z }; };
+  const near = (a, b2) => Math.abs(a - b2) < 0.2;
+  let p = take('top', { d: 340, L: 2000 }); t(p.mode === 'first', 'ilk detal 0 nöqtəsindən');
+  p = PL('sideR', { L: 720 }); t(p.corners.length === 1 && p.corners[0].k === 'jt' && p.corners[0].v === 'on' && p.auto.d === 340 && p.depth, 'sağ yan: künc + dərinlik ' + JSON.stringify(p.corners));
+  take('sideR', { L: 720 }); take('sideL', { L: 720, jt: 'in' });
+  let T = bx('Üst panel'), R = bx('Sağ yan'), Lf = bx('Sol yan');
+  t(near(R.x1, T.x1) && near(R.y1, T.y0), 'sağ yan üst panelin altında');
+  t(near(Lf.x1, T.x0) && near(Lf.y1, T.y1), 'sol yan çöldə, üstü bərabər');
+  p = PL('bot', {}); t(p.corners[0].k === 'js' && p.corners[0].v === 'in' && p.auto.L === 1982, 'alt panel arasında, uzunluq ' + p.auto.L);
+  t(PL('bot', { js: 'on' }).auto.L === 2018, 'alt panel yanların altında');
+  take('bot', {});
+  p = take('part', { off: 900, za: 'f', zg: 20 }); const Ar = bx('Arakəsmə 1'); t(near(Ar.z1, T.z1 - 20) && near(Ar.z0, T.z0) && near(Ar.x0, 900), 'arakəsmə öndən 20 mm içəri ' + JSON.stringify(Ar));
+  p = take('shelf', { cell: 1, off: 250, za: 'b', zg: 20 }); const Rf = bx('Rəf 1'); t(near(Rf.z0, T.z0 + 20) && near(Rf.z1, T.z1), 'rəf arxadan 20 mm boşluq');
+  p = PL('door', { cell: 2 }); t(p.ok && p.auto.W === 1091, 'üstdən qapı en ' + p.auto.W);
+  t(PL('door', { cell: 2, inset: true }).auto.W === 1064, 'içəri qapı bölmə enində');
+  take('door', { cell: 2 });
+  p = take('drawer', { n: 2, inset: true }); t(PL('drawer', {}).cells.length === 1, 'örtülü bölmələr siyirmədə yoxdur');
+  p = take('back', { gap: 2 }); const Bk = bx('Arxalıq (HDF) 1'); t(near(Bk.x1 - Bk.x0, 2014) && near(Bk.y1 - Bk.y0, 734), 'arxalıq kənardan 2 mm');
+  t(E.cadCheck(c, S).length === 0, 'stend səhvsiz: ' + JSON.stringify(E.cadCheck(c, S)));
+  const ft = E.build(c, S).parts.filter(q => /Siyirmə/.test(q.name) && q.group === 'free-f');
+  t(ft.length === 2 && ft.every(q => near(q.box.z + q.box.sz + E.build(c, S).origin.z, T.z1)), 'içəri siyirmə fasadı korpusun ön üzündə');
+  // yanlardan başlamaq: üst panel üstündə / arasında
+  c = start(); c = E.cadAdd(c, S, Object.assign({}, K, { part: 'sideL', x: 0, y: 0, L: 700, d: 400 })).cab; c = E.cadAdd(c, S, Object.assign({}, K, { part: 'sideR', x: 1000, y: 0, L: 700, ts: -1, d: 400 })).cab;
+  t(PL('top', {}).auto.L === 1000 && PL('top', { js: 'in' }).auto.L === 964, 'üst panel uzunluğu avtomatik');
+  take('top', {}); take('bot', {}); t(E.cadCheck(c, S).length === 0, 'yanlardan başlanan korpus səhvsiz');
+  // təsadüfi: plan ya ok, ya aydın mesaj; ok olan əlavə olunur
+  for (let i = 0; i < 150; i++) { c = start(); c = E.cadAdd(c, S, Object.assign({}, K, { part: ['top', 'bot', 'sideL'][i % 3], x: 0, y: 0, L: rnd0(300, 2400), d: rnd0(250, 600) })).cab;
+    for (let j = 0; j < 10; j++) { const parts = E.CAD_KINDS.wr.parts, part = parts[rnd0(0, parts.length - 1)];
+      const ex = { kind: 'wr', L: Math.random() < .5 ? '' : rnd0(100, 2400), d: Math.random() < .7 ? '' : rnd0(100, 600), off: Math.random() < .5 ? '' : rnd0(0, 900), n: rnd0(1, 4), cell: rnd0(-1, 4),
+        jt: Math.random() < .5 ? 'on' : 'in', jb: Math.random() < .5 ? 'on' : 'in', js: Math.random() < .5 ? 'on' : 'in', za: ['eq', 'f', 'b'][rnd0(0, 2)], zg: rnd0(0, 40), gap: rnd0(0, 5), inset: Math.random() < .5 };
+      const q = E.cadPlan(c, S, Object.assign({ part }, ex)); t(typeof q.msg === 'string' && (q.ok || q.msg), 'plan mesajı ' + part);
+      if (q.ok) { t(q.r && q.r.ok, 'plan ok, əlavə yox'); c = q.r.cab; try { E.build(c, S); } catch (x) { t(false, 'build: ' + x.message); } } } } }
 // təsadüfi: hər detal növü, hər mebel növü — ya qəbul, ya aydın səhv; qəbul olunanlar quruluşu pozmur
 let n = 0; const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 for (let i = 0; i < 400; i++) {

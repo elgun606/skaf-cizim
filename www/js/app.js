@@ -4415,7 +4415,8 @@ function tplFixBox(c) {
   const pr = c && E.PRESETS[c.kind]; if (!pr || c.kind === 'blank' || c.kind === 'free') return '';
   const fx = S.tplFix && S.tplFix[c.kind], lb = esc(pr.label || c.kind);
   const when = fx ? new Date(fx.at || 0).toLocaleString('az-AZ', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
-  return `<div class="stdbox tplfix"><b>Şablonun özündə səhv var?</b><span class="info">Bu şkafı düzəltdinizsə, «${lb}» şablonunu bazada bu hala gətirin — yeni layihələrdə, saytda (axca.az) və kataloqda həmişə düzgün açılacaq. Ölçülər, bölmələr, rənglər və furnitura da daxil olmaqla.${fx ? `<br>Şablon ${esc(when)} tarixində bazada düzəldilib${fx.by ? ' (' + esc(fx.by) + ')' : ''}.` : ''}</span>
+  return `<div class="stdbox tplfix"><b>Şablon və sayt (axca.az)</b><span class="info">Sayt «${lb}» şablonunu həmişə bazadakı indiki halı ilə göstərir; köhnə layihədəki şkaf isə əlavə edildiyi kimi qalır.<br>• <b>Şablonun indiki halına gətir</b> — bu şkaf saytdakı kimi olur (yeri və adı qalır).<br>• <b>Şablonu bazada düzəlt</b> — bu şkafdakı dəyişiklik şablona yazılır: sayt, kataloq və yeni layihələr belə açılır (ölçü, bölmə, rəng, furnitura).${fx ? `<br>Şablon ${esc(when)} tarixində bazada düzəldilib${fx.by ? ' (' + esc(fx.by) + ')' : ''}.` : ''}</span>
+    <div class="row"><button type="button" class="btn ghost" data-act="tplReload" title="Bu şkaf köhnə şablondan yaradılıb? Saytdakı kimi şablonun indiki halına gətirir (yeri və adı qalır)">Şablonun indiki halına gətir</button></div>
     <div class="row"><button type="button" class="btn" data-act="tplFix">${fx ? 'Yenidən bu hala gətir' : '«' + lb + '» şablonunu bazada düzəlt'}</button>${fx ? `<button type="button" class="btn ghost" data-act="tplUnfix" data-v="${esc(c.kind)}">İlkin hala qaytar</button>` : ''}</div></div>`;
 }
 function renderCons() {
@@ -10858,6 +10859,21 @@ async function act(a, t) {
       S.tplFix[c.kind] = { c: E.tplFixSnap(c), at: Date.now(), by: '' };
       S = E.normSettings(S); touchS(); renderCons();
       toast('«' + lb + '» şablonu bazada düzəldildi — sayt 1 dəqiqəyə yenilənir');
+      break;
+    }
+    case 'tplReload': {   // köhnə layihədəki şkafı şablonun indiki halına gətir (sayt həmişə indiki şablonu göstərir)
+      const c = C(); if (!c || !E.PRESETS[c.kind]) break;
+      const lb = E.PRESETS[c.kind].label || c.kind;
+      if (!confirm('Bu şkaf «' + lb + '» şablonunun indiki halına gətirilsin? (saytdakı kimi)\n\nŞkafın yeri və adı qalır; ölçü, bölmə, rəng və tutacaqlar şablondan götürülür. Geri qaytarmaq üçün «Geri» düyməsi.')) break;
+      const L0 = tplLook(c.kind); if (L0 && [L0.facade, L0.body].filter(id => id && E.ensureDecor(S, id)).length) touchS();
+      const n0 = newTplCab(c.kind, S, c.name);
+      const dec = [n0.facade, n0.body].concat(E.tplDecors(c.kind, n0), n0.gen && (n0.gen.v === 'media' || n0.gen.t === 'slat' || n0.gen.t === 'hall') ? [n0.gen.wmat, n0.gen.vmat, n0.gen.bmat, n0.gen.smat] : []).filter(id => E.ensureDecor(S, id)).length;
+      if (dec) touchS();
+      const n = dec ? E.normCabinet(Object.assign(n0, { panels: n0.gen ? E.genPanels(n0.gen) : n0.panels }), S) : n0;
+      ['id', 'name', 'elev', 'pw', 'pgap', 'px', 'pz', 'prot', 'rot', 'wall', 'obst', 'fit', 'sideOff'].forEach(k => { if (c[k] !== undefined) n[k] = E.clone(c[k]); });
+      if (c.corner && n.corner && c.corner.side) n.corner.side = c.corner.side;
+      p.cabinets[ui.cab] = E.normCabinet(n, S); ui.sec = 0;
+      touchP(); mark3D(); renderCons(); toast('Şkaf «' + lb + '» şablonunun indiki halına gətirildi');
       break;
     }
     case 'tplUnfix': {

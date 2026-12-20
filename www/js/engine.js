@@ -3296,7 +3296,7 @@ function tvDoorDef(k, v) { if (v === 'sym') return /^(b\d|oL|oR)$/.test(k) ? { s
 function tvDoorsNorm(dr, g) {
   const src = isObj(dr) ? dr : {}, out = {};
   tvDoorKeys(g).forEach(k => { const q = isObj(src[k]) ? src[k] : {}, d = g.t === 'hall' ? { s: 'flat', o: '' } : tvDoorDef(k, g.v);
-    out[k] = { s: TVD_STY[q.s] ? q.s : d.s, o: TVD_OPEN[q.o] ? q.o : q.o === undefined ? d.o : '', gl: GLASS_IDS.includes(q.gl) ? q.gl : '', pc: PROF_COLORS.some(x => x[0] === q.pc) ? q.pc : 'silver', pw: +q.pw === 45 ? 45 : 20 }; if (['top', 'center', 'bottom'].includes(q.hp)) out[k].hp = q.hp; });
+    out[k] = { s: TVD_STY[q.s] ? q.s : d.s, o: TVD_OPEN[q.o] ? q.o : q.o === undefined ? d.o : '', gl: GLASS_IDS.includes(q.gl) ? q.gl : '', pc: PROF_COLORS.some(x => x[0] === q.pc) ? q.pc : 'silver', pw: +q.pw === 45 ? 45 : 20 }; if (['top', 'center', 'bottom'].includes(q.hp)) out[k].hp = q.hp; if (['v', 'h'].includes(q.ho)) out[k].ho = q.ho; });
   return out;
 }
 // yuvaya qapı paneli: növünə görə şüşə / profil / xonça; açılış
@@ -3305,6 +3305,7 @@ function tvDoor(name, q, defHinge, mat, x, y, w, h, z, g) {
   const o = { name, shape: 'rect', w: Math.round(w), h: Math.round(h), orient: 'front', mat, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, z, hw: 'door', hinge: q.o === 'L' || q.o === 'R' ? q.o : defHinge, fac: true };
   if (q.o === 'up' || q.o === 'down') o.op = q.o;
   if (q.hp) o.hp = q.hp;
+  if (q.ho) o.ho = q.ho;
   if (q.s === 'glass' || q.s === 'alu') { o.dst = q.s; o.gl = q.gl || (q.s === 'glass' ? 'clear' : 'frosted'); if (q.s === 'alu') { o.pfc = q.pc; o.pfw = q.pw; } }
   if (q.s === 'cnc') o.cnc = { p: CNC_IDS.includes(g.dpat) ? g.dpat : 'classic', f: 0, gold: !!g.gold };
   if ((q.s === 'mir' || q.s === 'mirIn' || q.s === 'win') && !o.op) { o.gz = q.s === 'win' ? 'win' : 'mir'; if (q.s === 'mirIn') o.gzs = 'in'; if (q.s === 'win' && q.gl && q.gl !== 'clear') o.gzg = q.gl; }
@@ -5724,13 +5725,13 @@ function freeRectAdd(c0, S, r0, kind, n, opt) {
     const dw = w / n, gE = opt.gE >= 0 && opt.gE !== null && opt.gE !== undefined && opt.gE !== '' ? clamp(num(opt.gE), 0, 10) : gp / 2, gM = opt.gM >= 0 && opt.gM !== null && opt.gM !== undefined && opt.gM !== '' ? clamp(num(opt.gM), 0, 20) : gp, gV = opt.gV >= 0 && opt.gV !== null && opt.gV !== undefined && opt.gV !== '' ? clamp(num(opt.gV), 0, 10) : gp / 2, r1 = v => Math.round(v * 10) / 10;
     // menteşə düzülüşü: pattern varsa istifadə edilir (hər qapı üçün L/R); yoxdursa defolt — sol yarısı L, sağ yarısı R (mərkəzdən açılan)
     const pat = typeof opt.pattern === 'string' && /^[LR]+$/.test(opt.pattern) && opt.pattern.length === n ? opt.pattern : (n > 1 ? Array.from({ length: n }, (_, i) => i < n / 2 ? 'L' : 'R').join('') : '');
-    const hp = ['top', 'center', 'bottom'].includes(opt.hp) ? opt.hp : '';
+    const hp = ['top', 'center', 'bottom'].includes(opt.hp) ? opt.hp : '', ho = ['v', 'h'].includes(opt.ho) ? opt.ho : '';
     for (let k = 0; k < n; k++) { const lg = k === 0 ? gE : gM / 2, rg = k === n - 1 ? gE : gM / 2, ww = dw - lg - rg;
       if (ww < 60) return { ok: false, msg: 'Qapı çox dar qalır (' + fmt(Math.round(ww)) + ' mm)' };
       const hg = pat ? pat[k] : (opt.hinge === 'R' || opt.hinge === 'L' ? opt.hinge : cx > b.W / 2 ? 'R' : 'L');
       const o = { name: nm(k + 1), shape: 'rect', orient: 'front', mat: 'facade', fac: true, hw: 'door', hinge: hg,
         w: r1(ww), h: r1(h - 2 * gV), x: r1(r.x0 + k * dw + lg + ww / 2), y: r1(r.y0 + gV), z: zF + tf / 2 };
-      if (hp) o.hp = hp;
+      if (hp) o.hp = hp; if (ho) o.ho = ho;
       F(o, null); }
   } else if (kind === 'drawer') {   // siyirmələr: fasad + qutu (yanlar, ön, arxa, dib) boş yerin içində
     const iw = inside(r.x0, r.x1), bw0 = iw.x1 - iw.x0;
@@ -6428,6 +6429,7 @@ function normFreePanel(p, S) {
   // furnitura işarəsi: siyirmə fasadı (rels + tutacaq) və ya qapı (petlə + tutacaq); metal üçün ayaq sayı və şurup
   if (o.hw === 'drawer' || o.hw === 'door') { o.sl = clamp(int(o.sl || 450), 100, 800); if (o.hw === 'door') o.hinge = o.hinge === 'R' ? 'R' : 'L'; } else { delete o.hw; delete o.sl; }
   if (!o.hw || !['top', 'center', 'bottom'].includes(o.hp)) delete o.hp;
+  if (!o.hw || !['v', 'h'].includes(o.ho)) delete o.ho;   // tutacağın istiqaməti: şaquli / üfüqi (boş — avtomatik)
   if (o.hw !== 'door' || o.fold !== 'leaf') delete o.fold;   // qatlanan qapının ikinci qanadı (künc şkafından)
   delete o.hk; if (o.hw && o.orient === 'front') { const f = normFfit(o.ffit, ['l', 'r', 't', 'b']); if (Object.keys(f).length) o.ffit = f; else delete o.ffit; } else delete o.ffit;   // fasadın öz kənarları: arasına / üstünə   // tutacağın yeri (yoxdursa — avto)
   // qapının növü: şüşə / alüminium profil + şüşə; açılış: yuxarı (qaldırıcı) və ya aşağı (qapaq dayağı)
@@ -6895,7 +6897,7 @@ function buildFree(cab, S) {
           part.noCut = true; part.style = fp.dst; part.glass = fp.gl; if (pf) part.prof = pf; delete part.contour; delete part.contour2; delete ops.contour; delete ops.contour2;
           part.order = { kind: fp.dst, glass: fp.gl, w: dw, h: dh, gw: r05(dw - ded), gh: r05(dh - ded), prof: pf ? 2 * (dw + dh) / 1000 : 0, pc: pf ? pf.c : undefined, pw: pf ? pf.w : undefined }; }
         else if (fp.gz && fp.hw === 'door') doorGlaze(part, fp, fp.w, fp.h, hw, ops, W1); }
-      const hd = normHandle(cab.handle, cab.handle); if (fp.hp && !hd.none) hd.pos = fp.hp;
+      const hd = normHandle(cab.handle, cab.handle); if (fp.hp && !hd.none) hd.pos = fp.hp; if (fp.ho && !hd.none) hd.orient = fp.ho;
       const hk = fp.hw === 'door' && fp.op === 'up' ? 'lift' : fp.hw === 'door' && fp.op === 'down' ? 'flap' : fp.hw, hopen = fp.hw === 'door' ? (fp.hinge === 'L' ? 'R' : 'L') : 'C';
       if (!hd.none && fp.fold !== 'leaf') { let pl = placeHandle(hd, hk, (fp.rot ? fp.w : part.box.sx), part.box.sy, hopen, (cab.elev || 0) + part.box.y, cab);
         // uzun tutacaq kiçik fasada (antresol, siyirmə) sığmırsa — eyni növün sığan ən böyük ölçüsü

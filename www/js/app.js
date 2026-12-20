@@ -3036,12 +3036,12 @@ function cadDlgOpen(o) {
 }
 // nöqtədən rejimində cadAdd-a gedən dəyərlər
 function cadPtO(D) { const P0 = E.CAD_PARTS[D.part]; return Object.assign({ part: D.part, x: D.x, y: D.y, sx: D.sx, sy: D.sy, ts: D.ts, z0: D.z0 }, P0.ax === 'r' ? { W: +D.W, H: +D.H } : { L: +D.L, d: +D.d || P0.d || cadK().d },
-    D.part === 'door' ? { n: D.n, hinge: D.hinge, pattern: D.pattern, hp: D.hp, gE: D.gE, gM: D.gM, gV: D.gV, inset: D.inset } : D.part === 'drawer' ? { n: D.n, gap: D.gE !== '' ? 2 * D.gE : '', inset: D.inset } : D.part === 'back' ? { bmat: D.bm } : {}); }
+    D.part === 'door' ? { n: D.n, hinge: D.hinge, pattern: D.pattern, hp: D.hp, ho: D.ho, gE: D.gE, gM: D.gM, gV: D.gV, inset: D.inset } : D.part === 'drawer' ? { n: D.n, gap: D.gE !== '' ? 2 * D.gE : '', inset: D.inset } : D.part === 'back' ? { bmat: D.bm } : {}); }
 // yerləşdirmə planı (avtomatik rejim)
 function cadPlanD(D) {
   const K = cadK(), L0 = K.last || {};
   return E.cadPlan(C(), S, { part: D.part, kind: K.kind, d: D.d, L: D.L, W: D.W, H: D.H, jt: D.jt, jb: D.jb, js: D.js, za: D.za, zg: D.zg, cell: D.cell, off: D.off, n: D.n, gap: D.gap, inset: D.inset, d0: L0.d || K.d,
-    bm: D.bm, bf: D.bf, gw: D.gw, gh: D.gh, gE: D.gE, gM: D.gM, gV: D.gV, hinge: D.hinge, pattern: D.pattern, hp: D.hp });
+    bm: D.bm, bf: D.bf, gw: D.gw, gh: D.gh, gE: D.gE, gM: D.gM, gV: D.gV, hinge: D.hinge, pattern: D.pattern, hp: D.hp, ho: D.ho });
 }
 // bölmədə məsafə sahəsi
 const CAD_OFF = { part: ['Soldan', 'orta'], shelf: ['Aşağıdan', 'orta'], ant: ['Aşağıdan', 'orta'], rod: ['Yuxarıdan', '60'], drawer: ['Say', '1'] };
@@ -3082,11 +3082,17 @@ function cadBackSVG(bf, bm) {
 }
 // qapı: menteşə tərəfi (öndən görünüş, xətlər menteşədən açılır)
 // tutacağın yeri ikonu: qapının üstündə kiçik daire (dikəl tutacaq) müvafiq yerdə
-function handlePosSVG(pos) {
+function handlePosSVG(pos, ori) {
   const fr = 'fill="#2f6fdb" fill-opacity=".18" stroke="#2f6fdb" stroke-width="1.2"', h = 'fill="var(--ink)"';
   const yC = { top: 10, center: 21, bottom: 32, auto: 21 }[pos] || 21;
-  return `<svg viewBox="0 0 48 42" aria-hidden="true"><rect x="12" y="4" width="24" height="34" ${fr}/>${pos !== 'auto' ? `<rect x="28" y="${yC - 4}" width="2" height="8" ${h}/>` : '<text x="24" y="25" text-anchor="middle" font-size="10" fill="#2f6fdb">?</text>'}</svg>`;
+  return `<svg viewBox="0 0 48 42" aria-hidden="true"><rect x="12" y="4" width="24" height="34" ${fr}/>${pos !== 'auto' ? (ori === 'h' ? `<rect x="19" y="${yC - 1}" width="10" height="2" ${h}/>` : `<rect x="28" y="${yC - 4}" width="2" height="8" ${h}/>`) : '<text x="24" y="25" text-anchor="middle" font-size="10" fill="#2f6fdb">?</text>'}</svg>`;
 }
+// tutacağın istiqaməti: şaquli ↕ / üfüqi ↔ / avto
+function handleOriSVG(o) {
+  const fr = 'fill="#2f6fdb" fill-opacity=".18" stroke="#2f6fdb" stroke-width="1.2"', h = 'fill="var(--ink)"';
+  return `<svg viewBox="0 0 48 42" aria-hidden="true"><rect x="12" y="4" width="24" height="34" ${fr}/>${o === 'v' ? `<rect x="28" y="13" width="2.4" height="16" rx="1" ${h}/>` : o === 'h' ? `<rect x="16" y="20" width="16" height="2.4" rx="1" ${h}/>` : '<text x="24" y="25" text-anchor="middle" font-size="10" fill="#2f6fdb">A</text>'}</svg>`;
+}
+const HO_OPTS = [['', 'Avto'], ['v', 'Şaquli ↕'], ['h', 'Üfüqi ↔']];
 // defolt qapı düzülüşü: 2+ qapı üçün mərkəzdən açılan (L R L R ...), ortadakı qapıların menteşəsi ən yaxın kənara görə
 function defDoorPattern(n) { return altPattern(n); }
 function altPattern(n) { let s = ''; for (let i = 0; i < n; i++) s += (i < n / 2 ? 'L' : 'R'); return s; }   // sol yarısı L, sağ yarısı R — tək sayda orta qapı sağa
@@ -3188,6 +3194,7 @@ function cadExtraGrp(D, ico) {
       g.push(`<div class="cadgrp"><div class="cadgl">Aralar, mm</div><div class="cadicos">${gIn('cdGE', 'Kənardan', D.gE, cs.doorE)}${n >= 2 ? gIn('cdGM', 'Ortada', D.gM, S.doorGap) : ''}${gIn('cdGV', 'Üst / alt', D.gV, cs.doorV)}</div></div>`);
       // tutacağın yeri (bütün qapılara birdən): yuxarı / orta / aşağı / auto; şkafın ümumi tutacaq modelinə əsaslanır
       const hp = D.hp || 'auto';
+      g.push(`<div class="cadgrp"><div class="cadgl">Tutacağın istiqaməti <em>bütün qapılara</em></div><div class="cadicos">${HO_OPTS.map(([v, l]) => `<button type="button" class="cadi" data-act="cadHo" data-v="${v}" aria-pressed="${(D.ho || '') === v}">${handleOriSVG(v)}<small>${l}</small></button>`).join('')}</div></div>`);
       g.push(`<div class="cadgrp"><div class="cadgl">Tutacağın yeri <em>bütün qapılara</em></div><div class="cadicos">${[['auto', 'Avto'], ['top', 'Yuxarıda'], ['center', 'Ortada'], ['bottom', 'Aşağıda']].map(([v, l]) => `<button type="button" class="cadi" data-act="cadHp" data-v="${v}" aria-pressed="${hp === v}">${handlePosSVG(v)}<small>${l}</small></button>`).join('')}</div></div>`);
       // tutacağın ölçüsü: bar və skoba tipləri (ümumi tutacaq modelini dəyişir — bütün şkafın tutacaqlarına təsir edir)
       const curH = (C() && C().handle) || { id: 'bar-128' }, curId = curH.id;
@@ -3244,7 +3251,10 @@ function cadSelPop(p, cx, cy) {
   const curH = c.handle || { id: 'bar-128' }, hid = curH.id;
   // qapı / siyirmə üçün geniş pop-up: menteşə, tutacaq yeri, tutacaq ölçüsü, rels növü (siyirmə), petlə növü (qapı)
   const doorOpts = isDoor ? `<div class="cadgl">Menteşə yeri</div><div class="cadicos">${['L', 'R'].map(h => `<button type="button" class="cadico${(fp.hinge || 'L') === h ? ' on' : ''}" data-act="cadHinge" data-v="${h}" aria-pressed="${(fp.hinge || 'L') === h}">${cadHingeSVG(h, 1)}<span>${h === 'L' ? 'Solda' : 'Sağda'}</span></button>`).join('')}</div>` : '';
-  const hpOpts = (isDoor || isDrw) ? `<div class="cadgl">Tutacağın yeri</div><div class="cadicos">${[['', 'Avto'], ['top', 'Yuxarı'], ['center', 'Orta'], ['bottom', 'Aşağı']].map(([v, l]) => `<button type="button" class="cadico${(fp.hp || '') === v ? ' on' : ''}" data-act="cadFpHp" data-v="${v}">${handlePosSVG(v || 'auto')}<small>${l}</small></button>`).join('')}</div>` : '';
+  const bp = (isDoor || isDrw) && (cadBuild().parts || []).find(q => q.fp === fp.id), ori = fp.ho || (bp && bp.handle && bp.handle.orient) || 'v';
+  const hpOpts = (isDoor || isDrw) ? `<div class="cadgl">Tutacağın istiqaməti</div><div class="cadicos">${HO_OPTS.map(([v, l]) => `<button type="button" class="cadico${(fp.ho || '') === v ? ' on' : ''}" data-act="cadFpHo" data-v="${v}">${handleOriSVG(v)}<small>${l}</small></button>`).join('')}</div>
+    <div class="cadgl">Tutacağın yeri</div><div class="cadicos">${[['', 'Avto'], ['top', 'Yuxarı'], ['center', 'Orta'], ['bottom', 'Aşağı']].map(([v, l]) => `<button type="button" class="cadico${(fp.hp || '') === v ? ' on' : ''}" data-act="cadFpHp" data-v="${v}">${handlePosSVG(v || 'auto', ori)}<small>${l}</small></button>`).join('')}</div>
+    <div class="cadml"><button type="button" class="btn ghost" data-act="cadFpHAll">Bu tutacağı bütün ${isDoor ? 'qapılara' : 'siyirmələrə'}</button></div>` : '';
   const slideOpts = isDrw ? `<div class="cadgl">Siyirmə relsi</div><div class="cadicos">${[['ball', 'Şarikli (yandan)'], ['hidden', 'Gizli damperli (altdan)'], ['tip', 'Gizli + itələ-aç']].map(([v, l]) => { const cur = fp.sk === 'A' ? (fp.tip ? 'tip' : 'hidden') : 'ball'; return `<button type="button" class="cadico${cur === v ? ' on' : ''}" data-act="cadFpSlide" data-v="${v}"><small>${l}</small></button>`; }).join('')}</div>` : '';
   const hingeKindOpts = isDoor ? `<div class="cadgl">Petlə növü <em>bütün şkafa</em></div><div class="cadicos">${[['std', 'Standart'], ['soft', 'Damperli (yumşaq)']].map(([v, l]) => `<button type="button" class="cadico${((c.hingeKind || 'std')) === v ? ' on' : ''}" data-act="cadHingeKind" data-v="${v}"><small>${l}</small></button>`).join('')}</div>` : '';
   const hSizeOpts = (isDoor || isDrw) ? `<div class="cadgl">Tutacaq <em>bütün şkafa</em></div><div class="cadicos">${[['bar-96', '96'], ['bar-128', '128'], ['bar-160', '160'], ['bar-192', '192'], ['bar-256', '256'], ['bar-448', '448'], ['knob-30', 'Knopka'], ['push', 'Push-to-open']].map(([v, l]) => `<button type="button" class="cadico${hid === v ? ' on' : ''}" data-act="cadFpHsize" data-v="${v}"><small>${l}${/^bar-\d+$/.test(v) ? ' mm' : ''}</small></button>`).join('')}</div>` : '';
@@ -3300,6 +3310,12 @@ function cadAct(a, t) {
     case 'cadDoorPat': { const D = K.dlg; if (!D) return true; D.pattern = t.dataset.v; D.n = D.pattern.length; cadRefresh(); return true; }
     case 'cadDoorHinge': { const D = K.dlg; if (!D) return true; const k = +t.dataset.v, pat = (D.pattern && D.pattern.length === D.n ? D.pattern : defDoorPattern(D.n)).split(''); pat[k] = pat[k] === 'L' ? 'R' : 'L'; D.pattern = pat.join(''); cadRefresh(); return true; }
     case 'cadHp': { const D = K.dlg; if (!D) return true; D.hp = t.dataset.v; cadRefresh(); return true; }
+    case 'cadHo': { const D = K.dlg; if (!D) return true; D.ho = t.dataset.v; cadRefresh(); return true; }
+    case 'cadFpHo': case 'cadFpHAll': { const c = C(), fp = c.panels.find(q => q.id === K.sel); if (!fp) return true; const cab = E.clone(c);
+      const tg = a === 'cadFpHAll' ? cab.panels.filter(z => z.hw === fp.hw) : [cab.panels.find(z => z.id === fp.id)];
+      tg.forEach(q => { if (a === 'cadFpHAll') { if (fp.hp) q.hp = fp.hp; else delete q.hp; if (fp.ho) q.ho = fp.ho; else delete q.ho; } else if (t.dataset.v) q.ho = t.dataset.v; else delete q.ho; });
+      cadCommit(E.normCabinet(cab, S), a === 'cadFpHAll' ? 'Tutacaq: bütün ' + (fp.hw === 'door' ? 'qapılara' : 'siyirmələrə') : fp.name + ': tutacaq ' + ({ v: 'şaquli', h: 'üfüqi' }[t.dataset.v] || 'avto'));
+      const ra = K.selAt || [200, 200], h2 = (cadBuild().parts || []).find(p => p.fp === fp.id); if (h2) cadSelPop(h2, ra[0], ra[1]); return true; }
     case 'cadHsize': { const c = C(); if (!c) return true;
       const id = t.dataset.v, cur = c.handle || { id: 'bar-128', fin: 'black' };
       c.handle = Object.assign({}, cur, { id, fin: id === 'push' ? undefined : (cur.fin || 'black') });
@@ -4683,7 +4699,7 @@ function tvDoorRows(g, rows) {
   return `<div class="tvdr">${rows.map(([k, label]) => { const q = (g.dr || {})[k] || { s: 'none', o: '' }, gl = q.s === 'glass' || q.s === 'alu' || q.s === 'win';
     return `<div class="tvdrow${q.s === 'none' ? ' off' : ''}"><span class="tvdl">${label}</span>
       <select class="inp" data-k="c.gen.dr.${k}.s" aria-label="${esc(label)}: qapının növü">${opt(Object.entries(E.TVD_STY), q.s)}</select>
-      ${q.s !== 'none' ? `<select class="inp" data-k="c.gen.dr.${k}.o" aria-label="${esc(label)}: açılış">${opt([['', 'Açılış: avtomatik']].concat(Object.entries(E.TVD_OPEN)), q.o)}</select><select class="inp" data-k="c.gen.dr.${k}.hp" aria-label="${esc(label)}: tutacağın yeri">${opt(HP_OPTS.map(([v, l]) => [v, 'Tutacaq: ' + l.toLowerCase()]), q.hp || '')}</select>` : ''}
+      ${q.s !== 'none' ? `<select class="inp" data-k="c.gen.dr.${k}.o" aria-label="${esc(label)}: açılış">${opt([['', 'Açılış: avtomatik']].concat(Object.entries(E.TVD_OPEN)), q.o)}</select><select class="inp" data-k="c.gen.dr.${k}.hp" aria-label="${esc(label)}: tutacağın yeri">${opt(HP_OPTS.map(([v, l]) => [v, 'Tutacaq: ' + l.toLowerCase()]), q.hp || '')}</select><select class="inp" data-k="c.gen.dr.${k}.ho" aria-label="${esc(label)}: tutacağın istiqaməti">${opt(HO_OPTS.map(([v, l]) => [v, 'İstiqamət: ' + l.toLowerCase()]), q.ho || '')}</select>` : ''}
       ${gl ? `<select class="inp" data-k="c.gen.dr.${k}.gl" aria-label="${esc(label)}: şüşə">${opt([['', q.s === 'alu' ? 'Şüşə: matlı' : 'Şüşə: şəffaf']].concat(E.GLASS_TYPES), q.gl)}</select>` : ''}
       ${q.s === 'alu' ? `<select class="inp" data-k="c.gen.dr.${k}.pc" aria-label="${esc(label)}: profilin rəngi">${opt(E.PROF_COLORS.map(x => [x[0], 'Profil: ' + x[1]]), q.pc)}</select><select class="inp" data-k="c.gen.dr.${k}.pw" aria-label="${esc(label)}: profilin eni">${opt(E.PROF_W.map(x => [x[0], x[1]]), q.pw)}</select>` : ''}</div>`; }).join('')}</div>`;
 }
@@ -5348,11 +5364,13 @@ function fpDoorHTML(fp) {
   const isD = fp.hw === 'door', dst = fp.dst || '', op = fp.op || fp.hinge;
   let h = `<h4 class="ph4" data-tl="Qapı">Qapı</h4><div class="fld"><span>Bu panel nədir</span><div class="seg" role="group" style="flex-wrap:wrap">${b('hw', '', 'Adi panel', !fp.hw)}${b('hw', 'door', 'Qapı', isD)}${b('hw', 'drawer', 'Siyirmə fasadı', fp.hw === 'drawer')}</div></div>`;
   const hpRow = `<div class="fld"><span>Tutacağın yeri${!fp.hp ? ' <span class="info">· ' + (isD && fp.op === 'up' ? 'yuxarı açılan qapıda aşağıda, ortada' : isD && fp.op === 'down' ? 'aşağı açılan qapıda yuxarıda, ortada' : 'avtomatik') + '</span>' : ''}</span><div class="seg" role="group" style="flex-wrap:wrap">${HP_OPTS.map(([v, l]) => b('hp', v, l, (fp.hp || '') === v)).join('')}</div></div>`;
+  const hoRow = `<div class="fld"><span>Tutacağın istiqaməti${!fp.ho ? ' <span class="info">· avtomatik: qapıda şaquli, siyirmədə üfüqi</span>' : ''}</span><div class="seg" role="group" style="flex-wrap:wrap">${HO_OPTS.map(([v, l]) => b('ho', v, l, (fp.ho || '') === v)).join('')}</div></div>
+    <div class="row"><button type="button" class="btn ghost" data-act="fpHAll" data-v="${fp.id}">Tutacağın yeri və istiqaməti — bütün ${isD ? 'qapılara' : 'siyirmələrə'}</button></div>`;
   // fasadın kənarları: lövhələrin arasına və ya üstünə (boş — şkafın ümumi seçimi / şablon); «Qoyuluşu» qapını yalnız öndən-arxaya sürüşdürür, bu isə kəsim ölçüsünü dəyişir
   const ff = fp.ffit || {}, ffRow = fp.hw && fp.orient === 'front' && fp.shape === 'rect' ? `<div class="fld"><span>Fasad lövhələrə necə oturur<br><span class="info">arasına — yanların / altın / üstün arasında; üstünə — onları örtür (ortaq arakəsmədə yarım). Fasadın və lövhənin ölçüsü buna görə dəyişir</span></span></div>` +
     [['l', 'Sol kənar'], ['r', 'Sağ kənar'], ['t', 'Üst kənar'], ['b', 'Alt kənar']].map(([e, l]) => `<div class="fld"><span>${l}</span><div class="seg" role="group" style="flex-wrap:wrap">${b('ff' + e, '', 'Şkafa görə', !ff[e])}${b('ff' + e, 'in', 'Arasına', ff[e] === 'in')}${b('ff' + e, 'over', 'Üstünə', ff[e] === 'over')}</div></div>`).join('') : '';
-  if (!isD) return h + (fp.hw ? hpRow + ffRow : '');
-  h += hpRow + ffRow;
+  if (!isD) return h + (fp.hw ? hpRow + hoRow + ffRow : '');
+  h += hpRow + hoRow + ffRow;
   // qapının qoyuluşu: üstdən (nakladnoy) — yan və üstü örtür; içəri (vkladnoy) — korpusun içində, yanlarla eyni xətdə; yarım — ara
   const fit = fp.fit || 'over';
   const fitSVG = (id, on) => { const fr = 'fill="#2f6fdb" fill-opacity=".18" stroke="#2f6fdb" stroke-width="1.2"', fa = `fill="${on ? '#f1c232' : '#d6b45a'}" fill-opacity=".5" stroke="#8a6e1a" stroke-width="1"`;
@@ -5388,12 +5406,14 @@ function fpCmd(a, t) {
   if (a === 'fpSet') { const f = t.dataset.f, v = t.dataset.v; if (f === 'sk' && fp.sk !== v) { fp.sd = v === 'panel' ? 40 : v === 'cushion' ? 60 : 400; if (v === 'cushion') fp.h = 60; if (v === 'pouf' && fp.h < 300) fp.h = 450; }
     fp[f] = f === 'orient' || f === 'leg' || f === 'fin' || f === 'prof' || f === 'axis' || f === 'pat' || f === 'tk' || f === 'sk' || f === 'ft' || f === 'fc' ? v : f === 'flip' ? v === '1' : parseFloat(v); if (f === 'leg') fp.fin = (E.LEG_BY[v] || {}).fin; afterEdit('fp.' + f, 'btn'); return; }
   if (a === 'fpCnc') { const v = t.dataset.f; if (v === 'off') delete fp.cnc; else if (v === 'gold') fp.cnc = Object.assign({ p: 'classic', f: 0 }, fp.cnc, { gold: !(fp.cnc && fp.cnc.gold) }); else fp.cnc = Object.assign({ f: 0, gold: false }, fp.cnc, { p: v }); fp.fac = true; afterEdit('fp.cnc', 'btn'); return; }
+  if (a === 'fpHAll') { let n = 0; c.panels.forEach(q => { if (q === fp || q.hw !== fp.hw) return; n++; if (fp.hp) q.hp = fp.hp; else delete q.hp; if (fp.ho) q.ho = fp.ho; else delete q.ho; });
+    afterEdit('fp.hall', 'btn'); toast(n ? 'Tutacaq ' + n + ' ' + (fp.hw === 'door' ? 'qapıya' : 'siyirməyə') + ' də tətbiq olundu' : 'Başqa ' + (fp.hw === 'door' ? 'qapı' : 'siyirmə') + ' yoxdur'); return; }
   if (a === 'fpDoor') { const f = t.dataset.f, x = t.dataset.x;
     if (f === 'hw') { if (x) { fp.hw = x; fp.fac = true; } else { delete fp.hw; delete fp.dst; delete fp.op; } }
     else if (f === 'op') { if (x === 'up' || x === 'down') fp.op = x; else { delete fp.op; fp.hinge = x; } }
     else if (f === 'dst') { if (x) fp.dst = x; else delete fp.dst; }
     else if (/^ff[lrtb]$/.test(f)) { fp.ffit = Object.assign({}, fp.ffit); if (x === 'in' || x === 'over') fp.ffit[f[2]] = x; else delete fp.ffit[f[2]]; if (!Object.keys(fp.ffit).length) delete fp.ffit; }
-    else if (f === 'pfw') fp.pfw = +x; else if (f === 'hp' && !x) delete fp.hp;
+    else if (f === 'pfw') fp.pfw = +x; else if ((f === 'hp' || f === 'ho') && !x) delete fp[f];
     else if (f === 'gzm' || f === 'gzf' || f === 'gzn') fp[f] = +x;
     else if (f === 'gz' || f === 'gzs') { fp[f] = x; delete fp.gzm; }
     else fp[f] = x;
@@ -10869,7 +10889,7 @@ async function act(a, t) {
     case 'fitAll': setFit('*', t.dataset.v); break;
     case 'grpPick': { ui.grpKey = ui.grpKey === t.dataset.v ? '' : t.dataset.v; const el = $('#grpList'), c0 = C(); if (el && c0) el.innerHTML = grpListHTML(c0); break; }
     case 'grpAx': { ui.grpAx = ui.grpAx || {}; ui.grpAx[t.dataset.g] = t.dataset.v; ui.grpOpen = true; safeAll([() => { const el = $('#grpList'), c0 = C(); if (el && c0) el.innerHTML = grpListHTML(c0); }, () => { if (!$('#shPart').hidden && String(ui.part || '').startsWith('fp:')) renderPart(); }]); break; }
-    case 'fpOpen': case 'fpAdd': case 'fpDup': case 'fpDel': case 'fpShape': case 'fpSet': case 'fpRot': case 'fpCnc': case 'fpDoor': case 'fpFit': case 'fpRotAx': fpCmd(a, t); break;
+    case 'fpOpen': case 'fpAdd': case 'fpDup': case 'fpDel': case 'fpShape': case 'fpSet': case 'fpRot': case 'fpCnc': case 'fpDoor': case 'fpFit': case 'fpRotAx': case 'fpHAll': fpCmd(a, t); break;
     case 'fpMove': { const c = C(); if (!c || !ui.part) break;
       const fp = c.panels && c.panels.find(x => 'fp:' + x.id === ui.part); if (!fp) break;
       // yazılan X / Y — basılan tinin (və ya orta nöqtənin) yeni yeri; tin panelin real 3D qutusundan götürülür (fırlanma və istiqamət nəzərə alınır)

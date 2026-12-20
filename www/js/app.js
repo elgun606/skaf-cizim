@@ -7933,6 +7933,28 @@ function disposeRoot() {
   V.root = null; V.dyn = []; V.labels = [];
   $('#vlabels').innerHTML = '';
 }
+// mağaza görünüşü: mebelin yanında 180 sm-lik sadə insan fiquru (ölçünü hiss etmək üçün)
+function person3D(box) {
+  const T = window.THREE, g = new T.Group(), M = new T.MeshBasicMaterial({ color: 0x8e8e8e });
+  const add = (geo, x, y, z, rz) => { const m = new T.Mesh(geo, M); m.position.set(x, y, z); if (rz) m.rotation.z = rz; m.castShadow = true; g.add(m); return m; };
+  const limb = (r1, r2, h) => new T.CylinderGeometry(r1, r2, h, 18);
+  add(limb(62, 52, 860), -95, 430, 0); add(limb(62, 52, 860), 95, 430, 0);            // ayaqlar
+  add(new T.BoxGeometry(150, 50, 260), -95, 25, 50); add(new T.BoxGeometry(150, 50, 260), 95, 25, 50);   // ayaqqabı
+  const tor = add(limb(185, 165, 620), 0, 1140, 0); tor.scale.z = 0.55;               // gövdə
+  add(new T.SphereGeometry(185, 20, 12), 0, 1430, 0).scale.set(1, 0.35, 0.55);         // çiyinlər
+  add(limb(48, 40, 640), -235, 1140, 0, 0.06); add(limb(48, 40, 640), 235, 1140, 0, -0.06);   // qollar
+  add(limb(50, 55, 90), 0, 1500, 0);                                                     // boyun
+  add(new T.SphereGeometry(112, 24, 16), 0, 1660, 0).scale.set(0.9, 1.12, 1);           // baş
+  // «180 sm» yazısı sinədə
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 96; const x = cv.getContext('2d');
+  x.fillStyle = 'rgba(255,255,255,.9)'; x.font = '700 58px system-ui,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('180 sm', 128, 50);
+  const lb = new T.Mesh(new T.PlaneGeometry(260, 98), new T.MeshBasicMaterial({ map: new T.CanvasTexture(cv), transparent: true, depthWrite: false }));
+  lb.position.set(0, 1250, 105); g.add(lb);
+  g.position.set(box.max.x + 520, box.min.y > 50 ? 0 : box.min.y, (box.min.z + box.max.z) / 2);
+  g.userData.own = true; g.userData.person = true;
+  g.traverse(o => { o.raycast = () => {}; });   // seçilmir, toxunulmur
+  return g;
+}
 function rebuild3D(instant) {
   if (!V.ok) return;
   const T = window.THREE, p = P();
@@ -7970,6 +7992,7 @@ function rebuild3D(instant) {
   { const wp = $('#warnPop'); if (wp) wp.remove(); V.warnG = []; V.warnN = 0; if (!V.noRoom && !V.hq && !ui.meas && ui.warn3d !== false) { try { warn3D(B3); } catch (e) { console.warn(e); } } }
   const box = new T.Box3().setFromObject(V.root), ctr = box.getCenter(new T.Vector3()), size = box.getSize(new T.Vector3());
   V.root.position.x -= ctr.x; V.root.position.z -= ctr.z;
+  if (EMB_Q && ui.person) { try { V.root.add(person3D(box)); } catch (e) { console.warn(e); } }   // mağaza: miqyas üçün 180 sm insan
   const RM = p.room || {}, roomOn = !!RM.on && !V.noRoom && !planOn;
   if (roomOn) { try { const rg = buildRoom(box, multi ? E.computeLayout(p, S) : null, RM); rg.userData.room = true; roomBehind(rg); V.root.add(rg); } catch (e) { console.warn(e); } }
   setShadows(roomOn || planOn, box);
@@ -11361,6 +11384,7 @@ function embApply(d) {
   }
   if (['closed', 'open', 'hidden'].includes(d.door)) ui.door = d.door;
   if (typeof d.dims === 'boolean') ui.dims = d.dims;
+  if (typeof d.person === 'boolean') ui.person = d.person;
   if (!projects.size) return;
   const p = P(), b = p && p.cabinets[0] ? p.cabinets[0] : null, key = b ? b.kind + '|' + Math.round(b.W / 200) + '|' + Math.round(b.H / 200) : '';
   REV++; ensureCur(); render3DTools();

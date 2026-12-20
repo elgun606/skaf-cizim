@@ -11491,6 +11491,51 @@ function embApply(d) {
   // kataloq şəkli: dərhal çəkilib geri göndərilir (axca.az kartları üçün)
   if (d.shot && V.ok) { try { if (V.ctl) V.ctl.update(); V.r.render(V.scene, V.cam); embPost({ ev: 'shot', id: String(d.shot).slice(0, 80), url: V.r.domElement.toDataURL('image/webp', 0.86) }); } catch (er) { embPost({ ev: 'shot', id: String(d.shot), err: String(er && er.message || er) }); } }
 }
+/* Mağaza: «Divarda bax (AR)» — şkafı real ölçüdə (metrlə) GLB faylına çevirib saytına göndəririk; AR-ı sayt açır (model-viewer) */
+let GLTFX = null;
+function gltfLib() {
+  if (window.THREE && window.THREE.GLTFExporter) return Promise.resolve();
+  return GLTFX || (GLTFX = new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'vendor/GLTFExporter.js'; s.onload = ok; s.onerror = () => { GLTFX = null; no(new Error('GLTFExporter yüklənmədi')); }; document.head.appendChild(s); }));
+}
+function arWait(imgs) { return Promise.all(imgs.map(im => im && im.tagName === 'IMG' && !im.complete ? new Promise(r => { im.addEventListener('load', r, { once: true }); im.addEventListener('error', r, { once: true }); setTimeout(r, 8000); }) : null)); }
+// səhnədəki qrupdan AR üçün təmiz nüsxə: xətlər/yazılar yox, tekstur təkrarı UV-yə köçürülür (Quick Look və Scene Viewer üçün), şəkillər JPEG
+function arModel(g) {
+  const T = window.THREE, mats = new Map(), out = new T.Group(), imgs = [];
+  const conv = m => { if (!m) return m; if (mats.has(m)) return mats.get(m);
+    let n;
+    if (m.isMeshStandardMaterial) { n = new T.MeshStandardMaterial({ color: m.color.clone(), roughness: m.roughness, metalness: m.metalness, transparent: m.transparent, opacity: m.opacity, side: m.side }); }
+    else if (m.isMeshBasicMaterial) n = new T.MeshBasicMaterial({ color: m.color.clone(), transparent: m.transparent, opacity: m.opacity, side: m.side });
+    else n = new T.MeshStandardMaterial({ color: m.color ? m.color.clone() : new T.Color(0xdddddd), roughness: 0.6, metalness: 0, transparent: !!m.transparent, opacity: m.opacity == null ? 1 : m.opacity, side: m.side });
+    if (m.map && m.map.image) { const t = m.map.clone(); t.repeat.set(1, 1); t.offset.set(0, 0); t.rotation = 0; t.center.set(0, 0); t.needsUpdate = true; if (!m.transparent) t.format = T.RGBFormat; n.map = t; imgs.push(m.map.image); }
+    n.name = m.name || ''; mats.set(m, n); return n; };
+  g.updateMatrixWorld(true);
+  const inv = new T.Matrix4().copy(g.matrixWorld).invert(), uv2 = new T.Vector2();
+  g.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh || !o.visible) return;
+    let vis = true; for (let q = o; q && q !== g; q = q.parent) if (!q.visible) { vis = false; break; } if (!vis) return;
+    const src = Array.isArray(o.material) ? o.material : [o.material]; if (src.some(m => !m || (m.opacity === 0 && m.transparent))) return;
+    const geo = o.geometry.clone(); geo.applyMatrix4(new T.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+    const mp = src.find(m => m && m.map && m.map.image);
+    if (mp && geo.attributes.uv) { const tx = mp.map; tx.updateMatrix(); const a = geo.attributes.uv;
+      for (let i = 0; i < a.count; i++) { uv2.set(a.getX(i), a.getY(i)).applyMatrix3(tx.matrix); a.setXY(i, uv2.x, uv2.y); } a.needsUpdate = true; }
+    const m = new T.Mesh(geo, Array.isArray(o.material) ? src.map(conv) : conv(o.material)); m.name = o.name || ''; out.add(m);
+  });
+  const box = new T.Box3().setFromObject(out), c = box.getCenter(new T.Vector3());
+  out.children.forEach(m => m.geometry.translate(-c.x, -box.min.y, -c.z));   // döşəmə y=0, ortası x=z=0
+  const root = new T.Group(); root.name = 'axca'; root.scale.setScalar(0.001); root.add(out);   // mm → m (AR real ölçü)
+  return { root, imgs, size: box.getSize(new T.Vector3()) };
+}
+async function embAR(id) {
+  try {
+    await gltfLib(); const T = window.THREE, p = P(), c = p && p.cabinets[0]; if (!c) throw new Error('Şkaf yoxdur');
+    const b = E.build(c, S), dyn = V.dyn; V.dyn = []; if (!V.lineMat) V.lineMat = new T.LineBasicMaterial({ color: 0x26272a, transparent: true, opacity: 0.38 });
+    let g; try { g = cabGroup(b, false); } finally { V.dyn = dyn; }
+    const M = arModel(g); await arWait(M.imgs);
+    const glb = await new Promise((ok, no) => { try { new T.GLTFExporter().parse(M.root, ok, { binary: true, maxTextureSize: 1024, onlyVisible: true }); } catch (e) { no(e); } });
+    if (!(glb instanceof ArrayBuffer)) throw new Error('GLB alınmadı');
+    if (EMB.src && EMB.origin) EMB.src.postMessage({ t: 'skaf', ev: 'ar', id, glb, wall: (c.elev || 0) > 0, mm: [Math.round(M.size.x), Math.round(M.size.y), Math.round(M.size.z)] }, EMB.origin, [glb]);
+  } catch (er) { logErr(er, 'ar'); embPost({ ev: 'ar', id, err: String(er && er.message || er) }); }
+}
 function embStart() {
   document.body.classList.add('liveguest', 'viewguest', 'embshop');
   ui.warn3d = false; ui.meas = false;   // müştəriyə ustanın xəbərdarlıqları və ölçmə aləti göstərilmir
@@ -11502,6 +11547,7 @@ function embStart() {
     if (e.source !== window.parent || !EMB_ORIGINS.test(e.origin)) return;
     const d = e.data; if (!d || typeof d !== 'object' || d.t !== 'skaf') return;
     EMB.src = e.source; EMB.origin = e.origin;
+    if (d.ar) { embAR(String(d.ar).slice(0, 40)); return; }
     try { embApply(d); } catch (er) { logErr(er, 'emb'); embPost({ ev: 'error', msg: String(er && er.message || er) }); }
   });
   try { window.parent.postMessage({ t: 'skaf', ev: 'ready' }, '*'); } catch (e) { /* yox */ }

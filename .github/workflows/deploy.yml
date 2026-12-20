@@ -21,6 +21,11 @@ jobs:
           node-version: 22
       - name: Yoxlamalar (audit)
         run: npm run audit
+      - name: Kiçildilmiş mühərrik (axca.az üçün engine.min.js)
+        run: |
+          npx -y esbuild@0.24.2 www/js/engine.js --minify --target=es2019 --charset=utf8 --log-level=warning --outfile=www/js/engine.min.js
+          node -e "const vm=require('vm'),c={console};c.window=c;c.self=c;vm.createContext(c);vm.runInContext(require('fs').readFileSync('www/js/engine.min.js','utf8'),c);if(!c.Engine||!c.Engine.build)process.exit(1);console.log('engine.min.js hazırdır')"
+          ls -l www/js/engine.js www/js/engine.min.js
       - name: Versiya nömrəsi
         run: |
           SHA=$(git rev-parse --short HEAD)

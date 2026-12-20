@@ -5,3 +5,4 @@ ios/
 .DS_Store
 __pycache__/
 *.pyc
+www/js/engine.min.js

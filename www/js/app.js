@@ -4394,7 +4394,20 @@ function consVals(c) {
   if (tr.l || tr.r || tr.top) w.push('planka');
   return { doors, mat: m(c.body) + (c.facade !== c.body ? ' / ' + m(c.facade) : ''), body: 'üst: ' + (T3[c.top] || '—') + (c.antresol > 0 ? ' · antresol ' + fmt(c.antresol) : ''), base, back, wall: w.join(', ') || 'yoxdur', wt: c.worktop && c.worktop.on ? fmt(c.worktop.t) + ' mm' : 'yoxdur', join: c.join && E.JOINS[c.join] ? E.JOINS[c.join].name : 'Ümumi (' + E.JOINS[S.join].short + ')' };
 }
+// Şablonu bazada bir dəfəlik düzəlt — buludda (ayarlarda) saxlanır; tətbiq, sayt və çertyoj eyni düzəldilmiş şablonu götürür
+function tplFixBox(c) {
+  const pr = c && E.PRESETS[c.kind]; if (!pr || c.kind === 'blank' || c.kind === 'free') return '';
+  const fx = S.tplFix && S.tplFix[c.kind], lb = esc(pr.label || c.kind);
+  const when = fx ? new Date(fx.at || 0).toLocaleString('az-AZ', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+  return `<div class="stdbox tplfix"><b>Şablonun özündə səhv var?</b><span class="info">Bu şkafı düzəltdinizsə, «${lb}» şablonunu bazada bu hala gətirin — yeni layihələrdə, saytda (axca.az) və kataloqda həmişə düzgün açılacaq. Ölçülər, bölmələr, rənglər və furnitura da daxil olmaqla.${fx ? `<br>Şablon ${esc(when)} tarixində bazada düzəldilib${fx.by ? ' (' + esc(fx.by) + ')' : ''}.` : ''}</span>
+    <div class="row"><button type="button" class="btn" data-act="tplFix">${fx ? 'Yenidən bu hala gətir' : '«' + lb + '» şablonunu bazada düzəlt'}</button>${fx ? `<button type="button" class="btn ghost" data-act="tplUnfix" data-v="${esc(c.kind)}">İlkin hala qaytar</button>` : ''}</div></div>`;
+}
 function renderCons() {
+  renderCons0();
+  const c = C(), el = $('#consForm');
+  if (c && el && !el.querySelector('.tplfix')) el.insertAdjacentHTML('beforeend', tplFixBox(c));
+}
+function renderCons0() {
   const c = C(), el = $('#consForm');
   if (!c || !el) return;
   const opt = sel => S.materials.map(m => `<option value="${esc(m.id)}"${m.id === sel ? ' selected' : ''}>${esc(m.name)} · ${fmt(m.t)} mm</option>`).join('');
@@ -6259,6 +6272,8 @@ function renderSettings() {
     <div class="grid2">${E.EDGE_TH.map(v => setNum('set.edge.prices.' + E.ePK(v), 'Kromka ' + ethL(v) + ' mm, 1 m', S.edge.prices[E.ePK(v)], '₼', 0, 100)).join('')}</div>
     <h4 class="ph4 tabmark" data-tl="Standartlar">Standartlar</h4>
     ${stdHTML()}
+    <h4 class="ph4 tabmark" data-tl="Düzəldilmiş şablonlar">Bazada düzəldilmiş şablonlar</h4>
+    ${tplFixListHTML()}
     <h4 class="ph4 tabmark" data-tl="Qapı və siyirmə">Qapı və siyirmə</h4>
     <h3>Qapı, siyirmə, rəf</h3>
     <div class="grid2">
@@ -6329,6 +6344,12 @@ const STD_LABEL = { top: { between: 'Yanlar arasında', over: 'Yanların üstün
   backType: { dvp: 'DVP', ldsp: 'LDSP', none: 'Arxalıqsız' }, backMount: { nail: 'Mismarla', groove: 'Kanala (frez)' }, backFit: { inset: 'Yanların arasında', over: 'Üstə' }, drawerType: { internal: 'Daxili', facade: 'Fasadlı' }, antMode: { shared: 'Ümumi yanlarla', box: 'Ayrıca korpus' },
   join: { confirmat: 'Konfirmat (şrup)', minifix: 'Minifiks', corner: 'Zaqatovka + uqolnik' },
   antJoint: { full: 'Hər ikisi tam panel', lowRails: 'Aşağının üstü planka', antRails: 'Antresolun altı planka' }, ltop: { between: 'Yanlar arasında', over: 'Yanların üstündə', rails: '2 planka' }, abot: { between: 'Yanlar arasında', under: 'Yanların altında', rails: '2 planka' }, 'plinth.type': { panel: 'LDSP sokol', legs: 'Ayaqlar', none: 'Yoxdur' } };
+function tplFixListHTML() {
+  const ks = Object.keys(S.tplFix || {}).filter(k => E.PRESETS[k]);
+  if (!ks.length) return '<p class="info" id="tplFixList" style="margin:0">Hələ heç bir şablon düzəldilməyib. Şablondan şkaf əlavə edin, səhvini düzəldin, sonra Konstruksiyada «şablonu bazada düzəlt» düyməsini basın.</p>';
+  return `<div id="tplFixList">${ks.sort((a, b) => (S.tplFix[b].at || 0) - (S.tplFix[a].at || 0)).map(k => { const f = S.tplFix[k];
+    return `<div class="line"><span>${esc(E.PRESETS[k].label || k)}<br><span class="info">${new Date(f.at || 0).toLocaleDateString('az-AZ')}${f.by ? ' · ' + esc(f.by) : ''} · ${fmt(f.c.W)}×${fmt(f.c.H)}×${fmt(f.c.D)}</span></span><button type="button" class="btn ghost" data-act="tplUnfix" data-v="${esc(k)}">İlkin hala qaytar</button></div>`; }).join('')}</div>`;
+}
 function stdHTML() {
   const kind = ui.stdKind && (ui.stdKind === '*' || E.PRESETS[ui.stdKind]) ? ui.stdKind : '*';
   const st = (S.std && S.std[kind]) || {}, all = (S.std && S.std['*']) || {};
@@ -10807,6 +10828,25 @@ async function act(a, t) {
     }
     case 'stdSet': stdPut(t.dataset.f, t.dataset.v); renderSettings(); break;
     case 'stdReset': { const kind = ui.stdKind || '*'; if (S.std) delete S.std[kind]; touchS(); renderSettings(); toast('Standartlar silindi'); break; }
+    case 'tplFix': {
+      const c = C(); if (!c || !E.PRESETS[c.kind]) break;
+      const lb = E.PRESETS[c.kind].label || c.kind;
+      if (!confirm('«' + lb + '» şablonu bazada bu şkafın indiki halına gətirilsin?\n\nYeni layihələrdə və saytda bu şablon artıq belə açılacaq. Köhnə layihələrdəki şkaflar dəyişmir.')) break;
+      S.tplFix = S.tplFix || {};
+      S.tplFix[c.kind] = { c: E.tplFixSnap(c), at: Date.now(), by: '' };
+      S = E.normSettings(S); touchS(); renderCons();
+      toast('«' + lb + '» şablonu bazada düzəldildi — sayt 10 dəqiqəyə yenilənir');
+      break;
+    }
+    case 'tplUnfix': {
+      const k = t.dataset.v; if (!k || !S.tplFix || !S.tplFix[k]) break;
+      if (!confirm('«' + ((E.PRESETS[k] || {}).label || k) + '» şablonu proqramdakı ilkin halına qaytarılsın?')) break;
+      delete S.tplFix[k]; touchS();
+      if ($('#tplFixList')) renderSettings();
+      if ($('#consForm')) renderCons();
+      toast('Şablon ilkin halına qaytarıldı');
+      break;
+    }
     case 'stdFromCab': {
       const c = C(); if (!c) break; const kind = t.dataset.v === '*' ? '*' : c.kind;
       const src = { fit: c.fit, join: c.join, backMount: c.backMount, backFit: c.backFit, top: c.top, bottom: c.bottom, backType: c.backType, drawerType: c.drawerType, antMode: c.antMode, antJoint: c.antJoint, ltop: c.ltop, abot: c.abot, body: c.body, facade: c.facade, back: c.back,

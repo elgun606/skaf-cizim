@@ -4787,7 +4787,7 @@ function hallHTML(c) {
   const tg = (k, on, lab) => `<div class="line"><span>${lab}</span><button type="button" class="sw" role="switch" aria-checked="${!!on}" data-toggle="${k}" aria-label="${esc(lab)}"></button></div>`;
   const sg = (k, items, cur) => `<div class="seg" role="group" style="flex-wrap:wrap">${items.map(([x, l]) => `<button type="button" data-set="${k}" data-vt="int" data-v="${x}" aria-pressed="${String(cur) === String(x)}">${l}</button>`).join('')}</div>`;
   const sw = (kk, cur) => `${decPick('tvmMat', cur, kk)}`;
-  const COLC = { wd: '#cfcac0', nic: '#f3e3c3', drw: '#d9d2c4', opn: '#e9e9e9' };
+  const COLC = { wd: '#cfcac0', nic: '#f3e3c3', drw: '#d9d2c4', opn: '#e9e9e9', bk: '#e4d8c3' };
   const nb = q => q.w > 650 ? 2 : 1;
   const card = (q, i) => {
     let h = `<div class="tvmp hallc"><div class="line"><b>${i + 1}. ${esc(E.HALL_K[q.k])}</b><span class="row" style="gap:4px">
@@ -4805,13 +4805,19 @@ function hallHTML(c) {
       ${q.bb === 'door' ? `<div class="fld"><span>Oturacaq qutusunun qapıları</span>${tvDoorRows(g, Array.from({ length: nb(q) }, (_, j) => ['c' + i + 'e' + j, (j + 1) + '-ci qapı']))}</div>` : ''}`; }
     if (q.k === 'drw') h += `<div class="dims">${stepFld(P0(i) + 'h', 'Hündürlüyü', q.h, 10, 300, 1500)}${cnt(P0(i) + 'n', 'Siyirmə sayı', q.n, 1, 6)}</div>`;
     if (q.k === 'opn') h += `<div class="dims">${cnt(P0(i) + 'ns', 'Rəf sayı', q.ns, 1, 10)}</div>${tg(P0(i) + 'rnd', q.rnd, 'Rəflərin küncləri oval')}`;
-    if (q.k !== 'opn') h += tg(P0(i) + 'dc', q.dc, 'Siyirmə fasadlarına da xonça (CNC naxışı)');
+    if (q.k === 'bk') { h += `<div class="dims">${stepFld(P0(i) + 'h', 'Hündürlüyü (0 — tam, pilləli üçün az)', q.h, 10, 0, 3000)}${cnt(P0(i) + 'ns', 'Açıq rəf sayı', q.ns, 0, 10)}${cnt(P0(i) + 'cub', 'Kub arakəsmələri (sırada)', q.cub, 0, 4)}</div>
+      <div class="dims"><label class="fld"><span>Alt hissə</span>${sel(P0(i) + 'lb', E.HALL_BKL, q.lb, 'Alt hissə')}</label>${q.lb !== 'none' ? stepFld(P0(i) + 'lh', 'Alt hissənin hündürlüyü', q.lh, 10, 250, 1200) : ''}</div>
+      ${q.cub ? tg(P0(i) + 'stag', q.stag, 'Növbəli arakəsmələr (ziqzaq)') : ''}${tg(P0(i) + 'back', q.back, 'Arxalıq (söndürsəniz — iki tərəfdən açıq arakəsmə)')}
+      <div class="fld"><span>Üstdə vitrin qapıları</span>${sg(P0(i) + 'gu', [[0, 'Yoxdur (standart)'], [1, '1 qapı'], [2, '2 qapı']], q.gu)}</div>
+      ${q.lb === 'door' ? `<div class="fld"><span>Alt dolabın qapıları</span>${tvDoorRows(g, Array.from({ length: nb(q) }, (_, j) => ['c' + i + 'e' + j, (j + 1) + '-ci qapı']))}</div>` : ''}
+      ${q.gu ? `<div class="fld"><span>Vitrin qapıları<br><span class="info">şüşə üçün: «Alüminium profil + şüşə»</span></span>${tvDoorRows(g, Array.from({ length: q.gu }, (_, j) => ['c' + i + 'g' + j, (j + 1) + '-ci qapı']))}</div>` : ''}`; }
+    if (q.k !== 'opn' && !(q.k === 'bk' && q.lb !== 'drw')) h += tg(P0(i) + 'dc', q.dc, 'Siyirmə fasadlarına da xonça (CNC naxışı)');
     if (g.top) { h += tg(P0(i) + 'tp', q.tp, 'Üstündə antresol');
       if (q.tp) h += `<div class="fld"><span>Antresol qapıları</span>${tvDoorRows(g, Array.from({ length: q.k === 'wd' ? q.n : nb(q) }, (_, j) => ['c' + i + 't' + j, (j + 1) + '-ci qapı']))}</div>`; }
     return h + '</div>'; };
   const slat = cols.some(q => q.k === 'nic' && q.back === 'slat'), soft = cols.some(q => q.k === 'nic' && q.back === 'soft');
   return `<div class="tvmbar" aria-hidden="true">${cols.map(q => `<span style="flex:${q.w};background:${COLC[q.k]};color:#333">${esc(E.HALL_K[q.k].replace(/ \(.*\)/, ''))}<br>${fmt(q.w)}</span>`).join('')}</div>
-    <div class="dims">${stepFld('c.gen.W', 'Ümumi en', g.W, 10, 600, 6000)}${stepFld('c.gen.H', 'Hündürlük (tavana qədər)', g.H, 10, 1800, 3000)}${stepFld('c.gen.D', 'Dərinlik', g.D, 10, 300, 800)}${stepFld('c.gen.pl', 'Sokol', g.pl, 10, 0, 200)}${stepFld('c.gen.top', 'Antresol (0 — yoxdur)', g.top, 10, 0, 900)}</div>
+    <div class="dims">${stepFld('c.gen.W', 'Ümumi en', g.W, 10, 600, 6000)}${stepFld('c.gen.H', 'Hündürlük (tavana qədər)', g.H, 10, 600, 3000)}${stepFld('c.gen.D', 'Dərinlik', g.D, 10, 300, 800)}${stepFld('c.gen.pl', 'Sokol', g.pl, 10, 0, 200)}${stepFld('c.gen.top', 'Antresol (0 — yoxdur)', g.top, 10, 0, 900)}</div>
     ${cols.length > 1 ? `<div class="line"><span>Qonşu sütunlarda ortaq yan<br><span class="info">iki yan əvəzinə bir — lövhəyə qənaət, sütunlar sıx birləşir</span></span><button type="button" class="sw" role="switch" aria-checked="${!!g.share}" data-toggle="c.gen.share" aria-label="Ortaq yan"></button></div>` : ''}
     <p class="info" style="margin:0">Ümumi eni dəyişəndə sütunlar mütənasib dəyişir; sütunun enini dəyişəndə ümumi en özü hesablanır.${I.hooks ? ' Qarmaq: ' + I.hooks + ' əd.' : ''}${I.led ? ' · LED: ' + String(I.led).replace('.', ',') + ' m' : ''}${I.soft ? ' · Yumşaq panel: ' + String(I.soft).replace('.', ',') + ' m²' : ''}</p>
     ${cols.map(card).join('')}

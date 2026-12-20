@@ -89,7 +89,7 @@ ok(tplCh.size >= 150, 'seçim çox az şablonda işləyir: ' + tplCh.size);
 { const src = fs.readFileSync(require('path').join(__dirname, '../www/js/app.js'), 'utf8').split('\n');
   const grab = name => { const i = src.findIndex(l => l.startsWith('function ' + name + '(')); let j = i + 1; while (j < src.length && !/^(async function |function |const |let |\/\/|\/\*)/.test(src[j])) j++; return src.slice(i, j).join('\n'); };
   let edits = [], cab = E.normCabinet(E.newCabinet('truDesk', S), S);
-  const ctx = { E, S, C: () => cab, ui: {}, HP_OPTS: [['', 'Avto']], glazeHTML: () => '', afterEdit: k => edits.push(k), esc: x => String(x), console, Object, String, Math, JSON };
+  const ctx = { E, S, C: () => cab, ui: {}, HP_OPTS: [['', 'Avto']], HO_OPTS: [['', 'Avto'], ['v', 'Şaquli'], ['h', 'Üfüqi']], toast: () => {}, glazeHTML: () => '', afterEdit: k => edits.push(k), esc: x => String(x), console, Object, String, Math, JSON };
   vm.createContext(ctx); vm.runInContext(grab('levelOf') + '\n' + grab('fpDoorHTML') + '\n' + grab('fpCmd'), ctx);
   ok(ctx.levelOf('c.ffit.s') === 'cons', 'şkaf seçimi menyunu yeniləməli');
   const fp = cab.panels.find(p => p.name === 'Mərkəzi siyirmə'), h = ctx.fpDoorHTML(fp);
@@ -99,7 +99,17 @@ ok(tplCh.size >= 150, 'seçim çox az şablonda işləyir: ' + tplCh.size);
   const tap = (f, x) => ctx.fpCmd('fpDoor', { dataset: { f, x, v: fp.id } });
   tap('ffb', 'over'); tap('ffl', 'in'); ok(JSON.stringify(fp.ffit) === '{"b":"over","l":"in"}' && edits.length === 2, 'kənar seçimi yazılmalı: ' + JSON.stringify(fp.ffit));
   tap('ffb', ''); tap('ffl', ''); ok(!fp.ffit, '«Şkafa görə» seçimi silməli');
-  ok(/aria-pressed="true">Şkafa görə/.test(ctx.fpDoorHTML(fp)), 'boş seçimdə «Şkafa görə» basılı görünməli'); }
+  ok(/aria-pressed="true">Şkafa görə/.test(ctx.fpDoorHTML(fp)), 'boş seçimdə «Şkafa görə» basılı görünməli');
+  // tutacağın istiqaməti: şaquli / üfüqi, bütün qapılara
+  const or = q => (E.build(cab, S).parts.find(p => p.key === 'fp:' + q.id) || {}).handle;
+  ok(/data-f="ho"/.test(ctx.fpDoorHTML(door)) && /data-act="fpHAll"/.test(ctx.fpDoorHTML(door)), 'qapıda tutacaq istiqaməti seçimi olmalı');
+  const tapD = (f, x) => ctx.fpCmd('fpDoor', { dataset: { f, x, v: door.id } });
+  tapD('ho', 'h'); ok(door.ho === 'h' && or(door).orient === 'h', 'qapının tutacağı üfüqi olmalı');
+  tapD('ho', 'v'); ok(or(door).orient === 'v', 'qapının tutacağı şaquli olmalı');
+  tapD('ho', 'h'); ctx.fpCmd('fpHAll', { dataset: { v: door.id } });
+  ok(cab.panels.filter(p => p.hw === 'door').every(p => p.ho === 'h' && or(p).orient === 'h'), 'bütün qapılara üfüqi tətbiq olunmalı');
+  ctx.fpCmd('fpDoor', { dataset: { f: 'ho', x: 'v', v: fp.id } }); ok(or(fp).orient === 'v', 'siyirmənin tutacağı şaquli ola bilməli');
+  tapD('ho', ''); ok(!door.ho, '«Avto» seçimi silməli'); }
 
 console.log(bad ? 'fasad yerləşməsi: ' + bad + ' problem (' + n + ' yoxlama)' : `fasad yerləşməsi: problem yoxdur (${n} yoxlama; ${units} fasad dərinliyi, ${variants} seçim variantı, ${tplCh.size} şablonda ölçü dəyişir)`);
 process.exit(bad ? 1 : 0);

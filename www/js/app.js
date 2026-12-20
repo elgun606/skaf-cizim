@@ -6385,6 +6385,7 @@ function stdHTML() {
   const count = k => Object.keys((S.std && S.std[k]) || {}).length;
   return `<p class="info" style="margin:0">Burada hər mebel növü üçün standartı bir dəfə seçirsiniz — yeni şkaf əlavə edəndə özü belə yaradılır. Konkret işdə fərqli lazım olsa, həmin şkafın Konstruksiyasında dəyişirsiniz. «Dəyişmə» — şablondakı kimi qalır.</p>
     <label class="fld"><span>Hansı mebel üçün</span><select class="inp" id="std-kind">${(() => { const o = ([k, l]) => `<option value="${k}"${k === kind ? ' selected' : ''}>${esc(l)}${count(k) ? ' · ' + count(k) + ' standart' : ''}</option>`; return o(kinds[0]) + E.PRESET_GROUPS.map(g => `<optgroup label="${esc(g.label)}">${g.kinds.filter(k => E.PRESETS[k]).map(k => o([k, E.PRESETS[k].label])).join('')}</optgroup>`).join(''); })()}</select></label>
+    ${kind === '*' ? `<div class="fld"><span>Şablonların öz rəngi və tutacağı<br><span class="info">«Qarderob: … + palıd» kimi hazır dizaynlı şablonlar. Tutacağın yeri və istiqaməti ümumi standartdan götürülmür — hər növün öz yeri var (üst dolabda aşağıda, qarderobda ortada)</span></span><div class="seg" role="group" style="flex-wrap:wrap"><button type="button" data-set="set.stdLook" data-v="keep" aria-pressed="${S.stdLook !== 'std'}">Şablondakı kimi saxla (standart)</button><button type="button" data-set="set.stdLook" data-v="std" aria-pressed="${S.stdLook === 'std'}">Bu standartla əvəz et</button></div></div>` : ''}
     ${seg('join', 'Yığım üsulu')}${seg('top', 'Üst panel')}${seg('bottom', 'Alt panel')}${seg('plinth.type', 'Sokol / baza')}${num('plinth.h', 'Sokol hündürlüyü')}
     ${seg('backType', 'Arxalıq')}${seg('backMount', 'DVP bərkidilməsi')}${seg('drawerType', 'Siyirmələr')}${num('antresol', 'Antresol hündürlüyü')}${seg('antMode', 'Antresolun yığılması')}${seg('ltop', 'Əsas korpusun üstü (antresol qutusu ilə)')}${seg('abot', 'Antresolun altı')}
     ${mat('body', 'Korpus materialı')}${mat('facade', 'Fasad materialı')}${mat('back', 'Arxa divar materialı')}
@@ -10855,7 +10856,7 @@ async function act(a, t) {
       S.tplFix = S.tplFix || {};
       S.tplFix[c.kind] = { c: E.tplFixSnap(c), at: Date.now(), by: '' };
       S = E.normSettings(S); touchS(); renderCons();
-      toast('«' + lb + '» şablonu bazada düzəldildi — sayt 10 dəqiqəyə yenilənir');
+      toast('«' + lb + '» şablonu bazada düzəldildi — sayt 1 dəqiqəyə yenilənir');
       break;
     }
     case 'tplUnfix': {

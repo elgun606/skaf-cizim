@@ -43,6 +43,7 @@ const DEFAULTS = {
   hw: { pouf: 40, softM2: 30, cush: 20, obstCut: 4, obstHole: 3, railHang: 7, hanger: 3, golaL: 18, golaC: 22, hinge: 3, slide: 14, slideUnder: 35, plinthClip: 1, plinthCorner: 1.5, plinthJoin: 1, hingeGlass: 7, hingeAlu: 6, hingeFold: 6, lockCam: 6, lockGlass: 9, lockPush: 5, lockRfid: 35, lockMag: 4, cncM2: 25, patinaM2: 15, vent: 6, acc: { trouser: 45, lift: 85, pullRod: 25, tray: 25, basket: 30, shoe: 28, laundry: 35, iron: 90, belt: 18, mirror: 40, led: 12 }, glassM2: 40, mirrorM2: 50, aluM: 9, handle: 5, leg: 2, rod: 8, rodHolder: 1, support: 0.1, confirmat: 0.1, minifix: 0.35, dowel: 0.03, worktopM: 45, paintM2: 12, weld: 1, metalFoot: 0.8, metalScrew: 0.05, backNail: 0.01, grooveM: 0.5, hProfileM: 2, corner: 0.15, cornerScrew: 0.02, kupeSet: 70, kupeRail: 12 },
   handlePrices: {},
   std: {},
+  stdLook: 'keep',   // şablonun öz rəngi və tutacağı: keep — saxlanır, «Bütün şkaflar» standartı onu dəyişmir; std — standartla əvəz olunur
   tplFix: {},   // bazada düzəldilmiş şablonlar: {növ: {c: şkafın surəti, at, by}} — tətbiq, sayt və çertyoj lövhəsi bunu götürür
   laborPct: 40, delivery: 50,
 };
@@ -77,6 +78,7 @@ function kitRules(S) {
 function normSettings(s) {
   const out = deepMerge(DEFAULTS, s);
   { const f = isObj(s && s.tplFix) ? s.tplFix : {}, r = {}; Object.keys(f).forEach(k => { const x = f[k]; if (PRESETS[k] && isObj(x) && isObj(x.c)) r[k] = { c: x.c, at: num(x.at), by: String(x.by || '').slice(0, 60) }; }); out.tplFix = r; }
+  out.stdLook = s && s.stdLook === 'std' ? 'std' : 'keep';
   // furnitura firması (mətbəx qurucusunda seçilməyibsə) və firmaların qiymətləri
   out.hwBrand = HW_BRANDS[out.hwBrand] ? out.hwBrand : 'std'; out.hwSoft = !!out.hwSoft;
   { const wp = isObj(out.wtPrices) ? out.wtPrices : {}, r = {}; Object.keys(wp).forEach(k => { if (WT_TYPES[k] && wp[k] !== '' && wp[k] !== null && isFinite(+wp[k])) r[k] = clamp(+wp[k], 0, 100000); }); out.wtPrices = r; }
@@ -267,12 +269,15 @@ function pickStd(o) {
   ['W', 'H', 'D', 'antresol'].forEach(k => { if (r[k] !== undefined) { const v = num(r[k]); if (v > 0 || (k === 'antresol' && v === 0)) r[k] = v; else delete r[k]; } });
   return r;
 }
-function applyStd(c, st, generic) {
+// generic — «Bütün şkaflar» standartı; keepLook — şablonun öz dizaynı (rəng, tutacaq) saxlanır
+function applyStd(c, st, generic, keepLook) {
   if (!isObj(st)) return c;
   Object.keys(st).forEach(k => {
     if (generic && kitchenOf(c) && /^(W|H|D|antresol|top|bottom|plinth|backType)$/.test(k)) return;
+    if (keepLook && /^(body|facade|handle)$/.test(k)) return;
     if (k === 'plinth') c.plinth = Object.assign({}, c.plinth || {}, st.plinth);
-    else if (k === 'handle') c.handle = clone(st.handle);
+    // ümumi standartda tutacağın yeri / istiqaməti götürülmür: hər şkaf növünün öz yeri var (üst dolabda aşağıda, qarderobda ortada)
+    else if (k === 'handle') { const h = clone(st.handle); if (generic && isObj(h) && !h.none) { const o = isObj(c.handle) ? c.handle : {}; h.orient = o.orient || 'auto'; h.pos = o.pos || 'auto'; h.y = o.y || 0; h.edge = o.edge || 40; } c.handle = h; }
     else c[k] = clone(st[k]);
   });
   return c;
@@ -313,7 +318,8 @@ function newCabinet(kind, S, name, look) {
     body: S.def.body, facade: S.def.facade, back: S.def.back, niche: null }, p.make());
   { const L = look && tplLook(kind);
     if (L) { if (L.facade) c.facade = L.facade; if (L.body) c.body = L.body; if (L.handle) c.handle = Object.assign({}, c.handle || {}, L.handle); } }
-  if (S.std) { applyStd(c, S.std['*'], true); applyStd(c, S.std[kind]); }
+  if (S.std) { const own = S.stdLook !== 'std' && !!((look && tplLook(kind)) || c.gen);   // şablonun öz rəngi / tutacağı (standart — saxlanır)
+    applyStd(c, S.std['*'], true, own); applyStd(c, S.std[kind]); }
   return normCabinet(c, S);
 }
 

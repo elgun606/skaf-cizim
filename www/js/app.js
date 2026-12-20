@@ -8052,7 +8052,7 @@ function rebuild3D(instant) {
   { const wp = $('#warnPop'); if (wp) wp.remove(); V.warnG = []; V.warnN = 0; if (!V.noRoom && !V.hq && !ui.meas && ui.warn3d !== false) { try { warn3D(B3); } catch (e) { console.warn(e); } } }
   const box = new T.Box3().setFromObject(V.root), ctr = box.getCenter(new T.Vector3()), size = box.getSize(new T.Vector3());
   V.root.position.x -= ctr.x; V.root.position.z -= ctr.z;
-  if (EMB_Q && ui.person) { try { V.root.add(person3D(box)); } catch (e) { console.warn(e); } }   // mağaza: miqyas üçün 180 sm insan
+  if (EMB_Q && ui.person) { try { const pf = person3D(box); pf.userData.person = true; V.root.add(pf); } catch (e) { console.warn(e); } }   // mağaza: miqyas üçün 180 sm insan
   if (EMB_Q) { try { embSelDraw(); } catch (e) { console.warn(e); } }   // mağaza: seçilmiş bölmə (3D-də redaktə)
   const RM = p.room || {}, roomOn = !!RM.on && !V.noRoom && !planOn;
   if (roomOn) { try { const rg = buildRoom(box, multi ? E.computeLayout(p, S) : null, RM); rg.userData.room = true; roomBehind(rg); V.root.add(rg); } catch (e) { console.warn(e); } }
@@ -8068,6 +8068,7 @@ function rebuild3D(instant) {
   const gc = new T.Color(cssVar('--grid'));
   const grid = new T.GridHelper(gs, gs / 250, gc, gc);
   grid.material.transparent = true; grid.material.opacity = 0.55; V.floor.add(grid);
+  if (EMB_Q) grid.visible = false;   // mağaza: tor yox — studiya kimi sakit fon, yalnız yumşaq kölgə
   V.scene.add(V.floor);
   V.floor.visible = !roomOn && !planOn;
   const key = p.id + '|' + idx.join(',') + '|' + Math.round(size.x / 100) + '|' + Math.round(size.y / 100);
@@ -8081,13 +8082,13 @@ function fitCam(view, noShift, goalOverride) {
   const T = window.THREE;
   V.root.updateMatrixWorld(true);
   const box = new T.Box3();
-  V.root.children.forEach(ch => { if (!ch.userData.room) box.expandByObject(ch); });
+  V.root.children.forEach(ch => { if (!ch.userData.room && !ch.userData.person) box.expandByObject(ch); });   // insan fiquru kadrı sürüşdürməsin
   if (box.isEmpty()) return;
   const ctr = box.getCenter(new T.Vector3()), size = box.getSize(new T.Vector3());
   const pts = [];
   for (let i = 0; i < 8; i++) pts.push(new T.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z));
   const DIRS = { front: [0, 0.03, 1], rFront: [0.05, 0.16, 1], isoR: [0.62, 0.3, 1], close: [-0.42, 0.22, 1], high: [-0.45, 0.85, 0.85] };
-  const dir = new T.Vector3(...(DIRS[view] || [-0.6, 0.32, 1]));
+  const dir = new T.Vector3(...(DIRS[view] || (EMB_Q ? [-0.36, 0.17, 1] : [-0.6, 0.32, 1])));   // mağaza: yumşaq bucaq, mebel öndən yaxşı görünsün
   dir.normalize();
   const goal = goalOverride || (noShift ? 0.86 : 0.78);
   let dist = Math.max(800, size.length() * 1.6);
@@ -11478,6 +11479,8 @@ function embStart() {
   document.body.classList.add('liveguest', 'viewguest', 'embshop');
   ui.warn3d = false; ui.meas = false;   // müştəriyə ustanın xəbərdarlıqları və ölçmə aləti göstərilmir
   document.documentElement.style.setProperty('--lbh', '10px');
+  document.documentElement.style.setProperty('--scene', '#f3f1ed');   // mağaza: açıq, sakit studiya fonu (sayt kimi; qaranlıq rejimdə də)
+  if (V.ok && V.scene) V.scene.background = new window.THREE.Color('#f3f1ed');
   liveGate('3D hazırlanır…', false);
   window.addEventListener('message', e => {
     if (e.source !== window.parent || !EMB_ORIGINS.test(e.origin)) return;

@@ -1829,8 +1829,9 @@ function pickBar() {
 }
 function tap3D(e) {
   const tp = V.tap; V.tap = null;
-  if (LIVE_Q) return;
+  if (LIVE_Q && !EMB_Q) return;
   if (!tp || fDrag || !V.ok || !V.root || Math.hypot(e.clientX - tp.x, e.clientY - tp.y) > 6 || Date.now() - tp.t > 600) return;
+  if (EMB_Q) { embTap(e); return; }
   if (ui.cbPick) { pickNode3D(e); return; }
   if (ui.meas) { measTap(e); return; }
   const hit = pick3D(e);
@@ -2055,6 +2056,7 @@ function dynToggle(obj) {
   kick(); return true;
 }
 function drag3DStart(e) {
+  if (EMB_Q && V.ok) { V.tap = { x: e.clientX, y: e.clientY, t: Date.now() }; return; }
   if (LIVE_Q) return;
   if (V.ok) V.tap = { x: e.clientX, y: e.clientY, t: Date.now() };
   if (ui.part && ui.part.startsWith('fp:') && !$('#shPart').hidden && V.ok && V.root) {
@@ -7933,27 +7935,32 @@ function disposeRoot() {
   V.root = null; V.dyn = []; V.labels = [];
   $('#vlabels').innerHTML = '';
 }
-// mağaza görünüşü: mebelin yanında 180 sm-lik sadə insan fiquru (ölçünü hiss etmək üçün)
+// mağaza görünüşü: mebelin yanında 180 sm-lik insan silueti (ölçünü hiss etmək üçün) — boz, düz, həmişə kameraya baxır
 function person3D(box) {
-  const T = window.THREE, g = new T.Group(), M = new T.MeshBasicMaterial({ color: 0x8e8e8e });
-  const add = (geo, x, y, z, rz) => { const m = new T.Mesh(geo, M); m.position.set(x, y, z); if (rz) m.rotation.z = rz; m.castShadow = true; g.add(m); return m; };
-  const limb = (r1, r2, h) => new T.CylinderGeometry(r1, r2, h, 18);
-  add(limb(62, 52, 860), -95, 430, 0); add(limb(62, 52, 860), 95, 430, 0);            // ayaqlar
-  add(new T.BoxGeometry(150, 50, 260), -95, 25, 50); add(new T.BoxGeometry(150, 50, 260), 95, 25, 50);   // ayaqqabı
-  const tor = add(limb(185, 165, 620), 0, 1140, 0); tor.scale.z = 0.55;               // gövdə
-  add(new T.SphereGeometry(185, 20, 12), 0, 1430, 0).scale.set(1, 0.35, 0.55);         // çiyinlər
-  add(limb(48, 40, 640), -235, 1140, 0, 0.06); add(limb(48, 40, 640), 235, 1140, 0, -0.06);   // qollar
-  add(limb(50, 55, 90), 0, 1500, 0);                                                     // boyun
-  add(new T.SphereGeometry(112, 24, 16), 0, 1660, 0).scale.set(0.9, 1.12, 1);           // baş
-  // «180 sm» yazısı sinədə
-  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 96; const x = cv.getContext('2d');
-  x.fillStyle = 'rgba(255,255,255,.9)'; x.font = '700 58px system-ui,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('180 sm', 128, 50);
-  const lb = new T.Mesh(new T.PlaneGeometry(260, 98), new T.MeshBasicMaterial({ map: new T.CanvasTexture(cv), transparent: true, depthWrite: false }));
-  lb.position.set(0, 1250, 105); g.add(lb);
-  g.position.set(box.max.x + 520, box.min.y > 50 ? 0 : box.min.y, (box.min.z + box.max.z) / 2);
-  g.userData.own = true; g.userData.person = true;
-  g.traverse(o => { o.raycast = () => {}; });   // seçilmir, toxunulmur
-  return g;
+  const T = window.THREE, cv = document.createElement('canvas'); cv.width = 400; cv.height = 1240;
+  const x = cv.getContext('2d'), P = pts => { x.beginPath(); pts.forEach((q, i) => i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1])); x.closePath(); x.fill(); };
+  const M = pts => pts.map(q => [400 - q[0], q[1]]);
+  x.fillStyle = '#9a9a9a'; x.strokeStyle = '#9a9a9a'; x.lineJoin = 'round'; x.lineWidth = 14;
+  x.beginPath(); x.ellipse(200, 96, 50, 64, 0, 0, Math.PI * 2); x.fill();                              // baş
+  x.fillRect(176, 148, 48, 56);                                                                          // boyun
+  x.beginPath(); x.moveTo(92, 250); x.quadraticCurveTo(100, 206, 150, 198); x.lineTo(250, 198); x.quadraticCurveTo(300, 206, 308, 250);
+  x.lineTo(296, 420); x.lineTo(286, 560); x.lineTo(296, 650); x.lineTo(104, 650); x.lineTo(114, 560); x.lineTo(104, 420); x.closePath(); x.fill(); x.stroke();   // gövdə
+  const arm = [[94, 246], [126, 262], [120, 420], [106, 600], [86, 602], [74, 420]];
+  P(arm); P(M(arm));                                                                                     // qollar
+  x.beginPath(); x.ellipse(96, 626, 17, 30, 0.1, 0, Math.PI * 2); x.fill(); x.beginPath(); x.ellipse(304, 626, 17, 30, -0.1, 0, Math.PI * 2); x.fill();   // əllər
+  const leg = [[106, 630], [200, 630], [196, 720], [188, 1150], [134, 1150], [118, 880]];
+  P(leg); P(M(leg));                                                                                     // ayaqlar
+  x.beginPath(); x.ellipse(152, 1160, 50, 20, 0, 0, Math.PI * 2); x.fill(); x.beginPath(); x.ellipse(248, 1160, 50, 20, 0, 0, Math.PI * 2); x.fill();   // ayaqqabı
+  x.fillStyle = 'rgba(255,255,255,.92)'; x.font = '600 62px system-ui,-apple-system,Segoe UI,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('180 sm', 200, 330);
+  // baş 32 px-dən ayaqqabı 1180 px-ə qədər = 1800 mm
+  const k = 1800 / (1180 - 32), tex = new T.CanvasTexture(cv); tex.encoding = T.sRGBEncoding; tex.anisotropy = 4;
+  const sp = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, opacity: 0.9, depthWrite: false }));
+  sp.scale.set(400 * k, 1240 * k, 1);
+  const floor = box.min.y > 50 ? 0 : box.min.y;
+  sp.position.set(box.max.x + 220 + 200 * k * 0.9, floor + (1180 - 620) * k, (box.min.z + box.max.z) / 2);
+  sp.renderOrder = -1; sp.userData.person = true; sp.material.userData.own = true;
+  sp.raycast = () => {};
+  return sp;
 }
 function rebuild3D(instant) {
   if (!V.ok) return;
@@ -7993,6 +8000,7 @@ function rebuild3D(instant) {
   const box = new T.Box3().setFromObject(V.root), ctr = box.getCenter(new T.Vector3()), size = box.getSize(new T.Vector3());
   V.root.position.x -= ctr.x; V.root.position.z -= ctr.z;
   if (EMB_Q && ui.person) { try { V.root.add(person3D(box)); } catch (e) { console.warn(e); } }   // mağaza: miqyas üçün 180 sm insan
+  if (EMB_Q) { try { embSelDraw(); } catch (e) { console.warn(e); } }   // mağaza: seçilmiş bölmə (3D-də redaktə)
   const RM = p.room || {}, roomOn = !!RM.on && !V.noRoom && !planOn;
   if (roomOn) { try { const rg = buildRoom(box, multi ? E.computeLayout(p, S) : null, RM); rg.userData.room = true; roomBehind(rg); V.root.add(rg); } catch (e) { console.warn(e); } }
   setShadows(roomOn || planOn, box);
@@ -8082,6 +8090,7 @@ function tick() {
   const anim = stepDyn() || lv;
   V.r.render(V.scene, V.cam);
   updateLabels();
+  if (EMB_Q && ES.sel) embUIPos();
   const again = moved || anim || V.need;
   V.need = false;
   if (again) requestAnimationFrame(tick); else V.running = false;
@@ -11405,6 +11414,104 @@ function embStart() {
     try { embApply(d); } catch (er) { logErr(er, 'emb'); embPost({ ev: 'error', msg: String(er && er.message || er) }); }
   });
   try { window.parent.postMessage({ t: 'skaf', ev: 'ready' }, '*'); } catch (e) { /* yox */ }
+}
+/* Mağaza: 3D-də bölməyə toxunub dəyişmək — rəf sayı, siyirmə, asılqan, bölmə eni, rəfi yuxarı-aşağı, arakəsməni sağa-sola.
+   Burada heç nə yadda saxlanmır: əmr ana səhifəyə gedir (qiymət və səbət orada), layihə oradan yenidən gəlir. */
+const ES = { sel: null, b: null, rev: -1, hl: null, el: null };
+function embCab() { const p = P(); return p && p.cabinets.length === 1 ? p.cabinets[0] : null; }
+function embB(c) { if (ES.rev !== REV || !ES.b) { ES.b = E.build(c, S); ES.rev = REV; } return ES.b; }
+function embOk(c, b) { return !!(c && b && !Array.isArray(c.panels) && !c.gen && !c.corner && b.secs && b.secs.length && b.innerBot != null && b.mainTop != null); }
+function embGrp(c) { let g = null; if (V.root) V.root.traverse(o => { if (!g && o.userData && o.userData.cabId === c.id) g = o; }); return g; }
+function embFront(b) { let z = 0; b.parts.forEach(p => { if (p.box && !p.hidden && p.mat === 'body') z = Math.max(z, p.box.z + p.box.sz); }); return z || b.D || 500; }
+// bölmənin «gözləri»: siyirmələrin üstündən başlayıb rəflərin arası, ən üstdə əsas zonanın tavanı
+function embCells(b, sc) {
+  const t = b.t || 18; let y = b.innerBot;
+  if (sc.drawers.length) y = Math.max(...sc.drawers.map(d => d.y1)) + (sc.drawerShelf != null ? t : 0);
+  const out = [], sh = sc.shelves.slice().sort((a, z) => a - z).filter(v => v >= y - 1);
+  sh.forEach((v, k) => { out.push({ y0: y, y1: v, sh: sc.shelves.slice().sort((a, z) => a - z).indexOf(v) }); y = v + t; });
+  out.push({ y0: y, y1: b.mainTop, sh: -1 });
+  return out;
+}
+function embTap(e) {
+  const c = embCab(); if (!c) return;
+  const b = embB(c); if (!embOk(c, b)) return;
+  const g = embGrp(c); if (!g) return;
+  const T = window.THREE, rc = V.r.domElement.getBoundingClientRect(), ray = new T.Raycaster();
+  ray.setFromCamera(new T.Vector2(((e.clientX - rc.left) / rc.width) * 2 - 1, -((e.clientY - rc.top) / rc.height) * 2 + 1), V.cam);
+  g.updateMatrixWorld(true);
+  const h = ray.intersectObject(g, true).find(x => x.object.isMesh && !x.object.userData.esel);
+  let lp = h ? g.worldToLocal(h.point.clone()) : null;
+  if (!lp) { const n = new T.Vector3(0, 0, 1).transformDirection(g.matrixWorld), o = new T.Vector3(0, 0, embFront(b)).applyMatrix4(g.matrixWorld), w = ray.ray.intersectPlane(new T.Plane().setFromNormalAndCoplanarPoint(n, o), new T.Vector3()); if (w) lp = g.worldToLocal(w); }
+  if (!lp || lp.x < -30 || lp.x > c.W + 30 || lp.y < -30 || lp.y > c.H + 30) { embSel(null); return; }
+  const t = b.t || 18, sc = b.secs.find(s => lp.x >= s.ex0 - t / 2 && lp.x <= s.ex1 + t / 2) || (lp.x < b.secs[0].ex0 ? b.secs[0] : b.secs[b.secs.length - 1]);
+  const cells = embCells(b, sc); let k = cells.findIndex(q => lp.y >= q.y0 - t && lp.y <= q.y1 + t / 2);
+  if (k < 0) k = lp.y < cells[0].y0 ? 0 : cells.length - 1;
+  embSel({ sec: sc.i, cell: k });
+}
+function embSel(sel) {
+  ES.sel = sel;
+  if (sel && ui.door !== 'hidden') { ui.door = 'hidden'; embPost({ ev: 'door', door: 'hidden' }); rebuild3D(true); applyMode(true); }   // içi görünsün
+  else embSelDraw();
+  kick();
+}
+function embSelDraw() {
+  const T = window.THREE;
+  if (ES.hl) { if (ES.hl.parent) ES.hl.parent.remove(ES.hl); ES.hl.geometry.dispose(); ES.hl.material.dispose(); ES.hl = null; }
+  const c = embCab(), b = c && embB(c), g = c && embGrp(c);
+  if (!ES.sel || !embOk(c, b) || !g || ES.sel.sec >= b.secs.length) { ES.sel = null; if (ES.el) ES.el.hidden = true; return; }
+  const sc = b.secs[ES.sel.sec], cells = embCells(b, sc); ES.sel.cell = Math.min(ES.sel.cell, cells.length - 1);
+  const cl = cells[ES.sel.cell], fz = embFront(b) + 1;
+  ES.hl = new T.Mesh(new T.PlaneGeometry(Math.max(10, sc.x1 - sc.x0), Math.max(10, cl.y1 - cl.y0)), new T.MeshBasicMaterial({ color: 0x5b6cff, transparent: true, opacity: 0.24, depthWrite: false, side: T.DoubleSide }));
+  ES.hl.position.set((sc.x0 + sc.x1) / 2, (cl.y0 + cl.y1) / 2, fz); ES.hl.userData.esel = true; ES.hl.raycast = () => {}; g.add(ES.hl);
+  if (!ES.el) {
+    ES.el = document.createElement('div'); ES.el.id = 'embUI'; $('#viewer').appendChild(ES.el);
+    ES.el.addEventListener('click', ev => { const bt = ev.target.closest('[data-eo]'); if (!bt) return; ev.stopPropagation(); embOp(bt.dataset.eo, bt); });
+    ES.el.addEventListener('change', ev => { if (ev.target.name === 'ew') embOp('w', ev.target); });
+    ES.el.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.name === 'ew') ev.target.blur(); });
+    document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && ES.sel) embSel(null); });
+  }
+  const s = sc.s || {}, n = b.secs.length, ew = Math.round(sc.ex1 - sc.ex0), shN = sc.shelves.length, drN = sc.drawers.length, f1 = v => String(Math.round(v) / 10).replace('.', ',');
+  const arr = (cls, eo, d, title) => `<button type="button" class="ear ${cls}" data-eo="${eo}" data-d="${d}" title="${title}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="${{ up: 'M6 15l6-6 6 6', dn: 'M6 9l6 6 6-6', lf: 'M15 6l-6 6 6 6', rt: 'M9 6l6 6-6 6' }[cls.split(' ')[0]]}"/></svg></button>`;
+  ES.el.innerHTML = `<div class="etb">
+      <label class="ef" title="Bölmənin eni"><i>⟷</i><input name="ew" type="number" inputmode="decimal" step="0.5" min="15" value="${(ew / 10).toFixed(1)}"><small>sm</small></label>
+      <span class="ef"><button type="button" data-eo="sh" data-d="-1" aria-label="Rəfi azalt">−</button><b>${shN}</b><small>Rəf</small><button type="button" data-eo="sh" data-d="1" aria-label="Rəf əlavə et">+</button></span>
+      <span class="ef"><button type="button" data-eo="dr" data-d="-1" aria-label="Siyirməni azalt">−</button><b>${drN}</b><small>Siyirmə</small><button type="button" data-eo="dr" data-d="1" aria-label="Siyirmə əlavə et">+</button></span>
+      <button type="button" class="ef eb${s.rod || sc.rod ? ' on' : ''}" data-eo="rod" title="Asılqan borusu">Asılqan</button>
+      ${n > 1 ? '<button type="button" class="ef eb" data-eo="cp" title="Bu bölmənin içini bütün bölmələrə köçür">⧉<small> Hamısına</small></button>' : ''}
+      <button type="button" class="ex" data-eo="x" aria-label="Bağla">×</button></div>
+    ${cells.map((q, i) => `<span class="egap${i === ES.sel.cell ? ' on' : ''}" data-ci="${i}">↕ ${f1(q.y1 - q.y0)} sm</span>`).join('')}
+    ${cl.sh >= 0 ? arr('up', 'mv', 10, 'Rəfi yuxarı') + arr('dn', 'mv', -10, 'Rəfi aşağı') : ''}
+    ${ES.sel.sec > 0 ? arr('lf bl', 'pt', -10, 'Arakəsməni sola') + arr('rt bl', 'pt', 10, 'Arakəsməni sağa') : ''}
+    ${ES.sel.sec < n - 1 ? arr('lf br', 'pt', -10, 'Arakəsməni sola') + arr('rt br', 'pt', 10, 'Arakəsməni sağa') : ''}`;
+  ES.el.hidden = false; ES.geo = { sc, cells, cl, fz, g, t: b.t || 18, H: c.H };
+  embUIPos();
+}
+function embUIPos() {
+  const G = ES.geo; if (!ES.el || ES.el.hidden || !G || !G.g.parent) return;
+  const T = window.THREE, vw = $('#viewer'), w = vw.clientWidth, h = vw.clientHeight, mx = (G.sc.x0 + G.sc.x1) / 2;
+  const scr = (x, y) => { const v = new T.Vector3(x, y, G.fz).applyMatrix4(G.g.matrixWorld).project(V.cam); return [(v.x * 0.5 + 0.5) * w, (-v.y * 0.5 + 0.5) * h, v.z <= 1]; };
+  const put = (el, p, dx, dy) => { if (!el) return; el.style.display = p[2] ? '' : 'none'; el.style.transform = `translate(${Math.round(p[0] + (dx || 0))}px,${Math.round(p[1] + (dy || 0))}px) translate(-50%,-50%)`; };
+  const tb = ES.el.querySelector('.etb'), top = scr(mx, G.H);
+  // dar ekranda (telefon) alət zolağı 3D-nin altında sabit durur, yoxsa şkafın üstündə
+  const narrow = w < 640, tw = tb.offsetWidth || 300, th = tb.offsetHeight || 40;
+  const tx = narrow ? w / 2 : Math.min(w - tw / 2 - 6, Math.max(tw / 2 + 6, top[0])), ty = narrow ? h - th / 2 - 10 : Math.max(th / 2 + 6, top[1] - th / 2 - 16);
+  tb.style.transform = `translate(${Math.round(tx)}px,${Math.round(ty)}px) translate(-50%,-50%)`;
+  ES.el.querySelectorAll('.egap').forEach(el => { const q = G.cells[+el.dataset.ci]; put(el, scr(mx, (q.y0 + q.y1) / 2)); });
+  const cm = (G.cl.y0 + G.cl.y1) / 2;
+  if (G.cl.sh >= 0) { const p = scr(mx, G.cl.y1 + G.t / 2); put(ES.el.querySelector('.ear.up'), p, 0, -24); put(ES.el.querySelector('.ear.dn'), p, 0, 24); }
+  const ym = G.cells.length < 2 ? cm : G.cl === G.cells[0] ? G.cl.y1 + G.t / 2 : G.cl.y0 - G.t / 2, bl = scr(G.sc.ex0 - G.t / 2, ym), br = scr(G.sc.ex1 + G.t / 2, ym);
+  put(ES.el.querySelector('.ear.lf.bl'), bl, -22, 0); put(ES.el.querySelector('.ear.rt.bl'), bl, 22, 0);
+  put(ES.el.querySelector('.ear.lf.br'), br, -22, 0); put(ES.el.querySelector('.ear.rt.br'), br, 22, 0);
+}
+function embOp(eo, el) {
+  if (eo === 'x') { embSel(null); return; }
+  const G = ES.geo; if (!ES.sel || !G) return;
+  const d = +el.dataset.d || 0, sec = ES.sel.sec;
+  if (eo === 'w') { const v = Math.round(parseFloat(String(el.value).replace(',', '.')) * 10); if (v > 0) embPost({ ev: 'edit', op: { t: 'w', sec, v } }); return; }
+  if (eo === 'pt') { const i = el.classList.contains('bl') ? sec - 1 : sec; embPost({ ev: 'edit', op: { t: 'pt', i, d } }); return; }
+  if (eo === 'mv') { embPost({ ev: 'edit', op: { t: 'mv', sec, y: Math.round(G.cl.y1), d } }); return; }
+  if (eo === 'sh' || eo === 'dr') { embPost({ ev: 'edit', op: { t: eo, sec, d } }); return; }
+  if (eo === 'rod' || eo === 'cp') embPost({ ev: 'edit', op: { t: eo, sec } });
 }
 function viewGuestStart() {
   document.body.classList.add('liveguest', 'viewguest');

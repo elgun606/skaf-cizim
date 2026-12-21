@@ -6445,9 +6445,49 @@ function tplS() { const S2 = E.clone(S); Object.keys(E.PRESETS).forEach(k => { c
 function newTplCab(kind, S1, name) {
   const L = tplLook(kind), c = E.newCabinet(kind, S1, name, true);
   if (L && E.kitchenOf({ kind })) { if (L.facade) c.facade = L.facade; if (L.body) c.body = L.body; if (L.handle) c.handle = E.clone(L.handle); }
-  return E.normCabinet(c, S1);
+  try { return wsApplyDef(E.normCabinet(c, S1), S1); } catch (e) { logErr(e, 'wsDef'); return E.normCabinet(c, S1); }
+}
+/* Adminin ERP önizləməsində qurduğu başlanğıc hal ({W,H,D,b,f,s,pl,g} — sayt linkinin parametrləri): saytdakı kimi tətbiqdə də şablon belə açılır */
+const wsB64 = x => { try { return JSON.parse(decodeURIComponent(escape(atob(String(x).replace(/-/g, '+').replace(/_/g, '/'))))); } catch (e) { return null; } };
+function wsGenParams(gn, gp) {
+  Object.keys(gp).forEach(p => {
+    if (/^a\.[a-zA-Z]\w{0,20}$/.test(p)) { const f = p.slice(2); if (['W', 'H', 'D', 't', 'v'].includes(f)) return; let v = gp[p];
+      if (typeof gn[f] === 'number') { v = +v; if (!isFinite(v)) return; } else if (typeof gn[f] === 'boolean') v = v === true || v === 1 || v === '1' || v === 'true';
+      gn[f] = v; if (f === 'gz' || f === 'gzs') delete gn.gzm; if (['n', 'gmode', 'gaps', 'y0'].includes(f)) delete gn.ys; return; }
+    if (E.tplSet && (p === 'leg' || /^c[\d_]+\./.test(p))) { E.tplSet(gn, p, gp[p]); return; }
+    const v = Math.round(+gp[p]); if (!isFinite(v)) return;
+    if (p === 'cols') {
+      if (!Array.isArray(gn.cols) || !gn.cols.length) return;
+      const n = Math.max(1, Math.min(6, v)), W = gn.W || gn.cols.reduce((a, c) => a + c.w, 0), nc = [];
+      for (let i = 0; i < n; i++) nc.push(JSON.parse(JSON.stringify(gn.cols[Math.min(i, gn.cols.length - 1)])));
+      nc.forEach(c => { c.w = Math.round(W / n); }); gn.cols = nc; gn.W = gn.cw = nc.reduce((a, c) => a + c.w, 0);
+    } else if (typeof gn[p] === 'number') gn[p] = v;
+  });
+}
+function wsApplyDef(t, S1) {
+  const r = WS.m && WS.m[t.kind], d = r && r.def; if (!d || typeof d !== 'object') return t;
+  const q = k => (d[k] == null ? '' : String(d[k]));
+  const o = { W: +q('W') || 0, H: +q('H') || 0, D: +q('D') || 0, body: q('b'), facade: q('f'), sec: q('s') ? wsB64(q('s')) : null, pl: q('pl') !== '' ? +q('pl') : null, gp: q('g') ? wsB64(q('g')) : null };
+  const D = E.cadTplDims(t.kind, S1) || { edit: {}, val: {} };
+  const ch = ['W', 'H', 'D'].filter(a => D.edit[a] && o[a] > 0 && o[a] !== D.val[a]);
+  const gp = o.gp && typeof o.gp === 'object' && t.gen ? o.gp : null;
+  if (ch.length || gp) {
+    if (Array.isArray(t.panels)) { if (t.gen) { ch.forEach(a => { t.gen[a] = Math.round(o[a]); }); if (gp) wsGenParams(t.gen, gp); E.genSync(t); } }
+    else ch.forEach(a => { t[a] = Math.round(o[a]); });
+    t = E.normCabinet(t, S1);
+  }
+  if (!t.gen && !Array.isArray(t.panels)) {
+    if (Array.isArray(o.sec) && o.sec.length) t.sections = E.clone(o.sec).slice(0, 12);
+    if (o.pl != null && isFinite(o.pl) && t.plinth && ['panel', 'legs'].includes(t.plinth.type)) t.plinth.h = Math.round(Math.max(0, Math.min(200, o.pl)));
+  }
+  let add = 0;
+  if (/^[\w.\-]{1,60}$/.test(o.body)) { add += E.ensureDecor(S1, o.body) ? 1 : 0; if ((S1.materials || []).some(m => m.id === o.body)) t.body = o.body; }
+  if (/^[\w.\-]{1,60}$/.test(o.facade)) { add += E.ensureDecor(S1, o.facade) ? 1 : 0; if ((S1.materials || []).some(m => m.id === o.facade)) t.facade = o.facade; }
+  if (add && S1 === S) touchS();
+  return E.normCabinet(t, S1);
 }
 function openTpl() {
+  wsLoad();
   const ST = tplS();
   const card = k => {
     const pr = E.PRESETS[k], c = newTplCab(k, ST), b = E.build(c, ST), L = tplLook(k);

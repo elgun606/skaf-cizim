@@ -1055,6 +1055,32 @@ const penDrwHTML = g => `<div class="fld pendrw"><span>Altında siyirmə<br><spa
 const stepFld = (k, label, v, step, min, max) => `<div class="fld"><span>${label}<em class="mut" style="font-style:normal">mm</em></span>${stepHTML(k, v, step, min, max, 'in-' + k.replace(/\./g, '-'), label)}</div>`;
 const mmIn = (k, v, min, max, id, unit, label) => `<div class="inpmm" data-u="${unit || 'mm'}"><input class="inp" id="${id}" inputmode="decimal" data-k="${k}" data-type="num" data-min="${min}" data-max="${max}" value="${fin(v)}" aria-label="${esc(label || '')}"></div>`;
 
+/* ===== Saytda açılan seçimlər (ERP «Sayt: dizayn seçimləri»): admin sayt üçün hansını açıbsa, tətbiqdə də «Material»da görünür ===== */
+const WSK = 'skaf.websecim', WS_SITE = 'https://axca.az', WS = { m: (LS.get(WSK) || {}).m || null, at: 0, busy: false };
+function wsLoad(force) {
+  if (EMB_Q || VIEW_Q0 || WS.busy || (!force && Date.now() - WS.at < 5 * 60e3)) return; WS.busy = true; WS.at = Date.now();
+  const site = () => fetch(WS_SITE + '/api/secim.php?m=1', { cache: 'no-store' }).then(r => r.json()).then(j => (j && j.ok ? j.secim : null));
+  const ec = erpCfg(); (ec.url && ec.key ? erpFetch('?a=websecim').then(j => j.secim).catch(site) : site())
+    .then(m => { if (!m || typeof m !== 'object' || Array.isArray(m)) return; const s = JSON.stringify(m); if (s === JSON.stringify(WS.m)) return;
+      WS.m = m; LS.set(WSK, { m }); const c = C(); if (c && c.gen && ui.tab === 'olcu') renderCabArea(); })
+    .catch(() => { /* şəbəkə yoxdur — əvvəlki yaddaş qalır */ }).finally(() => { WS.busy = false; });
+}
+function wsOn(c) { const r = WS.m && c && WS.m[c.kind]; return new Set(((r && r.on) || []).filter(x => /^app:\w+$/.test(x)).map(x => x.slice(4))); }
+// genHTML-dən saytda açılan sahələri ayırır: {top: yuxarıda göstəriləcək, rest: qalan forma}
+function genSplit(c) {
+  const html = genHTML(c), on = wsOn(c); if (!on.size) return { top: '', rest: html };
+  const box = document.createElement('div'); box.innerHTML = html;
+  const KEY = /^c\.gen\.([a-zA-Z]\w{0,20})$/, top = [];
+  box.querySelectorAll('.fld').forEach(f => {
+    if (f.parentElement && f.parentElement.closest('.fld')) return;
+    const b = f.querySelector('[data-set]'), i = f.querySelector('input[data-k],select[data-k]'), k = (b && b.dataset.set) || (i && i.dataset.k) || '', m = KEY.exec(k);
+    if (m && on.has(m[1])) { top.push(f.outerHTML); f.remove(); }
+  });
+  return { top: top.join(''), rest: box.innerHTML };
+}
+function wsBoxHTML(top) {
+  return top ? `<div class="wsbox" id="wsBox" style="border:1.5px solid var(--acc);border-radius:14px;padding:12px 14px;margin-bottom:16px;background:var(--surf)"><b style="display:block;font-size:15px">Saytdakı seçimlər <span class="tag" style="margin-left:6px">axca.az</span></b><span class="info" style="display:block;margin:2px 0 8px">Admin paneldə («Sayt: dizayn seçimləri») bu şablon üçün sayta açdığınız seçimlər — burada da dəyişə bilərsiniz.</span><div class="cons">${top}</div></div>` : '';
+}
 function renderCabArea() {
   const c = C(), el = $('#cabArea');
   if (ui.msel && (!c || ui.all || ui.msel.cab !== c.id)) { ui.msel = null; const mb = $('#mselBar'); if (mb) mb.remove(); }   // başqa şkafa keçəndə seçim düşür
@@ -1066,18 +1092,18 @@ function renderCabArea() {
   }
   if (E.isFreeKind(c.kind)) {
     // metal stelaj eskizi: çəkmə sahəsi yuxarıda (laminant eskizi kimi), stelajın ayarları altda bağlı bölmədə
-    const lsk = E.loftSketchOK(c);
+    const lsk = E.loftSketchOK(c), gs = c.gen ? genSplit(c) : { top: '', rest: '' }; wsLoad();
     el.innerHTML = `
-    ${c.gen && !lsk ? genHTML(c) : ''}
+    ${c.gen && !lsk ? gs.rest : ''}
     ${lsk ? loftDimsHTML(c) : `<div class="freehead"><b class="num" id="freeDims"></b><span class="info">ümumi ölçü (en × hündürlük × dərinlik) — panellərin yerinə görə özü hesablanır</span></div>`}
     <div class="line" style="margin-top:6px;min-height:40px"><span class="info">Detalların ölçüləri</span><button type="button" class="sw" role="switch" aria-checked="${ui.pdims !== false}" data-act="pdims" aria-label="Detalların ölçüləri"></button></div>
     ${lsk ? loftSkBarHTML() : freeSkBarHTML(c)}
     <div class="figbox" style="margin-top:6px"><div id="front"${penOn(c) ? ' class="sk"' : ''} role="img" aria-label="Öndən və yuxarıdan görünüş"></div></div>
     ${lsk ? '' : `<div id="grpList">${grpListHTML(c)}</div>`}
-    ${lsk ? `<details class="box flat lsset" id="lsSet"${ui.lsSetOpen ? ' open' : ''}><summary>Stelaj ayarları — ölçü, profil, rəng, bərkitmə<svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>${genHTML(c)}</details>` : ''}
+    ${lsk ? `<details class="box flat lsset" id="lsSet"${ui.lsSetOpen ? ' open' : ''}><summary>Stelaj ayarları — ölçü, profil, rəng, bərkitmə<svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>${gs.rest}</details>` : ''}
     ${panesNav('free')}
     <div class="pane" data-pane="sec"><div class="card sec" id="secEd"></div></div>
-    <div class="pane" data-pane="cons"><details class="box flat" id="consBox" open><summary>Material və yığım<span class="tag" id="consTag"></span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="cons" id="consForm"></div></details></div>
+    <div class="pane" data-pane="cons">${wsBoxHTML(gs.top)}<details class="box flat" id="consBox" open><summary>Material və yığım<span class="tag" id="consTag"></span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="cons" id="consForm"></div></details></div>
     <div class="pane" data-pane="room">${roomBoxHTML()}</div>
     <div class="pane" data-pane="sum"><div class="warns" id="warnBox"></div><div class="mini" id="miniBox" style="margin-top:12px"></div></div>`;
     safeAll([freeDims, showPane, drawFront, drawRoom, renderSecEd, renderCons, renderWarn, () => renderMini(true)]);

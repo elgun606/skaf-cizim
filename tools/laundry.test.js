@@ -12,7 +12,7 @@ const ovl = b => { const P = b.parts.filter(p => p.box && !p.hidden && !p.soft &
 const apx = (b, g) => { const n = [], o = b.origin || { x: 0, y: 0, z: 0 }; E.lauDeco(g).filter(d => d.t === 'appl').forEach(d => b.parts.filter(p => p.box && !p.hidden).forEach(p => { const a = p.box, x0 = d.x - o.x - d.w / 2, x1 = d.x - o.x + d.w / 2, z0 = d.z - o.z - d.d, z1 = d.z - o.z, y0 = d.y - o.y;
   if (Math.min(a.x + a.sx, x1) - Math.max(a.x, x0) > 1 && Math.min(a.y + a.sy, y0 + d.h) - Math.max(a.y, y0) > 1 && Math.min(a.z + a.sz, z1) - Math.max(a.z, z0) > 1) n.push(d.k + ' × ' + p.name); })); return n; };
 const run = (tag, c0) => {
-  const c = E.normCabinet(c0, S); c.panels = E.genPanels(c.gen); const n = E.normCabinet(c, S), b = E.build(n, S), g = n.gen, N = E.lauNorm(g, S, g.v), G = E.lauGeo(Object.assign({}, g, N));
+  const c = E.normCabinet(c0, S); c.panels = E.genPanels(c.gen); const n = E.normCabinet(c, S), b = E.build(n, S), g = n.gen, N = E.lauNorm(E.genIn(g), S, g.v), G = E.lauGeo(Object.assign({}, E.genIn(g), N));
   const o = ovl(b); ok(!o.length, tag + ': toqquşma ' + o.slice(0, 3).join(' | '));
   const a = apx(b, g); ok(!a.length, tag + ': maşın detala dəyir ' + a.slice(0, 3).join(' | '));
   ok(b.parts.every(p => !p.box || (p.box.sx > 0 && p.box.sy > 0 && p.box.sz > 0)), tag + ': mənfi ölçü');
@@ -66,7 +66,7 @@ for (let i = 0; i < 300; i++) {
   r = L({ tall: 'none', rk: 'cab' }); ok(r.G.bases.length > 0, 'L-forma: «alt dolablar» seçiləndə dolab olmalı');
   r = L({ tall: 'R', W: 1100 }); ok(r.G.tallMiss, 'L-forma: penal sığmayanda xəbər verilməli'); }
 // sütunda maşınların arasında siyirmə: quruducu altlığın üstündə, siyirmə paltaryuyanın üstündə, eni maşın yerinə uyğun
-{ const T = (k, over) => { const c0 = E.newCabinet(k, S); Object.assign(c0.gen, over); const c = E.normCabinet(c0, S); c.panels = E.genPanels(c.gen); const n = E.normCabinet(c, S), g = n.gen, N = E.lauNorm(g, S, g.v);
+{ const T = (k, over) => { const c0 = E.newCabinet(k, S); Object.assign(c0.gen, over); const c = E.normCabinet(c0, S); c.panels = E.genPanels(c.gen); const n = E.normCabinet(c, S), g = E.genIn(n.gen), N = E.lauNorm(g, S, g.v);
     return { b: E.build(n, S), N, G: E.lauGeo(Object.assign({}, g, N)), d: E.lauDeco(g).filter(x => x.t === 'appl') }; };
   const fr = r => r.b.parts.find(p => p.name === 'Sütun: siyirmə (maşınların arası)'), pl = r => r.b.parts.find(p => p.name === 'Sütun: quruducunun altlığı');
   let r = T('lauStackL', {}); ok(!fr(r) && !pl(r), 'siyirmə: seçilməyəndə olmamalı');

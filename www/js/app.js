@@ -5107,7 +5107,7 @@ function wicDeco3D(g, b) {
   const T = window.THREE, o = b.origin || { x: 0, y: 0, z: 0 }, fin = E.LEG_FIN[b.cab.gen.ff] ? b.cab.gen.ff : 'chrome', fm = metalMat(fin);
   const grpAt = (d) => { const q = new T.Group(); q.position.set(d.x - o.x, d.y - o.y, d.z - o.z); q.rotation.y = (d.ry || 0) * Math.PI / 180; q.userData.deco = true; g.add(q); return q; };
   const add = (geo, m, x, y, z, q) => { const ms = new T.Mesh(geo, m); ms.position.set(x, y, z); ms.castShadow = true; ms.userData.own = true; ms.userData.deco = true; q.add(ms); return ms; };
-  E.wicDeco(b.cab.gen).forEach(d => { const q = grpAt(d);
+  E.wicDeco(E.genIn(b.cab.gen)).forEach(d => { const q = grpAt(d);
     if (d.t === 'rod') { const r = add(new T.CylinderGeometry(12.5, 12.5, d.L - 4, 18), fm, 0, 0, 0, q); r.rotation.z = Math.PI / 2;
       [-1, 1].forEach(s => { const h = add(new T.CylinderGeometry(22, 22, 6, 18), fm, s * (d.L / 2 - 3), 0, 0, q); h.rotation.z = Math.PI / 2; }); }
     else if (d.t === 'trs') { const zb = -d.d / 2;
@@ -5163,7 +5163,7 @@ function shopDeco3D(g, b) {
   const grpAt = (d) => { const q = new T.Group(); q.position.set(d.x - o.x, d.y - o.y, d.z - o.z); q.rotation.y = (d.ry || 0) * Math.PI / 180; q.userData.deco = true; g.add(q); return q; };
   const add = (geo, m, x, y, z, q) => { const ms = new T.Mesh(geo, m); ms.position.set(x, y, z); ms.castShadow = true; ms.userData.own = true; ms.userData.deco = true; q.add(ms); return ms; };
   const dark = new T.MeshStandardMaterial({ color: 0x3a3a3a, roughness: 0.7 }); dark.userData.own = true;
-  E.shopDeco(b.cab.gen).forEach(d => { const q = grpAt(d);
+  E.shopDeco(E.genIn(b.cab.gen)).forEach(d => { const q = grpAt(d);
     if (d.t === 'rod') { const r = add(new T.CylinderGeometry(12.5, 12.5, d.L - 4, 18), fm, 0, 0, 0, q); r.rotation.z = Math.PI / 2;
       [-1, 1].forEach(s => { const h = add(new T.CylinderGeometry(22, 22, 6, 18), fm, s * (d.L / 2 - 3), 0, 0, q); h.rotation.z = Math.PI / 2; }); }
     else if (d.t === 'slat') { for (let y = 100; y < d.h; y += 100) add(new T.BoxGeometry(d.w - 4, 6, 2), dark, 0, y, 0.5, q); }
@@ -7710,7 +7710,7 @@ function vanDeco3D(g, b) {
     if (sh === 'arch') { s.moveTo(-W2, -H2); s.lineTo(W2, -H2); s.lineTo(W2, H2 - W2); s.absarc(0, H2 - W2, W2, 0, Math.PI, false); s.lineTo(-W2, -H2); return s; }
     if (sh === 'pill') { s.moveTo(-W2, -H2 + W2); s.absarc(0, -H2 + W2, W2, Math.PI, Math.PI * 2, false); s.lineTo(W2, H2 - W2); s.absarc(0, H2 - W2, W2, 0, Math.PI, false); s.lineTo(-W2, -H2 + W2); return s; }
     const R = 20 + a; s.moveTo(-W2 + R, -H2); s.lineTo(W2 - R, -H2); s.absarc(W2 - R, -H2 + R, R, -Math.PI / 2, 0); s.lineTo(W2, H2 - R); s.absarc(W2 - R, H2 - R, R, 0, Math.PI / 2); s.lineTo(-W2 + R, H2); s.absarc(-W2 + R, H2 - R, R, Math.PI / 2, Math.PI); s.lineTo(-W2, -H2 + R); s.absarc(-W2 + R, -H2 + R, R, Math.PI, Math.PI * 1.5); return s; };
-  (b.cab.gen.t === 'tru' ? E.truDeco(b.cab.gen) : b.cab.gen.t === 'lau' ? E.lauDeco(b.cab.gen) : b.cab.gen.t === 'bed' ? E.bedDeco(b.cab.gen) : E.vanDeco(b.cab.gen)).forEach(d => {
+  (gi => gi.t === 'tru' ? E.truDeco(gi) : gi.t === 'lau' ? E.lauDeco(gi) : gi.t === 'bed' ? E.bedDeco(gi) : E.vanDeco(gi))(E.genIn(b.cab.gen)).forEach(d => {
     if (d.t === 'appl') { lauAppl3D(T, add, grpAt, d); return; }
     if (d.t === 'bed') { bed3D(T, add, grpAt, d); return; }
     if (d.t === 'sink') { const q = grpAt(d.x, d.y, d.z), st = metalMat('chrome'), dk = new T.MeshStandardMaterial({ color: 0x6f747a, metalness: 0.8, roughness: 0.35 }); dk.userData.own = true;
@@ -7776,7 +7776,7 @@ function hallDeco3D(g, b) {
   const T = window.THREE, o = b.origin || { x: 0, y: 0, z: 0 }, hf = (b.cab.handle && E.LEG_FIN[b.cab.handle.fin]) ? b.cab.handle.fin : 'black';
   const chrome = metalMat('chrome'), hm = metalMat(hf);
   const add = (geo, m, x, y, z) => { const ms = new T.Mesh(geo, m); ms.position.set(x - o.x, y - o.y, z - o.z); ms.castShadow = true; ms.userData.own = true; ms.userData.deco = true; g.add(ms); return ms; };
-  E.hallDeco(b.cab.gen).forEach(d => {
+  E.hallDeco(E.genIn(b.cab.gen)).forEach(d => {
     if (d.t === 'rod') { const L = d.x1 - d.x0 - 4, r = add(new T.CylinderGeometry(12.5, 12.5, L, 18), chrome, (d.x0 + d.x1) / 2, d.y, d.z); r.rotation.z = Math.PI / 2;
       [d.x0 + 3, d.x1 - 3].forEach(x => { const h = add(new T.CylinderGeometry(22, 22, 6, 18), chrome, x, d.y, d.z); h.rotation.z = Math.PI / 2; }); }
     else if (d.t === 'hook') { add(new T.BoxGeometry(18, 56, 6), hm, d.x, d.y, d.z + 3);

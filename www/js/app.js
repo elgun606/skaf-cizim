@@ -2349,7 +2349,7 @@ function addItem(type, kind) {
 /* ---------- Yerində razılaşma: qiymət, endirim, avans → ERP müqaviləsi → planşetdə imza → izləmə linki ----------
    Müqavilə mətni, imza və ondan sonrakı hər şey (istehsalın açılması, WhatsApp, bildiriş) ERP-nin öz məntiqi ilə gedir. */
 function dealCost() {
-  const A = calc(), c = A.cost, base = Math.ceil((c.matTotal + c.hwTotal + c.metalTotal + c.labor + c.delivery) / 10) * 10;
+  const A = calc(), c = A.cost, base = Math.ceil((c.matTotal + c.hwTotal + c.metalTotal + c.labor + (c.montajOn ? c.montaj : 0) + c.delivery) / 10) * 10;
   return { base, disc: c.discount, final: c.final, paid: c.paid, left: Math.max(0, c.final - c.paid) };
 }
 async function dealOpen() {
@@ -6203,8 +6203,9 @@ function renderHesab() {
       </div>
       <div>
         <div class="adj">
-          <label class="fld"><span>İşçilik, %</span><input class="inp" id="in-pr-labor" inputmode="decimal" data-k="pr.laborPct" data-type="num" data-min="0" data-max="500" value="${fin(c.laborPct)}"></label>
+          <label class="fld"><span>İşçilik, %${c.laborPct == null ? ' (boş — işə görə)' : ''}</span><input class="inp" id="in-pr-labor" inputmode="decimal" data-k="pr.laborPct" data-type="numOrEmpty" data-min="0" data-max="500" value="${c.laborPct == null ? '' : fin(c.laborPct)}" placeholder="${c.laborPct == null ? money(c.labor) : ''}"></label>
           <label class="fld"><span>Çatdırılma, ₼</span><input class="inp" id="in-pr-del" inputmode="decimal" data-k="pr.delivery" data-type="num" data-min="0" data-max="100000" value="${fin(c.delivery)}"></label>
+          <div class="line" style="grid-column:1/-1"><span>Quraşdırma (montaj)<br><span class="info">${money(c.montaj)} — Ayarlar → Qiymət</span></span><button type="button" class="sw" role="switch" aria-checked="${!!c.montajOn}" data-toggle="pr.montaj" aria-label="Quraşdırma"></button></div>
           <label class="fld"><span>Endirim, ₼</span><input class="inp" id="in-pr-disc" inputmode="decimal" data-k="pr.discount" data-type="num" data-min="0" data-max="1000000" value="${c.discount || ''}" placeholder="0"></label>
         </div>
         <div class="scroll" id="hesTable"></div>
@@ -6219,7 +6220,7 @@ function renderHesabOut() {
   const c = calc().cost;
   const matOnly = c.lines.filter(l => l.k === 'mat').reduce((a, l) => a + l.sum, 0);
   const edgeOnly = c.lines.filter(l => l.k === 'edge').reduce((a, l) => a + l.sum, 0);
-  const parts = [['Material', matOnly, COSTC.mat], ['Kromka', edgeOnly, COSTC.edge], ['Furnitura', c.hwTotal, COSTC.hw]].concat(c.metalTotal ? [['Metal', c.metalTotal, COSTC.metal]] : [], [['İşçilik', c.labor, COSTC.labor]]).concat([ ['Çatdırılma', c.delivery, COSTC.del]]);
+  const parts = [['Material', matOnly, COSTC.mat], ['Kromka', edgeOnly, COSTC.edge], ['Furnitura', c.hwTotal, COSTC.hw]].concat(c.metalTotal ? [['Metal', c.metalTotal, COSTC.metal]] : [], [['İşçilik', c.labor, COSTC.labor]], c.montajOn ? [['Quraşdırma', c.montaj, '#e8590c']] : []).concat([ ['Çatdırılma', c.delivery, COSTC.del]]);
   const sum = parts.reduce((a, x) => a + Math.max(0, x[1]), 0) || 1;
   top.innerHTML = `<div class="lbl">${c.agreed > 0 ? 'Razılaşdırılmış qiymət' : 'Təxmini qiymət'}</div>
     <div class="val">${money(c.final)}</div>
@@ -6230,8 +6231,9 @@ function renderHesabOut() {
   tb.innerHTML = `<table class="ctable"><thead><tr><th>Maddə</th><th class="r">Miqdar</th><th class="r">Qiymət</th><th class="r">Cəmi</th></tr></thead><tbody>
     ${c.lines.map(row).join('')}${c.hwl.map(row).join('')}
     ${(c.metl || []).length ? `<tr class="sub"><td colspan="4"><b>Metal karkas</b> <span class="info">${dec(c.metalKg, 1)} kq · ${c.mnest.map(g => g.name + ': ' + g.nBars + ' boru').join(' · ')}</span></td></tr>${c.metl.map(row).join('')}<tr><td>Metal cəmi</td><td></td><td></td><td class="n"><b>${money(c.metalTotal)}</b></td></tr>` : ''}
-    <tr><td>İşçilik (${fin(c.laborPct)}%)</td><td></td><td></td><td class="n">${money(c.labor)}</td></tr>
-    <tr><td>Çatdırılma və quraşdırma</td><td></td><td></td><td class="n">${money(c.delivery)}</td></tr>
+    <tr><td>İşçilik (${c.laborPct == null ? 'işə görə' + (c.laborWork ? `: ${c.laborWork.parts} detal, ${dec(c.laborWork.edgeM, 1)} m kromka, ${c.laborWork.hinges} petlə, ${c.laborWork.drawers} siyirmə` : '') : fin(c.laborPct) + '%'})</td><td></td><td></td><td class="n">${money(c.labor)}</td></tr>
+    ${c.montajOn ? `<tr><td>Quraşdırma (montaj)</td><td></td><td></td><td class="n">${money(c.montaj)}</td></tr>` : ''}
+    <tr><td>Çatdırılma</td><td></td><td></td><td class="n">${money(c.delivery)}</td></tr>
     ${c.discount ? `<tr><td>Endirim</td><td></td><td></td><td class="n">−${money(c.discount)}</td></tr>` : ''}
     <tr><td><b>Cəmi</b></td><td></td><td></td><td class="n"><b>${money(c.calc)}</b></td></tr></tbody></table>`;
   $$('[data-out=rest]').forEach(e => { e.textContent = money(c.rest); });
@@ -6279,6 +6281,26 @@ function newProject() {
 }
 
 /* ================= Ayarlar ================= */
+/* qiymət rejimləri: tətbiq (sex) və sayt üçün ayrıca seçim */
+function priceModesHTML() {
+  const seg = (k, cur, o) => `<div class="seg" role="group" style="flex-wrap:wrap">${Object.keys(o).map(v => `<button type="button" data-set="${k}" data-v="${v}" aria-pressed="${cur === v}">${o[v]}</button>`).join('')}</div>`;
+  const MAT = { sheet: 'Bütöv list', area: 'İstifadə olunan m² + itki' }, LAB = { pct: 'Faizlə', work: 'İşə görə' };
+  const LW = Object.assign({}, E.DEFAULTS.laborW, S.laborW || {}), W = Object.assign({}, E.DEFAULTS.web, S.web || {});
+  const zones = Array.isArray(W.zones) ? W.zones : [];
+  return `<h4 style="margin:14px 0 6px">Material necə hesablansın — tətbiqdə</h4>${seg('set.priceMat', S.priceMat || 'sheet', MAT)}
+    <h4 style="margin:14px 0 6px">İşçilik necə hesablansın — tətbiqdə</h4>${seg('set.laborMode', S.laborMode || 'pct', LAB)}
+    <div class="grid2" style="margin-top:8px">${setNum('set.wastePct', 'İtki (m² rejimində)', S.wastePct, '%', 0, 100)}${setNum('set.montajPct', 'Quraşdırma', S.montajPct, '%', 0, 100)}${setNum('set.montajMin', 'Quraşdırma, ən azı', S.montajMin, '₼', 0, 10000)}</div>
+    <details class="box" style="margin-top:8px"><summary>İşə görə işçilik: qiymətlər<svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary>
+      <p class="info">«İşə görə» rejimində işçilik = detal × qiymət + kromka metri + petlə + siyirmə + kupe qapı + metal kq. Ən azı «minimum» qədər.</p>
+      <div class="grid2">${setNum('set.laborW.part', 'Detal (kəsim, kromka, yığım)', LW.part, '₼', 0, 1000)}${setNum('set.laborW.edgeM', 'Kromka, 1 m', LW.edgeM, '₼', 0, 100)}${setNum('set.laborW.hinge', 'Petlə (qapı asma)', LW.hinge, '₼', 0, 1000)}${setNum('set.laborW.drawer', 'Siyirmə (yığım)', LW.drawer, '₼', 0, 1000)}${setNum('set.laborW.kupe', 'Kupe qapı', LW.kupe, '₼', 0, 1000)}${setNum('set.laborW.metalKg', 'Metal karkas, 1 kq', LW.metalKg, '₼', 0, 1000)}${setNum('set.laborW.min', 'Minimum', LW.min, '₼', 0, 100000)}</div></details>
+    <h3 style="margin-top:18px">Sayt (axca.az)</h3>
+    <h4 style="margin:6px 0">Material</h4>${seg('set.web.priceMat', W.priceMat || 'area', MAT)}
+    <h4 style="margin:14px 0 6px">İşçilik</h4>${seg('set.web.laborMode', W.laborMode || 'work', LAB)}
+    <div class="line"><span>Quraşdırma səbətdə seçim kimi<br><span class="info">bağlı olsa — səbətdə görünmür</span></span><button type="button" class="sw" role="switch" aria-checked="${W.montaj !== false}" data-toggle="set.web.montaj" aria-label="Quraşdırma seçimi"></button></div>
+    <h4 style="margin:14px 0 6px">Çatdırılma: səbətdə bir dəfə, zonaya görə</h4>
+    <div class="grid2">${zones.map((z, i) => `<label class="fld"><span>Zona ${i + 1} adı</span><input class="inp" data-k="set.web.zones.${i}.n" data-type="text" maxlength="40" value="${esc(z.n || '')}"></label>${setNum('set.web.zones.' + i + '.p', 'Zona ' + (i + 1) + ' qiyməti', z.p, '₼', 0, 100000)}`).join('')}${setNum('set.web.free', 'Pulsuz çatdırılma, bu məbləğdən (0 — yox)', W.free, '₼', 0, 1000000)}</div>
+    <p class="info">Saytda məhsul qiymətinə çatdırılma və quraşdırma daxil deyil: səbətdə müştəri zonanı və quraşdırmanı seçir.</p>`;
+}
 function setNum(k, label, v, unit, min, max) { return `<label class="fld"><span>${label}</span>${mmIn(k, v, min, max, 'in-' + k.replace(/\./g, '-'), unit, label)}</label>`; }
 function renderSettings() {
   const opts = sel => S.materials.map(m => `<option value="${esc(m.id)}"${m.id === sel ? ' selected' : ''}>${esc(m.name)}</option>`).join('');
@@ -6379,6 +6401,7 @@ function renderSettings() {
       <div class="grid2">${E.HANDLES.map(x => setNum('set.handlePrices.' + x.id, x.name, (S.handlePrices && S.handlePrices[x.id] != null) ? S.handlePrices[x.id] : x.price, '₼', 0, 10000)).join('')}</div></details>
     <h3>Qiymət</h3>
     <div class="grid2">${setNum('set.laborPct', 'İşçilik', S.laborPct, '%', 0, 500)}${setNum('set.delivery', 'Çatdırılma', S.delivery, '₼', 0, 100000)}</div>
+    ${priceModesHTML()}
     <h4 class="ph4 tabmark" data-tl="Məlumat">Məlumat</h4>
     <h3>Məlumat</h3>
     <div class="row"><button type="button" class="btn" data-act="exportJson">${ICO.down} Yedək faylı</button><button type="button" class="btn" data-act="importJson">Yedəkdən bərpa et</button><button type="button" class="btn" data-act="newSample">Nümunə layihə</button></div>

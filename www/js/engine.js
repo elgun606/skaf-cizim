@@ -46,6 +46,13 @@ const DEFAULTS = {
   stdLook: 'keep',   // şablonun öz rəngi və tutacağı: keep — saxlanır, «Bütün şkaflar» standartı onu dəyişmir; std — standartla əvəz olunur
   tplFix: {},   // bazada düzəldilmiş şablonlar: {növ: {c: şkafın surəti, at, by}} — tətbiq, sayt və çertyoj lövhəsi bunu götürür
   laborPct: 40, delivery: 50,
+  // qiymət rejimləri (hər biri seçimdir): priceMat — sheet: bütöv list sayı (sex), area: istifadə olunan m² + itki faizi
+  priceMat: 'sheet', wastePct: 15,
+  // laborMode — pct: (material + furnitura + metal) × laborPct; work: işə görə (detal, kromka metri, petlə, siyirmə, kupe qapı, metal kq), ən azı min
+  laborMode: 'pct', laborW: { part: 3, edgeM: 0.6, hinge: 2, drawer: 8, kupe: 12, metalKg: 3, min: 30 },
+  montajPct: 10, montajMin: 20,   // quraşdırma: (material + furnitura + iş) × faiz, ən azı min — layihədə «Quraşdırma» seçiləndə qiymətə düşür
+  // sayt (axca.az) üçün ayrıca seçimlər: çatdırılma səbətdə bir dəfə, zonaya görə; free — bu məbləğdən yuxarı pulsuz (0 — heç vaxt)
+  web: { priceMat: 'area', laborMode: 'work', montaj: true, zones: [{ n: 'Bakı', p: 50 }, { n: 'Sumqayıt, Abşeron', p: 80 }, { n: 'Rayonlar', p: 150 }], free: 1500 },
 };
 
 function isObj(o) { return o && typeof o === 'object' && !Array.isArray(o); }
@@ -598,10 +605,10 @@ function normCabinet(c, S) {
 function normProject(p, S) {
   const d = { id: uid(), v: 1, created: Date.now(), updated: Date.now(), deleted: false, sample: false,
     customer: { name: '', phone: '', address: '', note: '' }, status: 'measure', measureDate: '', dueDate: '',
-    cabinets: [], price: { laborPct: null, delivery: null, discount: 0, agreed: 0, paid: 0 } };
+    cabinets: [], price: { laborPct: null, delivery: null, montaj: false, discount: 0, agreed: 0, paid: 0 } };
   const o = Object.assign(d, isObj(p) ? clone(p) : {});
   o.customer = Object.assign({ name: '', phone: '', address: '', note: '' }, isObj(o.customer) ? o.customer : {});
-  o.price = Object.assign({ laborPct: null, delivery: null, discount: 0, agreed: 0, paid: 0 }, isObj(o.price) ? o.price : {});
+  o.price = Object.assign({ laborPct: null, delivery: null, montaj: false, discount: 0, agreed: 0, paid: 0 }, isObj(o.price) ? o.price : {});
   if (!STATUSES.find(s => s.id === o.status)) o.status = 'measure';
   // ERP (Axça) sifarişi ilə əlaqə: sifarişin id-si, kodu, ERP-dəki versiya, son göndərmə vaxtı
   o.erp = isObj(o.erp) && int(o.erp.id, 0) > 0 ? { id: int(o.erp.id, 0), code: String(o.erp.code || '').slice(0, 30), rev: Math.max(0, int(o.erp.rev, 0)), sent: String(o.erp.sent || '').slice(0, 30) } : null;
@@ -1986,7 +1993,10 @@ function findFit(free, it, rot, ch) {
 function nestAll(cut, S, opts) { return cut.groups.map(g => packMaterial(g, S, opts)); }
 
 /* ---------- Qiymət ---------- */
-function costing(project, S, cut, nests) {
+// o — sayt kimi ayrıca rejim: { mat: 'sheet'|'area', labor: 'pct'|'work' } (yoxdursa ayarlardakı priceMat / laborMode)
+function costing(project, S, cut, nests, o) {
+  o = o || {};
+  const pmat = o.mat || S.priceMat || 'sheet', lmode = o.labor || S.laborMode || 'pct';
   const lines = [];
   let matTotal = 0;
   cut.groups.forEach((g, i) => {
@@ -1994,6 +2004,7 @@ function costing(project, S, cut, nests) {
     const sheets = nest ? nest.sheets.length + nest.over.length : 0;
     let sum, qty, unit;
     if (M.m2 > 0) { qty = g.area * 1.1; unit = M.m2; sum = qty * unit; lines.push({ k: 'mat', name: M.name, q: qty, u: 'm²', unit, sum, note: '+10% itki' }); }
+    else if (pmat === 'area' && M.L > 0 && M.W > 0) { const wp = Math.max(0, num(S.wastePct)); qty = g.area * (1 + wp / 100); unit = M.price / (M.L * M.W / 1e6); sum = qty * unit; lines.push({ k: 'mat', name: M.name, q: qty, u: 'm²', unit, sum, note: '+' + wp + '% itki' }); }
     else { qty = sheets; unit = M.price; sum = qty * unit; lines.push({ k: 'mat', name: M.name, q: qty, u: 'list', unit, sum }); }
     matTotal += sum;
   });
@@ -2097,16 +2108,28 @@ function costing(project, S, cut, nests) {
   addHw('Kupe relsi (üst + alt)', kr, 'm', P.kupeRail);
   const hwTotal = hwl.reduce((a, l) => a + l.sum, 0), metalTotal = metl.reduce((a, l) => a + l.sum, 0), metalKgT = mnest.reduce((a, g) => a + g.kg, 0);
   const pr = project.price || {};
-  const laborPct = pr.laborPct === null || pr.laborPct === undefined || pr.laborPct === '' ? S.laborPct : num(pr.laborPct);
+  const pctSet = !(pr.laborPct === null || pr.laborPct === undefined || pr.laborPct === '');
   const delivery = pr.delivery === null || pr.delivery === undefined || pr.delivery === '' ? S.delivery : num(pr.delivery);
-  const labor = (matTotal + hwTotal + metalTotal) * laborPct / 100;
+  // iş: layihədə faiz yazılıbsa — faizlə; yoxsa rejimə görə
+  let laborPct = pctSet ? num(pr.laborPct) : S.laborPct, labor, laborWork = null;
+  if (!pctSet && lmode === 'work') {
+    const LW = Object.assign({}, DEFAULTS.laborW, isObj(S.laborW) ? S.laborW : {});
+    const parts = cut.groups.reduce((a, g) => a + (g.count || 0), 0), edgeM = Object.values(cut.edges).reduce((a, m) => a + (+m || 0), 0);
+    const hinges = (h.hinges || 0) + (h.hingesGlass || 0) + (h.hingesAlu || 0) + (h.hingesFold || 0);
+    const drawers = Object.values(h.slides || {}).reduce((a, n) => a + (+n || 0), 0);
+    laborWork = { parts, edgeM: Math.round(edgeM * 10) / 10, hinges, drawers, kupe: kd, metalKg: Math.round(metalKgT * 10) / 10 };
+    const w = parts * num(LW.part) + edgeM * num(LW.edgeM) + hinges * num(LW.hinge) + drawers * num(LW.drawer) + kd * num(LW.kupe) + metalKgT * num(LW.metalKg);
+    labor = Math.max(num(LW.min), w); laborPct = null;
+  } else labor = (matTotal + hwTotal + metalTotal) * laborPct / 100;
+  // quraşdırma (montaj): həmişə hesablanır, qiymətə yalnız seçiləndə düşür
+  const montaj = Math.ceil(Math.max(num(S.montajMin), (matTotal + hwTotal + metalTotal + labor) * num(S.montajPct) / 100) / 5) * 5, montajOn = !!pr.montaj;
   const discount = num(pr.discount);
-  const calc = Math.max(0, matTotal + hwTotal + metalTotal + labor + delivery - discount);
+  const calc = Math.max(0, matTotal + hwTotal + metalTotal + labor + (montajOn ? montaj : 0) + delivery - discount);
   const rounded = Math.ceil(calc / 10) * 10;
   const agreed = num(pr.agreed);
   const final = agreed > 0 ? agreed : rounded;
   const paid = num(pr.paid);
-  return { lines, hwl, metl, mnest, wtp, metalTotal, metalKg: Math.round(metalKgT * 10) / 10, matTotal, hwTotal, laborPct, labor, delivery, discount, calc: rounded, final, agreed, paid, rest: final - paid };
+  return { lines, hwl, metl, mnest, wtp, metalTotal, metalKg: Math.round(metalKgT * 10) / 10, matTotal, hwTotal, laborPct, labor, laborWork, montaj, montajOn, delivery, discount, calc: rounded, final, agreed, paid, rest: final - paid };
 }
 
 /* ---------- 2D ön görünüş: primitivlər (mm, y yuxarı) ---------- */

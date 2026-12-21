@@ -7933,6 +7933,14 @@ function cabGroup(b, withDims) {
     else if (k.flue === 'back') { const fl = new T2.Mesh(new T2.CylinderGeometry(k.fd / 2 - 15, k.fd / 2 - 15, 220, 20), matFor('#d9dbde', 'metal')); fl.rotation.x = Math.PI / 2; fl.position.set(k.xc, k.y + k.sy + 120, k.z + 60); g.add(fl); }
   });
   b.rods.forEach(r => {
+    if (r.pull) {   // çəkilən asılqan (dayaz şkaf): yuxarıda ray, ondan asılan uzununa boru — öndən arxaya
+      const x = (r.x0 + r.x1) / 2, L = r.z1 - r.z0, mm = matFor('#c3c8cf', 'metal');
+      const rail = new T.Mesh(new T.BoxGeometry(22, 18, L), mm); rail.position.set(x, r.y + 55, (r.z0 + r.z1) / 2);
+      const bar = new T.Mesh(new T.CylinderGeometry(9, 9, L - 30, 14), mm); bar.rotation.x = Math.PI / 2; bar.position.set(x, r.y, (r.z0 + r.z1) / 2);
+      [r.z0 + 25, r.z1 - 25].forEach(z => { const h = new T.Mesh(new T.BoxGeometry(6, 50, 6), mm); h.position.set(x, r.y + 25, z); g.add(h); });
+      [rail, bar].forEach(o => { o.userData.rodY = r.y; o.userData.rodSec = r.sec; o.userData.rodCab = b.cab && b.cab.id; g.add(o); });
+      return;
+    }
     const len = r.x1 - r.x0 - 6;
     const cyl = new T.Mesh(new T.CylinderGeometry(12, 12, len, 18), matFor('#c3c8cf', 'metal'));
     cyl.rotation.z = Math.PI / 2; cyl.position.set((r.x0 + r.x1) / 2, r.y, r.z);

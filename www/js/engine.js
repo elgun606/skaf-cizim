@@ -754,6 +754,10 @@ function build(cab, S) {
   const shelfD = Math.max(50, partD - S.shelfSetback);
   const zPartFront = backInset + partD;
   if (partD < 150) W1('Dərinlik çox kiçikdir');
+  // dayaz şkaf (çiyinlik eninə sığmır): asılqan borusu yerinə uzununa çəkilən asılqan(lar) — hər ~450 mm enə bir
+  const PULL_D = 530, pullRods = (sc, y, ws, clear) => { const n = Math.max(1, Math.round(ws / 450));
+    for (let j = 0; j < n; j++) { const x = sc.x0 + ws * (j + 0.5) / n; rods.push({ x0: x - 12, x1: x + 12, y, z: backInset + partD / 2, z0: backInset + 20, z1: backInset + partD - 20, pull: true, sec: sc.i, clear }); }
+    hw.acc = hw.acc || {}; hw.acc.pullRod = (hw.acc.pullRod || 0) + n; };
 
   // Antresol ayrıca korpus kimi: aşağı korpus Hl-ə qədər, antresol qutusu Hl..H (öz yanları, altı, üstü, arxası)
   const antBox = cab.antMode === 'box' && cab.antresol > 0 && !isKupe;
@@ -899,9 +903,10 @@ function build(cab, S) {
     rodYs.sort((a, c) => c - a).forEach(y => {
       const below = blocks.filter(bl => bl[1] <= y).reduce((mx, bl) => Math.max(mx, bl[1]), zb);
       const clear = y - below;
-      if (!sc.rod) sc.rod = { y, clear };
+      if (!sc.rod) sc.rod = { y, clear, pull: D < PULL_D, pd: Math.round(partD) };
       if (blocks.some(bl => bl[0] < y + 15 && bl[1] > y - 15)) W1(label + ': asılqan borusu rəfə/siyirməyə dəyir');
       else if (clear < 700) W1(label + ': asılqan altında cəmi ' + Math.round(clear) + ' mm qalır');
+      if (D < PULL_D) { pullRods(sc, y, ws, clear); return; }
       rods.push({ x0: sc.x0, x1: sc.x1, y, z: backInset + partD / 2, sec: sc.i, clear });
       hw.rodLen += ws; hw.rods++;
     });
@@ -997,10 +1002,11 @@ function build(cab, S) {
       }
       const ceil = sc.shelves.length ? sc.shelves[sc.shelves.length - 1] : zt;
       const rodY = ceil - 50;
-      sc.rod = { y: rodY, clear: rodY - fb };
+      sc.rod = { y: rodY, clear: rodY - fb, pull: D < PULL_D, pd: Math.round(partD) };
       if (rodY - fb < 700) W1(label + ': asılqan altında cəmi ' + Math.round(rodY - fb) + ' mm qalır');
-      rods.push({ x0: sc.x0, x1: sc.x1, y: rodY, z: backInset + partD / 2, sec: sc.i, clear: rodY - fb });
-      hw.rodLen += ws; hw.rods++;
+      if (D < PULL_D) pullRods(sc, rodY, ws, rodY - fb);
+      else { rods.push({ x0: sc.x0, x1: sc.x1, y: rodY, z: backInset + partD / 2, sec: sc.i, clear: rodY - fb });
+        hw.rodLen += ws; hw.rods++; }
     } else if (N > 0 && zt - fb > 40) {
       const N2 = Math.min(N, Math.max(0, Math.floor((zt - fb - 40) / (t + 40))));   // ən azı 40 mm ara; sığmayan rəf qoyulmur
       if (N2 < N) W1(label + ': ' + N + ' rəf sığmır — ' + N2 + ' rəf qoyuldu');
@@ -2144,6 +2150,7 @@ function frontPrims(b, opt) {
   (b.obst || []).forEach(o => { if (o.type === 'beam') { P.push({ t: 'rect', x: o.x, y: o.y, w: o.w, h: Math.max(60, b.H + 60 - o.y), fill: 'none', stroke: '#c42b1c', sw: 1.4, dash: [7, 4] }); P.push({ t: 'text', x: o.x + o.w / 2, y: b.H + 70, s: 'riger (kiriş) — döşəmədən ' + fmt(o.y) + ', divardan ' + fmt(o.d), size: 11, fill: '#c42b1c', anchor: 'middle' }); return; } const x = o.type === 'column' ? o.x : o.x - o.w / 2; P.push({ t: 'rect', x, y: 0, w: o.w, h: b.H + 60, fill: 'none', stroke: '#c42b1c', sw: 1.4, dash: [7, 4] }); P.push({ t: 'text', x: x + o.w / 2, y: b.H + 70, s: (o.type === 'column' ? 'kolon ' : 'boru Ø') + fmt(o.w), size: 11, fill: '#c42b1c', anchor: 'middle' }); });
   // asılqan
   b.rods.forEach(r => {
+    if (r.pull) { const x = (r.x0 + r.x1) / 2; P.push({ t: 'rect', x: x - 10, y: r.y - 4, w: 20, h: 22, fill: 'metal', stroke: 'line', sw: 0.8 }); return; }   // çəkilən asılqan: öndən kiçik ray
     P.push({ t: 'line', x1: r.x0 + 8, y1: r.y, x2: r.x1 - 8, y2: r.y, stroke: 'metal', sw: 3.2, cap: 'round' });
     P.push({ t: 'circle', x: r.x0 + 8, y: r.y, r: 3, fill: 'metal' }, { t: 'circle', x: r.x1 - 8, y: r.y, r: 3, fill: 'metal' });
   });
@@ -6008,7 +6015,7 @@ function cadExplode(t, S, b) {
     if (p.group === 'drawer') { out.push(pan(p, { name: (fronts[p.dr] || 'Siyirmə') + ': ' + p.name.replace(/^Siyirmə /, '').toLowerCase(), edge: 0.4 })); return; }
     if (p.group === 'door') { out.push(pan(p, Object.assign({ name: nm(p), hw: 'door', fac: true, hinge: p.hinge === 'R' ? 'R' : 'L' }, p.style === 'glass' ? { dst: 'glass' } : {}, p.fold === 'leaf' ? { fold: 'leaf' } : {}))); return; }
     out.push(pan(p, { name: nm(p) })); });
-  (b.rods || []).forEach((r, i) => out.push({ id: uid(), name: 'Asılqan borusu' + ((b.rods || []).length > 1 ? ' ' + (i + 1) : ''), shape: 'tube', prof: '20x20', fin: 'chrome', axis: 'x', w: Math.round(r.x1 - r.x0), x: r1((r.x0 + r.x1) / 2), y: r1(r.y), z: r1(r.z), mat: 'body' }));
+  (b.rods || []).filter(r => !r.pull).forEach((r, i, R) => out.push({ id: uid(), name: 'Asılqan borusu' + (R.length > 1 ? ' ' + (i + 1) : ''), shape: 'tube', prof: '20x20', fin: 'chrome', axis: 'x', w: Math.round(r.x1 - r.x0), x: r1((r.x0 + r.x1) / 2), y: r1(r.y), z: r1(r.z), mat: 'body' }));
   const miss = []; if ((b.legs || []).length || (b.hw && b.hw.legs > 0)) miss.push('ayaqlar'); if (b.worktop && b.worktop.on) miss.push('mətbəx üstlüyü'); if (b.kombi && (Array.isArray(b.kombi) ? b.kombi.length : 1)) miss.push('kombi');
   return { panels: out, miss };
 }
@@ -7384,7 +7391,8 @@ function logicIssues(c, b, S) {
     add('warn', (si >= 0 ? 'Bölmə ' + (si + 1) + ': ' : '') + 'rəf ' + fmt(Math.round(q.box.sx)) + ' mm uzundur — ' + fmt(t) + ' mm material ' + span + ' mm-dən uzun olanda yük altında ortadan əyilir. Bölməni ortadan dikmə ilə bölün.',
       [q.box.x + q.box.sx / 2, q.box.y + q.box.sy, front(q)], si >= 0 ? { t: 'split', si, label: 'Bölməni ikiyə böl' } : null, 'sec' + si, q.key); });
   // 2) asılqan borusu uzun / dərinlik az
-  (b.secs || []).forEach(sc => { if (!sc.rod) return; const mid = [sc.x0 + sc.w / 2, sc.rod.y, (b.D || 0) / 2];
+  (b.secs || []).forEach(sc => { if (sc.rod && sc.rod.pull && sc.rod.pd < 300) add('err', 'Bölmə ' + (sc.i + 1) + ': çəkilən asılqan üçün də daxili dərinlik azdır (' + fmt(sc.rod.pd) + ' mm, ən azı 300 mm) — dərinliyi artırın və ya asılqanı rəflə əvəz edin', [sc.x0 + sc.w / 2, sc.rod.y, (b.D || 0) / 2], null, 'rod' + sc.i); });
+  (b.secs || []).forEach(sc => { if (!sc.rod || sc.rod.pull) return; const mid = [sc.x0 + sc.w / 2, sc.rod.y, (b.D || 0) / 2];   // çəkilən asılqan: eni və dərinliyi problem deyil
     if (sc.w > 1000) add('warn', 'Bölmə ' + (sc.i + 1) + ': asılqan borusu ' + fmt(Math.round(sc.w)) + ' mm — 1000 mm-dən uzun boru paltarın ağırlığından əyilir. Ortadan tutucu qoyun və ya bölməni bölün.', mid, { t: 'split', si: sc.i, label: 'Bölməni ikiyə böl' }, 'rod' + sc.i);
     if ((b.D || 0) < 530) add('err', 'Bölmə ' + (sc.i + 1) + ': asılqan üçün dərinlik ' + fmt(Math.round(b.D)) + ' mm — çiyinlik 450–500 mm enindədir, qapı bağlanmaz. Ən azı 550 mm olmalıdır.', mid, c.depthMode === 'total' || !c.depthMode ? { t: 'D', v: 580, label: 'Dərinliyi 580 mm et' } : null, 'rod' + sc.i); });
   // 3) rəflər çox sıx (əşya sığmır)
@@ -9760,7 +9768,7 @@ function secFromBuild(b, sc) {
   sc.shelves.forEach(y => items.push({ type: 'shelf', from: 'bottom', at: Math.round(y - zb) }));
   if (sc.drawerShelf !== null && sc.drawerShelf !== undefined) items.push({ type: 'shelf', from: 'bottom', at: Math.round(sc.drawerShelf - zb) });
   if (sc.drawers.length) items.push({ type: 'drawer', from: 'bottom', at: Math.round(sc.drawers[0].y0 - zb), count: sc.drawers.length, h: Math.floor(sc.drawers[0].hd * 2) / 2 });
-  b.rods.filter(r => r.sec === sc.i).forEach(r => items.push({ type: 'rod', from: 'top', at: Math.round(zt - r.y) }));
+  b.rods.filter((r, i, A) => r.sec === sc.i && A.findIndex(q => q.sec === r.sec && q.y === r.y) === i).forEach(r => items.push({ type: 'rod', from: 'top', at: Math.round(zt - r.y) }));
   return items;
 }
 // elementlər yuxarıdan aşağı düzülür; nisbi ölçülənlər yerində qalır

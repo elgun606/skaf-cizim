@@ -11488,8 +11488,37 @@ function embApply(d) {
   REV++; ensureCur(); render3DTools();
   if (V.ok) { rebuild3D(true); if (key !== EMB.key || d.view) fitCam(d.view === 'front' ? 'front' : 'iso'); applyMode(true); } else mark3D();
   EMB.key = key; liveGate(null); embPost({ ev: 'shown' });
+  if (d.project && b) { const L = embOpts(b), sg = JSON.stringify(L); if (sg !== EMB.opts) { EMB.opts = sg; embPost({ ev: 'opts', kind: b.kind, list: L }); } }
   // kataloq şəkli: dərhal çəkilib geri göndərilir (axca.az kartları üçün)
   if (d.shot && V.ok) { try { if (V.ctl) V.ctl.update(); V.r.render(V.scene, V.cam); embPost({ ev: 'shot', id: String(d.shot).slice(0, 80), url: V.r.domElement.toDataURL('image/webp', 0.86) }); } catch (er) { embPost({ ev: 'shot', id: String(d.shot), err: String(er && er.message || er) }); } }
+}
+/* Mağaza: şablonun proqramdakı öz seçimləri (metalın rəngi, profil, bərkitmə, siyirmə…) — formadan avtomatik oxunur və sayta göndərilir.
+   Sayt bunları göstərir; hansının müştəriyə görünəcəyini admin ERP-də seçir. Yalnız sadə sahələr: c.gen.<ad> düymələri, rəqəm və siyahı. */
+function embOpts(c) {
+  if (!c || !c.gen || !E.GEN[c.gen.t]) return [];
+  let html = ''; try { html = genHTML(c); } catch (e) { return []; }
+  const box = document.createElement('div'); box.innerHTML = html;
+  const KEY = /^c\.gen\.([a-zA-Z]\w{0,20})$/, SKIP = new Set(['W', 'H', 'D', 'v', 't']), out = [], seen = new Set();
+  const txt = el => (el ? el.textContent : '').replace(/\s+/g, ' ').trim();
+  box.querySelectorAll('.fld').forEach(f => {
+    const sp = f.querySelector(':scope > span'); if (!sp) return;
+    const lc = sp.cloneNode(true), inf = lc.querySelector('.info'), info = txt(inf); lc.querySelectorAll('.info, em').forEach(x => x.remove());
+    const n = txt(lc).replace(/[·:]\s*$/, '').trim(); if (!n) return;
+    const bs = [...f.querySelectorAll('button[data-set]')], k0 = bs.length ? bs[0].dataset.set : '';
+    let o = null;
+    if (k0 && bs.every(x => x.dataset.set === k0) && KEY.test(k0)) {
+      const on = bs.find(x => x.getAttribute('aria-pressed') === 'true');
+      o = { k: KEY.exec(k0)[1], ty: 'seg', vt: bs[0].dataset.vt || '', v: on ? on.dataset.v : null,
+        o: bs.map(x => { const dot = x.querySelector('i'); return [x.dataset.v, txt(x), dot && dot.style.background ? dot.style.background : '']; }) };
+    } else if (!bs.length) {
+      const inp = f.querySelector('input[data-k][data-type="num"]'), sel = f.querySelector('select[data-k]'), em = sp.querySelector('em');
+      if (inp && KEY.test(inp.dataset.k)) { const st = f.querySelector('.step'); o = { k: KEY.exec(inp.dataset.k)[1], ty: 'num', v: +inp.value || 0, min: +inp.dataset.min || 0, max: +inp.dataset.max || 0, step: st ? +st.dataset.step || 1 : 1, u: txt(em) }; }
+      else if (sel && KEY.test(sel.dataset.k)) o = { k: KEY.exec(sel.dataset.k)[1], ty: 'seg', vt: sel.dataset.type === 'int' ? 'int' : '', v: sel.value, o: [...sel.options].map(x => [x.value, txt(x), '']) };
+    }
+    if (!o || SKIP.has(o.k) || seen.has(o.k) || (o.ty === 'seg' && o.o.length < 2) || (o.ty === 'num' && !(o.max > o.min))) return;
+    seen.add(o.k); o.n = n.slice(0, 80); if (info) o.i = info.slice(0, 160); out.push(o);
+  });
+  return out;
 }
 /* Mağaza: «Divarda bax (AR)» — şkafı real ölçüdə (metrlə) GLB faylına çevirib saytına göndəririk; AR-ı sayt açır (model-viewer) */
 let GLTFX = null;

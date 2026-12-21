@@ -11502,7 +11502,7 @@ function arWait(imgs) { return Promise.all(imgs.map(im => im && im.tagName === '
 // Hərəkətli hissələr (qapı, siyirmə, kupe) ayrıca node olur, qalanı materiala görə bir mesh-ə birləşir (yüngül, axıcı).
 // «ac» animasiyası: qapılar açılır, siyirmələr çıxır, kupe qapıları gizlənir — AR-da toxunanda oynadılır.
 // fM — fasad materialı: bağlı fasadların arxasına incə tünd zolaq (qapı araları real şkaf kimi kölgəli). Zolaq öz qapısı ilə hərəkət edir.
-function arModel(g, my, box0, fM) {
+function arModel(g, my, box0, fM, vars) {
   const T = window.THREE, mats = new Map(), imgs = [], uv2 = new T.Vector2(), dynO = new Map();
   (my || []).forEach(d => dynO.set(d.o, d));
   const conv = m => { if (!m) return m; if (mats.has(m)) return mats.get(m);
@@ -11510,43 +11510,43 @@ function arModel(g, my, box0, fM) {
     if (m.isMeshBasicMaterial) n = new T.MeshBasicMaterial({ color: m.color.clone(), transparent: m.transparent, opacity: m.opacity, side: m.side });
     else n = new T.MeshStandardMaterial({ color: m.color ? m.color.clone() : new T.Color(0xdddddd), roughness: m.roughness == null ? 0.6 : m.roughness, metalness: m.metalness || 0, transparent: !!m.transparent && m.opacity < 0.99, opacity: m.opacity == null ? 1 : m.opacity, side: m.side });
     if (m.isMeshPhysicalMaterial && m.clearcoat) n.roughness = Math.min(n.roughness, 0.3);
-    if (m.map && m.map.image) { const t = m.map.clone(); t.repeat.set(1, 1); t.offset.set(0, 0); t.rotation = 0; t.center.set(0, 0); t.needsUpdate = true; if (!m.transparent) t.format = T.RGBFormat; n.map = t; imgs.push(m.map.image); }
+    if (m.map && m.map.image) { const t = m.map.clone(); t.needsUpdate = true; if (!m.transparent) t.format = T.RGBFormat; n.map = t; imgs.push(m.map.image); }
     n.name = m.name || ''; mats.set(m, n); return n; };
   const ownerOf = o => { for (let q = o; q && q !== g; q = q.parent) if (dynO.has(q)) return q; return g; };
   g.updateMatrixWorld(true);
   const B = box0 || new T.Box3().setFromObject(g), gap = new T.MeshStandardMaterial({ color: new T.Color(0x2b2724), roughness: 1, metalness: 0 }); gap.name = 'ara';
   const own = new Map();   // owner -> {inv, groups: Map(mat -> [geo]), singles: []}
   const slot = ow => { if (!own.has(ow)) own.set(ow, { inv: new T.Matrix4().copy(ow.matrixWorld).invert(), groups: new Map(), singles: [] }); return own.get(ow); };
-  const add = (S, geo, mat) => { if (!S.groups.has(mat)) S.groups.set(mat, []); S.groups.get(mat).push(geo); };
+  // rəng variantları: hər mesh üçün başqa rəngdəki eyni hissənin materialı (vars[v][i]); qrup açarı — əsas + variant materialları
+  const midx = new Map(); { let i = 0; g.traverse(o => { if (o.isMesh) midx.set(o, i++); }); }
+  const keyOf = (mat, o) => { if (!vars || !o) return { k: mat.uuid, mat, vm: null }; const i = midx.get(o), vm = vars.map(L => { const sm = L[i] && L[i].material; return conv(Array.isArray(sm) ? null : sm) || mat; }); return { k: mat.uuid + vm.map(x => x.uuid).join(''), mat, vm }; };
+  const add = (S, geo, mat, o) => { const K = keyOf(mat, o); if (!S.groups.has(K.k)) S.groups.set(K.k, { mat, vm: K.vm, list: [] }); S.groups.get(K.k).list.push(geo); };
   const gInv = new T.Matrix4().copy(g.matrixWorld).invert();
   g.traverse(o => {
     if (!o.isMesh || o.isInstancedMesh || !o.visible) return;
     for (let q = o.parent; q && q !== g; q = q.parent) if (!q.visible) return;
     const src = Array.isArray(o.material) ? o.material : [o.material]; if (src.some(m => !m || (m.transparent && m.opacity < 0.05))) return;
     const ow = ownerOf(o), S0 = slot(ow), geo = o.geometry.clone(); geo.applyMatrix4(new T.Matrix4().multiplyMatrices(S0.inv, o.matrixWorld));
-    const mp = src.find(m => m && m.map && m.map.image);
-    if (mp && geo.attributes.uv) { const tx = mp.map; tx.updateMatrix(); const a = geo.attributes.uv;
-      for (let i = 0; i < a.count; i++) { uv2.set(a.getX(i), a.getY(i)).applyMatrix3(tx.matrix); a.setXY(i, uv2.x, uv2.y); } a.needsUpdate = true; }
     if (Array.isArray(o.material)) { S0.singles.push(new T.Mesh(geo, src.map(conv))); return; }
-    add(S0, geo, conv(o.material));
+    add(S0, geo, conv(o.material), o);
     if (fM && o.material === fM && !fM.transparent) { const gg = o.geometry.clone(); gg.applyMatrix4(new T.Matrix4().multiplyMatrices(gInv, o.matrixWorld)); gg.computeBoundingBox(); const bb = gg.boundingBox, sz = bb.getSize(new T.Vector3());
       if (sz.z <= 40 && sz.x > 60 && sz.y > 60) { const e = 2.5, x0 = Math.max(B.min.x, bb.min.x - e), x1 = Math.min(B.max.x, bb.max.x + e), y0 = Math.max(B.min.y, bb.min.y - e), y1 = Math.min(B.max.y, bb.max.y + e);
         const pg = new T.PlaneGeometry(x1 - x0, y1 - y0); pg.translate((x0 + x1) / 2, (y0 + y1) / 2, bb.min.z + Math.min(1, sz.z / 3));
         pg.applyMatrix4(new T.Matrix4().multiplyMatrices(S0.inv, g.matrixWorld)); add(S0, pg, gap); } }
   });
-  const merge = (list, mat) => {
-    const needUv = !!mat.map, parts = list.map(x => { const q = x.index ? x.toNonIndexed() : x; if (!q.attributes.normal) q.computeVertexNormals();
+  const merge = (list, mat, vm) => {
+    const needUv = !!mat.map || !!(vm && vm.some(x => x.map)), parts = list.map(x => { const q = x.index ? x.toNonIndexed() : x; if (!q.attributes.normal) q.computeVertexNormals();
       if (needUv && !q.attributes.uv) q.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array(q.attributes.position.count * 2), 2)); return q; });
     const n = parts.reduce((t, q) => t + q.attributes.position.count, 0), P3 = new Float32Array(n * 3), N3 = new Float32Array(n * 3), U2 = needUv ? new Float32Array(n * 2) : null;
     let o3 = 0; parts.forEach(q => { const c = q.attributes.position.count; P3.set(q.attributes.position.array.subarray(0, c * 3), o3 * 3); N3.set(q.attributes.normal.array.subarray(0, c * 3), o3 * 3); if (U2) U2.set(q.attributes.uv.array.subarray(0, c * 2), o3 * 2); o3 += c; });
     const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(P3, 3)); geo.setAttribute('normal', new T.BufferAttribute(N3, 3)); if (U2) geo.setAttribute('uv', new T.BufferAttribute(U2, 2));
-    const m = new T.Mesh(geo, mat); m.name = mat.name || 'hisse'; return m; };
+    const m = new T.Mesh(geo, mat); m.name = mat.name || 'hisse'; if (vm) AR_VM.set(m, vm); return m; };
   // node ağacı: g → (iç-içə) hərəkətli hissələr; hər node-un yeri valideyninə görə (bağlı vəziyyət)
   const nodes = new Map(), base = new T.Group(); base.name = 'skaf'; nodes.set(g, base);
   const parentOwner = ow => { for (let q = ow.parent; q && q !== g; q = q.parent) if (dynO.has(q)) return q; return g; };
   const nodeFor = ow => { if (nodes.has(ow)) return nodes.get(ow); const po = parentOwner(ow), pn = nodeFor(po), nd = new T.Group(); nd.name = 'h' + nodes.size;
     new T.Matrix4().multiplyMatrices(new T.Matrix4().copy(po.matrixWorld).invert(), ow.matrixWorld).decompose(nd.position, nd.quaternion, nd.scale); pn.add(nd); nodes.set(ow, nd); return nd; };
-  own.forEach((S0, ow) => { const nd = nodeFor(ow); S0.groups.forEach((list, mat) => nd.add(merge(list, mat))); S0.singles.forEach(m => nd.add(m)); });
+  own.forEach((S0, ow) => { const nd = nodeFor(ow); S0.groups.forEach(G => nd.add(merge(G.list, G.mat, G.vm))); S0.singles.forEach(m => nd.add(m)); });
   // animasiya: 0 → 1.2 s, 9 nümunə
   let clip = null;
   if (my && my.length) {
@@ -11570,16 +11570,34 @@ function arModel(g, my, box0, fM) {
   const root = new T.Group(); root.name = 'axca'; root.scale.setScalar(0.001); root.add(base);   // mm → m (AR real ölçü)
   return { root, clip, imgs, size: B.getSize(new T.Vector3()) };
 }
-function arGlb(M) { const T = window.THREE; return arWait(M.imgs).then(() => new Promise((ok, no) => { try { new T.GLTFExporter().parse(M.root, r => r instanceof ArrayBuffer ? ok(r) : no(new Error('GLB alınmadı')), { binary: true, maxTextureSize: 1024, onlyVisible: true, animations: M.clip ? [M.clip] : [] }); } catch (e) { no(e); } })); }
-async function embAR(id) {
+const AR_VM = new WeakMap();   // mesh -> rəng variantlarının materialları (userData-ya qoymuruq: GLB-yə «extras» kimi yazılardı)
+// KHR_materials_variants: model-viewer variantName ilə rəngi AR zamanı da dəyişir
+function arVariantsExt(names) { return w => ({ name: 'KHR_materials_variants',
+  writeMesh(mesh, def) { const vm = AR_VM.get(mesh); if (!vm || !names.length) return; const by = new Map();
+    vm.forEach((m, i) => { const ix = w.processMaterial(m); if (ix == null) return; if (!by.has(ix)) by.set(ix, []); by.get(ix).push(i); });
+    def.primitives.forEach(pr => { pr.extensions = pr.extensions || {}; pr.extensions.KHR_materials_variants = { mappings: [...by].map(([material, variants]) => ({ material, variants })) }; }); },
+  afterParse() { if (!names.length) return; w.json.extensions = w.json.extensions || {}; w.json.extensions.KHR_materials_variants = { variants: names.map(name => ({ name })) }; w.extensionsUsed.KHR_materials_variants = true; } }); }
+function arGlb(M) { const T = window.THREE; return arWait(M.imgs).then(() => new Promise((ok, no) => { try { const ex = new T.GLTFExporter(); if (M.vnames && M.vnames.length) ex.register(arVariantsExt(M.vnames));
+  ex.parse(M.root, r => r instanceof ArrayBuffer ? ok(r) : no(new Error('GLB alınmadı')), { binary: true, maxTextureSize: M.vnames && M.vnames.length > 4 ? 768 : 1024, onlyVisible: true, animations: M.clip ? [M.clip] : [] }); } catch (e) { no(e); } })); }
+async function embAR(id, cols) {
   try {
-    await gltfLib(); const T = window.THREE, p = P(), c = p && p.cabinets[0]; if (!c) throw new Error('Şkaf yoxdur');
+    await gltfLib(); const T = window.THREE, p = P(), c = p && p.cabinets[0]; if (!c) throw new Error('Şkaf yoxdur'); let msgCols = null;
     const b = E.build(c, S), dyn = V.dyn; V.dyn = []; if (!V.lineMat) V.lineMat = new T.LineBasicMaterial({ color: 0x26272a, transparent: true, opacity: 0.38 });
     let g, my; try { g = cabGroup(b, false); my = V.dyn; } finally { V.dyn = dyn; }
     const fM = /MDF|lak|boya|akril|glyanes/i.test(b.mats.facade.name) ? matFor(b.mats.facade.color, 'lacq') : surfMat(b.mats.facade);
     g.updateMatrixWorld(true); const box0 = new T.Box3().setFromObject(g);
-    const M = arModel(g, my, box0, fM), glb = await arGlb(M);
-    const msg = { t: 'skaf', ev: 'ar', id, glb, anim: !!M.clip, wall: (c.elev || 0) > 0, mm: [Math.round(M.size.x), Math.round(M.size.y), Math.round(M.size.z)] };
+    // rəng variantları: v0 — indiki rəng, sonra palitra (gövdə və qapı eyni rəngdə); hər biri eyni quruluşla yığılır
+    let vars = null, vnames = [];
+    if (Array.isArray(cols) && cols.length) {
+      const all = []; g.traverse(o => { if (o.isMesh) all.push(o); }); vars = [all]; vnames = ['v0'];
+      cols.slice(0, 16).forEach((cid, i) => { try { const cv = JSON.parse(JSON.stringify(c)); cv.body = cv.facade = String(cid); if (E.ensureDecor) E.ensureDecor(S, cv.body); if (!S.materials.some(m => m.id === cv.body)) throw new Error('rəng yoxdur'); const bv = E.build(cv, S), d0 = V.dyn; V.dyn = [];
+        let gv; try { gv = cabGroup(bv, false); } finally { V.dyn = d0; } const L = []; gv.traverse(o => { if (o.isMesh) L.push(o); });
+        if (L.length === all.length) { vars.push(L); vnames.push('v' + (i + 1)); } else vnames.push(null); } catch (e) { vnames.push(null); } });
+      const ok = vnames.map((n, i) => n ? i : -1).filter(i => i >= 0); vnames = vnames.filter(Boolean);
+      if (vnames.length < 2) { vars = null; vnames = []; } else msgCols = ok;
+    }
+    const M = arModel(g, my, box0, fM, vars); M.vnames = vnames; const glb = await arGlb(M);
+    const msg = { t: 'skaf', ev: 'ar', id, glb, anim: !!M.clip, vars: vnames.length ? msgCols : null, wall: (c.elev || 0) > 0, mm: [Math.round(M.size.x), Math.round(M.size.y), Math.round(M.size.z)] };
     if (EMB.src && EMB.origin) EMB.src.postMessage(msg, EMB.origin, [glb]);
   } catch (er) { logErr(er, 'ar'); embPost({ ev: 'ar', id, err: String(er && er.message || er) }); }
 }
@@ -11594,7 +11612,7 @@ function embStart() {
     if (e.source !== window.parent || !EMB_ORIGINS.test(e.origin)) return;
     const d = e.data; if (!d || typeof d !== 'object' || d.t !== 'skaf') return;
     EMB.src = e.source; EMB.origin = e.origin;
-    if (d.ar) { embAR(String(d.ar).slice(0, 40)); return; }
+    if (d.ar) { embAR(String(d.ar).slice(0, 40), Array.isArray(d.cols) ? d.cols.map(String).filter(x => /^[\w.-]{1,60}$/.test(x)) : null); return; }
     try { embApply(d); } catch (er) { logErr(er, 'emb'); embPost({ ev: 'error', msg: String(er && er.message || er) }); }
   });
   try { window.parent.postMessage({ t: 'skaf', ev: 'ready' }, '*'); } catch (e) { /* yox */ }

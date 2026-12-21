@@ -39,7 +39,7 @@ const VIEW_Q0 = (() => { try { const q = new URLSearchParams(location.search), i
   if (!(id > 0 && /^[a-f0-9]{8,64}$/.test(k) && m)) return null; const erp = decodeURIComponent(escape(atob(m[1].replace(/-/g, '+').replace(/_/g, '/'))));
   return /^(https:\/\/[A-Za-z0-9.:-]+|http:\/\/(127\.0\.0\.1|localhost)(:\d+)?)(\/[\w.~%/-]*)?$/.test(erp) ? { view: true, id, k, v: Math.max(0, +q.get('v') || 0), erp: erp.replace(/\/+$/, '') } : null; } catch (e) { return null; } })();
 // mağaza görünüşü (?emb=shop): axca.az saytı iframe-də açır, layihə və ayarlar postMessage ilə gəlir — yalnız 3D baxış, yaddaş oxunmur və yazılmır
-const EMB_ORIGINS = /^https:\/\/(www\.)?axca\.az$|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+const EMB_ORIGINS = /^https:\/\/(www\.)?axca\.az$|^https:\/\/(www\.)?axcaerp\.(com|online)$|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 const EMB_Q = (() => { try { return new URLSearchParams(location.search).get('emb') === 'shop' && window.parent !== window ? { view: true, emb: true } : null; } catch (e) { return null; } })();
 const VIEW_Q = VIEW_Q0 || EMB_Q;
 const LIVE_Q0 = (() => { try { const r = new URLSearchParams(location.search).get('live'); return r && /^[a-z0-9]{10,20}$/.test(r) ? { room: r, cfg: location.hash.slice(1) } : null; } catch (e) { return null; } })();
@@ -11564,7 +11564,12 @@ function embApply(d) {
   EMB.key = key; liveGate(null); embPost({ ev: 'shown' });
   if (d.project && b) { const L = embOpts(b), sg = JSON.stringify(L); if (sg !== EMB.opts) { EMB.opts = sg; embPost({ ev: 'opts', kind: b.kind, list: L }); } }
   // kataloq şəkli: dərhal çəkilib geri göndərilir (axca.az kartları üçün)
-  if (d.shot && V.ok) { try { if (V.ctl) V.ctl.update(); V.r.render(V.scene, V.cam); embPost({ ev: 'shot', id: String(d.shot).slice(0, 80), url: V.r.domElement.toDataURL('image/webp', 0.86) }); } catch (er) { embPost({ ev: 'shot', id: String(d.shot), err: String(er && er.message || er) }); } }
+  // shotScale (1–4): yüksək ölçülü şəkil (ERP-də AI render üçün mənbə) — kamera eyni, piksel sıxlığı artırılır, sonra qaytarılır
+  if (d.shot && V.ok) { const T = window.THREE, sc = Math.max(1, Math.min(4, +d.shotScale || 1)), oldPR = V.r.getPixelRatio(), oldSize = sc > 1 && T ? V.r.getSize(new T.Vector2()) : null;
+    try { if (V.ctl) V.ctl.update(); if (oldSize) { V.r.setPixelRatio(sc); V.r.setSize(oldSize.x, oldSize.y, false); } V.r.render(V.scene, V.cam);
+      embPost({ ev: 'shot', id: String(d.shot).slice(0, 80), url: V.r.domElement.toDataURL(sc > 1 ? 'image/png' : 'image/webp', 0.86) }); }
+    catch (er) { embPost({ ev: 'shot', id: String(d.shot), err: String(er && er.message || er) }); }
+    finally { if (oldSize) { V.r.setPixelRatio(oldPR); V.r.setSize(oldSize.x, oldSize.y, false); V.dirty = true; } } }
 }
 /* Mağaza: şablonun proqramdakı öz seçimləri (metalın rəngi, profil, bərkitmə, siyirmə…) — formadan avtomatik oxunur və sayta göndərilir.
    Sayt bunları göstərir; hansının müştəriyə görünəcəyini admin ERP-də seçir. Yalnız sadə sahələr: c.gen.<ad> düymələri, rəqəm və siyahı. */

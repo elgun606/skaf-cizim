@@ -18,7 +18,9 @@ for (let t = 0; t < 600; t++) {
     n++;
     const ws = b2.warn.filter(w => w.startsWith('Bölmə ' + (si + 1) + ':') && !/dərinlik azdır|kupe qapılarının birləşmə/.test(w));   // bunlar şkafın özünə aiddir (dayaz şkaf, kupe), düzülüşə yox
     ok(!ws.length, 'düzülüş xəbərdarlıq verir', Object.assign({ ws }, cfg));
-    const rods = b2.hw.rods - E.build(Object.assign(JSON.parse(JSON.stringify(n2)), { sections: n2.sections.map((s, i) => (i === si ? Object.assign({}, s, { mode: 'auto', rod: false, items: [] }) : s)) }), S).hw.rods;
+    // asılqan cərgələri: adi boru və ya (dayaz şkafda) bir cərgədə bir neçə çəkilən asılqan — cərgə bir sayılır
+    const rows = bb => new Set(bb.rods.map(r => r.sec + ':' + r.y)).size;
+    const rods = rows(b2) - rows(E.build(Object.assign(JSON.parse(JSON.stringify(n2)), { sections: n2.sections.map((s, i) => (i === si ? Object.assign({}, s, { mode: 'auto', rod: false, items: [] }) : s)) }), S));
     ok(rods === want[P.id].rods, 'asılqan sayı səhv', Object.assign({ rods }, cfg));
     const Z = E.drawerZone(c, S, si), roomDr = Math.floor((Math.min(Z.cap, Hin) - Z.lift) / S.drawerH);
     ok((sc.drawers.length >= Math.min(want[P.id].dr, roomDr)) && (want[P.id].dr || sc.drawers.length === 0), 'siyirmə sayı səhv', Object.assign({ d: sc.drawers.length, Z }, cfg));

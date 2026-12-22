@@ -89,7 +89,7 @@ function gen(n) {
     hob: { W: pick([300, 450, 600, 600, 750, 900]), gas: yes(0.6), pin: pin(A, 'c') },
     oven: { place: pick(['hob', 'hob', 'tall', 'none']), W: pick([595, 595, 450, 600]), H: pick([595, 595, 455]) },
     mw: { place: pick(['none', 'none', 'upper', 'tall']), W: pick([595, 500]), H: pick([380, 390]) },
-    hood: { type: pick(['built', 'built', 'chimney', 'incline', 'none']), W: pick([600, 600, 900, 500]), align: pick(['clr', 'line']), clr: pick([0, 0, 650, 750]) },
+    hood: { type: pick(['built', 'built', 'chimney', 'incline', 'none']), W: pick([600, 600, 900, 500]), align: pick(['clr', 'line']), clr: pick([0, 0, 650, 750]), fit: pick(['keep', 'keep', 'widen']) },
     fridge: Object.assign({ type: ft, box: pick(['side', 'top', 'open', 'full']), ptrim: yes(0.3), tallD: pick(['std', 'std', 'same']), wtD: pick(['back', 'deep']), to: pick(['line', 'line', 'ceil']), side: pick(['start', 'end']), doors: pick([1, 1, 2]) }, fdef, { W: pick([fdef.W, fdef.W, 700, 900, 540]) }),
     penal: { n: yes(0.3) ? rin(1, 3) : 0, W: pick([400, 450, 500, 600]), at: pick(['next', 'other']) },
     gola: { on: yes(0.25), up: pick(['push', 'same', 'drop', 'short', 'gola']), col: pick(['steel', 'black', 'white', 'gold']) },

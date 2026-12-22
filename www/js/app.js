@@ -575,8 +575,8 @@ function renderCust() {
     ${erpLinkHTML(p)}`;
 }
 function renderChips() {
-  const p = P();
-  $('#cabChips').innerHTML = p.cabinets.map((c, i) => `<span class="chipw${i === ui.cab && !ui.all ? ' sel' : ''}"><button type="button" class="chip" data-act="cab" data-i="${i}" aria-pressed="${i === ui.cab && !ui.all}" title="${c.pin ? 'Sabitlənib' : 'Sürüşdürüb yerini dəyişin (Alt + ← / →)'}"><b>${c.pin ? PIN_SVG : ''}${esc(c.name)}</b><span>${fmt(c.W)}×${fmt(c.H)}×${fmt(c.D)}</span></button>${i === ui.cab && !ui.all ? `<button type="button" class="chipx chipc" data-act="cabCopyI" data-i="${i}" aria-label="${esc(c.name)} — kopyala (variant)" title="Kopyala — variant kimi">${ICO.copy}</button>` : ''}<button type="button" class="chipx" data-act="delCabI" data-i="${i}" aria-label="${esc(c.name)} — sil" title="Sil">×</button></span>`).join('')
+  const p = P(); let LT = {}; try { LT = E.kitLetters(p, S); } catch (e) { logErr(e, 'klet'); }
+  $('#cabChips').innerHTML = p.cabinets.map((c, i) => `<span class="chipw${i === ui.cab && !ui.all ? ' sel' : ''}"><button type="button" class="chip" data-act="cab" data-i="${i}" aria-pressed="${i === ui.cab && !ui.all}" title="${c.pin ? 'Sabitlənib' : 'Sürüşdürüb yerini dəyişin (Alt + ← / →)'}"><b>${LT[c.id] ? `<i class="klet">${LT[c.id]}</i>` : ''}${c.pin ? PIN_SVG : ''}${esc(c.name)}</b><span>${fmt(c.W)}×${fmt(c.H)}×${fmt(c.D)}</span></button>${i === ui.cab && !ui.all ? `<button type="button" class="chipx chipc" data-act="cabCopyI" data-i="${i}" aria-label="${esc(c.name)} — kopyala (variant)" title="Kopyala — variant kimi">${ICO.copy}</button>` : ''}<button type="button" class="chipx" data-act="delCabI" data-i="${i}" aria-label="${esc(c.name)} — sil" title="Sil">×</button></span>`).join('')
     + `<button type="button" class="chip add" data-act="addCabSheet">${ICO.plus} Şkaf</button>`
     + (p.cabinets.length > 1 ? `<button type="button" class="chip allchip" data-all-on="1" aria-pressed="${!!ui.all}"><b>Bütün şkaflar</b><span>${p.cabinets.length} şkaf</span></button>` : '');
   renderKvarSlot();
@@ -911,10 +911,12 @@ function kitRegHTML(c) {
   if (!ui.kreg || ui.kreg.key !== key) ui.kreg = { key, sel: cand.map(q => q.id), n: cand.length, mode: sc.drawers > 0 ? 'dr' : sc.doors === 2 ? '2' : '1' };
   const R = ui.kreg; R.sel = R.sel.filter(id => cand.some(q => q.id === id)); if (!R.sel.length) R.sel = [c.id];
   if (up && R.mode === 'dr') R.mode = '1';
+  let LT = {}; try { LT = E.kitLetters(P(), S); } catch (e) { /* yox */ }
   const list = cand.slice().sort((a, b) => a.s - b.s), tot = cand.filter(q => R.sel.includes(q.id)).reduce((t, q) => t + q.W, 0);
   const w = tot / R.n, d = R.mode === '2' ? 2 : 1;
   const b = (act, v, l, on, dis) => `<button type="button" data-act="${act}" data-v="${v}" aria-pressed="${!!on}"${dis ? ' disabled' : ''}>${l}</button>`;
-  let h = `<div class="fld"><span>Hansı modullar (yan-yana)<br><span class="info">toxunub seçin — seçilənlər birlikdə yenidən bölünür</span></span><div class="seg" role="group" style="flex-wrap:wrap">${list.map(q => b('kregT', q.id, (q.id === c.id ? '● ' : '') + fmt(q.W), R.sel.includes(q.id))).join('')}</div></div>`;
+  let h = `<div class="fld"><span>Hansı modullar (yan-yana)<br><span class="info">toxunub seçin — seçilənlər birlikdə yenidən bölünür</span></span><div class="seg" role="group" style="flex-wrap:wrap">${list.map(q => b('kregT', q.id, (LT[q.id] ? '<b>' + LT[q.id] + '</b> ' : '') + fmt(q.W) + (q.id === c.id ? ' ●' : ''), R.sel.includes(q.id))).join('')}</div></div>`;
+  if (R.sel.length > 1 && R.sel.includes(c.id)) h += `<div class="fld"><span>${LT[c.id] ? LT[c.id] + ' modulunun' : 'Bu modulun'} eni — bağlı modullar uyğunlaşsın<br><span class="info">ümumi en (${fmt(Math.round(tot))} mm) dəyişmir: seçilən digər modullar bərabər daralır / enlənir</span></span><div class="row" style="gap:6px;align-items:center"><div class="inpmm" data-u="mm" style="max-width:150px"><input class="inp" inputmode="decimal" id="kregW" value="${fin(c.W)}" aria-label="Modulun eni"></div><button type="button" class="btn ghost" data-act="kregWGo">Tətbiq et</button></div></div>`;
   h += `<div class="fld"><span>Neçə modul</span><div class="row" style="gap:6px;align-items:center"><button type="button" class="btn ghost" data-act="kregN" data-v="-1"${R.n <= 1 ? ' disabled' : ''}>−</button><b style="min-width:2em;text-align:center">${R.n}</b><button type="button" class="btn ghost" data-act="kregN" data-v="1"${R.n >= 12 ? ' disabled' : ''}>+</button></div></div>`;
   h += `<div class="fld"><span>Hər modulda</span><div class="seg" role="group" style="flex-wrap:wrap">${b('kregM', '1', '1 qapı', R.mode === '1')}${b('kregM', '2', '2 qapı', R.mode === '2')}${up ? '' : b('kregM', 'dr', 'Siyirmələr', R.mode === 'dr')}</div></div>`;
   const big = R.mode !== 'dr' && w / d > ((P().kit && P().kit.mods && P().kit.mods.doorMax) || 600) + 0.5;
@@ -927,6 +929,13 @@ function kregAct(act, v) {
   if (act === 'kregT') { const i = R.sel.indexOf(v); if (i >= 0) { if (R.sel.length > 1) R.sel.splice(i, 1); } else R.sel.push(v); R.n = Math.max(1, Math.min(12, R.sel.length)); }
   else if (act === 'kregN') R.n = Math.max(1, Math.min(12, R.n + parseInt(v, 10)));
   else if (act === 'kregM') R.mode = v;
+  else if (act === 'kregWGo') {
+    const p = P(), c = p.cabinets[ui.cab], W = parseFloat(String(($('#kregW') || {}).value || '').replace(',', '.'));
+    const r = E.kitchenResizeLinked(p, S, c.id, W, R.sel.slice());
+    if (!r.ok) { toast(r.msg); return; }
+    p.cabinets = r.project.cabinets; ui.part = null; ui.hl = null; touchP(); renderOlcu(); mark3D(); renderTop();
+    toast('En dəyişdi: ' + r.msg + (r.warn && r.warn.length ? ' · ' + r.warn[0] : '')); return;
+  }
   else if (act === 'kregGo') {
     const p = P(), r = E.kitchenRegroup(p, S, R.sel.slice(), R.n, R.mode);
     if (!r.ok) { toast(r.msg); return; }
@@ -6613,6 +6622,8 @@ function kitState() {
   const k = ui.kit = Object.assign({ room: { A: 3600, B: 3000, H: 2700 }, objs: [] }, isObjU(ui.kit) ? ui.kit : {});
   k.room = Object.assign({ A: 3600, B: 3000, H: 2700 }, k.room || {});
   { const f0 = k.o && k.o.fridge; if (f0 && +f0.gL === 3 && +f0.gR === 3 && +f0.gT === 10) Object.assign(f0, { gL: 30, gR: 30, gT: 50 }, +f0.W === 560 ? { W: 600 } : {}); }   // köhnə ilkin boşluqlar (3/3/10) — yeni qayda: xalis ölçü + 30 / 30 / 50
+  // son seçilən ölçülər (bütün cihazlarda, bütün yeni mətbəxlərdə) — dəyişənə qədər standart
+  { const o0 = Object.assign({}, k.o || {}), ks = S.kitStd || {}; Object.keys(ks).forEach(key => { o0[key] = isObjU(ks[key]) ? Object.assign({}, isObjU(o0[key]) ? o0[key] : {}, ks[key]) : ks[key]; }); k.o = o0; }
   k.o = E.normKitchen(Object.assign({}, E.KIT_DEF, k.o || {}));
   const p = P(), m = k.o.shape === 'U' ? 3 : k.o.shape === 'L' ? 2 : 1, n = p.plan && p.plan.on ? p.plan.walls.length : 4;
   const w0 = (k.o.walls[0] || 0) % n; k.o.walls = Array.from({ length: m }, (_, i) => (w0 + i) % n);
@@ -6755,8 +6766,9 @@ function renderKit() {
   <div class="fld"><span>Forması</span>${seg('o.hood.type', o.hood.type, [['built', 'Daxili (şkafda, teleskopik)'], ['chimney', 'Divar (günbəz / T)'], ['incline', 'Maili'], ['none', 'Yoxdur']])}</div>
   ${o.hood.type !== 'none' ? `<div class="fld"><span>Eni</span>${seg('o.hood.W', o.hood.W, [[500, '500'], [600, '600'], [900, '900']])}</div>
   <div class="grid3">${num('o.hood.clr', o.hood.clr, 'Plitədən hündürlük', 400, 1000)}</div>
-  ${o.hood.type === 'built' ? `<div class="fld"><span>Aspirator modulunun altı</span>${seg('o.hood.align', o.hood.align, [['clr', 'Plitədən hündürlüyə görə'], ['line', 'Üst modullarla bir xətdə']])}</div>` : ''}
-  <p class="info" style="margin:0">Tövsiyə: qazda 650–750, elektrik / induksiyada 550–650 mm. ${o.hood.type === 'built' ? 'Aspirator modulu bu hündürlükdən üst modulların xəttinə qədər, altı aspirator üçün kəsilir.' : 'Plitənin üstündə modul qoyulmur — aspiratorun yeri boş saxlanılır.'}</p>` : ''}
+  ${o.hood.type === 'built' ? `<div class="fld"><span>Aspirator modulunun altı</span>${seg('o.hood.align', o.hood.align, [['clr', 'Plitədən hündürlüyə görə (standart)'], ['line', 'Üst modulların altı ilə bir xətdə']])}</div>
+    <div class="fld"><span>Aspirator modulunun eni<br><span class="info">yanında 250 mm-dən dar yer qalanda</span></span>${seg('o.hood.fit', o.hood.fit, [['keep', 'Öz enində qalır — ' + fmt(o.hood.W) + ' (standart)'], ['widen', 'Dar yerə qədər enlənir']])}</div>` : ''}
+  <p class="info" style="margin:0">Tövsiyə: qazda 650–750, elektrik / induksiyada 550–650 mm. ${o.hood.type === 'built' ? (o.hood.align === 'line' ? 'Aspirator modulunun altı üst modulların altı ilə bir xətdədir (səthdən ' + fmt(o.upper.gap) + ' mm), altı aspirator üçün kəsilir.' : 'Aspirator modulunun altı plitədən ' + fmt(o.hood.clr) + ' mm yuxarıdan başlayır (səthdən ' + fmt(o.hood.clr) + ', üst modulların altı isə ' + fmt(o.upper.gap) + ' mm) — ona görə aspirator modulu qısa görünür.') + ' Üstü həmişə üst modulların üstü ilə bir xətdədir — bu seçim yalnız altını dəyişir. Seçim yadda qalır.' : 'Plitənin üstündə modul qoyulmur — aspiratorun yeri boş saxlanılır.'}</p>` : ''}
   <h4 class="kitsub">Əlavə penal</h4>
   <div class="fld"><span>Sayı</span>${seg('o.penal.n', o.penal.n, [[0, 'Yoxdur'], [1, '1'], [2, '2'], [3, '3']])}</div>
   ${o.penal.n ? `<div class="fld"><span>Eni</span>${seg('o.penal.W', o.penal.W, [[400, '400'], [450, '450'], [500, '500'], [600, '600']])}</div>${num('o.penal.W', o.penal.W, 'Başqa en', 300, 1000)}
@@ -6786,8 +6798,9 @@ function renderKit() {
     ${q.on && !usePt ? `<div class="grid3">${num(kp(key) + '.v', q.v, 'Məsafə', 0, 30000)}<div class="fld"><span>Haradan</span>${seg(kp(key) + '.ref', q.ref, [['L', 'Soldan'], ['R', 'Sağdan']])}</div><div class="fld"><span>Nəyə qədər</span>${seg(kp(key) + '.to', q.to, [['c', 'Mərkəzinə'], ['e', 'Kənarına']])}</div></div>` : ''}</div>`; }).join('')}
   </div></details>
   <details class="box kstep" data-ks="size"${kOpen('size') ? ' open' : ''}><summary><span class="kno">4</span><span class="kst">Hündürlük və antresol</span><span class="tag">${esc(sumSize)}</span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="kbody">
+  <p class="info" style="margin:0">Son yazdığınız ölçülər yadda qalır — dəyişənə qədər bütün yeni mətbəxlər üçün standart olur (hər cihazda).</p>
   <div class="grid3">${num('o.wt', o.wt, 'İş səthi (yerdən, standart 900)', 760, 1000)}${num('o.wtT', o.wtT, 'Səthin qalınlığı (mərmər / rezopal, standart 30)', 10, 80)}${num('o.legH', o.legH, 'Ayaqlar (standart 100, 0 — ayaqsız)', 0, 250)}</div>
-  <div class="grid3">${num('o.baseD', o.baseD, 'Alt modul dərinliyi (standart 550)', 450, 650)}${num('o.upper.gap', o.upper.gap, 'Səthdən üst modula (standart 600)', 400, 800)}${o.upper.on ? num('o.upper.D', o.upper.D, 'Üst modul dərinliyi (standart 350)', 250, 400) : ''}</div>
+  <div class="grid3">${num('o.baseD', o.baseD, 'Alt modul dərinliyi (standart 550)', 450, 650)}${num('o.upper.gap', o.upper.gap, 'Mərmərdən üst modulun altına (standart 600)', 400, 800)}${o.upper.on ? num('o.upper.D', o.upper.D, 'Üst modul dərinliyi (standart 350)', 250, 400) : ''}</div>
   <p class="info" style="margin:0">Alt modul: ${fmt(o.wt - o.wtT)} mm (ayaqlar ${fmt(o.legH)} + korpus ${fmt(o.wt - o.wtT - o.legH)}) + səth ${fmt(o.wtT)} = ${fmt(o.wt)} mm.${o.upper.on ? ' Üst modulların altı yerdən ' + fmt(o.wt + o.upper.gap) + ', üstü (penalların hündürlüyü) ' + fmt(o.wt + o.upper.gap + o.upper.H) + ' mm.' : ''}</p>
   <div class="line"><span>Üst modullar</span><button type="button" class="sw" role="switch" aria-checked="${o.upper.on}" data-kit="o.upper.on" data-v="${!o.upper.on}" aria-label="Üst modullar"></button></div>
   <div class="line"><span>Antresol<br><span class="info">üst modulların və penalların üstündə, tavana doğru</span></span><button type="button" class="sw" role="switch" aria-checked="${o.ant.on}" data-kit="o.ant.on" data-v="${!o.ant.on}" aria-label="Antresol"></button></div>
@@ -6982,7 +6995,9 @@ function kitSet(path, raw, isNum) {
   if (path === 'o.shape') k.o.runs = [];
   // soyuducu növü dəyişəndə ölçü və boşluqlar həmin növün standartına qayıdır
   if (path === 'o.fridge.type') ['W', 'H', 'D', 'gL', 'gR', 'gT'].forEach(f => { delete k.o.fridge[f]; });
-  if (path === 'o.hob.gas') delete k.o.hood.clr;
+  if (path === 'o.hob.gas') { delete k.o.hood.clr; if (S.kitStd && S.kitStd.hood) { delete S.kitStd.hood.clr; touchS(); } }
+  // standart kimi yadda saxlanan ölçü: növbəti mətbəxlər üçün də (dəyişənə qədər)
+  { const sk = path.replace(/^o\./, ''); if (path.startsWith('o.') && E.KIT_STD_KEYS.some(q => q[0] === sk)) { const ks = S.kitStd = S.kitStd || {}, a = sk.split('.'); let t2 = ks; a.slice(0, -1).forEach(x => { t2 = t2[x] = isObjU(t2[x]) ? t2[x] : {}; }); t2[a[a.length - 1]] = v; S = E.normSettings(S); touchS(); } }
   saveLocal(); renderKit();
 }
 function kitObjAdd(t) {
@@ -8211,6 +8226,15 @@ function rebuild3D(instant) {
     V.root.add(g);
   });
   if (multi && ui.dims && LY && !LY.plan) runDims3D(V.root, LY);
+  // mətbəx modullarının hərfləri (A, B, C …) — modulun önündə, ortada
+  if (multi && planOn && !V.hq) { try { const LT = E.kitLetters(p, S); B3.forEach(({ c, b, g }) => { const t = LT[c.id]; if (!t) return;
+    const el = document.createElement('div'); el.className = 'vlab klet3'; el.textContent = t; $('#vlabels').appendChild(el);
+    V.labels.push({ el, g, p: new T.Vector3((b.foot ? Math.min(b.W, b.Wtot) : b.W) / 2, Math.max(80, b.H * (c.elev > 0 ? 0.5 : 0.62)), (b.D || 300) + 15), pri: 0.5 }); });
+    // mərmərdən üst modulun altına və aspirator modulunun altına qədər məsafə (hər divarda bir dəfə)
+    const wt = p.kit && p.kit.wt; if (ui.dims && wt > 0) { const seen = new Set();
+      B3.forEach(({ c, b, g }) => { if (!(c.elev > wt) || !c.kis || E.isCornerKind(c.kind)) return; const kr = c.krole === 'hood' ? 'hood' : c.krole === 'wall' ? 'wall' : null; if (!kr) return;
+        const key = kr + '|' + c.pw; if (seen.has(key)) return; seen.add(key); const gap = c.elev - wt, x = kr === 'hood' ? b.W / 2 : 40;
+        dimLine3(g, [x, -gap, b.D], [x, 0, b.D], [0, 0, 40], fmt(Math.round(gap)), true, 2); }); } } catch (e) { console.warn(e); } }
   // mətbəx sokolu: divar boyu bir parça (şkafların altında, qapılardan içəri)
   if (multi && planOn && p.kplinth) { try { const KP = E.kitchenPlinth(p, S); (KP ? KP.pieces : []).forEach(pc => { const c0 = p.cabinets[pc.ci], M = E.matById(S, KP.mat === 'body' ? c0.body : c0.facade);
       const m = new T.Mesh(new T.BoxGeometry(pc.len, pc.h, pc.t), matFor(M.color, 'body')); m.position.set((pc.a[0] + pc.b[0]) / 2, pc.h / 2, (pc.a[1] + pc.b[1]) / 2); m.rotation.y = pc.rot; m.castShadow = true; m.userData.own = true; V.root.add(m); }); } catch (e) { console.warn(e); } }
@@ -10790,7 +10814,7 @@ async function act(a, t) {
     case 'skNew': skNew(); break;
     case 'kitOpen': openKit(); break;
     case 'kq': kqSet(t.dataset.k, t.dataset.v); break;
-    case 'kregT': case 'kregN': case 'kregM': case 'kregGo': kregAct(a, t.dataset.v); break;
+    case 'kregT': case 'kregN': case 'kregM': case 'kregGo': case 'kregWGo': kregAct(a, t.dataset.v); break;
     case 'kqGrow': kqGrow(t.dataset.v); break;
     case 'colFix': colFix(+t.dataset.k, t.dataset.v); if (!$('#shDoors').hidden) renderDoors(); break;
     case 'skMetal': {

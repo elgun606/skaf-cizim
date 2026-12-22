@@ -242,5 +242,20 @@ for (let k = 0; k < 60; k++) {
   L.items.forEach(it => { const c = x.project.cabinets[it.i]; if (pos0.has(c.id) && !cand.some(q => q.id === c.id)) ok(pos0.get(c.id) === Math.round(it.s) + ':' + it.wi, tag + ' qonşu yerindən oynadı: ' + c.name); });
   x.project.cabinets.forEach(c => { try { E.build(c, S); } catch (e) { ok(false, tag + ' build: ' + e.message); } });
 }
+// aspirator modulu öz enində qalır (standart); modul hərfləri; bağlı modulların eni
+for (let k = 0; k < 60; k++) {
+  const shape = pick(['line', 'L', 'U']), A = 2400 + Math.round(rnd() * 3200), B = 1800 + Math.round(rnd() * 2200), fit = pick(['keep', 'keep', 'widen']);
+  const r = E.kitchenApply({ cabinets: [], plan: E.kitchenRoom(A, B, 2700) }, S, { shape, walls: shape === 'line' ? [0] : shape === 'L' ? [0, 1] : [0, 1, 2], hood: { fit }, variant: pick([0, 1, 2, 3]) }); if (!r.ok) continue;
+  const p = r.project, tag = 'aspirator/hərf ' + shape + ' ' + A + '×' + B + ' ' + fit, h = p.cabinets.find(c => c.krole === 'hood'), hob = p.cabinets.find(c => c.krole === 'hob');
+  if (h && fit === 'keep') ok(h.W <= Math.max(600, hob ? hob.W : 0) + 0.5, tag + ': aspirator modulu enləndi ' + h.W);
+  const LT = E.kitLetters(p, S), kis = p.cabinets.filter(c => c.kis), vals = kis.map(c => LT[c.id]);
+  ok(vals.every(Boolean) && new Set(vals).size === vals.length, tag + ': hərflər ' + vals.join(','));
+  const ci = p.cabinets.findIndex(c => ['base', 'wall'].includes(c.krole) && E.kitchenRegroupCand(p, S, p.cabinets.indexOf(c)).length > 1); if (ci < 0) continue;
+  const cand = E.kitchenRegroupCand(p, S, ci), tot = cand.reduce((t, q) => t + q.W, 0), W = Math.round(cand[0].W + pick([-120, -60, 60, 120]));
+  const x = E.kitchenResizeLinked(p, S, cand[0].id, W, cand.map(q => q.id)); if (!x.ok) { ok(/olmaz|olmalıdır/.test(x.msg), tag + ' bağlı en: ' + x.msg); continue; }
+  const nw = cand.map(q => x.project.cabinets.find(c => c.id === q.id).W);
+  ok(Math.abs(nw.reduce((t, w) => t + w, 0) - tot) < 1 && nw[0] === W, tag + ' bağlı en cəmi ' + tot + ' → ' + nw);
+  ok(E.computePlanLayout(x.project, S).warn.length <= E.computePlanLayout(p, S).warn.length, tag + ' bağlı en: xəbərdarlıq');
+}
 if (bad) { console.log('mətbəx qurucusu: ' + bad + ' problem (' + checks + ' yoxlama)'); process.exit(1); }
 console.log('mətbəx qurucusu: problem yoxdur (' + checks + ' yoxlama)');

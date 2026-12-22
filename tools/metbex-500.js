@@ -81,8 +81,8 @@ function gen(n) {
   const ft = pick(['built', 'built', 'free', 'free', 'none']), fdef = ft === 'built' ? { W: 600, H: 1780, D: 550 } : { W: 600, H: 1850, D: 650 };
   const pin = (L, to) => yes(0.15) ? { on: true, src: pick(['pt', 'man']), ref: pick(['L', 'R']), v: rin(500, Math.max(600, L - 500), 10), to } : undefined;
   const o = {
-    shape, walls, wt: pick([870, 870, 900, 850, rin(800, 940, 5)]), baseD: pick([580, 580, 600, 560, rin(480, 640, 10)]),
-    upper: { on: yes(0.9), H: pick([720, 720, 900, 960, rin(500, 960, 10)]), gap: pick([550, 600, 650, rin(450, 750, 10)]), D: pick([320, 300, 350, rin(260, 390, 10)]) },
+    shape, walls, wt: pick([900, 900, 870, 850, rin(800, 980, 5)]), wtT: pick([30, 30, 38, 12, 40, rin(10, 60, 2)]), legH: pick([100, 100, 150, 0, rin(50, 200, 10)]), baseD: pick([550, 550, 580, 600, rin(480, 640, 10)]),
+    upper: { on: yes(0.9), H: pick([700, 700, 720, 900, rin(500, 960, 10)]), gap: pick([600, 600, 550, rin(450, 750, 10)]), D: pick([350, 350, 320, rin(260, 390, 10)]) },
     ant: { on: yes(0.35), H: pick([0, 0, 350, rin(200, 600, 10)]), depth: pick(['upper', 'tall']), handle: pick(['same', 'push']) },
     sink: { W: pick([500, 600, 780, 800, 900, rin(400, 1000, 10)]), pin: pin(A, 'c') }, sinkCorner: yes(0.2),
     dw: pick([0, 450, 600, 600]), wm: { type: pick(['none', 'none', 'none', 'built', 'free']), W: pick([600, 450]) },
@@ -90,7 +90,7 @@ function gen(n) {
     oven: { place: pick(['hob', 'hob', 'tall', 'none']), W: pick([595, 595, 450, 600]), H: pick([595, 595, 455]) },
     mw: { place: pick(['none', 'none', 'upper', 'tall']), W: pick([595, 500]), H: pick([380, 390]) },
     hood: { type: pick(['built', 'built', 'chimney', 'incline', 'none']), W: pick([600, 600, 900, 500]), align: pick(['clr', 'line']), clr: pick([0, 0, 650, 750]) },
-    fridge: Object.assign({ type: ft, box: pick(['side', 'top', 'open']), to: pick(['line', 'line', 'ceil']), side: pick(['start', 'end']), doors: pick([1, 1, 2]) }, fdef, { W: pick([fdef.W, fdef.W, 700, 900, 540]) }),
+    fridge: Object.assign({ type: ft, box: pick(['side', 'top', 'open', 'full']), ptrim: yes(0.3), tallD: pick(['std', 'std', 'same']), wtD: pick(['back', 'deep']), to: pick(['line', 'line', 'ceil']), side: pick(['start', 'end']), doors: pick([1, 1, 2]) }, fdef, { W: pick([fdef.W, fdef.W, 700, 900, 540]) }),
     penal: { n: yes(0.3) ? rin(1, 3) : 0, W: pick([400, 450, 500, 600]), at: pick(['next', 'other']) },
     gola: { on: yes(0.25), up: pick(['push', 'same', 'drop', 'short', 'gola']), col: pick(['steel', 'black', 'white', 'gold']) },
     acc: { brand: pick(['', '', 'std', 'blum', 'hettich', 'gtv', 'samet']), lift: pick(['HK', 'none']), soft: yes(0.8), bin: yes(0.7), dryer: yes(0.7) },
@@ -101,7 +101,7 @@ function gen(n) {
     col: yes(0.6) ? { fac: pick(DEC), facU: yes(0.4) ? pick(DEC) : '', body: yes(0.5) ? pick(DEC) : '', wt: pick(E.KIT_WT)[0], app: pick(Object.keys(E.KAPP_COL)) } : undefined,
     island: { on: island, L: rin(1200, 2400, 100), D: pick([900, 1000, 1200]), aisle: pick([1000, 1100, 1200]) },
     wallGap: pick([20, 20, 0, 10, 40]),
-    extra: { sokl: yes(0.9), panel: yes(0.8), fill: yes(0.85), pmat: pick(['facade', 'body']), btop: pick(['rails', 'full']) },
+    extra: { sokl: yes(0.9), panel: yes(0.8), fill: yes(0.85), pmat: pick(['facade', 'body']), btop: pick(['rails', 'full']), brail: pick([1, 1, 2, 0]), fillMode: pick(['trim', 'trim', 'widen']), join: yes(0.25), joinW: pick([450, 600, 400]) },
   };
   return { o, plan: E.normPlan(plan), tag: `${shape}${island ? '+ada' : ''} ${A}×${B}×${H}` };
 }
@@ -158,7 +158,7 @@ function layoutCheck(project, o, tag, ok, pinned) {
   (o.walls || [0]).forEach(wi => {
     const rows = { low: [], up: [], ant: [] };
     L.items.filter(it => it.wi === wi).forEach(it => { const c = cabs[it.i], k = it.lv === 'both' ? ['low', 'up'] : it.lv === 'all' ? ['low', 'up', 'ant'] : [it.lv];
-      const kk = E.kitRoleOf(c) === 'fridge' && it.lv === 'up' ? ['low', 'up'].concat(o.fridge.to === 'ceil' ? ['ant'] : []) : k;
+      const kk = E.kitRoleOf(c) === 'fridge' && (it.lv === 'up' || it.lv === 'ant') ? ['low', 'up'].concat(o.fridge.to === 'ceil' || it.lv === 'ant' ? ['ant'] : []) : k;
       kk.forEach(r => rows[r] && rows[r].push([it.s, it.s + it.W, E.kitRoleOf(c) || c.name])); });
     Object.entries(rows).forEach(([r, a]) => {
       a.sort((x, y) => x[0] - y[0]);
@@ -170,7 +170,7 @@ function layoutCheck(project, o, tag, ok, pinned) {
           const openF = r !== 'low' && o.fridge.type === 'free' && o.fridge.box === 'open' && rows.low.some(q => q[2] === 'fridge' && q[0] < a[i][0] + 1 && q[1] > a[i - 1][1] - 1);
           // antresol yalnız üst modulların / penalların üstündədir: altında üst modul yoxdursa (maneə, pəncərə) — boşluq qəsdəndir
           const antFree = r === 'ant' && !rows.up.some(q => q[0] < a[i][0] - 1 && q[1] > a[i - 1][1] + 1);
-          const noFill = !(o.extra && o.extra.fill !== false) && g < 150;   // doldurucu söndürülüb — kiçik boşluq qəsdəndir
+          const noFill = !(o.extra && o.extra.fill !== false) && g < (r === 'low' ? 150 : 250);   // doldurucu söndürülüb — kiçik boşluq qəsdəndir
           const fAir = r === 'low' && o.fridge.type === 'free' && o.fridge.box !== 'side' && g < 150 && (a[i - 1][2] === 'fridge' || a[i][2] === 'fridge');
           // pəncərə / tikinti elementi qarşısı — qəsdən boş
           if (!hoodGap && !noUp && !openF && !fAir && !noFill && !antFree && !obstGap(project, wi, a[i - 1][1], a[i][0], r, o)) ok(false, `${tag} ${r} boşluq: ${a[i - 1][2]}|${a[i][2]} ${Math.round(g)} mm`);

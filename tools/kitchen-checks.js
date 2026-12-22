@@ -47,6 +47,8 @@ function kitchenChecks(r, o, tag, ok, S) {
     else if (/^Soyuducu yeri/.test(c.name)) ok(Math.abs(c.H - P.o.fridge.H) < 1, tag + ' sərbəst soyuducu yeri ' + c.H);
     else if (/penalı|Soyuducu|^Penal/.test(c.name)) ok(Math.abs(c.H - (P.o.fridge.to === 'ceil' && /Soyuducu/.test(c.name) ? K.ceilH : K.tallH)) < 1, tag + ' penal hündürlüyü: ' + c.name + ' ' + c.H + ' ≠ ' + K.tallH);
     else ok(Math.abs(c.H - K.baseH) < 1 && c.worktop && c.worktop.on, tag + ' alt modul hündürlüyü / səth: ' + c.name + ' ' + c.H);
+    if (c.worktop && c.worktop.on && !E.isCornerKind(c.kind)) ok(c.worktop.t === P.o.wtT, tag + ' səthin qalınlığı ' + c.worktop.t + ' ≠ ' + P.o.wtT);
+    if (!(c.elev > 0) && c.plinth && !c.nicheFloor && !c.appl) ok(P.o.legH > 0 ? c.plinth.type === 'legs' && c.plinth.h === P.o.legH : c.plinth.type !== 'legs', tag + ' ayaqlar ' + JSON.stringify([c.plinth.type, c.plinth.h]) + ' ≠ ' + P.o.legH + ': ' + c.name);
   });
   ok(Math.abs(K.uElev - (P.o.wt + P.o.upper.gap)) < 1, tag + ' üst sıranın hündürlüyü');
   // 6) xüsusi modullar
@@ -92,7 +94,7 @@ function kitchenChecks(r, o, tag, ok, S) {
     const KP = E.kitchenPlinth(p, S);
     if (!X.sokl) ok(!p.kplinth && !KP, tag + ' sokol söndürülüb, amma var');
     else { ok(p.kplinth && ((KP && KP.pieces.length) || !p.cabinets.some(c => !(c.elev > 0) && E.build(c, S).pt === 'legs')), tag + ' sokol yoxdur');
-      if (KP) { KP.pieces.forEach(pc => ok(pc.len > 0 && pc.len <= 2780 && pc.h >= 50, tag + ' sokol hissəsi ' + pc.len + '×' + pc.h));
+      if (KP) { KP.pieces.forEach(pc => ok(pc.len > 0 && pc.len <= 2780 && pc.h >= Math.min(50, P.o.legH - 2), tag + ' sokol hissəsi ' + pc.len + '×' + pc.h));
         R0.items.forEach(it => { const c = p.cabinets[it.i], b0 = E.build(c, S); if (!c.kis || c.elev > 0 || it.wi < 0 || (c.appl && c.appl !== 'dw') || c.nicheFloor || b0.pt !== 'legs' || E.isCornerKind(c.kind)) return;
           const g = G0.walls[it.wi], [a, b] = wallS(it), cov = KP.pieces.filter(pc => pc.kind === 'front' && pc.wi === it.wi).reduce((s0, pc) => { const ta = (pc.a[0] - g.p0[0]) * g.d[0] + (pc.a[1] - g.p0[1]) * g.d[1], tb = (pc.b[0] - g.p0[0]) * g.d[0] + (pc.b[1] - g.p0[1]) * g.d[1]; return s0 + Math.max(0, Math.min(b, Math.max(ta, tb)) - Math.max(a, Math.min(ta, tb))); }, 0);
           ok(cov >= b - a - 2 * 20 - 1 - (c.sidePanel ? 36 : 0) - P.o.baseD * 0, tag + ' ' + c.name + ' önündə sokol yoxdur: ' + Math.round(cov) + ' / ' + Math.round(b - a));

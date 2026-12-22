@@ -85,7 +85,7 @@ const geo = c => { const b = E.build(c, S), sides = b.parts.filter(p => /Yan/.te
 for (const [ty, cab] of [['built', true], ['chimney', false], ['incline', false], ['none', false]]) {
   const r = check(room(), { shape: 'line', walls: [0], hood: { type: ty, W: 900, clr: 720 }, hob: { W: 600, gas: true } }, 'aspirator ' + ty), hb = r.plan.slots.hob;
   const over = r.plan.mods.filter(m => m.row === 'up' && hb && m.s < (hb.b) && m.s + m.W > hb.a);
-  if (cab) ok(cabOf(r, /^Aspirator modulu/).length === 1 && cabOf(r, /^Aspirator modulu/)[0].elev === 870 + 720, 'daxili aspirator modulu: ' + JSON.stringify(cabOf(r, /^Aspirator/).map(c => c.elev)));
+  if (cab) ok(cabOf(r, /^Aspirator modulu/).length === 1 && cabOf(r, /^Aspirator modulu/)[0].elev === 900 + 720, 'daxili aspirator modulu: ' + JSON.stringify(cabOf(r, /^Aspirator/).map(c => c.elev)));
   else { ok(cabOf(r, /^Aspirator modulu/).length === 0 && over.every(m => m.role === 'hoodFree'), ty + ': plitənin üstündə modul var'); ok(over.length === 1 && over[0].W >= 900 - 0.5, ty + ': aspirator yeri ' + JSON.stringify(over.map(m => m.W))); }
   if (ty === 'none') ok(r.plan.warn.some(w => /aspirator yoxdur/.test(w)), 'aspiratorsuz xəbərdarlıq yoxdur');
 }

@@ -74,7 +74,7 @@ for (const [gap, n] of [[0, 1], [120, 1], [290, 1], [500, 2], [900, 2]]) {
 { const x = check({ cabinets: [], plan: E.kitchenRoom(4200, 4800, 2700) }, { shape: 'L', walls: [0, 1], island: { on: true, D: 900 } }, 'ada 900');
   const is = x.w.runs.find(q => q.island); ok(is && is.D >= 880 && is.D <= 920, 'ada səthinin eni ' + (is && is.D));
   ok(x.w.sheets.some(q => q.D === S.worktop.wideD), 'ada üçün enli list yoxdur');
-  const ic = x.r.project.cabinets.find(c => c.pw < 0 && c.worktop); ok(ic && ic.worktop.back === 320 && E.build(ic, S).worktop.D === E.build(ic, S).D + E.build(ic, S).extF + E.build(ic, S).extB + ic.worktop.over + 320, 'adanın arxa çıxıntısı yoxdur');
+  const ic = x.r.project.cabinets.find(c => c.pw < 0 && c.worktop); ok(ic && ic.worktop.back === 350 && E.build(ic, S).worktop.D === E.build(ic, S).D + E.build(ic, S).extF + E.build(ic, S).extB + ic.worktop.over + 350, 'adanın arxa çıxıntısı yoxdur');
   const l = x.co.hwl.find(q => q.name.includes('×' + S.worktop.wideD + '×')); ok(l && Math.abs(l.unit - S.hw.worktopM * parseInt(l.name.match(/(\d+)×/)[1], 10) / 1000 * S.worktop.wideD / 600) < 0.02, 'enli listin qiyməti: ' + (l && l.name + ' ' + l.unit)); }
 // --- metr hesabı, fartuk qiyməti, qısa list
 { const S2 = E.normSettings({ worktop: { bill: 'm', apronM2: 50, stock: [2000, 3000] } }); ok(S2.worktop.bill === 'm' && S2.worktop.stock.join() === '2000,3000', 'ayarlar oxunmadı');

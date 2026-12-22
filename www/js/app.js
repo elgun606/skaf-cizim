@@ -4231,10 +4231,15 @@ function drawSketch() {
   if (!el || !info) return;
   const { p, c } = info, ax = E.partAxes(p), o = p.ops || {}, m = (c.mods || {})[ui.part] || {};
   const Wb = el.clientWidth || 340, L = p.L, Wd = p.Wd;
-  const pad = { l: 44, r: 30, t: 46, b: 34 };
-  const k = Math.min((Wb - pad.l - pad.r) / L, 200 / Wd);
-  const Hb = Wd * k + pad.t + pad.b;
+  const pad = { l: 44, r: 30, t: 46, b: 48 };   // altda «+» düyməsinin yazısı da sığsın
+  // qapı: həmişə öndən görünüş kimi — en üfüqi, hündürlük şaquli (petlələr solda / sağda). Detalın oxu hündürlük boyudursa sxem 90° döndərilir
+  const rot = !!(p.hinges || p.group === 'door') && ax.uAx === 'y';
+  const k = rot ? Math.min((Wb - pad.l - pad.r) / Wd, 300 / L) : Math.min((Wb - pad.l - pad.r) / L, 200 / Wd);
+  const Hb = (rot ? L : Wd) * k + pad.t + pad.b;
   const x0 = pad.l + ((Wb - pad.l - pad.r) - L * k) / 2, y0 = pad.t;
+  const xr0 = pad.l + ((Wb - pad.l - pad.r) - Wd * k) / 2, yr0 = pad.t;
+  // köhnə (u sağa, v aşağı) ekran nöqtəsi → döndərilmiş ekran nöqtəsi: u (hündürlük) yuxarı, v (en) sağa
+  const T = (xo, yo) => rot ? [xr0 + (yo - y0), yr0 + L * k - (xo - x0)] : [xo, yo];
   const X = u => x0 + u * k, Y = v => y0 + v * k;
   const cs = o.corners || [], notched = (o.notches || []).map(n => n.c);
   const a = 0, bq = 0, cq = 0, d = 0;
@@ -4266,18 +4271,26 @@ function drawSketch() {
   if (p.box && (o.mirror || o.wins)) { const dh = p.box.sy, Rq = (x0, y0, w, h, fill, dash) => '<path d="M' + [[x0, y0], [x0 + w, y0], [x0 + w, y0 + h], [x0, y0 + h]].map(([px, py]) => { const uv = ax.uAx === 'y' ? [py, px] : [px, dh - py]; return f1(X(uv[0])) + ',' + f1(Y(uv[1])); }).join('L') + `Z" fill="${fill}" stroke="var(--ink)" stroke-width="1"${dash ? ' stroke-dasharray="5 3"' : ''}/>`;
     if (o.mirror) gzSk += Rq(o.mirror.x0, o.mirror.y0, o.mirror.w, o.mirror.h, 'var(--glass)', o.mirror.side === 'in');
     (o.wins || []).forEach(q => { gzSk += Rq(q.x0, q.y0, q.w, q.h, q.gl === 'mirror' ? 'var(--glass)' : 'var(--bg)'); }); }
-  const svg = `<svg width="${Wb}" height="${f1(Hb)}" viewBox="0 0 ${Wb} ${f1(Hb)}" aria-hidden="true">
-    <path d="${path}" fill="${p.style === 'glass' || p.style === 'alu' || (p.fill && p.fill !== 'ldsp') ? 'var(--glass)' : 'var(--board)'}" stroke="var(--ink)" stroke-width="1.2"/>${cncSk}${gzSk}${eL}${holes}${hingeSvg}
-    <text x="${f1((X(0) + X(L)) / 2)}" y="${f1(y0 - 14)}" text-anchor="middle" font-size="13" font-weight="650" fill="var(--ink)" style="font-stretch:88%">${fmt(L)}</text>
+  const gT = rot ? `<g transform="matrix(0,-1,1,0,${f1(xr0 - y0)},${f1(yr0 + L * k + x0)})">` : '<g>';
+  const labs = rot
+    ? `<text x="${f1(xr0 + Wd * k / 2)}" y="${f1(yr0 - 14)}" text-anchor="middle" font-size="13" font-weight="650" fill="var(--ink)" style="font-stretch:88%">${fmt(Wd)}</text>
+    <text x="${f1(xr0 - 14)}" y="${f1(yr0 + L * k / 2)}" text-anchor="middle" font-size="13" font-weight="650" fill="var(--ink)" transform="rotate(-90 ${f1(xr0 - 14)} ${f1(yr0 + L * k / 2)})" style="font-stretch:88%">${fmt(L)}</text>
+    <text x="6" y="16" font-size="12" fill="var(--mut)">öndən görünüş</text>`
+    : `<text x="${f1((X(0) + X(L)) / 2)}" y="${f1(y0 - 14)}" text-anchor="middle" font-size="13" font-weight="650" fill="var(--ink)" style="font-stretch:88%">${fmt(L)}</text>
     <text x="${f1(X(0) - 14)}" y="${f1((Y(0) + Y(Wd)) / 2)}" text-anchor="middle" font-size="13" font-weight="650" fill="var(--ink)" transform="rotate(-90 ${f1(X(0) - 14)} ${f1((Y(0) + Y(Wd)) / 2)})" style="font-stretch:88%">${fmt(Wd)}</text>
-    <text x="${f1(X(L))}" y="${f1(y0 - 14)}" text-anchor="end" font-size="12" fill="var(--mut)">${ax.v0} tərəf ↑</text>
+    <text x="${f1(X(L))}" y="${f1(y0 - 14)}" text-anchor="end" font-size="12" fill="var(--mut)">${ax.v0} tərəf ↑</text>`;
+  const svg = `<svg width="${Wb}" height="${f1(Hb)}" viewBox="0 0 ${Wb} ${f1(Hb)}" aria-hidden="true">${gT}
+    <path d="${path}" fill="${p.style === 'glass' || p.style === 'alu' || (p.fill && p.fill !== 'ldsp') ? 'var(--glass)' : 'var(--board)'}" stroke="var(--ink)" stroke-width="1.2"/>${cncSk}${gzSk}${eL}${holes}${hingeSvg}</g>
+    ${labs}
   </svg>`;
-  const corners = [[X(0) - 13, Y(0) - 13], [X(L) + 13, Y(0) - 13], [X(0) - 13, Y(Wd) + 13], [X(L) + 13, Y(Wd) + 13]].map(([cx, cy], i) => `<button type="button" class="corner" style="left:${f1(cx)}px;top:${f1(cy)}px" data-act="pmCorner" data-i="${i}" aria-pressed="${!!cs[i]}" aria-label="Künc: ${CORNER_LBL[i]}"${notched.includes(i) ? ' disabled hidden' : ''}></button>`).join('');
+  const corners = [[X(0) - 13, Y(0) - 13], [X(L) + 13, Y(0) - 13], [X(0) - 13, Y(Wd) + 13], [X(L) + 13, Y(Wd) + 13]].map(q => T(q[0], q[1])).map(([cx, cy], i) => `<button type="button" class="corner" style="left:${f1(cx)}px;top:${f1(cy)}px" data-act="pmCorner" data-i="${i}" aria-pressed="${!!cs[i]}" aria-label="Künc: ${CORNER_LBL[i]}"${notched.includes(i) ? ' disabled hidden' : ''}></button>`).join('');
   // kənarların «+» işarələri: toxun — addım, çək — istənilən qədər (sxemin oxları: u — sağa, v — aşağı)
   const ek = { l: ax.uAx + '0', r: ax.uAx + '1', t: ax.vAx === 'x' ? 'x0' : ax.vAx + '1', b: ax.vAx === 'x' ? 'x1' : ax.vAx + '0' }, ev0 = m.ext || {};
   const epos = { l: [X(0) - 24, Y(0) + Wd * k * 0.3], r: [X(L) + 24, Y(0) + Wd * k * 0.7], t: [X(0) + L * k * 0.72, Y(0) - 26], b: [X(0) + L * k * 0.28, Y(Wd) + 24] };
+  Object.keys(epos).forEach(q => { epos[q] = T(epos[q][0], epos[q][1]); });
+  const scr = rot ? { t: 'l', b: 'r', l: 'b', r: 't' } : { l: 'l', r: 'r', t: 't', b: 'b' };   // düymənin ekrandakı tərəfi (çəkmə istiqaməti)
   const plus = (p.slant || p.kupe || p.free) ? '' : ['l', 'r', 't', 'b'].map(sd => { const kk = ek[sd], v = ev0[kk] || 0;
-    return `<button type="button" class="eplus" data-ext="${kk}" data-side="${sd}" data-k="${k}" style="left:${f1(epos[sd][0])}px;top:${f1(epos[sd][1])}px" aria-label="${EXT_NM[kk]} tərəfdən uzat">+<i>${EXT_NM[kk]}${v ? ' ' + (v > 0 ? '+' : '') + fmt(v) : ''}</i></button>`; }).join('');
+    return `<button type="button" class="eplus" data-ext="${kk}" data-side="${scr[sd]}" data-k="${k}" style="left:${f1(epos[sd][0])}px;top:${f1(epos[sd][1])}px" aria-label="${EXT_NM[kk]} tərəfdən uzat">+<i>${EXT_NM[kk]}${v ? ' ' + (v > 0 ? '+' : '') + fmt(v) : ''}</i></button>`; }).join('');
   el.style.height = f1(Hb) + 'px';
   el.innerHTML = svg + corners + plus + (bad ? '<div class="warn" style="position:absolute;left:0;bottom:-2px;font-size:13px">deşik kənardan çıxır</div>' : '');
 }

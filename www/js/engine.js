@@ -8290,7 +8290,9 @@ function kitchenPlan0(project, S, o0, X) {
     const Lk = runs[k].r1, hitsK = plan.objs.filter(ob => ob.w === runs[k].wi && ob.x + ob.W > Lk - W2 + 1 && kitObjEffect(ob, PLAN_OBJ[ob.t], 'low', K, plan)),
       hitsN = plan.objs.filter(ob => ob.w === runs[k + 1].wi && ob.x < runs[k + 1].r0 + W1 - 1 && kitObjEffect(ob, PLAN_OBJ[ob.t], 'low', K, plan));
     if (hitsK.length || hitsN.length) {
-      const aK = Math.min(Lk - o.baseD, ...hitsK.map(ob => ob.x)), bN = Math.max(runs[k + 1].r0 + o.baseD, ...hitsN.map(ob => ob.x + ob.W));
+      // boş künc: qonşu divarın ucuna dərin penal (soyuducu) düşə bilər — boşluq ən dərin modula görə (+ yan panel)
+      const F0 = o.fridge || {}, dK = Math.max(o.baseD, !F0.type || F0.type === 'none' ? 0 : (F0.type === 'free' ? Math.min(650, (F0.D || 0) + 20) : (F0.D || 0) + 30) + 20);
+      const aK = Math.min(Lk - dK, ...hitsK.map(ob => ob.x)), bN = Math.max(runs[k + 1].r0 + dK, ...hitsN.map(ob => ob.x + ob.W));
       occ(low, runs[k].u1 - (Lk - aK), runs[k + 1].u0 + (bN - runs[k + 1].r0), 'deadcorner');
       info.push(PLAN_NAMES[runs[k].wi] + '–' + PLAN_NAMES[runs[k + 1].wi] + ' küncündə ' + hitsK.concat(hitsN).map(ob => PLAN_OBJ[ob.t].name.toLowerCase()).join(', ') + ' var — künc modulu qoyulmadı, künc boş qalır (doldurucu ilə bağlanır)');
     } else {
@@ -8302,7 +8304,7 @@ function kitchenPlan0(project, S, o0, X) {
       const blockU = ob => kitObjEffect(ob, PLAN_OBJ[ob.t], 'up', K, plan), hitU = plan.objs.some(ob => (ob.w === runs[k].wi && ob.x + ob.W > runs[k].r1 - Wu + 1 && blockU(ob)) || (ob.w === runs[k + 1].wi && ob.x < runs[k + 1].r0 + Wu - 1 && blockU(ob)));
       if (o.upper.on && o.cornerUp !== 'blind' && !hitU && runs[k].r1 - runs[k].r0 >= Wu + 250 && runs[k + 1].r1 - runs[k + 1].r0 >= Wu + 250 && !FX.some(f => f.row === 'up' && f.b > aU && f.a < bU)) {
         occ(up, aU, bU, 'ucorner'); cornersU.push({ k, a: aU, b: bU, W: Wu, W2: Wu, wi: runs[k + 1].wi }); }
-      else occ(up, runs[k + 1].u0, runs[k + 1].u0 + o.upper.D + 30, 'ucorner'); }
+      else occ(up, runs[k + 1].u0, runs[k + 1].u0 + Math.max(o.upper.D, antD) + 30, 'ucorner'); }   // boş künc: dərin antresol (penal dərinliyində) da sığsın
   }
   plan.objs.forEach(ob => {
     const T0 = PLAN_OBJ[ob.t]; if (!T0) return;
@@ -8622,6 +8624,12 @@ function kitchenPlan0(project, S, o0, X) {
         if (len >= 150 && (isT(lq) || isT(rq)) && (isT(lq) || !lq) && (isT(rq) || !rq)) { upMods.push({ a, b, role: 'wall', row: 'up' }); return; } }
       fillers.push({ a, b, row: 'up' }); return; } let t = a; const FU = KV_MODS[X.fill || 0]; split(len, FU[0], 250, FU[2]).forEach(w => { upMods.push({ a: t, b: t + w, role: 'wall', row: 'up' }); t += w; }); }));
     wallGaps.forEach(q => fillers.push({ a: q.a, b: q.b, row: 'up', wall: true }));
+    // künc modulu ilə hündür penal arasında dar boşluq, üstündə üst modul var: plankanı heç biri ala bilmir (küncə planka qoyulmur, penalın plankası üst modula girərdi) — künc qanadı uzadılır
+    fillers.slice().forEach(f => { if (f.row !== 'low' || f.wall || !upMods.some(q => q.a < f.b - 1 && q.b > f.a + 1)) return;
+      const tallAt = x => slots.some(q => q.row === 'tall' && (Math.abs(q.a - x) < 1 || Math.abs(q.b - x) < 1)), len = f.b - f.a;
+      const mA = lowMods.find(q => q.role === 'corner' && Math.abs(q.b - f.a) < 1 && tallAt(f.b)), mB = !mA && lowMods.find(q => q.role === 'corner' && Math.abs(q.a - f.b) < 1 && tallAt(f.a));
+      if (mA) { mA.b = f.b; mA.corner.b = f.b; mA.corner.W += len; } else if (mB) { mB.a = f.a; mB.corner.a = f.a; mB.corner.W2 += len; } else return;
+      fillers.splice(fillers.indexOf(f), 1); });
     // mikrodalğalı üst modulda: eni çatan modul (plitəyə yaxın, aspiratorun yanında yox)
     if (o.mw.place === 'upper' && !FX.some(f => f.role === 'mwUpper')) {
       const mwp = kitPinA(o.mw.pin, 0, U), need = Math.max(400, o.mw.W - 35 + 2 * tB), hc =   // quraşdırılan cihazın nişi çərçivədən ~35 mm dardır; sabit yer yazılıbsa — ona ən yaxın
@@ -8787,7 +8795,7 @@ function kitchenCabs0(md, K, o, S) {
   let c = newCabinet(kind, S); c.name = md.name;
   if (md.row === 'up') {
     c.W = md.W; c.D = o.upper.D;
-    if (md.role === 'hood') { c.elev = o.hood.align === 'line' ? K.uElev : Math.min(K.uElev + K.uH - 150, o.wt + o.hood.clr); c.H = Math.max(150, K.uElev + K.uH - c.elev); c.sections = [sec({ shelves: o.hood.align === 'line' && c.H > 500 ? 1 : 0, doors: 1 })]; c.name = 'Aspirator modulu ' + fmt(o.hood.W) + ' (altı kəsilir)'; }
+    if (md.role === 'hood') { c.elev = o.hood.align === 'line' ? K.uElev : Math.max(K.uElev + K.uH - KSTD.wall.Hr[1], Math.min(K.uElev + K.uH - 150, o.wt + o.hood.clr)); c.H = Math.max(150, K.uElev + K.uH - c.elev); c.sections = [sec({ shelves: o.hood.align === 'line' && c.H > 500 ? 1 : 0, doors: 1 })]; c.name = 'Aspirator modulu ' + fmt(o.hood.W) + ' (altı kəsilir)'; }
     else { c.H = K.uH; c.elev = K.uElev; }
     if (md.role === 'wall' && o.acc && o.acc.lift === 'HK' && md.W <= 1200 && c.H <= 900) { c.klift = 'HK'; c.sections.forEach(sc => { sc.doors = 1; }); }   // qapı qaldırıcı mexanizmlə yuxarı açılır
     if (md.role === 'mwUpper') kitNiche(c, S, [{ h: o.mw.H + 10, kind: 'niche' }, { kind: 'box', door: true }]);
@@ -8799,7 +8807,7 @@ function kitchenCabs0(md, K, o, S) {
     if (F.type === 'free' && F.box === 'top') {
       // soyuducu üstü qutu — penalın üst hissəsi kimi: penal dərinliyində, üstü penallarla bir xətdə (tavana qədər seçilibsə — tavana)
       const w = newCabinet('wallFtop', S); w.name = 'Soyuducu üstü qutu'; w.W = md.W; w.D = o.baseD; w.elev = F.H + F.gT; w.H = topH - w.elev;
-      if (topH - w.elev < 120) return [];
+      if (topH - w.elev < 150) return [];   // modul 150 mm-dən alçaq olmur (normCabinet) — yoxsa üstündəki antresola girərdi
       return [{ c: w, dx: 0 }];
     }
     // penal (quraşdırılan) və ya yan panelli qutu (sərbəst, alt paneli yoxdur — soyuducu döşəmədə)
@@ -8871,9 +8879,9 @@ function kitchenExt(pl, o, plan, G, S) {
   // 1) doldurucu: boşluğun solundakı modula sağ planka, yoxdursa sağdakına sol planka
   // yan-yana boşluqlar (doldurucu + divar ucundakı montaj boşluğu) bir planka olur — yoxsa doldurucu «divara söykənmir» sayılıb heç bir modula verilmirdi
   const fills = (pl.fillers || []).map(f => Object.assign({}, f)).sort((x, y) => (x.row === 'up' ? 1 : 0) - (y.row === 'up' ? 1 : 0) || x.a - y.a).reduce((A, f) => { const q = A[A.length - 1]; if (q && (q.row === 'up') === (f.row === 'up') && Math.abs(q.b - f.a) < 1 && (q.wall || f.wall)) { q.b = Math.max(q.b, f.b); q.wall = true; } else A.push(f); return A; }, []);
-  if (o.extra.fill) fills.forEach(f => {
+  const fillOne = (f, row) => {
     const r = pl.runs.find(q => (f.a + f.b) / 2 >= q.u0 - 1e-6 && (f.a + f.b) / 2 <= q.u1 + 1e-6); if (!r) return;
-    const a = r.r0 + f.a - r.u0, b = r.r0 + f.b - r.u0, row = f.row === 'up' ? 'up' : 'low';
+    const a = r.r0 + f.a - r.u0, b = r.r0 + f.b - r.u0;
     // boşluqda kalon / boru (stoyak) varsa planka qoyulmur — planka maneənin içindən keçə bilməz, boşluq onun arxasında qalır
     if ((plan.objs || []).some(q => q.w === r.wi && ['column', 'pipe'].includes(q.t) && q.x < b - 0.5 && q.x + q.W > a + 0.5)) return;
     // planka yalnız modul ilə divar / başqa modul arasında (maneə yanında yox); hündür penala qoyulmur — o biri sırada yer boş olmaya bilər
@@ -8889,8 +8897,10 @@ function kitchenExt(pl, o, plan, G, S) {
       const other = row === 'low' ? 'up' : 'low', othFree = !mods.some(md => md.wi === r.wi && !tallR.includes(md.role) && rows(md).includes(other) && md.s < b - 1 && md.s + md.W > a + 1);
       const okT = md => nb(md) && tallR.includes(md.role) && !(md.role === 'fridge' && F.type === 'free' && F.box !== 'side'), LT = mods.find(md => okT(md) && Math.abs(md.s + md.W - a) < 1), RT = mods.find(md => okT(md) && Math.abs(md.s - b) < 1);
       if (othFree && LT && (wallR || RT)) get(LT).tr = Math.max(get(LT).tr, Math.round(b - a)); else if (othFree && RT && wallL) get(RT).tl = Math.max(get(RT).tl, Math.round(b - a));
+      else if (row === 'low' && !f.wall && !mods.some(md => md.wi === r.wi && !noCab(md) && rows(md).includes('up') && md.s < b - 1 && md.s + md.W > a + 1)) fillOne(f, 'up');   // altda qonşu yoxdur (maneə) — üst sırada eyni boşluq planka ilə bağlanır
     }
-  });
+  };
+  if (o.extra.fill) fills.forEach(f => fillOne(f, f.row === 'up' ? 'up' : 'low'));
   // penala planka qoyulubsa — üstündəki antresol da eyni plankanı alır (xətt bir olsun)
   mods.filter(md => tallR.includes(md.role) && X.get(md) && (X.get(md).tl || X.get(md).tr)).forEach(md => { const e = X.get(md), an = mods.find(q => q.row === 'ant' && q.wi === md.wi && Math.abs(q.s - md.s) < 1 && Math.abs(q.W - md.W) < 1); if (an) { const g = get(an); g.tl = Math.max(g.tl, e.tl || 0); g.tr = Math.max(g.tr, e.tr || 0); } });
   if (!o.extra.panel) return X;
@@ -8907,12 +8917,18 @@ function kitchenExt(pl, o, plan, G, S) {
     [['l', md.s - (e.tl || 0)], ['r', md.s + md.W + (e.tr || 0)]].forEach(([side, x]) => {
       if (x <= 1 || x >= L - 1) return;   // divar
       if (x < ft + 1 || x > L - ft - 1) return;   // divara qədər panel qalınlığından az yer var
-      if (rs.some(row => ivs(md.wi, row).some(([a, b]) => side === 'l' ? b <= x + 0.5 && x - b < ft + 0.5 && x - b >= 5 : a >= x - 0.5 && a - x < ft + 0.5 && a - x >= 5))) return;   // qonşuya qədər panel sığmır
+      if (rs.some(row => ivs(md.wi, row).some(([a, b]) => side === 'l' ? b <= x + 0.5 && x - b < ft + 0.5 && x - b > 0.5 : a >= x - 0.5 && a - x < ft + 0.5 && a - x > 0.5))) return;   // qonşuya qədər panel sığmır (bir neçə mm boşluq da — panel ona girərdi)
       const busy = rs.some(row => { if (ivs(md.wi, row).some(([a, b]) => side === 'l' ? Math.abs(b - x) < 5 || (a < x - 2 && b > x - 2) : Math.abs(a - x) < 5 || (a < x + 2 && b > x + 2))) return true;
         // küncdəki qonşu divarın modulları bu divarın ucunu tutur
         if (side === 'r' && ri >= 0 && ri + 1 < pl.runs.length && x >= L - depth(row) - 30) return ivs(pl.runs[ri + 1].wi, row).some(([a]) => a <= depth(row) + 30);
         if (side === 'l' && ri > 0 && x <= depth(row) + 30) { const pw = pl.runs[ri - 1].wi; return ivs(pw, row).some(([, b]) => b >= G.walls[pw].L - depth(row) - 30); }
         return false; });
+      // küncdə: qonşu divarın modulu (məs. dərin antresol) panelin yerinə qədər gəlirsə — panel ona girərdi, qoyulmur
+      const cornerHit = rs.some(row => { const dp = depth(row);
+        if (side === 'l' && ri > 0 && x - ft < dp - 0.5) { const pw = pl.runs[ri - 1].wi; return ivs(pw, row).some(([, b]) => b > G.walls[pw].L - o.baseD - 0.5); }
+        if (side === 'r' && ri >= 0 && ri + 1 < pl.runs.length && x + ft > L - dp + 0.5) return ivs(pl.runs[ri + 1].wi, row).some(([a]) => a < o.baseD + 0.5);
+        return false; });
+      if (cornerHit) return;
       // hündür penal: yalnız heç bir sırada qonşusu yoxdursa
       if (rs.length > 1 ? rs.some(row => ivs(md.wi, row).some(([a, b]) => side === 'l' ? Math.abs(b - x) < 2 : Math.abs(a - x) < 2)) : busy) return;
       // panel qapı / pəncərə / radiator / kolon tərəfə 20 mm çıxır — orada maneə varsa qoyulmur
@@ -8921,6 +8937,12 @@ function kitchenExt(pl, o, plan, G, S) {
       get(md)[side === 'l' ? 'pl' : 'pr'] = 1;
     });
   });
+  // üz-üzə iki panel bir boşluğa sığmırsa (məs. 30 mm-ə 18 + 18) — biri götürülür (hündür penalınkı qalır); yoxsa sıra divardan çıxırdı
+  mods.forEach(A => { const ea = X.get(A); if (!ea || !ea.pr) return;
+    mods.forEach(B => { const eb = X.get(B); if (B === A || !eb || !eb.pl || B.wi !== A.wi || !ea.pr) return;
+      const xa = A.s + A.W + (ea.tr || 0), xb = B.s - (eb.tl || 0);
+      if (xb < xa - 0.5 || xb - xa >= 2 * ft - 0.5 || !rows(A).some(r => rows(B).includes(r))) return;
+      if (tallR.includes(B.role) && !tallR.includes(A.role)) ea.pr = 0; else eb.pl = 0; }); });
   return X;
 }
 function kitchenApply(project, S, o0, X) {

@@ -6,3 +6,4 @@ ios/
 __pycache__/
 *.pyc
 www/js/engine.min.js
+tools/out/

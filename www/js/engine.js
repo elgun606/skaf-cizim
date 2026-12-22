@@ -107,6 +107,12 @@ function normSettings(s) {
     return r;
   });
   // Hər mebel növü üçün standartlar: '*' — bütün şkaflar, digərləri — şablon adı
+  // mətbəx modullarının ölçü düymələri: istifadəçinin yazıb əlavə etdiyi ölçülər (alt / üst / penal …) — standart siyahının yanında
+  { const q = isObj(out.kchip) ? out.kchip : {}; out.kchip = {};
+    Object.keys(KSTD).forEach(kt => { const K = KSTD[kt], src = isObj(q[kt]) ? q[kt] : {}, r = {};
+      ['W', 'H', 'D', 'elev'].forEach(f => { const rg = f === 'elev' ? K.elev : K[f + 'r']; if (!rg || !Array.isArray(src[f])) return;
+        const a = [...new Set(src[f].map(v => Math.round(num(v))).filter(v => v >= rg[0] && v <= rg[1]))].slice(-10); if (a.length) r[f] = a; });
+      if (Object.keys(r).length) out.kchip[kt] = r; }); }
   const std = isObj(out.std) ? out.std : {}; out.std = {};
   Object.keys(std).forEach(k => { if ((k === '*' || PRESETS[k]) && isObj(std[k])) out.std[k] = pickStd(std[k]); });
   // PVC kromka: qalınlıq seçimləri, qiymətlər, kəsimdən çıxılma
@@ -270,13 +276,13 @@ const PRESETS = {
 
 
 // Standart kimi yadda saxlanan sahələr
-const STD_KEYS = ['fit', 'join', 'backMount', 'backFit', 'top', 'bottom', 'ltop', 'abot', 'backType', 'drawerType', 'antMode', 'antJoint', 'body', 'facade', 'back', 'W', 'H', 'D', 'antresol'];
+const STD_KEYS = ['fit', 'join', 'backMount', 'backFit', 'top', 'bottom', 'ltop', 'abot', 'backType', 'drawerType', 'antMode', 'antJoint', 'body', 'facade', 'back', 'W', 'H', 'D', 'antresol', 'elev'];
 function pickStd(o) {
   const r = {};
   STD_KEYS.forEach(k => { if (o[k] !== undefined && o[k] !== null && o[k] !== '') r[k] = o[k]; });
   if (isObj(o.plinth)) { const pl = {}; ['type', 'h', 'front', 'sides', 'setback'].forEach(k => { if (o.plinth[k] !== undefined && o.plinth[k] !== '') pl[k] = o.plinth[k]; }); if (Object.keys(pl).length) r.plinth = pl; }
   if (isObj(o.handle)) r.handle = clone(o.handle);
-  ['W', 'H', 'D', 'antresol'].forEach(k => { if (r[k] !== undefined) { const v = num(r[k]); if (v > 0 || (k === 'antresol' && v === 0)) r[k] = v; else delete r[k]; } });
+  ['W', 'H', 'D', 'antresol', 'elev'].forEach(k => { if (r[k] !== undefined) { const v = num(r[k]); if (v > 0 || ((k === 'antresol' || k === 'elev') && v === 0)) r[k] = v; else delete r[k]; } });
   return r;
 }
 // generic — «Bütün şkaflar» standartı; keepLook — şablonun öz dizaynı (rəng, tutacaq) saxlanır
@@ -284,6 +290,7 @@ function applyStd(c, st, generic, keepLook) {
   if (!isObj(st)) return c;
   Object.keys(st).forEach(k => {
     if (generic && kitchenOf(c) && /^(W|H|D|antresol|top|bottom|plinth|backType)$/.test(k)) return;
+    if (k === 'elev' && (generic || !kitchenOf(c))) return;   // asılma hündürlüyü — yalnız mətbəx modulunun öz standartında
     if (keepLook && /^(body|facade|handle)$/.test(k)) return;
     if (k === 'plinth') c.plinth = Object.assign({}, c.plinth || {}, st.plinth);
     // ümumi standartda tutacağın yeri / istiqaməti götürülmür: hər şkaf növünün öz yeri var (üst dolabda aşağıda, qarderobda ortada)

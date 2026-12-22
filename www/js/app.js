@@ -938,6 +938,7 @@ function kitModBind() {
     // siyahıda şkaflar arasındakı boş yerə toxunmaq — bütün şkaflar
     if (t.id === 'cabChips' && P().cabinets.length > 1 && !ui.all) allOn(); });
   document.addEventListener('change', e => { const t = e.target; if (t && t.tagName === 'SELECT' && t.dataset && t.dataset.all) allSet(t.dataset.all, t.value); });
+  document.addEventListener('change', e => { const t = e.target; if (!t || t.tagName !== 'INPUT' || !t.dataset || !t.dataset.kchip) return; const n = parseFloat(String(t.value).replace(',', '.')); if (!isFinite(n) || !String(t.value).trim()) return; kstdPick(n, t.dataset.kchip, true); });
   document.addEventListener('toggle', e => { if (e.target && e.target.id === 'kvarBox') { ui.kvarOpen = e.target.open; if (e.target.open) setTimeout(renderKvarList, 20); } }, true);
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-kvar]'); if (!b || (e.target.closest('#kvZoom'))) return; const v = +b.dataset.kvar; clearTimeout(kvPend); kvPend = setTimeout(() => { kvPend = 0; kitVarApply(v); }, 400); });   // 400 ms gözlə — ikinci basış böyütməkdir
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-pin]'); if (b) pinToggle(); });
@@ -5502,11 +5503,16 @@ function obstHTML(c) {
 // Mətbəx modulu: standart ölçülər bir toxunuşla
 function kitchenChips(c) {
   const kt = E.kitchenOf(c), K = kt && E.KSTD[kt]; if (!K) return '';
-  const row = (k, lab, list, cur) => `<div class="kchips"><span>${lab}</span>${list.map(v => `<button type="button" class="chip${Math.round(cur) === v ? ' on' : ''}" data-act="kstd" data-f="${k}" data-v="${v}">${v}</button>`).join('')}</div>`;
+  // standart siyahı + istifadəçinin yazıb əlavə etdikləri (×) + «başqa» xanası; ★ — yeni modullarda standart (dəyişənə qədər)
+  const own = (S.kchip && S.kchip[kt]) || {}, st = (S.std && S.std[c.kind]) || {};
+  const row = (k, lab, list, cur) => { const mine = (own[k] || []).filter(v => !list.includes(v)), all = [...new Set(list.concat(mine))].sort((a, q) => a - q);
+    return `<div class="kchips"><span>${lab}</span>${all.map(v => { const b = `<button type="button" class="chip${Math.round(cur) === v ? ' on' : ''}" data-act="kstd" data-f="${k}" data-v="${v}">${st[k] === v ? '★ ' : ''}${v}</button>`;
+      return mine.includes(v) ? `<span class="kown">${b}<button type="button" class="kx" data-act="kchipDel" data-f="${k}" data-v="${v}" aria-label="${v} ölçüsünü siyahıdan sil">×</button></span>` : b; }).join('')}<input class="inp kin" inputmode="numeric" data-kchip="${k}" placeholder="başqa" aria-label="${lab} — başqa ölçü yazın"></div>`; };
   const wt = c.worktop && c.worktop.on ? c.worktop.t : 0;
   return `<div class="kstd"><b>Mətbəx ${K.name} — standart ölçülər</b>
+    <span class="info">Siyahıda olmayan ölçünü «başqa» xanasına yazın: siyahıya əlavə olunur, sonra təkrar yazmadan seçilir. Seçdiyiniz ölçü (★) dəyişənə qədər yeni layihələrdə bu modulun standartı olur.</span>
     ${row('W', 'En', K.W, c.W)}${row('H', kt === 'base' ? 'Hündürlük (səthsiz)' : 'Hündürlük', K.H, c.H)}${row('D', 'Dərinlik', K.D, c.D)}${K.elevStd ? row('elev', 'Altı yerdən', K.elevStd, c.elev) : ''}
-    <span class="info">${kt === 'base' ? 'Korpus 720 + ayaq 100–150 mm; səthlə (' + (wt || 38) + ' mm) ' + fmt(c.H + (wt || 0)) + ' mm. Dərinlik qapı daxil; səth ' + fmt(c.D + ((c.worktop || {}).over || 20)) + ' mm.' : kt === 'wall' ? 'Üst modul səthdən 550–650 mm yuxarı asılır; dərinlik 300–350 mm.' : 'Penal: soba, soyuducu, mikrodalğalı üçün; hündürlük üst modulların üstü ilə bir səviyyədə.'}</span></div>`;
+    <span class="info">${kt === 'base' ? 'Hündürlük ayaq daxil: korpus ' + fmt(c.H - ((c.plinth && c.plinth.h) || 0)) + ' + ayaq ' + fmt((c.plinth && c.plinth.h) || 0) + ' mm; səthlə (' + (wt || 30) + ' mm) ' + fmt(c.H + (wt || 30)) + ' mm (standart 900). Dərinlik qapı daxil; səth ' + fmt(c.D + ((c.worktop || {}).over || 20)) + ' mm.' : kt === 'wall' ? 'Üst modul səthdən 600 mm yuxarı asılır (altı yerdən 1500); standart 700 × 350 mm.' : 'Penal: soba, soyuducu, mikrodalğalı üçün; standart 2200 mm — üst modulların üstü ilə bir səviyyədə.'}</span></div>`;
 }
 // Üst / alt panellər: antresol varsa antresol və əsas korpus ayrıca bloklarda
 function topBottomHTML(c, seg) {
@@ -6457,6 +6463,18 @@ function stdHTML() {
       <label class="fld"><span>Tutacaq rəngi</span><select class="inp" data-std="handle.fin"><option value="">Dəyişmə</option>${E.FINISHES.filter(f => f.id !== 'custom').map(f => `<option value="${f.id}"${hd.fin === f.id ? ' selected' : ''}>${esc(f.name)}</option>`).join('')}</select></label></div>
     <div class="grid3">${['W', 'H', 'D'].map(f => `<label class="fld"><span>${{ W: 'En', H: 'Hündürlük', D: 'Dərinlik' }[f]}</span><div class="inpmm" data-u="mm"><input class="inp" inputmode="decimal" data-std="${f}" value="${get(f) === undefined ? '' : fin(get(f))}" placeholder="${tpl ? fmt(tpl[f]) : '—'}"></div></label>`).join('')}</div>
     ${count(kind) ? `<div class="row"><button type="button" class="btn ghost" data-act="stdReset">Bu növün standartlarını sil</button></div>` : ''}`;
+}
+// mətbəx modulunun ölçüsü: modula yazılır, bu növün yeni modulları üçün standart olur; yazılıbsa — düymələrə əlavə olunur
+function kstdPick(v, f, typed) {
+  const c = C(), kt = c && E.kitchenOf(c), K = kt && E.KSTD[kt]; if (!K || !['W', 'H', 'D', 'elev'].includes(f)) return;
+  const rg = f === 'elev' ? K.elev : K[f + 'r'];
+  if (!isFinite(v) || v < rg[0] || v > rg[1]) { toast('Mətbəx ' + K.name + ': ' + rg.join('–') + ' mm arasında yazın'); renderCabArea(); return; }
+  v = Math.round(v); c[f] = v; afterEdit('c.' + f, 'btn');
+  S.std = S.std || {}; S.std[c.kind] = Object.assign({}, S.std[c.kind] || {}, { [f]: v });
+  const list = f === 'elev' ? (K.elevStd || []) : K[f];
+  if (typed && !list.includes(v)) { S.kchip = S.kchip || {}; const q = S.kchip[kt] = S.kchip[kt] || {}; q[f] = (q[f] || []).filter(x => x !== v).concat([v]); }
+  S = E.normSettings(S); touchS(); renderCabArea();
+  if (typed) toast(v + ' mm əlavə olundu və standart oldu');
 }
 function stdPut(f, v) {
   const kind = ui.stdKind && (ui.stdKind === '*' || E.PRESETS[ui.stdKind]) ? ui.stdKind : '*';
@@ -11082,7 +11100,8 @@ async function act(a, t) {
     case 'obstDel': { const c = C(); c.obst.splice(+t.dataset.i, 1); afterEdit('c.obst', 'btn'); break; }
     case 'secSplit': { const c = C(), b = E.build(c, S), sc = b.secs[ui.sec]; if (sc) splitSection(ui.sec, sc.x0 + sc.w / 2); break; }
     case 'upGrip': { const c = C(), v = t.dataset.v; if (!c) break; delete c.fdrop; delete c.golaU; if (v === 'drop') c.fdrop = 20; else if (v === 'gola') c.golaU = 30; afterEdit('c.fdrop', 'btn'); renderCabArea(); break; }
-    case 'kstd': { const c = C(), f = t.dataset.f; c[f] = +t.dataset.v; afterEdit('c.' + f, 'btn'); renderCabArea(); break; }
+    case 'kstd': { kstdPick(+t.dataset.v, t.dataset.f, false); break; }
+    case 'kchipDel': { const kt = E.kitchenOf(C()), f = t.dataset.f, v = +t.dataset.v, q = S.kchip && S.kchip[kt]; if (q && q[f]) { q[f] = q[f].filter(x => x !== v); S = E.normSettings(S); touchS(); } renderCabArea(); toast(v + ' mm siyahıdan silindi'); break; }
     case 'cncMdf': { if (E.ensureDecor(S, 'mdf-membran')) touchS(); const mdf = E.matById(S, 'mdf-membran'); if (mdf) { target('pm').matId = mdf.id; afterEdit('pm.matId', 'btn'); } break; }
     case 'hingeReset': { const m = target('pm'); delete m.hingePos; delete m.hingeN; afterEdit('pm.hingePos', 'btn'); break; }
     case 'doorRowDel': {   // bölmədə əsas və ya antresol qapısını ayrıca silir — o biri yerində qalır

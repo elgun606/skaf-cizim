@@ -2551,6 +2551,8 @@ function placeHandle(hd, kind, w, h, open, floorY, cab) {
   // lift — yuxarı açılan qapı (tutacaq aşağıda, ortada); flap — aşağı açılan qapı (yuxarıda, ortada)
   if (pos === 'auto') pos = kind === 'lift' ? 'bottom' : kind === 'flap' ? 'top' : kind === 'drawer' ? (h <= 300 ? 'center' : 'top') : (top <= 1150 ? 'top' : (floorY >= 1000 ? 'bottom' : 'std'));
   let orient = M.edge ? 'h' : M.one ? 'h' : hd.orient !== 'auto' ? hd.orient : kind !== 'door' ? 'h' : 'v';
+  // alçaq qapı (antresol və s.): şaquli tutacaq sığmırsa — avtomatik üfüqi
+  if (orient === 'v' && hd.orient === 'auto' && !M.full && M.len > h - 30 && M.len <= w - 10) orient = 'h';
   const len = M.full ? w : M.len, half = (orient === 'v' ? len : M.th || M.len) / 2, m0 = 50;
   let v;
   if (M.edge) v = pos === 'bottom' ? 0 : h;
@@ -8118,11 +8120,11 @@ function normKitchen0(o) {
     // gola profil (tutacaqsız): alt modulların fasadları üstdən G mm qısa, profil səthin altında; üst modul və penallar — bas-aç və ya adi tutacaq
     gola: (() => { const g = isObj(o.gola) ? o.gola : {}; return { on: !!g.on, G: clamp(num(g.G, 30), 20, 50), up: ['same', 'drop', 'short', 'gola'].includes(g.up) ? g.up : 'push', ud: clamp(num(g.ud, 20), 10, 40), col: ['steel', 'black', 'white', 'gold'].includes(g.col) ? g.col : 'steel' }; })(),
     // mətbəx aksesuarları: firma ('' — Parametrlərdəki), damperli petlə, üst modulda qaldırıcı, zibil qabı, qabquruducu, qaşıq qabı, künc mexanizmi, relinq, LED
-    acc: (() => { const q = isObj(o.acc) ? o.acc : {}, on = k => q[k] !== false; return { brand: HW_BRANDS[q.brand] ? q.brand : '', grill: on('grill'), tray: on('tray'), soft: on('soft'), lift: q.lift === 'none' ? 'none' : 'HK', bin: on('bin'), dryer: on('dryer'), cutlery: on('cutlery'), corner: on('corner'), rail: on('rail'), led: on('led') }; })(),
+    acc: (() => { const q = isObj(o.acc) ? o.acc : {}, on = k => q[k] !== false; return { brand: HW_BRANDS[q.brand] ? q.brand : '', grill: on('grill'), tray: on('tray'), soft: on('soft'), lift: q.lift === 'HK' ? 'HK' : 'none',   /* standart: petlə (yana açılır); qaldırıcı — seçim */ bin: on('bin'), dryer: on('dryer'), cutlery: on('cutlery'), corner: on('corner'), rail: on('rail'), led: on('led') }; })(),
     corner: clamp(num(o.corner, 900), 800, 1200),
     wtType: WT_TYPES[o.wtType] ? o.wtType : 'lam38',   // iş səthinin növü
     apron: { on: !!(isObj(o.apron) && o.apron.on) },
-    drN: [2, 3, 4].includes(+o.drN) ? +o.drN : 3,
+    drN: [2, 3, 4].includes(+o.drN) ? +o.drN : 3, drMod: o.drMod !== false && o.drMod !== 'false',
     sinkCorner: !!o.sinkCorner,   // moyka L-küncündə (künc moyka modulu)   // siyirməli modulda siyirmə sayı (hamısında eyni)
     // vitrin və açıq rəflər: şüşə qapı — üst sıranın uclarında / hamısında; açıq rəf — üst sıranın sərbəst ucunda (divara / penala söykənmir)
     vitr: (() => { const v = isObj(o.vitr) ? o.vitr : {}; return { glass: ['ends', 'all'].includes(v.glass) ? v.glass : 'none', open: v.open === 'ends' ? 'ends' : 'none' }; })(),   // fartuk paneli (səth ilə üst modul arası)
@@ -8592,6 +8594,8 @@ function kitchenPlan0(project, S, o0, X) {
     if (hobPref !== null) pen += Math.abs(hcc - hobPref) * (o.hob.at >= 0 ? 5 : hPt ? 1.5 : 0.4);
     if (winUp.some(q => hb.a < q.b && hb.b > q.a)) pen += 2500;
     if (nearCorner(hb.a, hb.b)) pen += 400; if (nearCorner(sk.a, sk.b)) pen += 150;
+    // moyka penalın / soyuducunun yanında olmasın (su sıçrayır, yan tərəfdə səth qalmır): yanına 450 mm-dən yaxın hündür modul — cərimə
+    slots.forEach(q => { if (q.row !== 'tall') return; const g = q.b <= sk.a + 1e-6 ? sk.a - q.b : q.a >= sk.b - 1e-6 ? q.a - sk.b : -1; if (g >= 0 && g < 450) pen += (q.role === 'fridge' ? 2200 : 1600) + (450 - g) * 3; });
     // qırıntı: 150-dən dar boşluq (doldurucu) və 300-dən dar (dar modul)
     const occd = low.concat([sk, hb].concat(dwI ? [dwI] : [], wmI ? [wmI] : [])).sort((x, y) => x.a - y.a); let c0 = 0;
     occd.forEach(q => { const g = q.a - c0; if (g > 1 && g < 150) pen += 120; else if (g >= 150 && g < 300) pen += 40; c0 = Math.max(c0, q.b); }); { const g = U - c0; if (g > 1 && g < 150) pen += 120; else if (g >= 150 && g < 300) pen += 40; }
@@ -8763,6 +8767,19 @@ function kitchenPlan0(project, S, o0, X) {
   }
   if (wallGaps.length) info.push('Montaj boşluğu: ' + wallGaps.map(q => PLAN_NAMES[toWall(q.a).wi] + ' divarının ' + (q.a < 1e-6 ? 'başında' : 'sonunda')).join(', ') + ' ' + fmt(o.wallGap) + ' mm boş saxlanıldı — modullar divara söykənmir, boşluq planka ilə bağlanır (planka yerində divara uyğun kəsilir)');
   fillers.filter(f => !f.wall).forEach(f => info.push((o.extra.fillMode === 'widen' ? 'Dar boşluq (qonşu modul enlənir, olmasa planka) ' : 'Doldurucu planka ') + fmt(Math.round(f.b - f.a)) + ' mm — ' + PLAN_NAMES[toWall(f.a).wi] + ' divarı, soldan ' + fmt(Math.round(toWall(f.a).s)) + ' mm (' + (f.row === 'up' ? 'üst' : 'alt') + ' sıra)'));
+  // siyirməli modul (standart 3 siyirmə): əsasən plitənin altı; duxovka plitənin altındadırsa — plitəyə ən yaxın adi alt modul; yer yoxdursa xəbərdarlıq
+  if (o.drMod) {
+    const hobDr = hob && (o.oven.place !== 'hob' || hob.noOven) && R.hobUnder !== 'base';
+    if (!hobDr && !lowMods.some(m => m.role === 'drawers')) {
+      const ref = hob || sink, rc = ref ? (ref.a + ref.b) / 2 : 0;
+      // kolon, boru, radiator olan yerə siyirmə qoyulmur (siyirmə maneəyə görə kəsilə bilmir)
+      const obU = []; plan.objs.forEach(ob => { const T0 = PLAN_OBJ[ob.t]; if (!T0 || T0.g !== 'build' || !(ob.y < o.wt) || (ob.H > 0 && ob.y + ob.H <= 0)) return;
+        runs.forEach(r => { if (ob.w !== r.wi) return; const x0 = Math.max(ob.x, r.r0), x1 = Math.min(ob.x + ob.W, r.r1); if (x1 > x0) obU.push([r.u0 + x0 - r.r0, r.u0 + x1 - r.r0]); }); });
+      const cand = lowMods.filter(m => m.role === 'base' && !m.keep && !m.pin && m.b - m.a >= 400 - 0.5 && m.b - m.a <= 1000 + 0.5 && !obU.some(([x0, x1]) => m.a < x1 - 1 && m.b > x0 + 1)).sort((x, y) => Math.abs((x.a + x.b) / 2 - rc) - Math.abs((y.a + y.b) / 2 - rc));
+      if (cand.length) cand[0].role = 'drawers';
+      else warn.push('Siyirməli modul (' + o.drN + ' siyirmə) yerləşmədi — alt sırada 400 mm-dən enli adi modul yoxdur' + (hob && o.oven.place === 'hob' ? ', plitənin altında duxovka var' : '') + '. Duxovkanı penala keçirin və ya modulu əl ilə siyirməli edin');
+    }
+  }
   // 6) modullar → şkaf təsviri
   const NAME = { penal: 'Penal ' + fmt(o.penal.W) + ' (rəfli)', fridge: F.type === 'built' ? 'Soyuducu penalı' : F.box === 'full' ? 'Soyuducu qutusu (qapılı)' : F.box === 'side' ? 'Soyuducu qutusu' : F.box === 'top' ? 'Soyuducu üstü qutu' : 'Soyuducu yeri', ovenTall: o.mw.place === 'tall' ? 'Duxovka + mikrodalğalı penalı' : 'Duxovka penalı', mwTall: 'Mikrodalğalı penalı', mwUpper: 'Üst modul (mikrodalğalı)', sink: 'Moyka altı', dw: 'Qabyuyan yeri', wm: o.wm.type === 'free' ? 'Paltaryuyan yeri (sərbəst)' : 'Paltaryuyan yeri', hob: o.oven.place === 'hob' ? 'Plitə altı (duxovka)' : 'Plitə altı', drawers: 'Siyirməli modul', base: 'Alt modul', narrow: 'Dar modul', cargo: 'Kargo modulu', corner: 'Künc modulu', hood: 'Aspirator modulu', hoodFree: o.hood.type === 'none' ? 'Plitə üstü (boş)' : 'Aspirator yeri (' + (o.hood.type === 'chimney' ? 'divar' : 'maili') + ')', wall: 'Üst modul' };
   const mods = lowMods.filter(md => !md.keep).concat(upMods, antMods).sort((x, y) => x.a - y.a || (x.row === 'up') - (y.row === 'up')).map(md => {

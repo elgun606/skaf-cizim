@@ -226,5 +226,21 @@ for (const shape of ['line', 'L', 'U']) for (let A = 1800; A <= 5200; A += 260) 
   const r = E.kitchenApply({ cabinets: [], plan: E.kitchenRoom(A, B, 2700) }, S, { shape, walls: shape === 'line' ? [0] : shape === 'L' ? [0, 1] : [0, 1, 2] }); if (!r.ok) continue;
   r.project.cabinets.forEach((c, i) => { const g = E.kitModGaps(r.project, S, i); ok(!g || (g.L < 1 && g.R < 1), shape + ' ' + A + '×' + B + ': «' + c.name + '» yanında örtülməmiş boşluq ' + (g && [g.L, g.R])); });
 }
+// modul bölgüsü qapı eninə görə; sonradan yan-yana modulları yenidən bölmək — qonşular yerində qalır, toqquşma / xəbərdarlıq yoxdur
+for (let k = 0; k < 60; k++) {
+  const shape = pick(['line', 'L', 'U']), A = 2400 + Math.round(rnd() * 3200), B = 1800 + Math.round(rnd() * 2200), mods = { split: pick(['auto', 'single', 'double']), doorMax: pick([500, 600, 650]) };
+  const r = E.kitchenApply({ cabinets: [], plan: E.kitchenRoom(A, B, 2700) }, S, { shape, walls: shape === 'line' ? [0] : shape === 'L' ? [0, 1] : [0, 1, 2], mods, variant: pick([0, 1, 2]) }); if (!r.ok) continue;
+  const p = r.project, tag = 'bölgü ' + shape + ' ' + A + '×' + B + ' ' + JSON.stringify(mods);
+  p.cabinets.forEach(c => { if (['base', 'wall'].includes(c.krole) && !c.klift && !c.kopen && c.sections.length === 1 && !(c.sections[0].drawers > 0) && c.sections[0].doors > 0 && mods.split !== 'single') ok(c.W / c.sections[0].doors <= mods.doorMax + 160 || c.sections[0].doors === 2, tag + ': qapı enli ' + c.W); });
+  const L0 = E.computePlanLayout(p, S), pos0 = new Map(L0.items.map(it => [p.cabinets[it.i].id, Math.round(it.s) + ':' + it.wi]));
+  const ci = p.cabinets.findIndex(c => ['base', 'wall'].includes(c.krole) && E.kitchenRegroupCand(p, S, p.cabinets.indexOf(c)).length > 1); if (ci < 0) continue;
+  const cand = E.kitchenRegroupCand(p, S, ci), n = Math.max(1, cand.length + pick([-1, 0, 1])), mode = pick(['1', '2', 'dr']);
+  const x = E.kitchenRegroup(p, S, cand.map(q => q.id), n, mode); if (!x.ok) { ok(/olmaz|ən azı/.test(x.msg), tag + ' yenidən bölgü: ' + x.msg); continue; }
+  const L = E.computePlanLayout(x.project, S), tot = cand.reduce((t, q) => t + q.W, 0), nw = x.project.cabinets.filter(c => !p.cabinets.some(o => o.id === c.id));
+  ok(nw.length === n && Math.abs(nw.reduce((t, c) => t + c.W, 0) - tot) < 1.5, tag + ' yenidən bölgü eni ' + tot + ' → ' + nw.map(c => c.W));
+  ok(L.warn.length <= L0.warn.length, tag + ' yenidən bölgüdən sonra xəbərdarlıq: ' + L.warn[0]);
+  L.items.forEach(it => { const c = x.project.cabinets[it.i]; if (pos0.has(c.id) && !cand.some(q => q.id === c.id)) ok(pos0.get(c.id) === Math.round(it.s) + ':' + it.wi, tag + ' qonşu yerindən oynadı: ' + c.name); });
+  x.project.cabinets.forEach(c => { try { E.build(c, S); } catch (e) { ok(false, tag + ' build: ' + e.message); } });
+}
 if (bad) { console.log('mətbəx qurucusu: ' + bad + ' problem (' + checks + ' yoxlama)'); process.exit(1); }
 console.log('mətbəx qurucusu: problem yoxdur (' + checks + ' yoxlama)');

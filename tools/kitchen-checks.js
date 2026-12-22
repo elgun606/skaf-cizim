@@ -47,6 +47,9 @@ function kitchenChecks(r, o, tag, ok, S) {
     else if (/^Soyuducu yeri/.test(c.name)) ok(Math.abs(c.H - P.o.fridge.H) < 1, tag + ' sərbəst soyuducu yeri ' + c.H);
     else if (/penalı|Soyuducu|^Penal/.test(c.name)) ok(Math.abs(c.H - (P.o.fridge.to === 'ceil' && /Soyuducu/.test(c.name) ? K.ceilH : K.tallH)) < 1, tag + ' penal hündürlüyü: ' + c.name + ' ' + c.H + ' ≠ ' + K.tallH);
     else ok(Math.abs(c.H - K.baseH) < 1 && c.worktop && c.worktop.on, tag + ' alt modul hündürlüyü / səth: ' + c.name + ' ' + c.H);
+    // qapı eni: adi alt / üst modulda qapı seçilən ən böyük endən enli olmur (qaldırıcılı üst qapı, siyirmə, açıq rəf, birləşmiş korpus — sayılmır)
+    if (['base', 'wall'].includes(c.krole) && !c.klift && !c.kopen && !c.kjoin && c.sections.length === 1 && !(c.sections[0].drawers > 0) && c.sections[0].doors > 0 && P.o.mods && P.o.mods.split !== 'single') {
+      const dn = c.sections[0].doors, wD = c.W / dn; ok(wD <= P.o.mods.doorMax + 160 || c.W >= 500 && dn === 2, tag + ' qapı çox enlidir: ' + c.name + ' ' + c.W + ' / ' + dn + ' qapı'); }
     if (c.worktop && c.worktop.on && !E.isCornerKind(c.kind)) ok(c.worktop.t === P.o.wtT, tag + ' səthin qalınlığı ' + c.worktop.t + ' ≠ ' + P.o.wtT);
     if (!(c.elev > 0) && c.plinth && !c.nicheFloor && !c.appl) ok(P.o.legH > 0 ? c.plinth.type === 'legs' && c.plinth.h === P.o.legH : c.plinth.type !== 'legs', tag + ' ayaqlar ' + JSON.stringify([c.plinth.type, c.plinth.h]) + ' ≠ ' + P.o.legH + ': ' + c.name);
   });

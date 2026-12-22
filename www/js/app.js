@@ -902,6 +902,41 @@ function kitQuickHTML(c) {
   if (!h) return '';
   return `<details class="box kmod" id="kqBox" open style="margin-bottom:12px"><summary>Modulun qurulması<span class="tag">mətbəx</span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div style="display:flex;flex-direction:column;gap:10px;padding:0 12px 12px">${h}</div></details>`;
 }
+// Yan-yana modulları birlikdə yenidən bölmək: neçə modul, neçə qapı (və ya siyirmə)
+function kitRegHTML(c) {
+  if (!c || !c.kis || ui.all) return '';
+  let cand; try { cand = E.kitchenRegroupCand(P(), S, ui.cab); } catch (e) { logErr(e, 'kreg'); return ''; }
+  if (!cand.length) return '';
+  const key = cand.map(q => q.id).join(','), sc = c.sections[0] || {}, up = c.elev > 0;
+  if (!ui.kreg || ui.kreg.key !== key) ui.kreg = { key, sel: cand.map(q => q.id), n: cand.length, mode: sc.drawers > 0 ? 'dr' : sc.doors === 2 ? '2' : '1' };
+  const R = ui.kreg; R.sel = R.sel.filter(id => cand.some(q => q.id === id)); if (!R.sel.length) R.sel = [c.id];
+  if (up && R.mode === 'dr') R.mode = '1';
+  const list = cand.slice().sort((a, b) => a.s - b.s), tot = cand.filter(q => R.sel.includes(q.id)).reduce((t, q) => t + q.W, 0);
+  const w = tot / R.n, d = R.mode === '2' ? 2 : 1;
+  const b = (act, v, l, on, dis) => `<button type="button" data-act="${act}" data-v="${v}" aria-pressed="${!!on}"${dis ? ' disabled' : ''}>${l}</button>`;
+  let h = `<div class="fld"><span>Hansı modullar (yan-yana)<br><span class="info">toxunub seçin — seçilənlər birlikdə yenidən bölünür</span></span><div class="seg" role="group" style="flex-wrap:wrap">${list.map(q => b('kregT', q.id, (q.id === c.id ? '● ' : '') + fmt(q.W), R.sel.includes(q.id))).join('')}</div></div>`;
+  h += `<div class="fld"><span>Neçə modul</span><div class="row" style="gap:6px;align-items:center"><button type="button" class="btn ghost" data-act="kregN" data-v="-1"${R.n <= 1 ? ' disabled' : ''}>−</button><b style="min-width:2em;text-align:center">${R.n}</b><button type="button" class="btn ghost" data-act="kregN" data-v="1"${R.n >= 12 ? ' disabled' : ''}>+</button></div></div>`;
+  h += `<div class="fld"><span>Hər modulda</span><div class="seg" role="group" style="flex-wrap:wrap">${b('kregM', '1', '1 qapı', R.mode === '1')}${b('kregM', '2', '2 qapı', R.mode === '2')}${up ? '' : b('kregM', 'dr', 'Siyirmələr', R.mode === 'dr')}</div></div>`;
+  const big = R.mode !== 'dr' && w / d > ((P().kit && P().kit.mods && P().kit.mods.doorMax) || 600) + 0.5;
+  h += `<span class="info">${fmt(Math.round(tot))} mm → ${R.n} modul × ~${fmt(Math.round(w))} mm${R.mode === 'dr' ? ', siyirməli' : ' · qapı ~' + fmt(Math.round(w / d)) + ' mm'}${big ? ' — <b>qapı enlidir</b>, ağır olur: modul sayını artırın və ya 2 qapı seçin' : ''}</span>`;
+  h += `<div class="row" style="margin-top:8px"><button type="button" class="btn" data-act="kregGo">Yenidən böl</button></div>`;
+  return `<details class="box kmod" id="kregBox" style="margin-bottom:12px"${ui.kregOpen ? ' open' : ''}><summary>Modul və qapı bölgüsü<span class="tag">mətbəx</span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div style="display:flex;flex-direction:column;gap:10px;padding:0 12px 12px">${h}</div></details>`;
+}
+function kregAct(act, v) {
+  const R = ui.kreg; if (!R) return; ui.kregOpen = true;
+  if (act === 'kregT') { const i = R.sel.indexOf(v); if (i >= 0) { if (R.sel.length > 1) R.sel.splice(i, 1); } else R.sel.push(v); R.n = Math.max(1, Math.min(12, R.sel.length)); }
+  else if (act === 'kregN') R.n = Math.max(1, Math.min(12, R.n + parseInt(v, 10)));
+  else if (act === 'kregM') R.mode = v;
+  else if (act === 'kregGo') {
+    const p = P(), r = E.kitchenRegroup(p, S, R.sel.slice(), R.n, R.mode);
+    if (!r.ok) { toast(r.msg); return; }
+    const keep = r.project.cabinets.findIndex(q => !p.cabinets.some(o => o.id === q.id));
+    p.cabinets = r.project.cabinets; ui.cab = keep >= 0 ? keep : Math.min(ui.cab, p.cabinets.length - 1); ui.kreg = null;
+    ui.sec = 0; ui.part = null; ui.hl = null; touchP(); renderOlcu(); mark3D(); renderTop();
+    toast('Yenidən bölündü: ' + r.msg + (r.warn && r.warn.length ? ' · ' + r.warn[0] : '')); return;
+  }
+  renderCabArea();
+}
 function kqApply(r, msg) {
   if (!r.ok) { toast(r.msg); return; }
   const p = P(); p.cabinets = r.project.cabinets;
@@ -1126,7 +1161,7 @@ function renderCabArea() {
     return;
   }
   el.innerHTML = `
-    ${pinHTML(c)}${c.kis || (P().plan && P().plan.on) ? colHTML(ui.cab) : ''}${kitQuickHTML(c)}${kitModHTML(c)}
+    ${pinHTML(c)}${c.kis || (P().plan && P().plan.on) ? colHTML(ui.cab) : ''}${kitQuickHTML(c)}${kitRegHTML(c)}${kitModHTML(c)}
     <div class="dims" id="dimsBox">${stepFld('c.W', 'En', c.W, 10, 150, 6000)}${stepFld('c.H', 'Hündürlük', c.H, 10, 150, 3500)}${stepFld('c.D', 'Dərinlik', c.D, 10, 100, 1200)}</div>
     ${kitchenChips(c)}
     <div class="info" data-out="depthinfo" style="margin-top:6px">${depthInfo(c)}</div>
@@ -6794,6 +6829,8 @@ function renderKit() {
   <p class="info" style="margin:0">Divar ölçüsü tam yazılır. Divara söykənən ucda bu qədər yer boş saxlanılır, modullar divara dirənmir; boşluq yan planka ilə bağlanır və planka yerində divara uyğun kəsilir. 0 — boşluqsuz.</p>
   ${(() => { const x = o.extra || {}; return `<div class="line"><span>Sokol — divar boyu bir parça<br><span class="info">ayaqların önündə, künc birləşməsi ilə; kəsimə və hesaba düşür</span></span><button type="button" class="sw" role="switch" aria-checked="${x.sokl !== false}" data-kit="o.extra.sokl" data-v="${x.sokl === false}" aria-label="Sokol"></button></div>`
     + (x.sokl !== false ? `<div class="grid3">${num('o.extra.sb', x.sb == null ? 50 : x.sb, 'Qapılardan içəri', 0, 150)}</div><div class="fld"><span>Sokolun materialı</span>${seg('o.extra.pmat', x.pmat || 'facade', [['facade', 'Fasad kimi'], ['body', 'Korpus kimi']])}</div>` : '')
+    + `<div class="fld"><span>Modul bölgüsü (qapılar)<br><span class="info">boş yer modullara bölünəndə qapının eni nəzərə alınır: qapı ən böyük endən enli olmur, enli modul iki qapılı olur</span></span>${seg('o.mods.split', o.mods.split, [['auto', 'Qapı eninə görə ən yaxşı (standart)'], ['single', 'Hamısı tək qapılı'], ['double', 'İki qapılı, enli modullar']])}</div>`
+    + `<div class="grid3">${num('o.mods.doorMax', o.mods.doorMax, 'Qapının ən böyük eni (standart 600)', 350, 700)}</div>`
     + `<div class="fld"><span>Alt modulların üstü<br><span class="info">moyka, plitə və maşın yerləri həmişə plankalı qalır</span></span>${seg('o.extra.btop', x.btop || 'rails', [['rails', '2 planka (standart)'], ['full', 'Bütöv list']])}</div>`
     + `<div class="fld"><span>Moyka altında arxa planka<br><span class="info">moyka altı — korpus oynamasın deyə arxada şaquli bərkidici planka (duxovka və paltaryuyanın arxası açıq qalır)</span></span>${seg('o.extra.brail', x.brail === undefined ? 1 : x.brail, [[1, 'Yuxarıda (standart)'], [2, 'Yuxarıda + aşağıda'], [0, 'Yoxdur']])}</div>`
     + `<div class="line"><span>Tac — üst modulların üstündə bir parça<br><span class="info">düz planka, karniz və ya tavana qədər</span></span><button type="button" class="sw" role="switch" aria-checked="${!!x.tac}" data-kit="o.extra.tac" data-v="${!x.tac}" aria-label="Tac"></button></div>`
@@ -10753,6 +10790,7 @@ async function act(a, t) {
     case 'skNew': skNew(); break;
     case 'kitOpen': openKit(); break;
     case 'kq': kqSet(t.dataset.k, t.dataset.v); break;
+    case 'kregT': case 'kregN': case 'kregM': case 'kregGo': kregAct(a, t.dataset.v); break;
     case 'kqGrow': kqGrow(t.dataset.v); break;
     case 'colFix': colFix(+t.dataset.k, t.dataset.v); if (!$('#shDoors').hidden) renderDoors(); break;
     case 'skMetal': {

@@ -101,6 +101,7 @@ function gen(n) {
     col: yes(0.6) ? { fac: pick(DEC), facU: yes(0.4) ? pick(DEC) : '', body: yes(0.5) ? pick(DEC) : '', wt: pick(E.KIT_WT)[0], app: pick(Object.keys(E.KAPP_COL)) } : undefined,
     island: { on: island, L: rin(1200, 2400, 100), D: pick([900, 1000, 1200]), aisle: pick([1000, 1100, 1200]) },
     wallGap: pick([20, 20, 0, 10, 40]),
+    mods: { split: pick(['auto', 'auto', 'single', 'double']), doorMax: pick([600, 600, 500, 650]) },
     extra: { sokl: yes(0.9), panel: yes(0.8), fill: yes(0.85), pmat: pick(['facade', 'body']), btop: pick(['rails', 'full']), brail: pick([1, 1, 2, 0]), fillMode: pick(['trim', 'trim', 'widen']), join: yes(0.25), joinW: pick([450, 600, 400]) },
   };
   return { o, plan: E.normPlan(plan), tag: `${shape}${island ? '+ada' : ''} ${A}×${B}×${H}` };

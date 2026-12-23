@@ -281,6 +281,24 @@ for (let k = 0; k < 40; k++) {
   const r = E.kitchenApply({ cabinets: [], plan: E.normPlan(plan) }, S, { shape, walls: shape === 'line' ? [0] : shape === 'L' ? [0, 1] : [0, 1, 2], variant: k % 30, penal: { n: k % 3, W: 500, at: k % 2 ? 'other' : 'next' }, oven: { place: k % 2 ? 'tall' : 'hob' }, upper: { on: true, H: 700, gap: 600, D: 350 } }); if (!r.ok) continue;
   const hit = r.layoutWarn.filter(x => /üst-üstə düşür/.test(x)); ok(!hit.length, 'aralıqdakı maneə ' + shape + ' ' + A + ' v' + (k % 30) + ' (' + (win ? 'pəncərə' : 'qaz') + '): ' + hit[0]);
 }
+let mig = 0;
+// pəncərə yanında antresol üst modul / aspirator / penal ilə bir xətdədir (paneli kənara çıxmır); köhnə layihə açılanda düzəlir, modullar yerindən tərpənmir
+for (let k = 0; k < 60; k++) {
+  const shape = ['line', 'L', 'U'][k % 3], A = 3800 + (k * 173) % 2000, B = 3000 + (k * 97) % 1200, w = shape === 'line' ? 0 : k % 2, L = w ? B : A, W = 900 + (k % 4) * 150, plan = E.kitchenRoom(A, B, 2700), x0 = Math.round((L - W) * (0.2 + (k % 7) / 10));
+  plan.objs = [{ t: 'window', w, x: x0, y: 900, W, H: 1400, D: 250 }];
+  const r = E.kitchenApply({ cabinets: [], plan: E.normPlan(plan) }, S, { shape, walls: shape === 'line' ? [0] : shape === 'L' ? [0, 1] : [0, 1, 2], variant: k % 30, ant: { on: true, H: 350 }, upper: { on: true, H: 700, gap: 600, D: 350 }, hood: { type: k % 4 ? 'built' : 'chimney' } }); if (!r.ok) continue;
+  const tag = 'antresol/pəncərə ' + shape + ' ' + A + 'x' + B + ' v' + (k % 30), edges = p => { const Y = E.computePlanLayout(p, S), I = Y.items.filter(q => q.wi === w), c = q => p.cabinets[q.i], an = I.filter(q => c(q).krole === 'ant'), up = I.filter(q => !an.includes(q) && q.y1 > plan.H - 500 && c(q).krole !== 'cornerUp' && c(q).krole !== 'corner'), out = [];
+    [['s', q => q.s + q.W, x0], ['e', q => q.s, x0 + W]].forEach(([d, f, x]) => { const near = L2 => L2.map(f).filter(v => d === 's' ? v <= x + 60 && v > x - 400 : v >= x - 60 && v < x + 400), a = near(an), u = near(up); if (!a.length || !u.length) return; const g = d === 's' ? Math.max(...a) - Math.max(...u) : Math.min(...u) - Math.min(...a); if (g > 0.6 && g < 60) out.push(g); }); return out; };
+  ok(!edges(r.project).length, tag + ': kənara çıxır ' + edges(r.project));
+  // köhnə səhvi bərpa et: antresola panel, sonra layihəni aç
+  const p = JSON.parse(JSON.stringify(r.project)), Y0 = E.computePlanLayout(p, S), t = Y0.items.find(q => q.wi === w && p.cabinets[q.i].krole === 'ant' && !p.cabinets[q.i].sidePanel && Math.abs(q.s + q.W - x0) < 400 && Y0.items.some(u => u !== q && u.wi === w && Math.abs(u.y1 - q.y0) < 30 && Math.abs(u.s + u.W - q.s - q.W) < 1 && !p.cabinets[u.i].sidePanel)); if (!t) continue;
+  { const nx = Y0.items.filter(q => q.wi === w && q.s > t.s + 1 && p.cabinets[q.i].krole === 'ant').sort((x, y) => x.s - y.s)[0]; if (nx) { if (!(p.cabinets[nx.i].pgap >= 18)) continue; p.cabinets[nx.i].pgap -= 18; } }   // köhnə proqram kimi: növbəti antresol yerindədir
+  p.cabinets[t.i].sidePanel = 'r'; delete p.antFlush; mig++; const n = E.normProject(Object.assign({ status: 'measure' }, p), S), Y1 = E.computePlanLayout(n, S);
+  ok(!n.cabinets[t.i].sidePanel && Y1.items.every(q => { const o = Y0.items.find(z => z.i === q.i); return Math.abs(o.s - q.s) < 0.6 && Math.abs(o.W - q.W) < 0.6; }), tag + ': köhnə layihə düzəlmədi');
+  n.cabinets[t.i].sidePanel = 'r'; ok(E.normProject(n, S).cabinets[t.i].sidePanel === 'r', tag + ': istifadəçinin seçimi silindi');
+  ok(E.normProject(Object.assign({}, p, { status: 'production' }), S).cabinets[t.i].sidePanel === 'r', tag + ': istehsaldakı layihə dəyişdi');
+}
+ok(mig >= 8, 'köhnə layihə keçidi az yoxlandı: ' + mig);
 // quraşdırma və texnika qiymətə əlavə: açar bağlıdırsa yekun dəyişmir, 0 — müştəri özü alır
 { const r = E.kitchenApply({ cabinets: [], plan: E.kitchenRoom(4200, 3000, 2700) }, S, { shape: 'L', walls: [0, 1] }), cst = pr => { const p = Object.assign({}, r.project, { price: pr }), c = E.cutList(p, S, false); return E.costing(p, S, c, E.nestAll(c, S)); };
   const a = cst({}), b = cst({ montaj: true, appl: true }), z = cst({ appl: true, applP: { oven: 0, hob: 500, dw: '' } }), get = (c, id) => c.appl.find(q => q.id === id);

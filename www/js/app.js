@@ -680,26 +680,40 @@ function allMatHTML(k, label, cur, opt) {
 // Yığılma birdən: bütün şkafların üst paneli (yanların arasında / üstündə) və alt paneli (arasında / altında); TV divarında vitrin + penal da
 const isTvM = c => !!(c.gen && c.gen.t === 'tv' && c.gen.v === 'media' && (c.gen.vit || c.gen.col));
 const asmStd = c => !E.isFreeKind(c.kind);
+// mətbəxdə qruplar ayrıdır: üst modul / antresol / alt modul / penal / digər; mətbəx deyilsə hamısı birdən ('all')
+const ASM_G = [['up', 'Üst modul'], ['ant', 'Antresol'], ['low', 'Alt modul'], ['tall', 'Penal'], ['oth', 'Digər mebel']];
+const asmGrouped = () => P().cabinets.some(c => c.kis || E.kitchenOf(c) === 'ant');
+function asmGroupOf(c) { const k = E.kitchenOf(c); return !asmGrouped() ? 'all' : k === 'wall' ? 'up' : k === 'ant' ? 'ant' : k === 'base' ? 'low' : k ? 'tall' : 'oth'; }
 function asmAllHTML(seg) {
-  const cabs = P().cabinets, T = cabs.filter(c => (asmStd(c) && c.top !== 'rails') || isTvM(c)), B = cabs.filter(c => asmStd(c) || isTvM(c)); if (!T.length && !B.length) return '';
+  const all = P().cabinets.filter(c => (asmStd(c) && !E.isCornerKind(c.kind)) || isTvM(c)); if (!all.length) return '';
   const tOf = c => isTvM(c) ? (/over|Over/.test(c.gen.ctop || '') ? 'over' : 'between') : c.top, bOf = c => isTvM(c) ? (/under|Under/.test(c.gen.cbot || '') ? 'under' : 'between') : (c.plinth && c.plinth.type === 'panel' ? 'between' : c.bottom);
   const one = (L, f) => { const u = [...new Set(L.map(f))]; return u.length === 1 ? u[0] : ''; };
-  return `<h3 class="kith">Yığılma</h3>
-    ${T.length ? `<div class="fld"><span>Üst panel<br><span class="info">${T.length} mebel${cabs.some(c => c.top === 'rails') ? ' · plankalı mətbəx altları dəyişmir' : ''}</span></span>${seg('asmTop', one(T, tOf), [['between', 'Yanların arasında — içinə (standart)'], ['over', 'Yanların üstündə — üstdən']])}</div>` : ''}
-    ${B.length ? `<div class="fld"><span>Alt panel<br><span class="info">${B.length} mebel · sokol paneli olanlarda həmişə içində</span></span>${seg('asmBot', one(B, bOf), [['between', 'Yanların arasında — içinə (standart)'], ['under', 'Yanların altında']])}</div>` : ''}
-    ${cabs.some(c => isTvM(c) && c.gen.share) ? '<span class="info">TV divarında vitrin və penal ortaq yanlıdırsa, «üstdən / altında» bir ortaq lövhə olur. «Ortaq, içinə» TV divarının öz ayarındadır.</span>' : ''}`;
+  const grp = (g, nm) => { const cabs = all.filter(c => asmGroupOf(c) === g), T = cabs.filter(c => c.top !== 'rails' || isTvM(c)), ant = g === 'ant', w = g === 'all' ? 'mebel' : ant ? 'antresol' : g === 'oth' ? 'mebel' : 'modul';
+    const lab = x => nm ? nm + ' ' + x + ' panel' : (x === 'üst' ? 'Üst panel' : 'Alt panel');
+    return (T.length ? `<div class="fld"><span>${lab('üst')}<br><span class="info">${T.length} ${w}${T.length < cabs.length ? ' · plankalılar dəyişmir' : ''}</span></span>${seg('asmTop.' + g, one(T, tOf), [['between', 'Yanların arasında — içinə (standart)'], ['over', 'Yanların üstündə — üstdən']])}</div>` : '')
+      + (cabs.length ? `<div class="fld"><span>${lab('alt')}<br><span class="info">${cabs.length} ${w}${ant ? ' · planka seçiləndə antresolun döşəməsi altındakı modulun üstüdür' : cabs.some(c => c.plinth && c.plinth.type === 'panel') ? ' · sokol paneli olanlarda həmişə içində' : ''}</span></span>${seg('asmBot.' + g, one(cabs, bOf), (ant ? [['between', 'Bütöv panel, yanların arasında (standart)'], ['under', 'Bütöv panel, yanların altında'], ['rails', '2 planka (ön və arxa)']] : [['between', 'Yanların arasında — içinə (standart)'], ['under', 'Yanların altında']]))}</div>` : ''); };
+  if (!asmGrouped()) return '<h3 class="kith">Yığılma</h3>' + grp('all', '');
+  const rest = ASM_G.slice(2).map(([g, nm]) => grp(g, nm)).join('');
+  return '<h3 class="kith">Yığılma</h3>' + ASM_G.slice(0, 2).map(([g, nm]) => grp(g, nm)).join('') + (rest ? `<details class="mpall"${ui.asmRest ? ' open' : ''} data-asmrest><summary>Alt modul və penalların panelləri</summary>${rest}</details>` : '');
 }
-function asmAllSet(k, v) {
-  const p = P(); let n = 0, skip = 0;
+function asmAllSet(k0, v) {
+  const [k, g] = k0.split('.'), p = P(), ch = []; let n = 0, skip = 0, full = 0; if (g !== 'up' && g !== 'ant' && g !== 'all') ui.asmRest = true;
+  const gs = p.cabinets.map(asmGroupOf);
   p.cabinets.forEach((c, i) => {
-    if (isTvM(c)) { const g = c.gen; if (k === 'asmTop') g.ctop = v === 'over' ? (g.share ? 'shOver' : 'over') : 'in'; else g.cbot = v === 'under' ? (g.share ? 'shUnder' : 'under') : 'in';
-      { const r = c.genBase ? E.regenKeep(c.panels, c.genBase, g, S) : null; c.panels = r ? r.panels : E.genPanels(g); c.genBase = E.genStamp(g); } p.cabinets[i] = E.normCabinet(c, S); n++; return; }
-    if (!asmStd(c)) return;
+    if (gs[i] !== g) return;
+    if (isTvM(c)) { const q = c.gen; if (k === 'asmTop') q.ctop = v === 'over' ? (q.share ? 'shOver' : 'over') : 'in'; else q.cbot = v === 'under' ? (q.share ? 'shUnder' : 'under') : 'in';
+      { const r = c.genBase ? E.regenKeep(c.panels, c.genBase, q, S) : null; c.panels = r ? r.panels : E.genPanels(q); c.genBase = E.genStamp(q); } p.cabinets[i] = E.normCabinet(c, S); n++; return; }
+    if (!asmStd(c) || E.isCornerKind(c.kind)) return;
     if (k === 'asmTop') { if (c.top === 'rails') return; c.top = v === 'over' ? 'over' : 'between'; }
-    else { if (v === 'under' && c.plinth && c.plinth.type === 'panel') { skip++; return; } c.bottom = v === 'under' ? 'under' : 'between'; }
-    p.cabinets[i] = E.normCabinet(c, S); n++;
+    else { if (v === 'under' && c.plinth && c.plinth.type === 'panel') { skip++; return; } c.bottom = v === 'under' || (v === 'rails' && g === 'ant') ? v : 'between'; }
+    p.cabinets[i] = E.normCabinet(c, S); ch.push(p.cabinets[i]); n++;
   });
-  toast((k === 'asmTop' ? 'Üst panel: ' + (v === 'over' ? 'yanların üstündə' : 'yanların arasında') : 'Alt panel: ' + (v === 'under' ? 'yanların altında' : 'yanların arasında')) + ' (' + n + ' mebel' + (skip ? ', ' + skip + ' sokol panelli dəyişmədi' : '') + ')');
+  if (v === 'rails') { full = E.kitAntFloor(p, S, ch); n -= full; }
+  // mətbəx ayarında da yazılır: modul və ya mətbəx yenidən qurulanda seçim qalsın
+  const ok = g === 'up' ? 'upper' : g === 'ant' ? 'ant' : '';
+  if (ok) [p.kit, ui.kit && ui.kit.o].forEach(o => { if (o) o[ok] = Object.assign({}, o[ok], { [k === 'asmTop' ? 'top' : 'bot']: v }); });
+  const nm = (ASM_G.find(x => x[0] === g) || [, ''])[1];
+  toast((nm ? nm + ' ' + (k === 'asmTop' ? 'üst' : 'alt') + ' panel' : k === 'asmTop' ? 'Üst panel' : 'Alt panel') + ': ' + (v === 'over' ? 'yanların üstündə' : v === 'under' ? 'yanların altında' : v === 'rails' ? '2 planka' : 'yanların arasında') + ' (' + n + ')' + (skip ? ' · ' + skip + ' sokol panelli dəyişmədi' : '') + (full ? ' · ' + full + ' antresolun altı tam örtülmür, bütöv panel qaldı' : ''));
   touchP(); renderOlcu(); mark3D(); renderTop();
 }
 // Qapıların rəngi birdən — bütün mebel növlərində; qrup: hamısı (standart) / alt / üst / antresol / penal / digər
@@ -740,7 +754,7 @@ function allSet(k, v) {
   if (k === 'wt') { if (!/^#[0-9a-f]{6}$/i.test(v)) return; let n = 0; p.cabinets.forEach(c => { if (c.worktop) { c.worktop.col = v; n++; } }); if (p.kit && p.kit.col) p.kit.col.wt = v;
     const nm = (E.KIT_WT.find(x => x[0] === v) || [, ''])[1]; toast('Dəzgahın rəngi: ' + nm + (n ? ' (' + n + ' modul)' : '')); touchP(); renderOlcu(); mark3D(); renderTop(); return; }
   if (k === 'facade') { doorColSet(DCG.g, v); return; }
-  if (k === 'asmTop' || k === 'asmBot') { if (['between', 'over', 'under'].includes(v)) asmAllSet(k, v); return; }
+  if (/^asm(Top|Bot)\./.test(k)) { if (['between', 'over', 'under', 'rails'].includes(v)) asmAllSet(k, v); return; }
   if (k === 'btop') { if (!['rails', 'full'].includes(v)) return; let n = 0;
     p.cabinets.forEach((c, i) => { if (E.kitchenOf(c) !== 'base' || !['rails', 'between'].includes(c.top) || E.BTOP_KEEP.includes(E.kitRoleOf(c))) return; c.top = v === 'full' ? 'between' : 'rails'; p.cabinets[i] = E.normCabinet(c, S); n++; });
     if (p.kit) { p.kit.extra = Object.assign({}, p.kit.extra, { btop: v }); }
@@ -4714,7 +4728,7 @@ function fitHTML(c) {
     <div class="row"><button type="button" class="btn ghost" data-act="fitAll" data-v="over">Hamısı üstündə</button><button type="button" class="btn ghost" data-act="fitAll" data-v="in">Hamısı içində</button></div>
     <p class="info" style="margin:0">Petlə: ${[['full', 'nakladnoy'], ['half', 'yarım-nakladnoy (ümumi arakəsmə)'], ['inset', 'vkladnoy']].filter(([k2]) => hk[k2]).map(([k2, l]) => l + ' ×' + hk[k2]).join(', ') || '—'}. ${on('m') ? 'Arakəsmələr irəli çıxır, qapılar aralarında.' : n > 1 ? 'Qonşu qapılar ümumi arakəsmənin üstünə yarı-yarı oturur.' : ''}</p></div>`;
 }
-const fitKeyOf = k0 => { const k = String(k0 || '').replace(/:s\d+$/, ''); return /^a?side:L$/.test(k || '') ? 'l' : /^a?side:R$/.test(k || '') ? 'r' : k === 'top' || k === 'rail:f' ? 't' : k === 'bottom' ? 'b' : /^a?part:/.test(k || '') ? 'm' : null; };
+const fitKeyOf = k0 => { const k = String(k0 || '').replace(/:s\d+$/, ''); return /^a?side:L$/.test(k || '') ? 'l' : /^a?side:R$/.test(k || '') ? 'r' : k === 'top' || k === 'rail:f' ? 't' : k === 'bottom' || k === 'botrail:f' ? 'b' : /^a?part:/.test(k || '') ? 'm' : null; };
 function fitPartHTML(info) {
   const f = fitKeyOf(info.p.key), c = info.c, b = info.b;
   if (!f || b.isKupe || !b.parts.some(p => p.group === 'door' || p.group === 'drawer')) return '';
@@ -5572,7 +5586,7 @@ function kitchenChips(c) {
 // Üst / alt panellər: antresol varsa antresol və əsas korpus ayrıca bloklarda
 function topBottomHTML(c, seg) {
   const T3 = [['between', 'Yanlar arasında'], ['over', 'Yanların üstündə'], ['rails', '2 planka']];
-  const botSeg = lab => `<div class="fld"><span>${lab}</span>${seg('c.bottom', c.plinth.type === 'panel' ? 'between' : c.bottom, [['between', 'Yanlar arasında'], ['under', 'Yanların altında']], v => v === 'under' && c.plinth.type === 'panel')}</div>`;
+  const botSeg = lab => `<div class="fld"><span>${lab}</span>${seg('c.bottom', c.plinth.type === 'panel' ? 'between' : c.bottom, [['between', 'Yanlar arasında'], ['under', 'Yanların altında']].concat(E.kitchenOf(c) === 'ant' ? [['rails', '2 planka']] : []), v => v === 'under' && c.plinth.type === 'panel')}</div>`;
   const antH = `<div class="line"><span>Antresol hündürlüyü<br><span class="info">xarici: şkafın üstündən antresolun altına qədər · 0 — yoxdur</span></span>${mmIn('c.antresol', c.antresol, 0, 1500, 'in-c-ant', 'mm', 'Antresol')}</div>`;
   if (!(c.antresol > 0)) return `<div class="fld"><span>Üst panel</span>${seg('c.top', c.top, T3)}</div>${botSeg('Alt panel')}${antH}`;
   const kupe = c.doors.type === 'sliding', box = c.antMode === 'box' && !kupe;
@@ -6833,9 +6847,13 @@ function renderKit() {
     return `<div class="fld"><span>Antresolun hündürlüyü</span>${seg('o.ant.H', o.ant.H, [[300, '300'], [350, '350'], [400, '400'], [0, 'Tavana qədər']])}</div>
     <div class="grid3">${num('o.ant.H', o.ant.H || Math.max(0, room), 'Hündürlük (əl ilə)', 150, 900)}</div>
     <p class="info" style="margin:0">${room < 150 ? 'Üst modullardan tavana cəmi ' + fmt(Math.max(0, room)) + ' mm qalır — antresol sığmır.' : 'Antresol: ' + fmt(hh) + ' mm hündürlük, altı yerdən ' + fmt(top) + ' mm' + (o.ant.H > room ? ' (tavana sığmadığı üçün azaldıldı)' : '') + '.'}</p>
-    <div class="fld"><span>Üst modulların üstündəki antresolun dərinliyi</span>${seg('o.ant.depth', o.ant.depth, [['upper', 'Üst modullar kimi (' + fmt(o.upper.D) + ')'], ['tall', 'Penal kimi (' + fmt(o.baseD) + ')']])}<span class="info">Penalın üstündəki antresol həmişə penal dərinliyindədir (' + fmt(o.baseD) + ' mm).</span></div>
-    <div class="fld"><span>Antresolun açılışı</span>${seg('o.ant.handle', o.ant.handle, [['same', 'Tutacaqlı (digərləri kimi)'], ['push', 'Bas-aç (tutacaqsız)']])}</div>`; })() : ''}
-  ${o.upper.on ? `<div class="fld"><span>Üst modulun hündürlüyü</span>${seg('o.upper.H', o.upper.H, [[700, '700 (standart)'], [900, '900'], [Math.max(300, Math.min(1000, plan.H - o.wt - o.upper.gap - 20)), 'Tavana qədər']])}</div><div class="grid3">${num('o.upper.H', o.upper.H, 'Üst modul hündürlüyü (əl ilə)', 300, 1000)}</div>` : ''}
+    <div class="fld"><span>Üst modulların üstündəki antresolun dərinliyi</span>${seg('o.ant.depth', o.ant.depth, [['upper', 'Üst modullar kimi (' + fmt(o.upper.D) + ')'], ['tall', 'Penal kimi (' + fmt(o.baseD) + ')']])}<span class="info">Penalın üstündəki antresol həmişə penal dərinliyindədir (${fmt(o.baseD)} mm).</span></div>
+    <div class="fld"><span>Antresolun açılışı</span>${seg('o.ant.handle', o.ant.handle, [['same', 'Tutacaqlı (digərləri kimi)'], ['push', 'Bas-aç (tutacaqsız)']])}</div>
+    <div class="fld"><span>Antresol üst panel</span>${seg('o.ant.top', o.ant.top, [['between', 'Yanların arasında (standart)'], ['over', 'Yanların üstündə']])}</div>
+    <div class="fld"><span>Antresol alt panel</span>${seg('o.ant.bot', o.ant.bot, [['between', 'Bütöv, yanların arasında (standart)'], ['under', 'Bütöv, yanların altında'], ['rails', '2 planka (ön və arxa)']])}${o.ant.bot === 'rails' ? '<span class="info">Döşəmə altındakı modulun üstüdür; antresol altındakından dərindirsə, altı bütöv panel qalır.</span>' : ''}</div>`; })() : ''}
+  ${o.upper.on ? `<div class="fld"><span>Üst modulun hündürlüyü</span>${seg('o.upper.H', o.upper.H, [[700, '700 (standart)'], [900, '900'], [Math.max(300, Math.min(1000, plan.H - o.wt - o.upper.gap - 20)), 'Tavana qədər']])}</div><div class="grid3">${num('o.upper.H', o.upper.H, 'Üst modul hündürlüyü (əl ilə)', 300, 1000)}</div>
+  <div class="fld"><span>Üst modul üst panel</span>${seg('o.upper.top', o.upper.top, [['between', 'Yanların arasında (standart)'], ['over', 'Yanların üstündə']])}</div>
+  <div class="fld"><span>Üst modul alt panel</span>${seg('o.upper.bot', o.upper.bot, [['between', 'Yanların arasında (standart)'], ['under', 'Yanların altında']])}</div>` : ''}
   </div></details>
   <details class="box kstep" data-ks="look"${kOpen('look') ? ' open' : ''}><summary><span class="kno">5</span><span class="kst">Səth, rəng və tutacaq</span><span class="tag">${esc(sumLook)}</span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="kbody">
   <h4 class="kitsub">İş səthi (dəzgah üstü)</h4>

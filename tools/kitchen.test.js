@@ -299,6 +299,17 @@ for (let k = 0; k < 60; k++) {
   ok(E.normProject(Object.assign({}, p, { status: 'production' }), S).cabinets[t.i].sidePanel === 'r', tag + ': istehsaldakı layihə dəyişdi');
 }
 ok(mig >= 8, 'köhnə layihə keçidi az yoxlandı: ' + mig);
+// antresolun altı 2 planka / üst və alt panel seçimləri: detallar, dərin antresol bütöv qalır, modul yenidən qurulanda seçim itmir
+for (const shape of ['line', 'L', 'U']) for (const depth of ['upper', 'tall']) {
+  const mk = x => { const r = E.kitchenApply({ cabinets: [], plan: E.normPlan(E.kitchenRoom(4200, 3400, 2700)) }, S, { shape, walls: shape === 'line' ? [0] : shape === 'L' ? [0, 1] : [0, 1, 2], fridge: { type: 'built' }, ant: Object.assign({ on: true, H: 350, depth }, x), upper: Object.assign({ on: true, H: 700, gap: 600, D: 350 }, x.u) }); ok(r.ok, 'antresol planka ' + shape + ': qurulmadı'); return r.project; };
+  const p0 = mk({}), p = mk({ bot: 'rails', top: 'over', u: { top: 'over', bot: 'under' } }), tag = 'antresol planka ' + shape + '/' + depth, A = p.cabinets.filter(c => E.kitchenOf(c) === 'ant' && !E.isCornerKind(c.kind)), nR = A.filter(c => c.bottom === 'rails').length;
+  ok(p0.cabinets.every(c => c.bottom !== 'rails'), tag + ': standart bütöv deyil'); ok(depth === 'upper' ? nR >= A.length - 2 && nR > 1 : A.every(c => c.bottom !== 'rails' || c.kantT), tag + ': plankalı ' + nR + '/' + A.length);
+  A.forEach(c => { const b = E.build(c, S), n = k => b.parts.filter(q => q.name === k), W = b.W - 2 * b.t; ok(c.top === 'over', tag + ': üst panel'); if (c.bottom !== 'rails') { ok(n('Alt panel').length === 1, tag + ': alt panel yoxdur'); return; }
+    ok(!n('Alt panel').length && n('Alt planka').length === 2 && n('Alt planka').every(q => q.L === W && q.box.y === 0 && q.box.z >= 0 && q.box.z + q.box.sz <= b.D), tag + ': alt planka səhvdir'); });
+  p.cabinets.filter(c => E.kitchenOf(c) === 'wall' && !E.isCornerKind(c.kind)).forEach(c => ok(c.top === 'over' && c.bottom === 'under', tag + ': üst modul ' + c.top + '/' + c.bottom));
+  const L0 = E.computePlanLayout(p0, S).items, L1 = E.computePlanLayout(p, S).items; ok(L0.length === L1.length && L0.every((q, i) => Math.abs(q.s - L1[i].s) < 0.6 && Math.abs(q.W - L1[i].W) < 0.6), tag + ': modulların yeri dəyişdi');
+  const i = p.cabinets.findIndex(c => c.krole === 'ant' && c.bottom === 'rails'); if (i >= 0) { const r = E.kitchenModRebuild(p, S, i, Object.assign({}, p.kit, { ant: Object.assign({}, p.kit.ant, { H: 300 }) }), {}); ok(r.ok && r.cab.bottom === 'rails' && r.cab.top === 'over', tag + ': yenidən qurulanda seçim itdi'); }
+}
 // quraşdırma və texnika qiymətə əlavə: açar bağlıdırsa yekun dəyişmir, 0 — müştəri özü alır
 { const r = E.kitchenApply({ cabinets: [], plan: E.kitchenRoom(4200, 3000, 2700) }, S, { shape: 'L', walls: [0, 1] }), cst = pr => { const p = Object.assign({}, r.project, { price: pr }), c = E.cutList(p, S, false); return E.costing(p, S, c, E.nestAll(c, S)); };
   const a = cst({}), b = cst({ montaj: true, appl: true }), z = cst({ appl: true, applP: { oven: 0, hob: 500, dw: '' } }), get = (c, id) => c.appl.find(q => q.id === id);

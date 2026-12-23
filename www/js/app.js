@@ -1558,6 +1558,60 @@ function planBoxHTML() {
   h += R.warn.map(w => `<div class="warn">${esc(w)}</div>`).join('') + R.info.map(w => `<div class="info">ℹ ${esc(w)}</div>`).join('');
   return h + '</div></details>';
 }
+// ===== Üstdən plan: ölçü zəncirləri (alt, üst, antresol, divar) divarın çölündə =====
+const TP_C = { mod: '#1c1917', plank: '#c2410c', gap: '#dc2626', over: '#dc2626', corner: '#78716c' }, TP_RH = 27;
+const tpRows = (w, lv) => w.rows.filter(q => !lv || lv === 'all' || q.k === lv);
+// zəncirlərə hər tərəfdə nə qədər yer lazımdır (px)
+function tpPads(T, lv, base, first) { const P0 = { l: base, r: base, t: base, b: base }; T.walls.forEach(w => { const n = tpRows(w, lv).length; if (!n) return; const h = first + n * TP_RH + 6, o = [-w.n[0], -w.n[1]]; if (o[0] < -0.3) P0.l = Math.max(P0.l, h * -o[0]); if (o[0] > 0.3) P0.r = Math.max(P0.r, h * o[0]); if (o[1] < -0.3) P0.t = Math.max(P0.t, h * -o[1]); if (o[1] > 0.3) P0.b = Math.max(P0.b, h * o[1]); }); return P0; }
+function tpChains(T, lv, X, Z, k, first, total) { let g = '';
+  T.walls.forEach(w => { const R = tpRows(w, lv); let ang = Math.atan2(w.d[1], w.d[0]) * 180 / Math.PI; if (ang > 90.01) ang -= 180; if (ang < -89.99) ang += 180;
+    const at = (s, off) => [X(w.p0[0] + w.d[0] * s) - w.n[0] * off, Z(w.p0[1] + w.d[1] * s) - w.n[1] * off], ln = (a, b, c, sw) => `<line x1="${f1(a[0])}" y1="${f1(a[1])}" x2="${f1(b[0])}" y2="${f1(b[1])}" stroke="${c}" stroke-width="${sw}"/>`;
+    const seg = (a, b, off, t, c, cls, bold) => { const wd = (b - a) * k, m = at((a + b) / 2, off + 9), tx = String(t), fz = [11, 10, 9].find(f => tx.length * f * 0.6 + 2 <= wd), rot = fz ? ang : ang - 90, bg = c === '#dc2626' || c === '#c2410c';
+      g += `<g class="tp-${cls}">${ln(at(a, off), at(b, off), c, bg ? 2.4 : 1)}${ln(at(a, off - 4), at(a, off + 4), c, 1)}${ln(at(b, off - 4), at(b, off + 4), c, 1)}<text x="${f1(m[0])}" y="${f1(m[1])}" transform="rotate(${f1(rot)} ${f1(m[0])} ${f1(m[1])})" text-anchor="middle" dominant-baseline="central" font-size="${fz || 9}" font-weight="${bold || bg ? 750 : 600}" fill="${c}" stroke="var(--bg)" stroke-width="2.5" paint-order="stroke">${tx}</text></g>`; };
+    R.forEach((r, j) => { const off = first + j * TP_RH; r.segs.forEach(q => { if (q.b - q.a >= 0.5 || q.t === 'over') seg(q.a, q.b, off, (q.t === 'over' ? '−' : '') + fmt(q.mm), TP_C[q.t], q.t); });
+      if (w.rows.length > 1) { const m = at(0, off); const nx = m[0] - w.d[0] * 5, nz = m[1] - w.d[1] * 5; g += `<text x="${f1(nx)}" y="${f1(nz)}" transform="rotate(${f1(ang)} ${f1(nx)} ${f1(nz)})" text-anchor="${w.d[0] > 0.3 || w.d[1] * (ang < 0 ? -1 : 1) > 0.3 ? 'end' : 'start'}" dominant-baseline="central" font-size="10" fill="var(--mut)">${{ low: 'alt', up: 'üst', ant: 'antr.' }[r.k]}</text>`; } });
+    if (total) seg(0, w.L, first + R.length * TP_RH, w.name + ' divarı · ' + fmt(w.L), '#1c1917', 'total', true); });
+  return g; }
+function topPlanSVG(W, H, lv) {
+  const T = E.kitTopPlan(P(), S), xs = [], zs = [], first = 16, add = q => { xs.push(q[0]); zs.push(q[1]); }; (T.poly || []).forEach(add); T.walls.forEach(w => { add(w.p0); add([w.p0[0] + w.d[0] * w.L, w.p0[1] + w.d[1] * w.L]); }); T.items.forEach(q => q.world.forEach(add));
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), B = tpPads(T, lv, 34, first + 24), k = Math.max(0.01, Math.min((W - B.l - B.r) / Math.max(1, x1 - x0), (H - B.t - B.b) / Math.max(1, z1 - z0)));
+  const ox = B.l + (W - B.l - B.r - (x1 - x0) * k) / 2, oz = B.t + Math.max(0, (H - B.t - B.b - (z1 - z0) * k) / 2), X = x => ox + (x - x0) * k, Z = z => oz + (z - z0) * k, pt = q => f1(X(q[0])) + ',' + f1(Z(q[1]));
+  const at = (w, s, n) => [w.p0[0] + w.d[0] * s + w.n[0] * n, w.p0[1] + w.d[1] * s + w.n[1] * n], quad = (w, a, b, n0, n1) => [at(w, a, n0), at(w, b, n0), at(w, b, n1), at(w, a, n1)].map(pt).join(' ');
+  let g = `<defs><pattern id="tpHat" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#fee2e2"/><line x1="0" y1="0" x2="0" y2="7" stroke="#f87171" stroke-width="2"/></pattern></defs>`;
+  if (T.poly) g += `<polygon points="${T.poly.map(pt).join(' ')}" fill="var(--surf2)"/>`;
+  T.walls.forEach(w => { const a = at(w, 0, 0), b = at(w, w.L, 0), h = 3; g += `<line x1="${f1(X(a[0]) - w.n[0] * h)}" y1="${f1(Z(a[1]) - w.n[1] * h)}" x2="${f1(X(b[0]) - w.n[0] * h)}" y2="${f1(Z(b[1]) - w.n[1] * h)}" stroke="var(--ink)" stroke-width="6" stroke-linecap="square"/>`; });
+  T.objs.forEach(o => { const w = T.walls[o.w]; if (!w) return; const hh = 6 / k; if (o.t === 'window') g += `<polygon points="${quad(w, o.x, o.x + o.W, -hh, 0)}" fill="#bfdbfe" stroke="#2563eb"/>`; else if (o.t === 'door' || o.t === 'opening') g += `<polygon points="${quad(w, o.x, o.x + o.W, -hh, 0)}" fill="var(--bg)" stroke="var(--ink)"/>`; else if (o.t === 'column') g += `<polygon points="${quad(w, o.x, o.x + o.W, 0, Math.max(o.D, 30))}" fill="#9a958d" stroke="var(--ink)"/>`; });
+  const all = !lv || lv === 'all', show = q => all || q.keys.includes(lv), upC = '#1d4ed8';
+  // boş yerlər — qırmızı ştrix; alt sıra dərinliyində
+  const gaps = []; T.walls.forEach(w => tpRows(w, lv).forEach(r => r.segs.forEach(q => { if (q.t === 'gap') gaps.push({ w, r, q }); })));
+  const gapD = gaps.map(({ w, r, q }) => `<polygon class="tpgap" data-k="${r.k}" points="${quad(w, q.a, q.b, 0, r.D)}" fill="url(#tpHat)" stroke="#dc2626" stroke-dasharray="4 3"><title>${r.name} sıra — boş yer ${fmt(q.mm)} mm${q.obj ? ' (' + q.obj + ')' : ''}</title></polygon>`);
+  const poly = (q, up) => { const sel = q.i === ui.cab && !ui.all; return `<g data-act="cab" data-i="${q.i}" style="cursor:pointer"><polygon points="${q.world.map(pt).join(' ')}" fill="${sel ? 'var(--sel)' : up ? '#dbeafe' : q.tall ? '#e7e5e4' : 'var(--board)'}" fill-opacity="${up && all ? 0.45 : 1}" stroke="${sel ? 'var(--acc)' : up ? upC : 'var(--ink)'}" stroke-width="${sel ? 3 : 1.2}"${up && all ? ' stroke-dasharray="5 3"' : ''}/><title>${esc(cabTg(q.i).full)} · ${fmt(q.W)} × ${fmt(q.D)} mm</title></g>`; };
+  const low = T.items.filter(q => !q.up && show(q)), ups = T.items.filter(q => q.up && show(q) && !(all && q.ant));
+  gaps.forEach((z, j) => { if (z.r.k === 'low' || !all) g += gapD[j]; }); g += low.map(q => poly(q, false)).join(''); if (all) gaps.forEach((z, j) => { if (z.r.k === 'up') g += gapD[j]; }); g += ups.map(q => poly(q, true)).join('');
+  // hərflər və ölçü: alt modul — ön tərəfdə, üst modul — divar tərəfdə
+  const lab = (x, z, t, c, t2) => { g += `<g pointer-events="none"><circle cx="${f1(x)}" cy="${f1(z)}" r="8.5" fill="${c}"/><text x="${f1(x)}" y="${f1(z)}" text-anchor="middle" dominant-baseline="central" font-size="10.5" font-weight="750" fill="#fff">${t}</text>${t2 ? `<text x="${f1(x)}" y="${f1(z + 17)}" text-anchor="middle" dominant-baseline="central" font-size="10" font-weight="650" fill="var(--ink)">${t2}</text>` : ''}</g>`; };
+  const put = (q, up) => { const w = T.walls[q.wi], mid = [0, 1].map(j => (Math.min(...q.world.map(P0 => P0[j])) + Math.max(...q.world.map(P0 => P0[j]))) / 2), pw = q.W * k, pd = q.D * k; let m = mid;
+    if (q.corner && w) m = [q.world[0][0] + (mid[0] - q.world[0][0]) * 0.45, q.world[0][1] + (mid[1] - q.world[0][1]) * 0.45]; else if (all && w && !q.tall) { const n = up ? q.D / 2 : q.D - 95, c0 = (mid[0] - w.p0[0]) * w.d[0] + (mid[1] - w.p0[1]) * w.d[1]; m = at(w, c0, Math.max(n, 0)); }
+    const t2 = !q.corner && (!all || q.tall) && pw > 52 && pd > 34 ? fmt(q.W) + '×' + fmt(q.D) : ''; lab(X(m[0]), Z(m[1]) - (t2 ? 7 : 0), cabTg(q.i).l || q.i + 1, up ? upC : '#1c1917', t2); };
+  low.forEach(q => put(q, false)); ups.forEach(q => put(q, true));
+  gaps.forEach(({ w, r, q }) => { if (all && r.k === 'ant') return; const wd = q.mm * k, t = 'boş ' + fmt(q.mm); if (wd < 16) return; const m = at(w, (q.a + q.b) / 2, all && r.k === 'up' ? r.D * 0.5 : all ? r.D - 95 : r.D / 2), hor = Math.abs(w.d[0]) > 0.7, fit = hor ? wd > t.length * 6.4 : r.D * k > t.length * 6.4;
+    g += `<text class="tpgl" x="${f1(X(m[0]))}" y="${f1(Z(m[1]))}"${fit ? '' : ` transform="rotate(-90 ${f1(X(m[0]))} ${f1(Z(m[1]))})"`} text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="800" fill="#b91c1c" stroke="#fff" stroke-width="3" paint-order="stroke" pointer-events="none">${t}</text>`; });
+  g += tpChains(T, lv, X, Z, k, first, true);
+  const sum = T.walls.filter(w => tpRows(w, lv).length).map(w => `<div><b>${w.name} divarı ${w.open ? '' : fmt(w.L) + ' mm'}</b>${tpRows(w, lv).map(r => `<span>${r.name}: modullar <b>${fmt(r.mod)}</b>${r.plank ? ` · planka <b style="color:#c2410c">${fmt(r.plank)}</b>` : ''}${r.corner ? ` · künc <b>${fmt(r.corner)}</b>` : ''} · boş <b${r.gap ? ' style="color:#dc2626"' : ''}>${fmt(r.gap)}</b>${r.over ? ` · <b style="color:#dc2626">üst-üstə ${fmt(r.over)}</b>` : ''} · dərinlik ${fmt(r.D)}</span>`).join('')}</div>`).join('');
+  return { svg: `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Üstdən plan, ölçülərlə">${g}</svg>`, sum, rows: [...new Set(T.walls.flatMap(w => w.rows.map(r => r.k)))] };
+}
+let tpRO = null, tpRAF = 0;
+function drawTopPlan() {
+  const el = $('#topPlan'), v = $('#viewer'); if (!el || !v) return; const on = !!ui.topPlan && !!P() && P().cabinets.length > 0; el.hidden = !on; v.classList.toggle('planon', on); const b = $('#planBtn'); if (b) { b.setAttribute('aria-pressed', String(on)); b.disabled = !P() || !P().cabinets.length; } if (!on || !v.clientWidth) return;
+  if (!tpRO) { tpRO = new ResizeObserver(() => { if (ui.topPlan) tpLater(); }); tpRO.observe(v); }
+  try { const tb = v.querySelector('.vtools'); el.style.paddingTop = (tb ? tb.offsetTop + tb.offsetHeight : 0) + 8 + 'px';
+    const T0 = E.kitTopPlan(P(), S), rows = [...new Set(T0.walls.flatMap(w => w.rows.map(r => r.k)))]; if (ui.tpLv && ui.tpLv !== 'all' && !rows.includes(ui.tpLv)) ui.tpLv = 'all'; const lv = ui.tpLv || 'all';
+    const opts = [['all', 'Hamısı (standart)']].concat([['low', 'Alt sıra'], ['up', 'Üst sıra'], ['ant', 'Antresol']].filter(q => rows.includes(q[0])));
+    el.innerHTML = `<div class="tphead">${opts.length > 2 ? `<div class="seg" role="group" aria-label="Hansı sıra">${opts.map(([a, l]) => `<button type="button" data-act="tpLv" data-v="${a}" aria-pressed="${lv === a}">${l}</button>`).join('')}</div>` : ''}<span class="info"><b style="color:#dc2626">qırmızı</b> — boş yer · <b style="color:#c2410c">narıncı</b> — planka${rows.includes('up') && lv === 'all' ? ' · <b style="color:#1d4ed8">mavi</b> — üst modul' : ''}</span></div><div class="tpsvg"></div><div class="tpsum"></div>`;
+    const box = el.querySelector('.tpsvg'), first = topPlanSVG(300, 300, lv); el.querySelector('.tpsum').innerHTML = first.sum; box.innerHTML = topPlanSVG(Math.max(240, box.clientWidth), Math.max(200, box.clientHeight), lv).svg;
+  } catch (e) { logErr(e, 'topplan'); el.innerHTML = '<div class="info">Planı göstərmək olmadı.</div>'; }
+}
+function tpLater() { if (tpRAF) return; tpRAF = requestAnimationFrame(() => { tpRAF = 0; drawTopPlan(); }); }
 function drawPlan() {
   const el = $('#planSvg'); if (!el) return;
   if (ui.pdraw || ui.pdrag) { drawPlanSketch(el); return; }
@@ -1566,8 +1620,9 @@ function drawPlan() {
   let x0 = G.box.x0, x1 = G.box.x1, z0 = G.box.z0, z1 = G.box.z1;
   R.items.forEach(it => it.world.forEach(([x, z]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }));
   pl.objs.filter(o => o.w < 0).forEach(o => { x0 = Math.min(x0, o.px); x1 = Math.max(x1, o.px + o.W); z0 = Math.min(z0, o.pz); z1 = Math.max(z1, o.pz + o.D); });
-  const Wb = el.clientWidth || 340, pad = 52, k = Math.min((Wb - 2 * pad) / Math.max(1, x1 - x0), planMaxH(el, 420) / Math.max(1, z1 - z0)), Hb = (z1 - z0) * k + 2 * pad;
-  const ox = pad + ((Wb - 2 * pad) - (x1 - x0) * k) / 2, X = x => ox + (x - x0) * k, Z = z => pad + (z - z0) * k;
+  let TP = null; try { TP = E.kitTopPlan(p, S); } catch (e) { logErr(e, 'topplan'); }
+  const Wb = el.clientWidth || 340, PD = TP ? tpPads(TP, 'all', 52, 32) : { l: 52, r: 52, t: 52, b: 52 }, pad = PD.t, k = Math.max(0.01, Math.min((Wb - PD.l - PD.r) / Math.max(1, x1 - x0), planMaxH(el, 420) / Math.max(1, z1 - z0))), Hb = (z1 - z0) * k + PD.t + PD.b;
+  const ox = PD.l + ((Wb - PD.l - PD.r) - (x1 - x0) * k) / 2, X = x => ox + (x - x0) * k, Z = z => pad + (z - z0) * k;
   const at = (g, s2, off) => [g.p0[0] + g.d[0] * s2 + g.n[0] * off, g.p0[1] + g.d[1] * s2 + g.n[1] * off];
   const pt = q => f1(X(q[0])) + ',' + f1(Z(q[1]));
   let svg = '';
@@ -1589,6 +1644,7 @@ function drawPlan() {
   // boş qalan yerlər: qırmızı xətt və ölçü (alt sıra; altı boşdursa üst sıra)
   { const gs = gapList().filter(q => q.mm >= 5 && q.near !== 'obj'), low = gs.filter(q => q.y0 < 1000); low.concat(gs.filter(q => q.y0 >= 1000 && !low.some(z => z.wi === q.wi && Math.abs(z.a - q.a) < 30))).forEach(q => { const g = G.walls[q.wi], a = at(g, q.a, 0), b = at(g, q.b, 0), c2 = at(g, q.b, 300), d2 = at(g, q.a, 300), m = at(g, (q.a + q.b) / 2, 330);
     svg += `<g class="pgapm" pointer-events="none"><polygon points="${[a, b, c2, d2].map(pt).join(' ')}" fill="#fecaca" stroke="#dc2626" stroke-dasharray="3 2"/><text x="${f1(X(m[0]) + g.n[0] * 7)}" y="${f1(Z(m[1]) + g.n[1] * 9 + 3)}" text-anchor="middle" font-size="10" font-weight="750" fill="#dc2626">${fmt(q.mm)}</text></g>`; }); }
+  if (TP) svg += `<g pointer-events="none">${tpChains(TP, 'all', X, Z, k, 30, false)}</g>`;   // hər modulun eni, planka, boş yer
   // obyektlər
   const T = E.PLAN_OBJ;
   pl.objs.forEach(o => {
@@ -7782,7 +7838,7 @@ function placeViewer() {
   }).catch(() => msg3D('3D kitabxanası yüklənmədi. İnternet bağlantısını yoxlayıb yenidən açın.'));
 }
 function mark3D() {
-  V.dirty = true;
+  V.dirty = true; if (ui.topPlan) tpLater();
   if (V.ok && !$('#viewer').hidden) { clearTimeout(V.t); V.t = setTimeout(() => { if (V.dirty) rebuild3D(); }, 140); }
 }
 function render3DTools() {
@@ -7793,6 +7849,7 @@ function render3DTools() {
   $$('[data-scope]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.scope === ui.scope)));
   $('#dimsBtn').setAttribute('aria-pressed', String(ui.dims)); if ($('#measBtn')) $('#measBtn').setAttribute('aria-pressed', String(!!ui.meas)); { const wb = $('#warn3dBtn'); if (wb) { const n = V.warnN || 0, on = ui.warn3d !== false; wb.setAttribute('aria-pressed', String(on)); wb.classList.toggle('bad', on && n > 0); wb.classList.toggle('ok', on && !n); wb.innerHTML = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + (on && !n ? '<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>' : '<path d="M12 3.5 21.5 20h-19z"/><path d="M12 10v4.5M12 17.2v.1"/>') + '</svg><span class="lb">' + (on ? (n ? 'Səhv' : 'Səhvsiz') : 'Yoxla') + '</span>' + (on && n ? '<b class="cnt">' + n + '</b>' : ''); wb.title = on ? (n ? n + ' xəbərdarlıq — işarələri gizlətmək üçün toxunun' : 'Məntiqi səhv tapılmadı') : 'Səhvləri 3D-də göstər'; } }
   { const w = $('#wtBtn'); if (w) { w.hidden = !hasWt(p); w.setAttribute('aria-pressed', String(!p.wtHide)); } }
+  tpLater();
   $('#roomBtn').setAttribute('aria-pressed', String(!!(p.room && p.room.on)));
   $('#vinfo').innerHTML = c ? (ui.scope === 'all' && p.cabinets.length > 1 ? `${p.cabinets.length} şkaf ${p.plan && p.plan.on ? 'ölçülmüş otaqda' : E.computeLayout(p, S).isL ? 'L-forma düzülüb' : 'yan-yana'}` : `${esc(c.name)} · <b>${fmt(c.W)} × ${fmt(c.H)} × ${fmt(c.D)}</b> mm`) : '';
 }
@@ -11657,8 +11714,10 @@ async function act(a, t) {
     case 'importJson': $('#fileIn').click(); break;
     case 'newSample': { const sp = E.sampleProject(S); sp.sample = false; sp.customer.name = 'Nümunə: ' + sp.customer.name; projects.set(sp.id, sp); ui.cur = sp.id; ui.cab = 0; ui.sec = 1; touchP(sp); closeSheets(); setTab('olcu'); break; }
     case 'dlg': closeDialog(JSON.parse($('#dlg').dataset.vals || '[]')[+t.dataset.i]); break;
-    case 'view-front': if (LIVE_Q && !VIEW_Q) { LV.follow = false; liveBar(); } if (V.ok) fitCam('front'); break;
-    case 'view-iso': if (LIVE_Q && !VIEW_Q) { LV.follow = false; liveBar(); } if (V.ok) fitCam('iso'); break;
+    case 'view-plan': ui.topPlan = !ui.topPlan; drawTopPlan(); break;
+    case 'tpLv': ui.tpLv = t.dataset.v; drawTopPlan(); break;
+    case 'view-front': if (ui.topPlan) { ui.topPlan = false; drawTopPlan(); } if (LIVE_Q && !VIEW_Q) { LV.follow = false; liveBar(); } if (V.ok) fitCam('front'); break;
+    case 'view-iso': if (ui.topPlan) { ui.topPlan = false; drawTopPlan(); } if (LIVE_Q && !VIEW_Q) { LV.follow = false; liveBar(); } if (V.ok) fitCam('iso'); break;
     case 'warnPop': warnPop(+t.dataset.w); break;
     case 'warnClose': { const wp = $('#warnPop'); if (wp) wp.remove(); break; }
     case 'warnFix': warnFix(+t.dataset.w, +t.dataset.j, +t.dataset.f); break;

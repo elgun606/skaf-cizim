@@ -563,6 +563,10 @@ body.chipdrag,body.chipdrag *{cursor:grabbing!important}
 .vinfo b{color:var(--ink);font-stretch:88%;font-variant-numeric:tabular-nums}
 .vmsg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--mut);font-size:15px;pointer-events:none}
 .vlabels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.topplan{position:absolute;inset:0;background:var(--bg);display:flex;flex-direction:column;gap:6px;padding:0 12px 10px;box-sizing:border-box;touch-action:auto;overflow:hidden}.topplan[hidden]{display:none}
+.tphead{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:13px}.tphead .seg button{min-height:34px;padding:0 10px;font-size:13px}.tpsvg{flex:1;min-height:0;overflow:hidden}.tpsvg svg{display:block}
+.tpsum{display:grid;gap:4px;font-size:13px;max-height:30%;overflow:auto}.tpsum>div{display:flex;flex-wrap:wrap;gap:2px 14px}.tpsum span{color:var(--mut)}.tpsum span b{color:var(--ink)}
+.viewer.planon .vnav,.viewer.planon #vinfo,.viewer.planon .vtog,.viewer.planon .vlabels{display:none}
 .vlab{position:absolute;left:0;top:0;transform:translate(-50%,-50%);background:var(--acc);color:var(--accink);font-weight:700;font-size:13px;padding:2px 7px;border-radius:7px;font-stretch:88%;font-variant-numeric:tabular-nums;white-space:nowrap}
 .vlab.klet3{background:#1c1917;color:#fff;font-size:15px;min-width:26px;text-align:center;padding:3px 7px;border-radius:999px;box-shadow:0 1px 4px rgba(0,0,0,.3)}
 .klet{display:inline-block;font-style:normal;background:#1c1917;color:#fff;border-radius:999px;min-width:20px;padding:0 5px;margin-right:6px;text-align:center;font-size:12px;line-height:20px}
@@ -702,6 +706,7 @@ body.chipdrag,body.chipdrag *{cursor:grabbing!important}
 <div class="viewer" id="viewer" hidden>
   <div class="cv"></div>
   <div class="vlabels" id="vlabels"></div>
+  <div class="topplan" id="topPlan" hidden></div>
   <div class="vtools">
     <div class="vgrp" role="group" aria-label="Qapılar">
       <div class="seg">
@@ -721,6 +726,7 @@ body.chipdrag,body.chipdrag *{cursor:grabbing!important}
       <div class="seg">
         <button type="button" data-act="view-front" title="Öndən bax">Ön</button>
         <button type="button" data-act="view-iso" title="3D bucaqdan bax">3D</button>
+        <button type="button" data-act="view-plan" id="planBtn" aria-pressed="false" title="Üstdən plan: ümumi ölçü, hər modulun eni, boş yerlər">Plan</button>
       </div>
     </div>
     <div class="vgrp vtog" role="group" aria-label="Səhnə">

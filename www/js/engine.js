@@ -1711,6 +1711,8 @@ function build(cab, S) {
   if (cab.appl) {
     const keep = parts.filter(p => p.group === 'trim' || ((cab.appl === 'dw' || cab.appl === 'wm') && p.group === 'door'));   // doldurucu planka (nalıçnik) qalır
     parts.length = 0; keep.forEach(p => parts.push(p));
+    // fasad texnikanın öz bərkitməsinə / petləsinə vurulur (yeri texnikanın şablonu ilə) — Ø35 petlə yuvası frezlənmir
+    parts.forEach(p => { if (p.group !== 'door') return; delete p.hinges; if (p.ops && p.ops.hinges) { p.ops = Object.assign({}, p.ops); delete p.ops.hinges; if (!Object.keys(p.ops).length) delete p.ops; } });
     ['confirmat', 'supports', 'backScrews', 'legs', 'plinthClips', 'hinges', 'hingesGlass', 'hingesAlu', 'hingesFold', 'minifix', 'dowels', 'corners', 'cornerScrews', 'boxConf', 'rods', 'rodLen'].forEach(k => { if (typeof hw[k] === 'number') hw[k] = 0; });
     hw.slides = {}; rods.length = 0; legsPos.length = 0;
     if (cab.appl !== 'dw' && cab.appl !== 'wm') { hw.handles = 0; hw.handleList = {}; doorsInfo.length = 0; }

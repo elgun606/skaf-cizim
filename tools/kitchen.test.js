@@ -257,5 +257,22 @@ for (let k = 0; k < 60; k++) {
   ok(Math.abs(nw.reduce((t, w) => t + w, 0) - tot) < 1 && nw[0] === W, tag + ' bağlı en cəmi ' + tot + ' → ' + nw);
   ok(E.computePlanLayout(x.project, S).warn.length <= E.computePlanLayout(p, S).warn.length, tag + ' bağlı en: xəbərdarlıq');
 }
+// çəkilən = hesabat: detal, petlə, tutacaq, rels, səth kəsiyi, cəmlər; qabyuyan fasadında petlə yuvası yoxdur
+for (let k = 0; k < 24; k++) {
+  const shape = ['line', 'L', 'U'][k % 3], A = 3000 + (k * 337) % 2400, B = 2400 + (k * 211) % 1500;
+  const r = E.kitchenApply({ cabinets: [], plan: E.kitchenRoom(A, B, 2700) }, S, { shape, walls: shape === 'line' ? [0] : shape === 'L' ? [0, 1] : [0, 1, 2], variant: k % 4, ant: { on: k % 2 === 0 }, dw: [450, 600, 0][k % 3], extra: { tac: k % 3 === 1, light: k % 4 === 1 } }); if (!r.ok) continue;
+  const p = r.project, tag = 'hesabat ' + shape + ' ' + A + '×' + B, cut = E.cutList(p, S, false), co = E.costing(p, S, cut, E.nestAll(cut, S)), sumQ = re => co.hwl.filter(l => re.test(l.name)).reduce((t, l) => t + l.q, 0);
+  let n = 0, hng = 0, hnd = 0, drw = 0;
+  cut.builds.forEach(b => b.parts.forEach(q => { if (q.hinges && q.fold !== 'leaf' && !q.lift) hng += q.hinges.n; if (q.handle && !q.handle.none) hnd++; if (/^Siyirmə dibi/.test(q.name)) drw++; if (!(q.leg || q.soft || q.stone || q.basin || q.metal || q.noCut)) n++; }));
+  const kp = E.kitchenPlinth(p, S); n += kp ? kp.pieces.length : 0; ['tac', 'light'].forEach(m => { const K = E.kitchenStrips(p, S, m); n += K ? K.pieces.length : 0; });
+  const cnt = cut.groups.reduce((t, g) => t + g.count, 0), sl = Object.values(cut.hw.slides).reduce((t, v) => t + v, 0);
+  ok(cnt === n, tag + ': detal 3D ' + n + ' / kəsim ' + cnt);
+  ok(sumQ(/^Petlə/) === hng, tag + ': petlə 3D ' + hng + ' / hesab ' + sumQ(/^Petlə/));
+  ok(sumQ(/^Tutacaq/) === hnd, tag + ': tutacaq 3D ' + hnd + ' / hesab ' + sumQ(/^Tutacaq/));
+  ok(sl === drw, tag + ': siyirmə 3D ' + drw + ' / rels ' + sl);
+  const W = E.worktopPlan(p, S), kap = p.cabinets.reduce((t, c) => t + (c.kapp || []).filter(q => q.t === 'sink' || q.t === 'hob').length, 0);
+  ok(W && W.pieces.reduce((t, q) => t + q.cuts.length, 0) === kap, tag + ': səth kəsiyi');
+  ok(Math.abs(co.matTotal + co.hwTotal - co.lines.concat(co.hwl).reduce((t, l) => t + l.sum, 0)) < 0.05, tag + ': cəm');
+}
 if (bad) { console.log('mətbəx qurucusu: ' + bad + ' problem (' + checks + ' yoxlama)'); process.exit(1); }
 console.log('mətbəx qurucusu: problem yoxdur (' + checks + ' yoxlama)');

@@ -1216,7 +1216,7 @@ function chipDragBind() {
   const start = () => {
     const d = chipDrag; d.on = true; clearTimeout(d.timer);
     const r = d.wrap.getBoundingClientRect(), g = d.wrap.cloneNode(true);
-    g.classList.add('chipghost'); g.style.width = r.width + 'px'; g.style.left = r.left + 'px'; g.style.top = r.top + 'px';
+    g.classList.add('chipghost'); const z = r.width / (d.wrap.offsetWidth || r.width) || 1; g.style.width = r.width / z + 'px'; if (Math.abs(z - 1) > 0.02) { g.style.transformOrigin = '0 0'; g.style.transform = 'scale(' + z + ') rotate(-2deg)'; } g.style.left = r.left + 'px'; g.style.top = r.top + 'px';
     d.dx = d.x - r.left; d.dy = d.y - r.top + (d.touch ? r.height * 0.9 : 0); d.ghost = g; g.style.top = (d.y - d.dy) + 'px';   // barmaq altında qalmasın: yuxarı qaldırılır
     document.body.appendChild(g);
     d.wrap.classList.add('dragging'); document.body.classList.add('chipdrag');

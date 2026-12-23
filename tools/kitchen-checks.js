@@ -38,7 +38,7 @@ function kitchenChecks(r, o, tag, ok, S) {
   const gShort = c => P.o.gola.on && P.o.gola.up === 'short' && c.fdrop > 0 ? P.o.gola.ud : 0;
   cabs.forEach(c => {
     const role = E.kitRoleOf(c);
-    if (/^Aspirator modulu/.test(c.name)) { ok(Math.abs(c.elev + c.H - (K.uElev + K.uH)) < 1 && Math.abs(c.elev - gShort(c) - (P.o.hood.align === 'line' ? K.uElev : Math.max(K.uElev + K.uH - E.KSTD.wall.Hr[1], Math.min(K.uElev + K.uH - 150, P.o.wt + P.o.hood.clr)))) < 1, tag + ' aspirator modulu: ' + c.elev + '+' + c.H); }
+    if (/^Aspirator modulu/.test(c.name)) { ok(Math.abs(c.elev + c.H - (c.kantJ ? c.antresol - E.matById(S, c.body).t / 2 : 0) - (K.uElev + K.uH)) < 1 && Math.abs(c.elev - gShort(c) - (P.o.hood.align === 'line' ? K.uElev : Math.max(K.uElev + K.uH - E.KSTD.wall.Hr[1], Math.min(K.uElev + K.uH - 150, P.o.wt + P.o.hood.clr)))) < 1, tag + ' aspirator modulu: ' + c.elev + '+' + c.H); }
     else if (/^Soyuducu üstü/.test(c.name)) ok(Math.abs(c.elev - (P.o.fridge.H + P.o.fridge.gT)) < 1, tag + ' soyuducu üstü qutu: ' + c.elev);
     else if (role === 'ant' || role === 'cornerAnt') {   // antresol: üst modulların / penalların üstündə, dərinliyi üst modul və ya penal kimi
       ok(Math.abs(c.elev - K.antElev) < 1 && Math.abs(c.H - K.antH) < 1, tag + ' antresolun yeri: ' + c.name + ' ' + c.elev + '+' + c.H + ' ≠ ' + K.antElev + '+' + K.antH);

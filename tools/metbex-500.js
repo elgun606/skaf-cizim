@@ -104,6 +104,7 @@ function gen(n) {
     mods: { split: pick(['auto', 'auto', 'single', 'double']), doorMax: pick([600, 600, 500, 650]) },
     extra: { sokl: yes(0.9), panel: yes(0.8), fill: yes(0.85), pmat: pick(['facade', 'body']), btop: pick(['rails', 'full']), brail: pick([1, 1, 2, 0]), fillMode: pick(['trim', 'trim', 'widen']), join: yes(0.25), joinW: pick([450, 600, 400]) },
   };
+  if (yes(0.5)) o.ant.join = 'side'; if (yes(0.5)) { o.wallGapL = pick([0, 20, 50, 80]); o.wallGapR = pick([0, 20, 50, 120]); }
   return { o, plan: E.normPlan(plan), tag: `${shape}${island ? '+ada' : ''} ${A}×${B}×${H}` };
 }
 
@@ -146,6 +147,7 @@ function runOne(n) {
       deepExtra(r.project, ok, fail);
       modRebuild(r.project, ok, fail);
       keepPins(r.project, ok, fail);
+      gapChecks(r.project, ok, fail);
     }
   } catch (e) { fail('gözlənilməz istisna', e.stack.split('\n').slice(0, 3).join(' ')); }
   return { fails, o, plan, tag };
@@ -158,7 +160,7 @@ function layoutCheck(project, o, tag, ok, pinned) {
   const cabs = project.cabinets;
   (o.walls || [0]).forEach(wi => {
     const rows = { low: [], up: [], ant: [] };
-    L.items.filter(it => it.wi === wi).forEach(it => { const c = cabs[it.i], k = it.lv === 'both' ? ['low', 'up'] : it.lv === 'all' ? ['low', 'up', 'ant'] : [it.lv];
+    L.items.filter(it => it.wi === wi).forEach(it => { const c = cabs[it.i], k = c.kantJ ? it.keys : it.lv === 'both' ? ['low', 'up'] : it.lv === 'all' ? ['low', 'up', 'ant'] : [it.lv];
       const kk = E.kitRoleOf(c) === 'fridge' && (it.lv === 'up' || it.lv === 'ant') ? ['low', 'up'].concat(o.fridge.to === 'ceil' || it.lv === 'ant' ? ['ant'] : []) : k;
       kk.forEach(r => rows[r] && rows[r].push([it.s, it.s + it.W, E.kitRoleOf(c) || c.name])); });
     Object.entries(rows).forEach(([r, a]) => {
@@ -174,7 +176,7 @@ function layoutCheck(project, o, tag, ok, pinned) {
           const noFill = !(o.extra && o.extra.fill !== false) && g < (r === 'low' ? 150 : 250);   // doldurucu söndürülüb — kiçik boşluq qəsdəndir
           const fAir = r === 'low' && o.fridge.type === 'free' && o.fridge.box !== 'side' && g < 150 && (a[i - 1][2] === 'fridge' || a[i][2] === 'fridge');
           // pəncərə / tikinti elementi qarşısı — qəsdən boş
-          if (!hoodGap && !noUp && !openF && !fAir && !noFill && !antFree && !obstGap(project, wi, a[i - 1][1], a[i][0], r, o)) ok(false, `${tag} ${r} boşluq: ${a[i - 1][2]}|${a[i][2]} ${Math.round(g)} mm`);
+          if (!hoodGap && !noUp && !openF && !fAir && !noFill && !antFree && !obstGap(project, wi, a[i - 1][1], a[i][0], r, o) && !(tallQ(a[i - 1]) && tallQ(a[i]) && obstGap(project, wi, a[i - 1][1], a[i][0], 'low', o))) ok(false, `${tag} ${r} boşluq: ${a[i - 1][2]}|${a[i][2]} ${Math.round(g)} mm`);
         }
       }
     });
@@ -182,6 +184,7 @@ function layoutCheck(project, o, tag, ok, pinned) {
   (pinned || []).forEach(pn => { const c = cabs.find(q => q.id === pn.id); if (!c) { ok(false, tag + ' sabit modul itdi: ' + pn.role); return; }
     const it = L.items.find(q => cabs[q.i] === c); ok(it && Math.abs(it.s - pn.s) <= 1 && it.wi === pn.wi, `${tag} sabit modul yerindən oynadı: ${pn.role} ${pn.s} → ${it && it.s}`); });
 }
+const tallQ = q => ['fridge', 'ovenTall', 'mwTall', 'penal'].includes(q[2]);   // iki penal arası: planka bütün hündürlüyədir — aşağıdakı maneə də mane olur
 function obstGap(project, wi, a, b, row, o) {   // boşluq pəncərə / qapı / kalon / radiator / qaz / boru qarşısındadırsa normaldır
   const pl = project.plan; if (!pl || !pl.objs) return false;
   const y0 = row === 'low' ? 0 : row === 'up' ? o.wt : o.wt + o.upper.gap + o.upper.H - 50, y1 = row === 'low' ? o.wt : row === 'up' ? o.wt + o.upper.gap + o.upper.H : pl.H;
@@ -208,6 +211,19 @@ function deepExtra(p, ok, fail) {
   // yadda saxlayıb açmaq: eyni kəsim və qiymət
   try { const p2 = E.normProject(JSON.parse(JSON.stringify(p)), S), c2 = E.cutList(p2, S, false), co2 = E.costing(p2, S, c2, E.nestAll(c2, S));
     ok(Math.abs(c2.total - cut.total) < 0.01 && Math.abs(co2.final - co.final) < 0.5, `saxlayıb açanda dəyişdi: detal ${cut.total}→${c2.total}, qiymət ${co.final}→${co2.final}`); } catch (e) { fail('saxlayıb açma istisna', e.message); }
+}
+
+// ortaq yan: ayır → birləşdir; plankalar: hamısını doldur, sil, qoy; divar kənarı — modullar yerində qalır, plan xəbərdarlığı artmır
+function gapChecks(p, ok, fail) {
+  const W0 = E.computePlanLayout(p, S).warn.length, pos = q => new Map(E.computePlanLayout(q, S).items.map(x => [q.cabinets[x.i].id, [x.s, x.s + x.W]]));
+  const same = (a, b, skip, t) => { const A = pos(a), B = pos(b); let bad = 0; B.forEach((v, id) => { const u = A.get(id); if (u && !skip.includes(id) && (Math.abs(u[0] - v[0]) > 1 || Math.abs(u[1] - v[1]) > 1)) bad++; }); ok(!bad, t + ': ' + bad + ' modul yerindən oynadı'); ok(E.computePlanLayout(b, S).warn.length <= W0, t + ' plan xəbərdarlığı: ' + E.computePlanLayout(b, S).warn[0]); b.cabinets.forEach(c => { const q = E.build(c, S); ok(q.parts.every(z => z.L > 0 && z.Wd > 0), t + ' detal ölçüsü: ' + c.name); }); };
+  try {
+    const T = E.cabTags(p, S); ok(T.length === p.cabinets.length && T.every(t => t && t.full), 'modul adı boşdur');
+    if (p.cabinets.some(c => c.kantJ)) { const a = E.kitAntJoin(p, S, [], false); ok(a.ok, 'ayrılmır: ' + a.msg); if (a.ok) { same(p, a.project, [], 'ortaq yan ayrılanda'); const b = E.kitAntJoin(a.project, S, [], true); ok(b.ok && b.project.cabinets.filter(c => c.kantJ).length >= p.cabinets.filter(c => c.kantJ).length, 'təzədən birləşmir'); if (b.ok) same(p, b.project, [], 'ortaq yan birləşəndə'); } }
+    const all = E.kitPlankAll(p, S, { max: 300 }); if (all.ok) same(p, all.project, E.kitGaps(p, S).map(g => p.cabinets[g.i].id), 'plankalar');
+    const G = E.kitGaps(all.ok ? all.project : p, S).filter(g => g.plank); if (G.length) { const g = pick(G), q = all.ok ? all.project : p, d = E.kitPlank(q, S, g.id, g.side, { w: 0 }); ok(d.ok, 'planka silinmir'); if (d.ok) same(q, d.project, [g.id], 'planka silinəndə'); }
+    const c = pick(p.cabinets.filter(x => ['base', 'wall', 'drawers'].includes(x.krole) && x.pw >= 0)); if (c) { const r = E.kitPlank(p, S, c.id, pick(['L', 'R']), { w: 40, n: pick([1, 2]) }); if (r.ok) same(p, r.project, [c.id].concat(r.narrowed ? r.narrowed.ids : []), 'planka əlavə olunanda'); else ok(r.msg.length > 5, 'planka səbəbsiz alınmadı'); }
+  } catch (e) { fail('boşluq / planka istisna', e.stack.split('\n').slice(0, 3).join(' ')); }
 }
 
 // modulun ayarını dəyişmək (qurucudakı «modulu dəyiş» kimi): 3 təsadüfi dəyişiklik

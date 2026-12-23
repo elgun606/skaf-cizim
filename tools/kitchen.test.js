@@ -140,7 +140,7 @@ for (let k = 0; k < 120; k++) {
 // --- montaj boşluğu: divar tam ölçüdür (5120) — modullar divara dirənmir, uclarda wallGap mm qalır və planka ilə bağlanır
 { const span = (r, wi) => { const L = E.computePlanLayout(r.project, S).items.filter(it => it.wi === wi); return L.length ? [Math.min(...L.map(it => it.s)), Math.max(...L.map(it => it.s + it.W))] : null; };
   const bare = (r, wi) => { const L = E.computePlanLayout(r.project, S).items.filter(it => it.wi === wi), xs = []; L.forEach(it => { const c = r.project.cabinets[it.i], t = c.trim || {}; xs.push([it.s + (t.l || 0), it.s + it.W - (t.r || 0)]); }); return [Math.min(...xs.map(q => q[0])), Math.max(...xs.map(q => q[1]))]; };
-  [[undefined, 20], [35, 35], [0, 0]].forEach(([g, want]) => [['start', 'built'], ['end', 'built'], ['start', 'none']].forEach(([side, ft]) => {
+  [[undefined, 50], [35, 35], [0, 0]].forEach(([g, want]) => [['start', 'built'], ['end', 'built'], ['start', 'none']].forEach(([side, ft]) => {
     const tag = 'montaj boşluğu ' + want + ' ' + side + ' ' + ft, o = { shape: 'line', walls: [0], fridge: { type: ft, side } }; if (g !== undefined) o.wallGap = g;
     const r = check({ cabinets: [], plan: E.kitchenRoom(5120, 3000, 2700) }, o, tag); if (!r) { ok(false, tag + ' qurulmadı'); return; }
     const sp = span(r, 0), bs = bare(r, 0);
@@ -150,12 +150,12 @@ for (let k = 0; k < 120; k++) {
   }));
   // L: hər iki sərbəst ucda boşluq, küncdə yox; U: ortadakı divarın hər iki ucu küncdür — boşluq yalnız A-nın başında və C-nin sonunda
   { const r = check({ cabinets: [], plan: E.kitchenRoom(5120, 3000, 2700) }, { shape: 'L', walls: [0, 1] }, 'montaj boşluğu L'); const a = bare(r, 0), b = bare(r, 1);
-    ok(Math.abs(a[0] - 20) < 0.6 && Math.abs(3000 - b[1] - 20) < 0.6, 'L: sərbəst uclarda 20 mm yoxdur ' + a + ' / ' + b); }
+    ok(Math.abs(a[0] - 50) < 0.6 && Math.abs(3000 - b[1] - 50) < 0.6, 'L: sərbəst uclarda 50 mm yoxdur ' + a + ' / ' + b); }
   { const r = check({ cabinets: [], plan: E.kitchenRoom(3000, 3600, 2700) }, { shape: 'U', walls: [0, 1, 2] }, 'montaj boşluğu U'); const a = bare(r, 0), c = bare(r, 2);
-    ok(Math.abs(a[0] - 20) < 0.6 && Math.abs(3000 - c[1] - 20) < 0.6, 'U: sərbəst uclarda 20 mm yoxdur ' + a + ' / ' + c); }
+    ok(Math.abs(a[0] - 50) < 0.6 && Math.abs(3000 - c[1] - 50) < 0.6, 'U: sərbəst uclarda 50 mm yoxdur ' + a + ' / ' + c); }
   // xətt divara çatmırsa (uzunluğu yazılıb) — o ucda boşluq saxlanılmır
   { const r = check({ cabinets: [], plan: E.kitchenRoom(5120, 3000, 2700) }, { shape: 'line', walls: [0], runs: [4000] }, 'montaj boşluğu qısa xətt'); const sp = bare(r, 0);
-    ok(Math.abs(sp[0] - 20) < 0.6 && sp[1] >= 4000 - 0.6, 'qısa xətt: sonda boşluq olmamalıdır ' + sp); }
+    ok(Math.abs(sp[0] - 50) < 0.6 && sp[1] >= 4000 - 0.6, 'qısa xətt: sonda boşluq olmamalıdır ' + sp); }
 }
 // --- künc modulları: üst künc — qatlanan qapı (tək tutacaq A-nın sərbəst ucunda, A qapısı B-yə 90° künc petləsi ilə); alt künc — L-forma iş səthi (3D-də boşluq qalmır)
 { const r = check({ cabinets: [], plan: E.kitchenRoom(3600, 3000, 2700) }, { shape: 'L', walls: [0, 1] }, 'künc modulları');
@@ -194,7 +194,7 @@ for (let k = 0; k < 120; k++) {
         if (!n || (side === 'L' ? Math.abs(n.s - it.s - it.W) > 2 : Math.abs(n.s + n.W - it.s) > 2)) return;   // yalnız bitişik qonşu (arada aspirator / cihaz yoxdur)
         if (fixedW(n)) { const rr = E.kitModGrow(p, S, n.i, side); ok(!rr.ok && /cihaz/i.test(rr.msg), nm + ': cihaz modulu (' + p.cabinets[n.i].name + ') uzadıldı'); return; }
         const g = E.kitModGaps(p, S, n.i), tag = nm + ' ' + c0.name + ' (№' + (k + 1) + ') silinib, qonşu ' + (side === 'L' ? 'sola' : 'sağa');
-        ok(g && Math.abs((side === 'L' ? g.L : g.R) - it.W) < 25, tag + ': boşluq səhv ölçülür ' + (g && [g.L, g.R]) + ' / ' + it.W);
+        ok(g && Math.abs((side === 'L' ? g.L : g.R) - it.W) < 55, tag + ': boşluq səhv ölçülür ' + (g && [g.L, g.R]) + ' / ' + it.W);
         const r = E.kitModGrow(p, S, n.i, side); ok(r.ok, tag + ': uzanmadı — ' + r.msg); if (!r.ok) return;
         const L2 = E.computePlanLayout(r.project, S), me = p.cabinets[n.i].id;
         ok(L2.warn.length === 0, tag + ': xəbərdarlıq — ' + L2.warn[0]);

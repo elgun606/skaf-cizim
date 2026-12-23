@@ -274,5 +274,20 @@ for (let k = 0; k < 24; k++) {
   ok(W && W.pieces.reduce((t, q) => t + q.cuts.length, 0) === kap, tag + ': səth kəsiyi');
   ok(Math.abs(co.matTotal + co.hwTotal - co.lines.concat(co.hwl).reduce((t, l) => t + l.sum, 0)) < 0.05, tag + ': cəm');
 }
+// səthlə üst modul arasındakı qaz sayğacı / alçaq pəncərə: hündür modul (penal, soyuducu, duxovka penalı) onun qarşısına düşmür
+for (let k = 0; k < 40; k++) {
+  const A = 3600 + (k * 173) % 1800, shape = ['line', 'L', 'U'][k % 3], w = shape === 'U' ? k % 3 : shape === 'L' ? k % 2 : 0, L = w % 2 ? 3200 : A, win = k % 4 === 3, W = win ? 700 : 250;
+  const plan = E.kitchenRoom(A, 3200, 2700); plan.objs = [win ? { t: 'window', w, x: (k * 389) % (L - W), y: 960, W, H: 500, D: 250 } : { t: 'gas', w, x: (k * 389) % (L - W), y: 1080, W, H: 300, D: 120 }];
+  const r = E.kitchenApply({ cabinets: [], plan: E.normPlan(plan) }, S, { shape, walls: shape === 'line' ? [0] : shape === 'L' ? [0, 1] : [0, 1, 2], variant: k % 30, penal: { n: k % 3, W: 500, at: k % 2 ? 'other' : 'next' }, oven: { place: k % 2 ? 'tall' : 'hob' }, upper: { on: true, H: 700, gap: 600, D: 350 } }); if (!r.ok) continue;
+  const hit = r.layoutWarn.filter(x => /üst-üstə düşür/.test(x)); ok(!hit.length, 'aralıqdakı maneə ' + shape + ' ' + A + ' v' + (k % 30) + ' (' + (win ? 'pəncərə' : 'qaz') + '): ' + hit[0]);
+}
+// quraşdırma və texnika qiymətə əlavə: açar bağlıdırsa yekun dəyişmir, 0 — müştəri özü alır
+{ const r = E.kitchenApply({ cabinets: [], plan: E.kitchenRoom(4200, 3000, 2700) }, S, { shape: 'L', walls: [0, 1] }), cst = pr => { const p = Object.assign({}, r.project, { price: pr }), c = E.cutList(p, S, false); return E.costing(p, S, c, E.nestAll(c, S)); };
+  const a = cst({}), b = cst({ montaj: true, appl: true }), z = cst({ appl: true, applP: { oven: 0, hob: 500, dw: '' } }), get = (c, id) => c.appl.find(q => q.id === id);
+  ok(['fridgeB', 'hob', 'oven', 'hood', 'dw', 'sink', 'tap'].every(id => get(a, id) && get(a, id).q === 1), 'texnika siyahısı: ' + a.appl.map(q => q.id + q.q));
+  ok(Math.abs(b.calc - a.calc - a.montaj - a.applTotal) <= 10 && !a.applOn && b.applOn, 'quraşdırma + texnika: ' + a.calc + ' → ' + b.calc);
+  ok(get(z, 'oven').sum === 0 && get(z, 'hob').sum === 500 && get(z, 'dw').sum === E.applPrice(S, 'dw'), 'texnikanın layihə qiyməti'); ok(a.montaj === b.montaj && a.labor === b.labor, 'texnika işçiliyi / quraşdırmanı artırır');
+  ok(!('applP' in E.liveSafeSettings(E.normSettings({ applP: { oven: 777 } }))), 'texnika qiyməti müştəriyə göndərilir');
+  const n = E.normCabinet(E.PRESETS.lauStackL.make ? E.PRESETS.lauStackL.make(S) : {}, S), al = E.applList({ cabinets: [n] }, S); ok(al.some(q => q.id === 'wm') && al.some(q => q.id === 'dry'), 'çamaşırxana texnikası: ' + al.map(q => q.id)); }
 if (bad) { console.log('mətbəx qurucusu: ' + bad + ' problem (' + checks + ' yoxlama)'); process.exit(1); }
 console.log('mətbəx qurucusu: problem yoxdur (' + checks + ' yoxlama)');

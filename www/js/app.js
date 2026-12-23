@@ -2394,7 +2394,7 @@ function addItem(type, kind) {
 /* ---------- Yerində razılaşma: qiymət, endirim, avans → ERP müqaviləsi → planşetdə imza → izləmə linki ----------
    Müqavilə mətni, imza və ondan sonrakı hər şey (istehsalın açılması, WhatsApp, bildiriş) ERP-nin öz məntiqi ilə gedir. */
 function dealCost() {
-  const A = calc(), c = A.cost, base = Math.ceil((c.matTotal + c.hwTotal + c.metalTotal + c.labor + (c.montajOn ? c.montaj : 0) + c.delivery) / 10) * 10;
+  const A = calc(), c = A.cost, base = Math.ceil((c.matTotal + c.hwTotal + c.metalTotal + c.labor + (c.montajOn ? c.montaj : 0) + (c.applOn ? c.applTotal : 0) + c.delivery) / 10) * 10;
   return { base, disc: c.discount, final: c.final, paid: c.paid, left: Math.max(0, c.final - c.paid) };
 }
 async function dealOpen() {
@@ -6270,21 +6270,28 @@ function renderHesab() {
           <label class="fld"><span>İşçilik, %${c.laborPct == null ? ' (boş — işə görə)' : ''}</span><input class="inp" id="in-pr-labor" inputmode="decimal" data-k="pr.laborPct" data-type="numOrEmpty" data-min="0" data-max="500" value="${c.laborPct == null ? '' : fin(c.laborPct)}" placeholder="${c.laborPct == null ? money(c.labor) : ''}"></label>
           <label class="fld"><span>Çatdırılma, ₼</span><input class="inp" id="in-pr-del" inputmode="decimal" data-k="pr.delivery" data-type="num" data-min="0" data-max="100000" value="${fin(c.delivery)}"></label>
           <div class="line" style="grid-column:1/-1"><span>Quraşdırma (montaj)<br><span class="info">${money(c.montaj)} — Ayarlar → Qiymət</span></span><button type="button" class="sw" role="switch" aria-checked="${!!c.montajOn}" data-toggle="pr.montaj" aria-label="Quraşdırma"></button></div>
+          ${c.appl.length ? `<div class="line" style="grid-column:1/-1"><span>Texnika, moyka, kran<br><span class="info"><span data-out="applTot">${money(c.applTotal)}</span> — qiymətə əlavə olunsun</span></span><button type="button" class="sw" role="switch" aria-checked="${!!(P().price || {}).appl}" data-toggle="pr.appl" aria-label="Texnika qiymətə əlavə olunsun"></button></div>
+          <details class="box" id="hesAppl" style="grid-column:1/-1"${ui.applOpen ? ' open' : ''}><summary>Texnikanın qiymətləri<span class="tag">${c.appl.length}</span></summary><p class="info" style="padding:0 12px">Bu layihə üçün 1 ədədin qiyməti. Boş — Ayarlardakı qiymət, 0 — müştəri özü alır.</p><div class="grid2" style="padding:0 12px 12px">${c.appl.map(a => `<label class="fld"><span>${esc(a.name)}${a.q > 1 ? ' × ' + a.q : ''}, ₼</span><input class="inp" id="in-pr-ap-${a.id}" inputmode="decimal" data-k="pr.applP.${a.id}" data-type="numOrEmpty" data-min="0" data-max="100000" value="${a.set ? fin(a.unit) : ''}" placeholder="${fin(a.def)}"></label>`).join('')}</div></details>` : ''}
           <label class="fld"><span>Endirim, ₼</span><input class="inp" id="in-pr-disc" inputmode="decimal" data-k="pr.discount" data-type="num" data-min="0" data-max="1000000" value="${c.discount || ''}" placeholder="0"></label>
         </div>
         <div class="scroll" id="hesTable"></div>
         <p class="info">Qiymətlər nümunədir: material, kromka və furnitura qiymətlərini «Ayarlar»da öz qiymətlərinizlə dəyişin.</p>
       </div>
     </div>`;
+  { const d = $('#hesAppl'); if (d) d.addEventListener('toggle', () => { ui.applOpen = d.open; }); }
   renderHesabOut();
 }
+// yeni layihə və qurulan mətbəx: quraşdırma və texnika qiymətə əlavə olunur (Ayarlar → Qiymət; bir dəfə — sonra istifadəçinin seçimi qalır)
+function priceDefaults(p) { const q = p && p.price; if (!q || q.kv >= 1) return; q.kv = 1; if (q.agreed > 0) return; if (S.montajDef !== false) q.montaj = true; if (S.applDef !== false) q.appl = true; }
+// müştəriyə: qiymətə nə daxildir
+function priceIncl(c) { const own = c.appl.filter(a => !c.applOn || !(a.unit > 0)); return { inc: ['material', 'furnitura'].concat(c.metalTotal ? ['metal karkas'] : [], ['istehsal'], c.montajOn ? ['quraşdırma'] : [], c.applOn && c.applTotal > 0 ? ['texnika'] : [], ['çatdırılma']), appl: c.applOn ? c.appl.filter(a => a.unit > 0) : [], own }; }
 function renderHesabOut() {
   const top = $('#hesTop'), tb = $('#hesTable');
   if (!top || !tb) return;
   const c = calc().cost;
   const matOnly = c.lines.filter(l => l.k === 'mat').reduce((a, l) => a + l.sum, 0);
   const edgeOnly = c.lines.filter(l => l.k === 'edge').reduce((a, l) => a + l.sum, 0);
-  const parts = [['Material', matOnly, COSTC.mat], ['Kromka', edgeOnly, COSTC.edge], ['Furnitura', c.hwTotal, COSTC.hw]].concat(c.metalTotal ? [['Metal', c.metalTotal, COSTC.metal]] : [], [['İşçilik', c.labor, COSTC.labor]], c.montajOn ? [['Quraşdırma', c.montaj, '#e8590c']] : []).concat([ ['Çatdırılma', c.delivery, COSTC.del]]);
+  const parts = [['Material', matOnly, COSTC.mat], ['Kromka', edgeOnly, COSTC.edge], ['Furnitura', c.hwTotal, COSTC.hw]].concat(c.metalTotal ? [['Metal', c.metalTotal, COSTC.metal]] : [], [['İşçilik', c.labor, COSTC.labor]], c.montajOn ? [['Quraşdırma', c.montaj, '#e8590c']] : [], c.applOn ? [['Texnika', c.applTotal, '#3b7a57']] : []).concat([ ['Çatdırılma', c.delivery, COSTC.del]]);
   const sum = parts.reduce((a, x) => a + Math.max(0, x[1]), 0) || 1;
   top.innerHTML = `<div class="lbl">${c.agreed > 0 ? 'Razılaşdırılmış qiymət' : 'Təxmini qiymət'}</div>
     <div class="val">${money(c.final)}</div>
@@ -6297,10 +6304,11 @@ function renderHesabOut() {
     ${(c.metl || []).length ? `<tr class="sub"><td colspan="4"><b>Metal karkas</b> <span class="info">${dec(c.metalKg, 1)} kq · ${c.mnest.map(g => g.name + ': ' + g.nBars + ' boru').join(' · ')}</span></td></tr>${c.metl.map(row).join('')}<tr><td>Metal cəmi</td><td></td><td></td><td class="n"><b>${money(c.metalTotal)}</b></td></tr>` : ''}
     <tr><td>İşçilik (${c.laborPct == null ? 'işə görə' + (c.laborWork ? `: ${c.laborWork.parts} detal, ${dec(c.laborWork.edgeM, 1)} m kromka, ${c.laborWork.hinges} petlə, ${c.laborWork.drawers} siyirmə` : '') : fin(c.laborPct) + '%'})</td><td></td><td></td><td class="n">${money(c.labor)}</td></tr>
     ${c.montajOn ? `<tr><td>Quraşdırma (montaj)</td><td></td><td></td><td class="n">${money(c.montaj)}</td></tr>` : ''}
+    ${c.applOn ? c.appl.map(l => l.unit > 0 ? row(l) : `<tr><td>${esc(l.name)} <span class="info">müştəri özü alır</span></td><td class="n">${l.q} əd.</td><td></td><td class="n">—</td></tr>`).join('') + `<tr><td>Texnika cəmi</td><td></td><td></td><td class="n"><b>${money(c.applTotal)}</b></td></tr>` : ''}
     <tr><td>Çatdırılma</td><td></td><td></td><td class="n">${money(c.delivery)}</td></tr>
     ${c.discount ? `<tr><td>Endirim</td><td></td><td></td><td class="n">−${money(c.discount)}</td></tr>` : ''}
     <tr><td><b>Cəmi</b></td><td></td><td></td><td class="n"><b>${money(c.calc)}</b></td></tr></tbody></table>`;
-  $$('[data-out=rest]').forEach(e => { e.textContent = money(c.rest); });
+  $$('[data-out=rest]').forEach(e => { e.textContent = money(c.rest); }); $$('[data-out=applTot]').forEach(e => { e.textContent = money(c.applTotal); });
   const ag = $('#in-pr-agreed'); if (ag) ag.placeholder = String(c.calc);
 }
 
@@ -6334,7 +6342,7 @@ function renderPList() {
   }).join('') : '<p class="info">Heç nə tapılmadı.</p>';
 }
 function newProject() {
-  const p = E.normProject({ measureDate: today() }, S);
+  const p = E.normProject({ measureDate: today() }, S); priceDefaults(p);
   projects.set(p.id, p);
   ui.cur = p.id; ui.cab = 0; ui.sec = 0; ui.openCust = true;
   touchP(p);
@@ -6465,6 +6473,9 @@ function renderSettings() {
       <div class="grid2">${E.HANDLES.map(x => setNum('set.handlePrices.' + x.id, x.name, (S.handlePrices && S.handlePrices[x.id] != null) ? S.handlePrices[x.id] : x.price, '₼', 0, 10000)).join('')}</div></details>
     <h3>Qiymət</h3>
     <div class="grid2">${setNum('set.laborPct', 'İşçilik', S.laborPct, '%', 0, 500)}${setNum('set.delivery', 'Çatdırılma', S.delivery, '₼', 0, 100000)}</div>
+    <div class="line"><span>Quraşdırma yeni layihədə qiymətə əlavə olunsun<br><span class="info">standart — açıq; hər layihədə «Hesab»da dəyişir</span></span><button type="button" class="sw" role="switch" aria-checked="${S.montajDef !== false}" data-toggle="set.montajDef" aria-label="Quraşdırma standart"></button></div>
+    <div class="line"><span>Texnika yeni layihədə qiymətə əlavə olunsun<br><span class="info">standart — açıq; plitə, duxovka, soyuducu, moyka, kran …</span></span><button type="button" class="sw" role="switch" aria-checked="${S.applDef !== false}" data-toggle="set.applDef" aria-label="Texnika standart"></button></div>
+    <details class="box" style="margin-top:8px"><summary>Texnika qiymətləri<svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><p class="info">Nümunə qiymətlərdir — öz satış qiymətlərinizi yazın.</p><div class="grid2">${Object.keys(E.APPL).map(k => setNum('set.applP.' + k, E.APPL[k][0], E.applPrice(S, k), '₼', 0, 100000)).join('')}</div></details>
     ${priceModesHTML()}
     <h4 class="ph4 tabmark" data-tl="Məlumat">Məlumat</h4>
     <h3>Məlumat</h3>
@@ -7065,7 +7076,7 @@ function kitIdealUse(build) {
   if (!res.ok) { toast(res.msg); return; }
   const objs = p.plan.objs; p.cabinets = res.project.cabinets; p.plan = E.normPlan(Object.assign({}, res.project.plan, { objs })); p.kit = Object.assign({}, res.project.kit, { variant: r.variant }); k.o.variant = r.variant;
   ['kplinth', 'ktac', 'klight'].forEach(k => { if (res.project[k]) p[k] = res.project[k]; else delete p[k]; });
-  ui.cab = Math.max(0, p.cabinets.findIndex(c => c.id === res.added[0])); ui.all = false; ui.sec = 0; ui.kitIdeal = false;
+  priceDefaults(p); ui.cab = Math.max(0, p.cabinets.findIndex(c => c.id === res.added[0])); ui.all = false; ui.sec = 0; ui.kitIdeal = false;
   touchP(); mark3D(); closeSheets(); renderAll(); setTab('3d');
   toast('İdeal mətbəx quruldu: ' + res.added.length + ' modul, ' + pts.length + ' çıxış plana yazıldı');
 }
@@ -7078,7 +7089,7 @@ function kitApply() {
   const r = E.kitchenApply(p, S, k.o);
   if (!r.ok) { toast(r.msg); return; }
   p.cabinets = r.project.cabinets; p.plan = r.project.plan; p.kit = r.project.kit; ['kplinth', 'ktac', 'klight'].forEach(k => { if (r.project[k]) p[k] = r.project[k]; else delete p[k]; });
-  const i0 = p.cabinets.findIndex(c => c.id === r.added[0]); ui.cab = Math.max(0, i0); ui.all = false; ui.sec = 0; ui.sketch = false; ui.scope = 'all';
+  priceDefaults(p); const i0 = p.cabinets.findIndex(c => c.id === r.added[0]); ui.cab = Math.max(0, i0); ui.all = false; ui.sec = 0; ui.sketch = false; ui.scope = 'all';
   touchP(); mark3D(); closeSheets(); renderAll(); setTab('3d');
   { const nc = colList().length; toast('Mətbəx quruldu: ' + r.added.length + ' modul' + (r.plan.warn.length ? ' · ' + r.plan.warn.length + ' xəbərdarlıq' : '') + (nc ? ' · ' + nc + ' açılış problemi («Bütün şkaflar»da)' : '')); }
 }
@@ -8990,6 +9001,7 @@ function quoteText() {
   p.cabinets.forEach((cb, i) => L.push((i + 1) + ') ' + cb.name + ': ' + fmt(cb.W) + '×' + fmt(cb.H) + '×' + fmt(cb.D) + ' mm, ' + specLine(cb)));
   L.push('');
   L.push('Qiymət: ' + money(c.final));
+  { const I = priceIncl(c); L.push('Qiymətə daxildir: ' + I.inc.join(', ')); if (I.appl.length) L.push('Texnika: ' + I.appl.map(a => a.name + (a.q > 1 ? ' × ' + a.q : '')).join(', ')); if (I.own.length) L.push('Qiymətə daxil deyil (müştəri alır): ' + I.own.map(a => a.name).join(', ')); }
   if (c.paid) L.push('Beh: ' + money(c.paid) + ' · Qalıq: ' + money(c.rest));
   if (p.dueDate) L.push('Təhvil: ' + dateAz(p.dueDate));
   if (S.shop.name || S.shop.phone) L.push([S.shop.name, S.shop.phone].filter(Boolean).join(', '));
@@ -9354,13 +9366,14 @@ async function buildCustomerPdf() {
   const x = doc.ctx;
   x.fillStyle = '#f6f5f1'; x.fillRect(PG.m, doc.y, PG.w - 2 * PG.m, 250);
   x.fillStyle = '#ffc61a'; x.fillRect(PG.m, doc.y, 10, 250);
-  x.fillStyle = '#66686d'; x.font = `500 26px ${FONT}`; x.fillText(c.agreed > 0 ? 'Qiymət' : 'Qiymət (material, furnitura' + (c.metalTotal ? ', metal karkas' : '') + ', istehsal, çatdırılma)', PG.m + 40, doc.y + 56);
+  x.fillStyle = '#66686d'; x.font = `500 26px ${FONT}`; x.fillText(c.agreed > 0 ? 'Qiymət' : 'Qiymət (' + priceIncl(c).inc.join(', ') + ')', PG.m + 40, doc.y + 56);
   x.fillStyle = '#1b1c1e'; x.font = `800 92px ${FONT}`; x.fillText(money(c.final), PG.m + 40, doc.y + 160);
   x.font = `600 28px ${FONT}`; x.textAlign = 'right';
   if (c.paid) { x.fillText('Beh: ' + money(c.paid), PG.w - PG.m - 40, doc.y + 120); x.fillText('Qalıq: ' + money(c.rest), PG.w - PG.m - 40, doc.y + 165); }
   if (p.dueDate) { x.fillStyle = '#66686d'; x.font = `500 24px ${FONT}`; x.fillText('Təhvil: ' + dateAz(p.dueDate), PG.w - PG.m - 40, doc.y + 215); }
   x.textAlign = 'left';
   doc.y += 300;
+  { const I = priceIncl(c); if (I.appl.length) { pText(doc, 'Qiymətə daxil olan texnika: ' + I.appl.map(a => a.name + (a.q > 1 ? ' × ' + a.q : '')).join(', ') + '.', { size: 24, color: '#3a3c40' }); doc.y += 8; } if (I.own.length) { pText(doc, 'Qiymətə daxil deyil (müştəri alır): ' + I.own.map(a => a.name).join(', ') + '.', { size: 24, color: '#3a3c40' }); doc.y += 8; } }
   needH(doc, 140);
   const y = doc.y + 80, half = (PG.w - 2 * PG.m) / 2;
   doc.ctx.fillStyle = '#1b1c1e';
@@ -10039,7 +10052,7 @@ async function erpOrder(id) {
     np.erp = { id: o.id, code: o.code, rev: o.rev, sent: o.updated_at || '' }; projects.set(np.id, np); p = np;
   } else if (!p) {
     p = E.normProject({ measureDate: (o.olcu_tarix || '').slice(0, 10) || today(), customer: { name: o.musteri || '', phone: o.telefon || '', address: o.unvan || '', note: [o.mehsul, o.aciqlama, o.qeyd].filter(Boolean).join(' · ').slice(0, 500) } }, S);
-    p.erp = { id: o.id, code: o.code, rev: 0, sent: '' }; projects.set(p.id, p);
+    priceDefaults(p); p.erp = { id: o.id, code: o.code, rev: 0, sent: '' }; projects.set(p.id, p);
   }
   ui.cur = p.id; ui.cab = 0; ui.sec = 0; touchP(p);
   closeSheets(); setTab('olcu'); renderAll();
@@ -10725,7 +10738,7 @@ function afterEdit(k, src) {
   }
   if (pre === 'set' || pre === 'm') return;
   renderTop();
-  if (pre === 'pr') { if (ui.tab === 'hesab') renderHesabOut(); return; }
+  if (pre === 'pr') { if (ui.tab === 'hesab') renderHesabOut(); renderTop(); return; }
   if (ui.tab !== 'olcu') { if (pre === 'p' || pre === 'c') renderView(); return; }
   if (k.startsWith('p.plan')) { planMirror(k, getPath(k)); if (src !== 'input') P().plan = E.normPlan(P().plan); }
   if (k.startsWith('p.plan') || /^c\.(pgap|px|pz|prot|elev|H)$/.test(k)) { reRoom(src); mark3D(); }

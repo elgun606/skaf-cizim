@@ -50,6 +50,7 @@ const DEFAULTS = {
   priceMat: 'sheet', wastePct: 15,
   // laborMode — pct: (material + furnitura + metal) × laborPct; work: işə görə (detal, kromka metri, petlə, siyirmə, kupe qapı, metal kq), ən azı min
   laborMode: 'pct', laborW: { part: 3, edgeM: 0.6, hinge: 2, drawer: 8, kupe: 12, metalKg: 3, min: 30 },
+  montajDef: true, applDef: true,   // yeni layihədə / qurulan mətbəxdə quraşdırma və texnika qiymətə əlavə olunsun (standart)
   montajPct: 10, montajMin: 20,   // quraşdırma: (material + furnitura + iş) × faiz, ən azı min — layihədə «Quraşdırma» seçiləndə qiymətə düşür
   // sayt (axca.az) üçün ayrıca seçimlər: çatdırılma səbətdə bir dəfə, zonaya görə; free — bu məbləğdən yuxarı pulsuz (0 — heç vaxt)
   web: { priceMat: 'area', laborMode: 'work', montaj: true, zones: [{ n: 'Bakı', p: 50 }, { n: 'Sumqayıt, Abşeron', p: 80 }, { n: 'Rayonlar', p: 150 }], free: 1500 },
@@ -91,6 +92,8 @@ function normSettings(s) {
   // furnitura firması (mətbəx qurucusunda seçilməyibsə) və firmaların qiymətləri
   out.hwBrand = HW_BRANDS[out.hwBrand] ? out.hwBrand : 'std'; out.hwSoft = !!out.hwSoft;
   { const wp = isObj(out.wtPrices) ? out.wtPrices : {}, r = {}; Object.keys(wp).forEach(k => { if (WT_TYPES[k] && wp[k] !== '' && wp[k] !== null && isFinite(+wp[k])) r[k] = clamp(+wp[k], 0, 100000); }); out.wtPrices = r; }
+  { const ap = isObj(out.applP) ? out.applP : {}, r = {}; Object.keys(ap).forEach(k => { if (APPL[k] && ap[k] !== '' && ap[k] !== null && isFinite(+ap[k])) r[k] = clamp(+ap[k], 0, 100000); }); out.applP = r; }
+  out.montajDef = out.montajDef !== false; out.applDef = out.applDef !== false;
   { const bp = isObj(out.hwBrandP) ? out.hwBrandP : {}, o2 = {}; Object.keys(HW_BRANDS).forEach(b => { const q = isObj(bp[b]) ? bp[b] : {}, r = {}; Object.keys(HW_ITEMS).forEach(k => { if (q[k] !== undefined && q[k] !== null && q[k] !== '' && isFinite(+q[k])) r[k] = clamp(+q[k], 0, 100000); }); if (Object.keys(r).length) o2[b] = r; }); out.hwBrandP = o2; }
   { const w0 = isObj(out.worktop) ? out.worktop : {}, st = (Array.isArray(w0.stock) ? w0.stock : [3000, 4100]).map(v => Math.round(clamp(num(v), 1000, 6000))).filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => a - b).slice(0, 4);
     out.worktop = { stock: st.length ? st : [3000, 4100], wideD: clamp(num(w0.wideD, 1200), 700, 1500), kerf: clamp(num(w0.kerf, 4), 0, 10), bill: w0.bill === 'm' ? 'm' : 'sheet', cut: clamp(num(w0.cut, 15), 0, 1000), joint: clamp(num(w0.joint, 12), 0, 1000),
@@ -2041,6 +2044,23 @@ function findFit(free, it, rot, ch) {
 
 function nestAll(cut, S, opts) { return cut.groups.map(g => packMaterial(g, S, opts)); }
 
+/* ---------- Texnika (mətbəxdə görünən avadanlıq): ad, nümunə qiyməti ---------- */
+const APPL = { fridge: ['Soyuducu (sərbəst)', 1300], fridgeB: ['Soyuducu (quraşdırılan)', 1800], hob: ['Plitə (qaz)', 300], hobE: ['Plitə (elektrik / induksiya)', 450], oven: ['Duxovka', 600], mw: ['Mikrodalğalı', 350],
+  hood: ['Aspirator (quraşdırılan)', 200], hoodC: ['Aspirator (divar)', 300], hoodI: ['Aspirator (maili)', 350], dw: ['Qabyuyan', 900], wm: ['Paltaryuyan', 850], dry: ['Quruducu', 1000], sink: ['Moyka çanağı', 150], tap: ['Moyka kranı', 80] };
+const applPrice = (S, k) => { const v = (S.applP || {})[k]; return typeof v === 'number' && isFinite(v) && v >= 0 ? v : APPL[k][1]; };
+// layihədəki texnika: [{ id, name, q, unit, def, sum }]; layihədə yazılan qiymət (price.applP) üstündür, 0 — müştəri özü alır
+function applList(project, S) {
+  const n = {}, own = (project.price && isObj(project.price.applP)) ? project.price.applP : {}, add = (k, q) => { n[k] = (n[k] || 0) + q; };
+  (project.cabinets || []).forEach(c => (c.kapp || []).forEach(a => { const q = cabQty(c);
+    if (a.t === 'fridge') add(a.hid ? 'fridgeB' : 'fridge', q); else if (a.t === 'hob') add(a.gas ? 'hob' : 'hobE', q);
+    else if (a.t === 'hood') add(a.k === 'chimney' ? 'hoodC' : a.k === 'incline' ? 'hoodI' : 'hood', q);
+    else if (a.t === 'sink') { add('sink', q); add('tap', q); } else if (APPL[a.t]) add(a.t, q); }));
+  // çamaşırxana modulu: paltaryuyan və quruducu görüntü siyahısından
+  (project.cabinets || []).forEach(c => { if (!c.gen || c.gen.t !== 'lau') return;
+    lauDeco(genIn(c.gen)).forEach(a => { if (a.t === 'appl') add(a.k === 'dryer' ? 'dry' : 'wm', cabQty(c)); }); });
+  return Object.keys(APPL).filter(k => n[k] > 0).map(k => { const v = own[k], set = v !== null && v !== undefined && v !== '' && isFinite(+v) && +v >= 0, def = applPrice(S, k), unit = set ? +v : def; return { id: k, k: 'appl', name: APPL[k][0], q: n[k], u: 'əd.', unit, def, set, sum: n[k] * unit }; });
+}
+
 /* ---------- Qiymət ---------- */
 // o — sayt kimi ayrıca rejim: { mat: 'sheet'|'area', labor: 'pct'|'work' } (yoxdursa ayarlardakı priceMat / laborMode)
 function costing(project, S, cut, nests, o) {
@@ -2172,13 +2192,15 @@ function costing(project, S, cut, nests, o) {
   } else labor = (matTotal + hwTotal + metalTotal) * laborPct / 100;
   // quraşdırma (montaj): həmişə hesablanır, qiymətə yalnız seçiləndə düşür
   const montaj = Math.ceil(Math.max(num(S.montajMin), (matTotal + hwTotal + metalTotal + labor) * num(S.montajPct) / 100) / 5) * 5, montajOn = !!pr.montaj;
+  // texnika: siyahı həmişə hesablanır, qiymətə yalnız layihədə açıqdırsa düşür (işçilik və quraşdırma faizi texnikaya tətbiq olunmur)
+  const appl = applList(project, S), applTotal = appl.reduce((a, l) => a + l.sum, 0), applOn = !!pr.appl && appl.length > 0;
   const discount = num(pr.discount);
-  const calc = Math.max(0, matTotal + hwTotal + metalTotal + labor + (montajOn ? montaj : 0) + delivery - discount);
+  const calc = Math.max(0, matTotal + hwTotal + metalTotal + labor + (montajOn ? montaj : 0) + (applOn ? applTotal : 0) + delivery - discount);
   const rounded = Math.ceil(calc / 10) * 10;
   const agreed = num(pr.agreed);
   const final = agreed > 0 ? agreed : rounded;
   const paid = num(pr.paid);
-  return { lines, hwl, metl, mnest, wtp, metalTotal, metalKg: Math.round(metalKgT * 10) / 10, matTotal, hwTotal, laborPct, labor, laborWork, montaj, montajOn, delivery, discount, calc: rounded, final, agreed, paid, rest: final - paid };
+  return { lines, hwl, metl, mnest, wtp, metalTotal, metalKg: Math.round(metalKgT * 10) / 10, matTotal, hwTotal, laborPct, labor, laborWork, montaj, montajOn, appl, applTotal, applOn, delivery, discount, calc: rounded, final, agreed, paid, rest: final - paid };
 }
 
 /* ---------- 2D ön görünüş: primitivlər (mm, y yuxarı) ---------- */
@@ -7165,7 +7187,7 @@ function freePrims(b, opt) {
 /* ================= Canlı göstəriş: müştəriyə gedən ayarlar ================= */
 // Müştəri 3D-ni görmək üçün ölçü ayarlarını alır, amma qiymətləri, anbarı və sexin daxili məlumatını yox.
 // Müştəri tərəfi normSettings işlədir: silinən sahələr standart dəyərlərlə dolur, şəkil dəyişmir.
-const LIVE_DROP = ['hw', 'legPrices', 'metalPrices', 'handlePrices', 'wtPrices', 'hwBrandP', 'laborPct', 'delivery', 'live', 'qaliq'];
+const LIVE_DROP = ['hw', 'legPrices', 'metalPrices', 'handlePrices', 'wtPrices', 'applP', 'hwBrandP', 'laborPct', 'delivery', 'live', 'qaliq'];
 const LIVE_DROP_IN = { edge: ['prices', 'pThin', 'pThick', 'wideK'], worktop: ['cut', 'joint', 'plinthM', 'endCap', 'apronM2'] };
 function liveSafeSettings(S) {
   const o = JSON.parse(JSON.stringify(S || {}));
@@ -8486,6 +8508,12 @@ function kitchenPlan0(project, S, o0, X) {
   if (!FX.some(f => f.role === 'sink' || f.role === 'hob')) { const sw0 = kitStd(Math.max(450, o.sink.W)), hw0 = o.oven.place === 'hob' ? Math.max(600, kitStd(Math.max(o.hob.W, o.oven.W + 5))) : kitStd(Math.max(450, o.hob.W));
     // sabit yer — ideal yer ± tolerans: modul hara sürüşsə də nöqtə ± R.edge həmişə onun içindədir, penallar o hissəyə qoyulmur
     [['sink', sw0, 0], ['hob', hw0, 150]].forEach(([key, w, m]) => { const c = pinC(key, w); if (c === null) return; const e = Math.min(R.edge, w / 2), q = { a: c - e - m, b: c + e + m, what: 'pinres' }; if (q.a >= -0.5 && q.b <= U + 0.5) { low.push(q); resv.push(q); } resvFull.push({ a: Math.max(0, c - w + e - m), b: Math.min(U, c + w - e + m), what: 'pinres' }); }); }   // plitənin yanında penal / soyuducu ən azı 150 mm aralı
+  // səthlə üst sıranın arasındakı maneə (qaz sayğacı, alçaq pəncərə, qısa boru): alt / üst modula mane olmur, amma hündür modul (penal, soyuducu) onun qarşısına düşməsin
+  plan.objs.forEach(ob => { const T0 = PLAN_OBJ[ob.t]; if (!T0 || T0.g === 'point' || ob.t === 'beam') return;
+    const y0 = ob.y, y1 = y0 + (ob.H || plan.H); if (segX(K.wt, K.uElev, y0, y1) <= 1 && segX(0, K.uTop, y0, y1) <= 1) return;
+    if (['low', 'up'].some(row => kitObjEffect(ob, T0, row, K, plan) === 'cut')) return;   // kəsilən boru / kolon — deepOK və modulun kəsiyi
+    runs.forEach(r => { if (ob.w !== r.wi) return; const a = Math.max(r.r0, ob.x), b = Math.min(r.r1, ob.x + ob.W); if (b - a <= 0) return;
+      const q = { a: r.u0 + a - r.r0, b: r.u0 + b - r.r0, what: 'pinres' }; low.push(q); resv.push(q); }); });
   const tallPin = { fridge: F.pin, ovenTall: o.oven.pin, mwTall: o.mw.pin }, tallName = { fridge: 'soyuducu', ovenTall: 'duxovka penalı', mwTall: 'mikrodalğalı penalı' };
   tallList.slice().forEach(t => {
     let pa = kitPinA(tallPin[t.role], t.W, U); if (pa === null) return;
@@ -11026,6 +11054,6 @@ function erpHesabat(project, S) {
 }
 const hasThickBack = (c, S, fpId) => { if (!Array.isArray(c.panels)) return false; const c2 = Object.assign({}, c); delete c2.backIn; const o = backInsetFree(c2, S, matById(S, c.body), matById(S, c.facade), matById(S, c.back)); return o.some((p, i) => p !== c.panels[i] && /arxa/i.test(p.note || '') && (!fpId || p.id === fpId)); };   // laminat arxa içəri sala bilinərmi
 const api = { genIn, KIT_STD_KEYS, kitLetters, kitchenResizeLinked, kitchenRegroup, kitchenRegroupCand, kitFridgeD, kitTallD, kitSplit, kitDoorN, CAD_PARTS, CAD_KINDS, cadName, cadTplGroups, cadTplOK, cadTplDims, cadTemplate, cadTplInfo, cadTplDel, cadTplMove, cadTplEdit, cadTplCopy, cadTplShift, genExtras, cadSnap, cadAdd, cadModule, cadModInfo, cadModDel, cadModEdit, cadModCopy, cadFill, cadDivide, cadCheck, cadPlan, cadMaxL, cadCorners, cadJoint, partsDelete, freeFill, normFreePanel, genSync, frontFitFree, FFIT_K, FFIT_M, genStamp, genStale, GEN_VER, regenKeep, FREE_ADD, freeOpening, freeSnapRect, freeRectAdd, freeGroups, freeGroupResize, tvGroupParam, BED_SIDE, BED_TY, BED_MT, BED_FO, BED_HB, BED_HBW, BED_DEF, BED_V, BED_TPL, BED_KIND, bedNorm, bedGeo, bedDeco, SHOP_COL, SHOP_CNT, SHOP_CPOS, SHOP_ISL, SHOP_DEF, SHOP_V, SHOP_TPL, SHOP_KIND, shopNorm, shopGeo, shopDeco, WIC_SHP, WIC_COL, WIC_DR, WIC_ISL, WIC_DEF, WIC_V, WIC_TPL, WIC_KIND, wicNorm, wicGeo, wicDeco, LAU_LAY, LAU_POS, LAU_BK, LAU_UP, LAU_TALL, LAU_TK, LAU_TDO, LAU_DRY, LAU_SW, LAU_CO, PEN_DRN, LAU_DEF, LAU_V, LAU_TPL, LAU_KIND, lauNorm, lauGeo, lauDeco, GZ_TYPES, GZ_SIDE, GZ_IN_MIN, GZ_WIN_F, normGlaze, glazeOf, logicIssues, hasThickBack, cutOvKey, EMBA_DECORS, DECOR_CATS, ALL_DECORS, decorById, TPL_LOOK, tplLook, FAB_TYPES, FAB_COLORS, FAB_BY, SOFT_K, fabPrice, shopExtraRows, drawerBoxOwner, HALL_TPL, HALL_V, HALL_K, HALL_IN, HALL_BKL, HALL_BKU, HALL_LEGS, tplOpts, tplSet, tplFamily, tplFixSnap, WR_KINDS, BK_KINDS, BK_FORMS, BK_COL, KUPE_INS, KUPE_FILL, KUPE_MT, kupeSegs, KUPE_KINDS, tplDecors, tplEnsure, HALL_BACK, HALL_BENCH, HALL_COL, HALL_KIND, VAN_V, VAN_TPL, VAN_KIND, TRU_V, TRU_TPL, TRU_KIND, TRU_DEF, TRU_MT, TRU_PED, TRU_PK, TRU_MIR, TRU_MM, TRU_SUP, TRU_TC, TRU_TK, TRU_DSU, TRU_DSF, TRU_DSA, TRU_DSJ, TRU_TSP, truNorm, truDesk, truGeo, truMirrors, truDeco, VAN_DEF, VAN_STONE, VAN_TOP, VAN_BT, VAN_BS, VAN_BC, VAN_MT, VAN_FR, VAN_SH, VAN_SD, VAN_MIR, VAN_FC, vanNorm, vanGeo, vanBasins, vanDeco, hallCol, hallInfo, hallDeco, hallKeys, kitOpenSides, KTAC_TYPES, kitchenStrips, normKtac, normKlight, doorCheck, doorGroups, doorHingeN, DOOR_KIT, BTOP_KEEP, isFrontPart, cabWhere, FAC_GROUPS, facGroupOf, setDoorColor, CNC_LINES, CNC_STEP, cncStepOf, GLASS_TYPES, GLASS_NAME, PROF_COLORS, PROF_W, LOCK_TYPES, LOCK_BY, FAC_COLORS, kitMount, WT_TYPES, WT_PROPS, wtPrice, kitCollide, kitCollideFix, HW_ITEMS, HW_BRANDS, hwItem, kitIdeal, kitRules, kitchenVariants, kitFixed, KBASE_ROLES, kitRoleOf, kitModOpts, kitModNoOven, kitchenModRebuild, KMOD_ROLES, kitModGaps, kitModGrow, kitQuickInfo, kitQuick, KQ_ACC, kitchenPlinth, kitchenExt, worktopPlan, computePlanLayout, KAPP, KAPP_COL, KIT_WT, LOFT_SHAPE, loftShape, loftSketchAuto, loftCell, loftCellAt: (c, x, y) => loftSketchOK(c) ? loftCell(loftSk(c), x, y) : null, KIT_DEF, KIT_OVEN_Y, KIT_MW_Y, KIT_MW_UP, normKitchen, kitchenRoom, kitchenPlan, kitchenApply, loftSketchOK, loftSketchBlank, loftSketchApply, loftSketchHit, loftSketchEdit, freeFrontOff, sketchMove, doorRect, sketchDoorCut, sketchDoorMerge, sketchDoorRemove, skComp, skBoards, extendPart, secToManual, sortSecItems, sketchLine, sketchApply, sketchCell, sketchCellAt, sketchPart, sketchBlank, erpHesabat, KOMBI_DEF, normKombi, kombiRange, kombiShelf, kombiTopClr, SHELF_KINDS, planFreeSegs, shelfFit, planShelfPlan, planShelfFill, ASM_STEPS, assemblyPlan, asmStepOf, ACC, SEC_PRESETS, secPreset, cabCombos, drawerZone, HINGE_ZONE, PLAN_OBJ, PLAN_NAMES, normPlan, planGeom, planClose, planFromPoints, polyHit, MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, TVM_DEF, tvMediaZones, tvMediaLed, TVS_DEF, tvSymZones, tvSymLed, slatSpan, TVD_STY, TVD_OPEN, tvDoorKeys, SLAT_DEF, SLAT_PROF, slatLayout, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, dxfXf, liveSafeSettings, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
-  build, cutList, edgeCode, rowEdges, packMaterial, nestAll, costing, frontPrims, sheetPrims, sampleProject, matById, CAT };
+  APPL, applPrice, applList, build, cutList, edgeCode, rowEdges, packMaterial, nestAll, costing, frontPrims, sheetPrims, sampleProject, matById, CAT };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

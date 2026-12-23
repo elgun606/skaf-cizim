@@ -9313,7 +9313,7 @@ function kitTopPlan(project, S) {
         const T = z.q.corner ? {} : project.cabinets[z.q.i].trim || {}, l = T.l >= 1 ? T.l : 0, rr = T.r >= 1 ? T.r : 0; if (l) segs.push({ t: 'plank', a: z.a, b: z.a + l, mm: r1(l), i: z.q.i });
         segs.push({ t: 'mod', a: z.a + l, b: z.b - rr, mm: r1(z.b - rr - z.a - l), i: z.q.i }); if (rr) segs.push({ t: 'plank', a: z.b - rr, b: z.b, mm: r1(rr), i: z.q.i }); x = Math.max(x, z.b); });
       if (g.L - x >= 1) free(x, g.L); else if (x - g.L >= 1.5) segs.push({ t: 'over', a: g.L, b: x, mm: r1(x - g.L), i: own[own.length - 1].q.i, wall: true });
-      const sum = t => r1(segs.filter(q => q.t === t).reduce((m, q) => m + q.mm, 0)); return { k, name: NM[k], D: dep, segs, mod: sum('mod'), plank: sum('plank'), gap: sum('gap'), corner: sum('corner'), over: sum('over') }; }).filter(Boolean);
+      const sum = t => r1(segs.filter(q => q.t === t).reduce((m, q) => m + q.mm, 0)); const dU = own.filter(z => k === 'low' ? !z.q.tall : z.q.up).map(z => z.q.D); return { k, name: NM[k], D: dU.length ? Math.max(...dU) : dep, segs, mod: sum('mod'), plank: sum('plank'), gap: sum('gap'), corner: sum('corner'), over: sum('over') }; }).filter(Boolean);
     return Object.assign({}, g, { L: r1(g.L), rows }); });
   return { on, walls, items, objs, poly: on ? R.geom.poly.concat([R.geom.end]) : null };
 }

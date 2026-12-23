@@ -1079,6 +1079,8 @@ function kitQuickHTML(c) {
     if (I.door === 'drw') h += seg('Siyirmə sayı', [2, 3, 4, 5].map(n => b('drN', n, n, I.drN === n)));
     if (I.door === 1 || I.door === 2) h += seg('Fasad', [b('glass', 0, 'Adi', !I.glass), b('glass', 1, 'Şüşəli (alüminium çərçivə)', I.glass)]);
   }
+  E.kitDoorZones(c, S).forEach(z => { const one = Math.round(z.w), two = Math.round((z.w - 3) / 2);
+    h += `<div class="fld"><span>${esc(z.id === 'ant' ? 'Antresol qapıları' : z.name === 'Qapı' ? 'Qapılar' : z.name + ' — qapılar')}</span><div class="seg" role="group" style="flex-wrap:wrap">${(z.open ? [[0, 'Açıq (qapısız)']] : []).concat([[1, '1 qapı <span class="info">' + fmt(one) + ' mm</span>'], [2, '2 qapı <span class="info">' + fmt(two) + ' mm</span>']]).map(([v, l]) => `<button type="button" data-act="kqZ" data-k="${z.id}" data-v="${v}" aria-pressed="${z.k === v}">${l}</button>`).join('')}</div>${z.front && z.k === 2 ? '<span class="info">Quraşdırılan soyuducunun bir qapısı varsa, qarşısında 1 fasad olmalıdır.</span>' : ''}</div>`; });
   if (I.hinge) h += seg('Açılış və dəstək', [b('hinge', 'L', 'Petlə solda · dəstək sağda', I.hinge === 'L'), b('hinge', 'R', 'Petlə sağda · dəstək solda', I.hinge === 'R')]);
   else if (I.door === 'lift') h += '<span class="info">Qapı yuxarı qalxır — dəstək ortada, altda.</span>';
   if (!I.corner && !c.appl) { const row = (g, lab) => { const q = E.kitGrpState(Object.assign({}, P(), { cabinets: [c] }), S, g); if (q.doors) h += `<div class="fld"><span>${lab}</span><div class="seg" role="group" aria-label="${lab}">${OPN_L.map(([v, l]) => `<button type="button" data-act="gOpen" data-g="${g}" data-i="${esc(c.id)}" data-v="${v}" aria-pressed="${q.open === v}">${l}</button>`).join('')}</div></div>`; };
@@ -6087,7 +6089,7 @@ function renderKesim() {
       const fr = cutMode() === 'mod' && r.rk === 2;
       const refs = fr ? cutCabNm(r.ci) : !cutMode() && p.cabinets.length > 1 ? cutRefsL(r.cabs) : '';
       const dr = opsItems(r.ops);
-      return pre + `<tr${dr.length ? ' class="has-dr"' : ''}><td class="no"><span class="nob">${r.no}</span></td><td class="nm"><b>${esc(r.name)}</b>${isShaped(r) ? ' <span class="shtag">forma — eskizə bax</span>' : ''}${refs ? `<span${fr ? ' class="drwhere"' : ''}>${fr ? '🚪 ' : ''}${esc(refs)}</span>` : ''}<span class="edm">Kromka: ${esc(edgeHuman(E.rowEdges(r)).join(' · '))}</span></td><td class="sz"><button type="button" class="szp szed" data-act="cutEd" data-v="${r.no}" title="Kəsim ölçüsünü dəyiş">${fmt(r.cL)} <i>×</i> ${fmt(r.cW)} <span class="szi">✎</span></button>${r.ovFrom ? `<span class="ovtag">dəyişdirilib · layihədə ${fmt(r.ovFrom.L)}×${fmt(r.ovFrom.W)}</span>` : ''}</td><td class="q${r.qty > 1 ? ' qm' : ''}"><b>${r.qty}</b></td><td class="ed">${edgeCell(E.rowEdges(r))}</td><td class="dr">${dr.length ? drillHTML(dr) : '<span class="mut">—</span>'}</td></tr>${dr.length ? `<tr class="drrow"><td></td><td colspan="4">${drillHTML(dr)}</td></tr>` : ''}`;
+      return pre + `<tr${dr.length ? ' class="has-dr"' : ''}><td class="no"><span class="nob">${r.no}</span></td><td class="nm"><b>${esc(r.name)}</b>${isShaped(r) ? ' <span class="shtag">forma — eskizə bax</span>' : ''}${refs ? `<span${fr ? ' class="drwhere"' : ''}>${fr ? '🚪 ' : ''}${esc(refs)}</span>` : ''}<span class="edm">Kromka: ${esc(edgeHuman(E.rowEdges(r)).join(' · '))}</span></td><td class="sz"><button type="button" class="szp szed" data-act="cutEd" data-v="${r.no}" title="Kəsim ölçüsünü dəyiş">${fmt(r.cL)} <i>×</i> ${fmt(r.cW)} <span class="szi">✎</span></button>${r.ovFrom ? `<span class="ovtag">dəyişdirilib · layihədə ${fmt(r.ovFrom.L)}×${fmt(r.ovFrom.W)}</span>` : r.cL !== r.L || r.cW !== r.W ? `<span class="fintag">kromka ilə ${fmt(r.L)}×${fmt(r.W)}</span>` : ''}</td><td class="q${r.qty > 1 ? ' qm' : ''}"><b>${r.qty}</b></td><td class="ed">${edgeCell(E.rowEdges(r))}</td><td class="dr">${dr.length ? drillHTML(dr) : '<span class="mut">—</span>'}</td></tr>${dr.length ? `<tr class="drrow"><td></td><td colspan="4">${drillHTML(dr)}</td></tr>` : ''}`;
     }).join('');
     return `<div class="mhead mhy"><h2><i class="sw8" style="background:${esc(M.color)}"></i>${esc(M.name)}<span>${fmt(M.t)} mm</span></h2><span>${g.count} detal · ${dec(g.area, 2)} m² · ${sheetsOf(n)} list${M.grain ? ' · tekstura boyunca' : ''}</span></div>
       <div class="scroll"><table class="cut cutE"><thead><tr><th class="c">№</th><th>Detal</th><th>Ölçü (U × E)</th><th class="c">Say</th><th>Kromka</th><th class="dr">Deşmə</th></tr></thead><tbody>${rows}</tbody></table></div>${shapeCards(g)}`;
@@ -6693,8 +6695,8 @@ function renderSettings() {
     <p class="info" style="margin:0">PVC kromka qalınlığı hər detal növü üçün. Konkret detalda fərqli lazımdırsa — detala basın, «Kromka» bölməsində hər tərəfi ayrıca seçin.</p>
     ${[['front', 'Korpusun ön kənarları', 'yan, rəf, arakəsmə'], ['facade', 'Qapı və fasadlar', 'dörd tərəfi'], ['thin', 'Görünən yan kənarlar', 'üst/alt panelin yan ucları'], ['drawer', 'Siyirmə qutusu', 'yan və ön/arxa'], ['plinth', 'Sokol', 'üst kənar']].map(([k, l, d]) =>
       `<div class="fld"><span>${l}<br><span class="info">${d}</span></span>${segS('set.edge.' + k, S.edge[k], (k === 'front' || k === 'facade' ? [] : [[0, 'Yox']]).concat(E.EDGE_TH.map(v => [v, ethL(v) + ' mm'])))}</div>`).join('')}
-    <div class="fld"><span>Kəsim ölçüsündən kromkanı çıx</span><div class="seg" role="group" style="flex-wrap:wrap">${[['none', 'Çıxma'], ['thick', '1 mm və qalın'], ['all', 'Hamısını (0,4 də)']].map(([v, l]) => `<button type="button" data-set="set.edge.sub" data-v="${v}" aria-pressed="${S.edge.sub === v}">${l}</button>`).join('')}</div></div>
-    <p class="info" style="margin:0">${S.edge.sub === 'none' ? 'Kəsim siyahısında hazır ölçü yazılır — sex kromkanı özü nəzərə alır.' : 'Məsələn 600 mm qapı, 4 tərəfi 2 mm: kəsim ' + (600 - 4) + ' mm olur.'}</p>
+    <div class="fld"><span>Kəsim ölçüsündən kromkanı çıx</span><div class="seg" role="group" style="flex-wrap:wrap">${[['none', 'Çıxma'], ['thick', '1 mm və 2 mm (standart)'], ['all', 'Hamısını (0,4 və 0,6 da)']].map(([v, l]) => `<button type="button" data-set="set.edge.sub" data-v="${v}" aria-pressed="${S.edge.sub === v}">${l}</button>`).join('')}</div></div>
+    <p class="info" style="margin:0">${S.edge.sub === 'none' ? 'Kəsim siyahısında hazır ölçü yazılır — sex kromkanı özü nəzərə alır.' : 'Məsələn hazır eni 667 mm olan qapı, 4 tərəfi 1 mm: kəsim 665 mm olur; 2 mm kromkada 663 mm. ' + (S.edge.sub === 'thick' ? '0,4 / 0,6 / 0,8 mm kromka çıxılmır.' : '')}</p>
     <div class="grid2">${setNum('set.edge.extra', 'Hər kənara ehtiyat', S.edge.extra, 'mm', 0, 200)}${setNum('set.edge.waste', 'Əlavə itki', S.edge.waste, '%', 0, 50)}</div>
     <div class="grid2">${E.EDGE_TH.map(v => setNum('set.edge.prices.' + E.ePK(v), 'Kromka ' + ethL(v) + ' mm, 1 m', S.edge.prices[E.ePK(v)], '₼', 0, 100)).join('')}</div>
     <h4 class="ph4 tabmark" data-tl="Standartlar">Standartlar</h4>
@@ -10476,7 +10478,7 @@ function cutLabels() {
       const c = cabs[ci], b = c && builds[ci], s0 = r.sample || {}, pp = b && findPart(b, s0.key, r.name, r.L, r.W);
       const mod = c && pp ? partModule(c, pp) : '';
       const o = { p: p.id, c: c ? c.id : '', k: pp ? pp.key : (s0.key || ''), n: r.no, t: r.name, m: mod, s: fmt(r.L) + '×' + fmt(r.W) + '×' + fmt(T) };   // material QR-a yazılmır (etiketdə var) — QR sıx olmasın
-      out.push({ no: r.no, i: pc.k + 1, of: r.qty, name: r.name, mod, cab: c ? cabTg(ci).full : '', L: r.L, W: r.W, T, mat: L.mat.name, edges: E.rowEdges(r).map(x => +x || 0), sheet: xBoardName(L, bi) + (it0 => it0 ? ' · ' + it0 : '')(p.customer.name || ''), url: qrUrl(o), cust: p.customer.name || '' });
+      out.push({ no: r.no, i: pc.k + 1, of: r.qty, name: r.name, mod, cab: c ? cabTg(ci).full : '', L: r.L, W: r.W, T, cL: r.cL, cW: r.cW, mat: L.mat.name, edges: E.rowEdges(r).map(x => +x || 0), sheet: xBoardName(L, bi) + (it0 => it0 ? ' · ' + it0 : '')(p.customer.name || ''), url: qrUrl(o), cust: p.customer.name || '' });
     }));
   });
   return out;
@@ -10493,6 +10495,7 @@ function drawLabel(x, it, ox, oy, wmm, hmm, k) {
   line((/^Q-/.test(it.no) ? '' : '№') + it.no + (it.of > 1 ? '  (' + it.i + '/' + it.of + ')' : ''), big, 800);
   line(it.mod && !String(it.name).startsWith(it.mod) ? it.mod + ' → ' + it.name : it.name, mid, 700);
   line(it.L ? fmt(it.L) + '×' + fmt(it.W) + (it.T ? '×' + fmt(it.T) : '') : '', mid + 0.2, 800);
+  if (it.cL && (it.cL !== it.L || it.cW !== it.W)) line('kəsim ' + fmt(it.cL) + '×' + fmt(it.cW) + ' (kromkasız)', sm, 700);
   line(it.cab || it.note || '', sm, 500, '#222');
   line(it.mat || '', sm, 500, '#222');
   line(it.sheet || it.cust || '', sm, 500, '#444');
@@ -11175,6 +11178,7 @@ async function act(a, t) {
     case 'hidM': hidAct(+t.dataset.v, t.dataset.i); break;
     case 'antJ': antJoinAct(t.dataset.v, t.dataset.i); break;
     case 'wtShow': wtShowSet(t.dataset.v ? t.dataset.v === '1' : !!P().wtHide); break;
+    case 'kqZ': if (pinOK(ui.cab)) kqApply(E.kitDoorZoneSet(P(), S, ui.cab, t.dataset.k, t.dataset.v)); else renderCabArea(); break;
     case 'kqSc': { const c = C(); if (c) { ui.kqSc = { id: c.id, v: t.dataset.v }; renderCabArea(); } break; }
     case 'kqDoor': { const c = C(); if (c) { ui.kqSc = { id: c.id, v: 'door', d: t.dataset.i }; renderCabArea(); } break; }
     case 'kqDoorAll': { const d = kqDoorCur(C()); if (d) openPart(d.key); break; }

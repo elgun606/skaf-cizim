@@ -640,6 +640,7 @@ function normProject(p, S) {
   o.cabinets = (Array.isArray(o.cabinets) ? o.cabinets : []).map(c => normCabinet(c, S));
   // mətbəx sokolu (divar boyu bir parça): mətbəx qurucusu yazır
   if (isObj(o.kit)) o.kit = normKitchen(Object.assign({}, KIT_DEF, o.kit)); else delete o.kit;
+  if (o.wtHide === true) o.wtHide = true; else delete o.wtHide;   // dəzgah 3D-də və şəkillərdə gizlidir (hesab və kəsim dəyişmir)
   if (isObj(o.kplinth)) o.kplinth = { sb: clamp(num(o.kplinth.sb, 50), 0, 150), mat: o.kplinth.mat === 'body' ? 'body' : 'facade' }; else delete o.kplinth;
   { const t = normKtac(o.ktac); if (t) o.ktac = t; else delete o.ktac; const l = normKlight(o.klight); if (l) o.klight = l; else delete o.klight; }
   const L = isObj(o.layout) ? o.layout : {};

@@ -650,7 +650,7 @@ function allHTML() {
     ${doorColHTML()}
     <details class="mpall"><summary>Arxa divar və siyirmə dibi</summary><label class="fld"><span>Arxa divar və siyirmə dibi</span><select class="inp" data-all="back">${opt(allVal(c => c.back))}</select></label></details>
     ${(() => { const wts = cabs.filter(c => c.worktop && c.worktop.on); if (!wts.length) return ''; const cur = (() => { const u = [...new Set(wts.map(c => c.worktop.col))]; return u.length === 1 ? u[0] : ''; })();
-      return `<h3 class="kith">Dəzgah (iş səthi)</h3><div class="fld"><span>Dəzgahın rəngi<br><span class="info">${wts.length} alt modulun səthi birlikdə dəyişir</span></span><div class="decors wtcols" role="group" aria-label="Dəzgahın rəngi">${E.KIT_WT.map(([v, l]) => `<button type="button" class="decor" data-all="wt" data-v="${v}" aria-pressed="${cur === v}"><i style="background:${v}"></i><span>${l}</span></button>`).join('')}</div></div>`; })()}
+      return `<h3 class="kith">Dəzgah (iş səthi)</h3>${wtShowHTML()}<div class="fld"><span>Dəzgahın rəngi<br><span class="info">${wts.length} alt modulun səthi birlikdə dəyişir</span></span><div class="decors wtcols" role="group" aria-label="Dəzgahın rəngi">${E.KIT_WT.map(([v, l]) => `<button type="button" class="decor" data-all="wt" data-v="${v}" aria-pressed="${cur === v}"><i style="background:${v}"></i><span>${l}</span></button>`).join('')}</div></div>`; })()}
     ${asmAllHTML(seg)}
     <h3 class="kith">Tutacaq</h3>
     <label class="fld"><span>Model</span><select class="inp" data-all="handle">${hcur ? '' : '<option value="" selected>— qarışıq —</option>'}<option value="none"${hcur === 'none' ? ' selected' : ''}>Bas-aç (tutacaqsız)</option>${E.HANDLES.map(x => `<option value="${esc(x.id)}"${x.id === hcur ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
@@ -723,6 +723,17 @@ function doorColSet(g, v) {
   const nm = (E.FAC_GROUPS.find(x => x[0] === g) || [, ''])[1];
   toast((g === 'all' ? 'Bütün qapılar' : nm) + ': ' + E.matById(S, v).name + ' (' + r.n + ' mebel' + (r.doors ? ', ' + r.doors + ' ayrıca rəng sıfırlandı' : '') + ')');
   touchP(); renderOlcu(); mark3D(); renderTop(); safeAll([renderChips, renderCabArea, renderWarn]); if ($('#doorsBody') && $('#doorsBody').offsetParent) renderDoors();
+}
+// dəzgah (iş səthi) görünsün / görünməsin: yalnız 3D və şəkillər — hesab, kəsim və ölçülər dəyişmir
+const hasWt = p => !!p && p.cabinets.some(c => c.worktop && c.worktop.on);
+function wtShowHTML(note) {
+  const on = !(P() || {}).wtHide, b = (v, l) => `<button type="button" data-act="wtShow" data-v="${v}" aria-pressed="${on === (v === '1')}">${l}</button>`;
+  return `<div class="fld"><span>Dəzgah 3D-də${note === false ? '' : '<br><span class="info">yalnız görünüşdür — qiymət və kəsim siyahısı dəyişmir</span>'}</span><div class="seg" role="group" aria-label="Dəzgah 3D-də">${b('1', 'Görünsün (standart)')}${b('0', 'Görünməsin')}</div></div>`;
+}
+function wtShowSet(on) {
+  const p = P(); if (!p || on === !p.wtHide) return; if (on) delete p.wtHide; else p.wtHide = true;
+  toast(on ? 'Dəzgah görünür' : 'Dəzgah gizlədildi — hesabda qalır'); touchP(); mark3D(); safeAll([render3DTools, renderOlcu]);
+  if ($('#kitBody') && $('#kitBody').offsetParent) renderKit(); if ($('#decorBody') && $('#decorBody').offsetParent) renderDecor();
 }
 function allSet(k, v) {
   const p = P(); if (v === '') return;
@@ -4588,7 +4599,7 @@ function renderCons0() {
     `)}
     ${c.worktop ? grp('wt', 'Mətbəx səthi (stoleşnitsa)', `
     ${c.worktop ? `<div class="fld"><div class="line"><span>Səth var</span><button type="button" class="sw" role="switch" aria-checked="${c.worktop.on}" data-toggle="c.worktop.on" aria-label="Səth var"></button></div>
-      ${c.worktop.on ? `<div class="grid2"><label class="fld"><span>Qalınlıq</span>${mmIn('c.worktop.t', c.worktop.t, 10, 60, 'in-wt-t', 'mm', 'Səth qalınlığı')}</label><label class="fld"><span>Öndən çıxıntı</span>${mmIn('c.worktop.over', c.worktop.over, 0, 60, 'in-wt-o', 'mm', 'Öndən çıxıntı')}</label></div>
+      ${c.worktop.on ? `${wtShowHTML()}<div class="grid2"><label class="fld"><span>Qalınlıq</span>${mmIn('c.worktop.t', c.worktop.t, 10, 60, 'in-wt-t', 'mm', 'Səth qalınlığı')}</label><label class="fld"><span>Öndən çıxıntı</span>${mmIn('c.worktop.over', c.worktop.over, 0, 60, 'in-wt-o', 'mm', 'Öndən çıxıntı')}</label></div>
       <div class="decors wtcols" role="group" aria-label="Səthin rəngi">${E.KIT_WT.map(([v, l]) => `<button type="button" class="decor" data-set="c.worktop.col" data-v="${v}" aria-pressed="${c.worktop.col === v}"><i style="background:${v}"></i><span>${l}</span></button>`).join('')}</div>` : ''}</div>` : ''}
     `) : ''}
     ${grp('join', 'Yığım üsulu', `
@@ -6828,6 +6839,7 @@ function renderKit() {
   </div></details>
   <details class="box kstep" data-ks="look"${kOpen('look') ? ' open' : ''}><summary><span class="kno">5</span><span class="kst">Səth, rəng və tutacaq</span><span class="tag">${esc(sumLook)}</span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="kbody">
   <h4 class="kitsub">İş səthi (dəzgah üstü)</h4>
+  ${wtShowHTML()}
   <div class="wtgrid" role="group">${Object.keys(E.WT_TYPES).map(k => { const T = E.WT_TYPES[k], pr = E.wtPrice(S, k); return `<button type="button" class="wtcard" data-kit="o.wtType" data-v="${k}" aria-pressed="${o.wtType === k}"><b>${esc(T.name)}</b><span class="wtp">${fmt(pr)} ₼ / m${T.bill === 'm' ? ' · ölçü ilə' : ' · list'}</span><span class="wtbad">${Object.keys(E.WT_PROPS).map(p => `<i title="${E.WT_PROPS[p]}: ${['', 'zəif', 'orta', 'yüksək'][T.p[p]]}"><em>${{ water: '💧', heat: '🔥', scratch: '✦', stain: '◐' }[p]}</em>${'●'.repeat(T.p[p])}${'○'.repeat(3 - T.p[p])}</i>`).join('')}${T.seam ? '<i title="Tikişsiz birləşmə"><em>⟷</em>tikişsiz</i>' : ''}</span><span class="info">${esc(T.note)}</span></button>`; }).join('')}</div>
   <p class="info" style="margin:0">💧 su · 🔥 isti qab · ✦ cızılma · ◐ ləkə: ●●● yüksək, ●○○ zəif. Səthin qalınlığına görə alt modulların hündürlüyü dəyişir (səth yerdən ${fmt(o.wt)} mm qalır). Qiymətlər təxminidir — Parametrlərdə dəyişin.</p>
   <div class="line"><span>Fartuk paneli<br><span class="info">səth ilə üst modullar arası divar paneli — ölçü, hissələr və rozetka kəsikləri Kəsim bölməsində</span></span><button type="button" class="sw" role="switch" aria-checked="${o.apron.on}" data-kit="o.apron.on" data-v="${!o.apron.on}" aria-label="Fartuk paneli"></button></div>
@@ -7483,6 +7495,7 @@ function render3DTools() {
   $$('[data-door]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.door === ui.door)));
   $$('[data-scope]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.scope === ui.scope)));
   $('#dimsBtn').setAttribute('aria-pressed', String(ui.dims)); if ($('#measBtn')) $('#measBtn').setAttribute('aria-pressed', String(!!ui.meas)); { const wb = $('#warn3dBtn'); if (wb) { const n = V.warnN || 0, on = ui.warn3d !== false; wb.setAttribute('aria-pressed', String(on)); wb.classList.toggle('bad', on && n > 0); wb.classList.toggle('ok', on && !n); wb.innerHTML = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + (on && !n ? '<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>' : '<path d="M12 3.5 21.5 20h-19z"/><path d="M12 10v4.5M12 17.2v.1"/>') + '</svg><span class="lb">' + (on ? (n ? 'Səhv' : 'Səhvsiz') : 'Yoxla') + '</span>' + (on && n ? '<b class="cnt">' + n + '</b>' : ''); wb.title = on ? (n ? n + ' xəbərdarlıq — işarələri gizlətmək üçün toxunun' : 'Məntiqi səhv tapılmadı') : 'Səhvləri 3D-də göstər'; } }
+  { const w = $('#wtBtn'); if (w) { w.hidden = !hasWt(p); w.setAttribute('aria-pressed', String(!p.wtHide)); } }
   $('#roomBtn').setAttribute('aria-pressed', String(!!(p.room && p.room.on)));
   $('#vinfo').innerHTML = c ? (ui.scope === 'all' && p.cabinets.length > 1 ? `${p.cabinets.length} şkaf ${p.plan && p.plan.on ? 'ölçülmüş otaqda' : E.computeLayout(p, S).isL ? 'L-forma düzülüb' : 'yan-yana'}` : `${esc(c.name)} · <b>${fmt(c.W)} × ${fmt(c.H)} × ${fmt(c.D)}</b> mm`) : '';
 }
@@ -8062,8 +8075,9 @@ function cabGroup(b, withDims) {
       g.add(mesh);
     }
   });
-  if (b.worktop) { const wt = b.worktop, m = new T.Mesh(new T.BoxGeometry(wt.W, wt.t, wt.D), matFor(wt.col || '#d9d4cb', 'body')); m.userData.own = true; m.castShadow = true; m.receiveShadow = true; m.position.set(wt.W / 2, b.H + wt.t / 2, wt.D / 2 - (b.extB || 0) - (wt.back || 0)); g.add(m); }
-  if (b.worktopL) { const wt = b.worktopL; wt.boxes.forEach(q => { const m = new T.Mesh(new T.BoxGeometry(q.sx, wt.t, q.sz), matFor(wt.col || '#d9d4cb', 'body')); m.userData.own = true; m.castShadow = true; m.receiveShadow = true; m.position.set(q.x + q.sx / 2, b.H + wt.t / 2, q.z + q.sz / 2); g.add(m); }); }   // künc modulunun L-forma səthi
+  const noWt = !!(P() || {}).wtHide;
+  if (b.worktop && !noWt) { const wt = b.worktop, m = new T.Mesh(new T.BoxGeometry(wt.W, wt.t, wt.D), matFor(wt.col || '#d9d4cb', 'body')); m.userData.own = true; m.castShadow = true; m.receiveShadow = true; m.position.set(wt.W / 2, b.H + wt.t / 2, wt.D / 2 - (b.extB || 0) - (wt.back || 0)); g.add(m); }
+  if (b.worktopL && !noWt) { const wt = b.worktopL; wt.boxes.forEach(q => { const m = new T.Mesh(new T.BoxGeometry(q.sx, wt.t, q.sz), matFor(wt.col || '#d9d4cb', 'body')); m.userData.own = true; m.castShadow = true; m.receiveShadow = true; m.position.set(q.x + q.sx / 2, b.H + wt.t / 2, q.z + q.sz / 2); g.add(m); }); }   // künc modulunun L-forma səthi
   (b.obst || []).forEach(o => {
     if (o.type === 'beam') { const hh = Math.max(200, b.H + 200 - o.y), mesh = new T.Mesh(new T.BoxGeometry(o.w, hh, o.d), matFor('#cfc9bf', 'body')); mesh.userData.own = true; mesh.castShadow = true; mesh.position.set(o.x + o.w / 2, o.y + hh / 2, o.z0 + o.d / 2); g.add(mesh); return; }
     const m = matFor(o.type === 'column' ? '#cfc9bf' : '#b9bec4', o.type === 'column' ? 'body' : 'metal'), hh = b.H + 300;
@@ -8079,7 +8093,8 @@ function cabGroup(b, withDims) {
     gr.position.set((r.a[0] + r.b[0]) / 2, r.a[1], (r.a[2] + r.b[2]) / 2); g.add(gr);
   });
   b.secs.forEach(sc => (sc.accs || []).forEach(q => accMesh(g, q)));
-  (b.appl || []).forEach(q => kapp3D(g, q));   // mətbəx avadanlığı (görüntü)
+  const wtDn = noWt && b.cab && b.cab.worktop && b.cab.worktop.on ? b.cab.worktop.t : 0;   // dəzgah gizlidirsə moyka / plitə havada qalmasın — korpusun üstünə enir
+  (b.appl || []).forEach(q => kapp3D(g, wtDn && q.top ? Object.assign({}, q, { y: q.y - wtDn }) : q));   // mətbəx avadanlığı (görüntü)
   (b.kombi || []).forEach(k => {   // kombi cihazı (ağ qutu) və tüstü borusu
     const T2 = window.THREE, box = new T2.Mesh(new T2.BoxGeometry(k.sx, k.sy, k.sz), matFor('#f4f4f2', 'plain')); box.position.set(k.x + k.sx / 2, k.y + k.sy / 2, k.z + k.sz / 2); g.add(box);
     const pnl = new T2.Mesh(new T2.BoxGeometry(k.sx * 0.6, 60, 4), matFor('#3d3f44', 'plain')); pnl.position.set(k.x + k.sx / 2, k.y + 70, k.z + k.sz + 2); g.add(pnl);
@@ -9886,6 +9901,7 @@ function renderDecor() {
     ${nm('kplinth.sb', X.sb, 0, 150, 'Qapılardan içəri')}
     <div class="fld"><span>Material</span>${sg('kplinth.mat', X.mat, [['facade', 'Fasad kimi'], ['body', 'Korpus kimi']])}</div>
     ${sum(KP, KP ? ' · ' + KP.clips + ' klips' : '')}` : ''}</div></details>`;
+  if (hasWt(p)) h += `<details class="cg dcg" open><summary><b>Dəzgah (iş səthi)</b><span class="cgv">${p.wtHide ? 'gizli' : 'görünür'}</span></summary><div class="cgb">${wtShowHTML()}</div></details>`;
   // 2) yan dekor
   let OS = []; try { OS = E.kitOpenSides(p, S); } catch (e) { console.warn(e); }
   const rowN = { low: 'alt', up: 'üst', tall: 'penal' };
@@ -10853,6 +10869,7 @@ async function act(a, t) {
     case 'skUndo': { const u = (ui.skUndo || []).pop(); if (!u) break; const pp = P(); if (pp.id !== u.p || !pp.cabinets[u.i]) break; pp.cabinets[u.i] = E.normCabinet(JSON.parse(u.cab), S); ui.cab = u.i; skDone('Geri qaytarıldı'); if (ui.cad && ui.cad.open) { ui.cad.sn = null; cadRender(); } break; }
     case 'skNew': skNew(); break;
     case 'kitOpen': openKit(); break;
+    case 'wtShow': wtShowSet(t.dataset.v ? t.dataset.v === '1' : !!P().wtHide); break;
     case 'kq': kqSet(t.dataset.k, t.dataset.v); break;
     case 'kregT': case 'kregN': case 'kregM': case 'kregGo': case 'kregWGo': kregAct(a, t.dataset.v); break;
     case 'kqGrow': kqGrow(t.dataset.v); break;

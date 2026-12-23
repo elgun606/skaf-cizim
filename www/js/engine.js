@@ -106,6 +106,7 @@ function normSettings(s) {
   out.materials = out.materials.filter(isObj).map(m => {
     const r = Object.assign({ id: uid(), name: 'Material', t: 18, L: 2750, W: 1830, price: 0, m2: 0, color: '#e6e1d8', grain: false }, m);
     r.t = clamp(num(r.t, 18), 1, 60); r.L = clamp(num(r.L, 2750), 300, 6000); r.W = clamp(num(r.W, 1830), 300, 3000);
+    if (r.pvc !== 'yes' && r.pvc !== 'no') delete r.pvc;
     r.price = Math.max(0, num(r.price)); r.m2 = Math.max(0, num(r.m2));
     if (!/^#[0-9a-f]{6}$/i.test(r.color)) r.color = '#e6e1d8';
     r.grain = !!r.grain; r.name = String(r.name).slice(0, 60);
@@ -704,7 +705,22 @@ function splitLong(parts, S, MM, W1) {
   });
   parts.length = 0; out.forEach(p => parts.push(p));
 }
+// Kənarına PVC vurulmayan fasad: boyalı və membran (plyonka) MDF — kənarı da boya / plyonka ilə örtülür, ona görə kəsim ölçüsündən kromka çıxılmır
+// və metrajda sayılmır. Materialda seçim var: pvc = 'yes' | 'no'; yoxdursa — avtomatik (standart), növünə / adına görə.
+const PVC_OFF_RE = /membran|plyonka|pl[eə]nka|boyal[ıi]|boyanm|emal\b|lakl[ıi]|мембран|крашен|эмал|пл[её]нк|painted/i;
+const pvcOff = M => !!M && (M.pvc === 'no' || (M.pvc !== 'yes' && (/^mdf-/.test(M.id || '') || PVC_OFF_RE.test(M.name || ''))));
+function pvcStrip(p) {
+  p.edges = [0, 0, 0, 0]; p.noPvc = true; delete p.contour; delete p.contour2; delete p.eAuto;
+  if (p.ops && (p.ops.contour || p.ops.contour2)) { p.ops = Object.assign({}, p.ops); delete p.ops.contour; delete p.ops.contour2; if (!Object.keys(p.ops).length) delete p.ops; }
+}
 function build(cab, S) {
+  const b = buildRaw(cab, S), md = isObj(cab.mods) ? cab.mods : {}, B = b.mats;
+  // detalın kromkası əllə seçilibsə (mods.edges) — seçim qalır
+  b.parts.forEach(p => { if (p.noCut || p.metal || p.stone || p.soft) return; const M = p.matId ? matById(S, p.matId) : p.mat === 'facade' ? B.facade : p.mat === 'back' ? B.back : B.body; if (!pvcOff(M)) return;
+    const m = md[p.key] || md[String(p.key || '').replace(/:s\d+$/, '')]; if (m && Array.isArray(m.edges)) return; pvcStrip(p); });
+  return b;
+}
+function buildRaw(cab, S) {
   if (isFreeKind(cab.kind)) return buildFree(cab, S);
   if (isCornerKind(cab.kind) && cab.corner) return buildCorner(cab, S);
   const warn = [];
@@ -1845,6 +1861,7 @@ function cutList(project, S, byCab) {
       let M = p.matId ? matById(S, p.matId) : B0, ply = 1;
       // 2 qat: eyni dekorlu iki lövhə üst-üstə yapışdırılır (məs. 36 = 2 × 18) — kəsimdə əsas lövhədən 2 ədəd
       if (p.matId && M.id !== B0.id && Math.abs(M.t - 2 * B0.t) < 0.01 && String(M.color).toLowerCase() === String(B0.color).toLowerCase()) { M = B0; ply = 2; }
+      if (p.common && pvcOff(M)) pvcStrip(p);   // mətbəxin ümumi sokolu, tacı, işıq plankası
       if (!groups.has(M.id)) groups.set(M.id, { mat: M, rows: new Map() });
       const g = groups.get(M.id);
       let cs = cutSize(p, S), ovk = cutOvKey(p), ovFrom = null;
@@ -11663,6 +11680,6 @@ function erpHesabat(project, S) {
 }
 const hasThickBack = (c, S, fpId) => { if (!Array.isArray(c.panels)) return false; const c2 = Object.assign({}, c); delete c2.backIn; const o = backInsetFree(c2, S, matById(S, c.body), matById(S, c.facade), matById(S, c.back)); return o.some((p, i) => p !== c.panels[i] && /arxa/i.test(p.note || '') && (!fpId || p.id === fpId)); };   // laminat arxa içəri sala bilinərmi
 const api = { kitTopPlan, kitDoorZones, kitDoorZoneSet, kitMany, kitManyState, kitManyList, kitGapSet, hidList, hidSet, HID_H, kitchenRetune, KIT_GRP, kitGrpOf, kitGrpList, kitGrpHandle, kitGrpOpen, kitGrpClad, kitGrpState, kitClashes, kitUnclash, cabTags, kitGaps, kitBetween, kitPlank, kitPlankAll, kitWallGapSet, kitAntJoin, antJoinOK, KIT_WALLGAP, genIn, KIT_STD_KEYS, kitLetters, kitchenResizeLinked, kitchenRegroup, kitchenRegroupCand, kitFridgeD, kitTallD, kitSplit, kitDoorN, CAD_PARTS, CAD_KINDS, cadName, cadTplGroups, cadTplOK, cadTplDims, cadTemplate, cadTplInfo, cadTplDel, cadTplMove, cadTplEdit, cadTplCopy, cadTplShift, genExtras, cadSnap, cadAdd, cadModule, cadModInfo, cadModDel, cadModEdit, cadModCopy, cadFill, cadDivide, cadCheck, cadPlan, cadMaxL, cadCorners, cadJoint, partsDelete, freeFill, normFreePanel, genSync, frontFitFree, FFIT_K, FFIT_M, genStamp, genStale, GEN_VER, regenKeep, FREE_ADD, freeOpening, freeSnapRect, freeRectAdd, freeGroups, freeGroupResize, tvGroupParam, BED_SIDE, BED_TY, BED_MT, BED_FO, BED_HB, BED_HBW, BED_DEF, BED_V, BED_TPL, BED_KIND, bedNorm, bedGeo, bedDeco, SHOP_COL, SHOP_CNT, SHOP_CPOS, SHOP_ISL, SHOP_DEF, SHOP_V, SHOP_TPL, SHOP_KIND, shopNorm, shopGeo, shopDeco, WIC_SHP, WIC_COL, WIC_DR, WIC_ISL, WIC_DEF, WIC_V, WIC_TPL, WIC_KIND, wicNorm, wicGeo, wicDeco, LAU_LAY, LAU_POS, LAU_BK, LAU_UP, LAU_TALL, LAU_TK, LAU_TDO, LAU_DRY, LAU_SW, LAU_CO, PEN_DRN, LAU_DEF, LAU_V, LAU_TPL, LAU_KIND, lauNorm, lauGeo, lauDeco, GZ_TYPES, GZ_SIDE, GZ_IN_MIN, GZ_WIN_F, normGlaze, glazeOf, logicIssues, hasThickBack, cutOvKey, EMBA_DECORS, DECOR_CATS, ALL_DECORS, decorById, TPL_LOOK, tplLook, FAB_TYPES, FAB_COLORS, FAB_BY, SOFT_K, fabPrice, shopExtraRows, drawerBoxOwner, HALL_TPL, HALL_V, HALL_K, HALL_IN, HALL_BKL, HALL_BKU, HALL_LEGS, tplOpts, tplSet, tplFamily, tplFixSnap, WR_KINDS, BK_KINDS, BK_FORMS, BK_COL, KUPE_INS, KUPE_FILL, KUPE_MT, kupeSegs, KUPE_KINDS, tplDecors, tplEnsure, HALL_BACK, HALL_BENCH, HALL_COL, HALL_KIND, VAN_V, VAN_TPL, VAN_KIND, TRU_V, TRU_TPL, TRU_KIND, TRU_DEF, TRU_MT, TRU_PED, TRU_PK, TRU_MIR, TRU_MM, TRU_SUP, TRU_TC, TRU_TK, TRU_DSU, TRU_DSF, TRU_DSA, TRU_DSJ, TRU_TSP, truNorm, truDesk, truGeo, truMirrors, truDeco, VAN_DEF, VAN_STONE, VAN_TOP, VAN_BT, VAN_BS, VAN_BC, VAN_MT, VAN_FR, VAN_SH, VAN_SD, VAN_MIR, VAN_FC, vanNorm, vanGeo, vanBasins, vanDeco, hallCol, hallInfo, hallDeco, hallKeys, kitOpenSides, KTAC_TYPES, kitchenStrips, normKtac, normKlight, doorCheck, doorGroups, doorHingeN, DOOR_KIT, BTOP_KEEP, isFrontPart, cabWhere, FAC_GROUPS, facGroupOf, setDoorColor, CNC_LINES, CNC_STEP, cncStepOf, GLASS_TYPES, GLASS_NAME, PROF_COLORS, PROF_W, LOCK_TYPES, LOCK_BY, FAC_COLORS, kitMount, WT_TYPES, WT_PROPS, wtPrice, kitCollide, kitCollideFix, HW_ITEMS, HW_BRANDS, hwItem, kitIdeal, kitRules, kitchenVariants, kitFixed, KBASE_ROLES, kitRoleOf, kitModOpts, kitModNoOven, kitchenModRebuild, KMOD_ROLES, kitModGaps, kitModGrow, kitQuickInfo, kitQuick, KQ_ACC, kitchenPlinth, kitchenExt, worktopPlan, computePlanLayout, KAPP, KAPP_COL, KIT_WT, LOFT_SHAPE, loftShape, loftSketchAuto, loftCell, loftCellAt: (c, x, y) => loftSketchOK(c) ? loftCell(loftSk(c), x, y) : null, KIT_DEF, KIT_OVEN_Y, KIT_MW_Y, KIT_MW_UP, normKitchen, kitchenRoom, kitchenPlan, kitchenApply, loftSketchOK, loftSketchBlank, loftSketchApply, loftSketchHit, loftSketchEdit, freeFrontOff, sketchMove, doorRect, sketchDoorCut, sketchDoorMerge, sketchDoorRemove, skComp, skBoards, extendPart, secToManual, sortSecItems, sketchLine, sketchApply, sketchCell, sketchCellAt, sketchPart, sketchBlank, erpHesabat, KOMBI_DEF, normKombi, kombiRange, kombiShelf, kombiTopClr, SHELF_KINDS, planFreeSegs, shelfFit, planShelfPlan, planShelfFill, ASM_STEPS, assemblyPlan, asmStepOf, ACC, SEC_PRESETS, secPreset, cabCombos, drawerZone, HINGE_ZONE, PLAN_OBJ, PLAN_NAMES, normPlan, planGeom, planClose, planFromPoints, polyHit, MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, TVM_DEF, tvMediaZones, tvMediaLed, TVS_DEF, tvSymZones, tvSymLed, slatSpan, TVD_STY, TVD_OPEN, tvDoorKeys, SLAT_DEF, SLAT_PROF, slatLayout, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, dxfXf, liveSafeSettings, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
-  kitAntFlush, kitAntFloor, APPL, applPrice, applList, build, cutList, edgeCode, rowEdges, packMaterial, nestAll, costing, frontPrims, sheetPrims, sampleProject, matById, CAT };
+  pvcOff, kitAntFlush, kitAntFloor, APPL, applPrice, applList, build, cutList, edgeCode, rowEdges, packMaterial, nestAll, costing, frontPrims, sheetPrims, sampleProject, matById, CAT };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

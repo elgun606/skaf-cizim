@@ -101,7 +101,7 @@ function histGo(dir) {
   finally { HIST.lock = false; }
   HIST.st[n].j = histKey(P()); histBtns(); toast(dir < 0 ? '↶ Geri qaytarıldı' : '↷ İrəli qaytarıldı');
 }
-function touchP(p) { p = p || P(); p.updated = Date.now(); if (p.sample) p.sample = false; Cloud.dirty.add(p.id); REV++; mapNests = null; mapLay = null; saveLocal(); scheduleFlush(); histSoon(); }
+function touchP(p) { p = p || P(); try { E.seamSync(p, S); } catch (e) { console.warn(e); } p.updated = Date.now(); if (p.sample) p.sample = false; Cloud.dirty.add(p.id); REV++; mapNests = null; mapLay = null; saveLocal(); scheduleFlush(); histSoon(); }
 function touchS() { S.updated = Date.now(); Cloud.sDirty = true; REV++; mapNests = null; mapLay = null; saveLocal(); scheduleFlush(); }
 
 /* ================= Bulud (db) ================= */
@@ -696,7 +696,7 @@ function allHTML() {
     h += `<div class="row" style="margin-top:8px"><button type="button" class="btn" data-act="kitOpen">Mətbəx qurucusunu aç</button></div>`;
   }
   h += `</div>`;
-  h += gapBoxHTML('all');
+  h += seamBoxHTML('all') + gapBoxHTML('all');
   if (P().plan && P().plan.on) h += `<div class="card allbox"><div class="allhead"><b>Açılış yoxlaması</b><span class="info">qapı və siyirmələr açılanda divara, başqa şkafa dəyirmi</span></div>${colHTML()}</div>`;
   // cihazlı modulların xüsusiyyətləri (soyuducu, duxovka, plitə …) — burada da
   if (kit) ['fridge', 'ovenTall', 'mwTall', 'penal', 'mwUpper', 'hob', 'hood', 'sink', 'dw', 'wm'].forEach(role => { const i = cabs.findIndex(c => E.kitRoleOf(c) === role); if (i >= 0) h += kitModHTML(cabs[i], i); });
@@ -1451,7 +1451,7 @@ function renderCabArea() {
     return;
   }
   el.innerHTML = `
-    ${pinHTML(c)}${c.kis || (P().plan && P().plan.on) ? colHTML(ui.cab) : ''}${kitQuickHTML(c)}${kitRegHTML(c)}${gapBoxHTML('cab')}${kitModHTML(c)}
+    ${pinHTML(c)}${c.kis || (P().plan && P().plan.on) ? colHTML(ui.cab) : ''}${kitQuickHTML(c)}${kitRegHTML(c)}${seamBoxHTML('cab')}${gapBoxHTML('cab')}${kitModHTML(c)}
     <div class="dims" id="dimsBox">${stepFld('c.W', 'En', c.W, 10, 150, 6000)}${stepFld('c.H', 'Hündürlük', c.H, 10, 150, 3500)}${stepFld('c.D', 'Dərinlik', c.D, 10, 100, 1200)}</div>
     ${kitchenChips(c)}
     ${hasBgap(c) ? `<div class="line" style="margin-top:8px"><span>Arxada boru boşluğu<br><span class="info">su, kanalizasiya üçün — dəzgah və qapı xətti yerində qalır, modul dayazlaşır</span></span>${mmIn('c.bgap', c.bgap || 0, 0, 250, 'in-c-bgap', 'mm', 'Arxada boru boşluğu')}</div>` : ''}
@@ -2410,6 +2410,9 @@ function warnCollect(B3) {
       fixes: (w.kind === 'door' ? [{ src: 'col', k, how: 'flip', label: 'Petləni o biri tərəfə keçir' }] : []).concat([{ src: 'col', k, how: 'plank', label: 'Yanına 50 mm planka' }]) }); });
   });
   try { E.kitClashes(p, S).forEach(x => { const q = B3.find(z => z.i === x.a); if (q && q.b) put(x.a, 'clash', cabAt(q.b), { lvl: 'err', msg: x.b < 0 ? 'Modul divardan ' + fmt(x.mm) + ' mm kənara çıxır' : '«' + p.cabinets[x.b].name + '» ilə ' + fmt(x.mm) + ' mm üst-üstə düşür', key: null, fixes: [{ src: 'unclash', label: 'Düzəlt' }] }); }); } catch (e) { /* yox */ }
+  // açıq yanda birləşmə xətti: məsləhət (seçim edilənə qədər)
+  seamList().filter(q => q.st === 'sep' && !q.user && q.rec).forEach(q => { const z = B3.find(x => x.i === q.is[0]); if (!z || !z.b) return; const b = z.b, sd = q.side === 'l' ? 0 : b.Wtot || b.W;
+    put(q.is[0], 'seam' + q.side, [sd, q.at - (z.c.elev || 0), (b.D || 0) / 2], { lvl: 'warn', msg: 'Açıq yanda birləşmə xətti görünür (' + seamWhere(q) + '). Məsləhət: ' + SEAM_T[q.rec](q), key: null, fixes: [{ src: 'seam', id: seamId(q), v: q.rec, label: 'Birləşdir' }, { src: 'seam', id: seamId(q), v: 'sep', label: 'Ayrı qalsın' }] }); });
   return [...G.values()].map(g => Object.assign(g, { lvl: g.items.some(x => x.lvl === 'err') ? 'err' : 'warn' }));
 }
 function warn3D(B3) {
@@ -2433,6 +2436,7 @@ function warnFix(k, j, fi) {
   const p = P(), i = p.cabinets.findIndex(c => c.id === w.cid); if (i < 0) return;
   const wp = $('#warnPop'); if (wp) wp.remove();
   if (f.src === 'unclash') unclashAct();
+  else if (f.src === 'seam') seamAct(f.v, f.id);
   else if (f.src === 'logic') {
     if (f.t === 'split') { ui.all = false; ui.cab = i; ensureCur(); const b = E.build(C(), S), sc = b.secs[f.si]; if (sc) splitSection(f.si, sc.x0 + sc.w / 2); }
     else { const c = p.cabinets[i]; if (f.t === 'D') c.D = f.v; else if (f.t === 'shelves' && c.sections[f.si]) c.sections[f.si].shelves = f.n;
@@ -6172,6 +6176,33 @@ function gapFormHTML(GP) {
     <div class="fld"><span>Qat</span><div class="seg" role="group"><button type="button" data-act="gpN" data-v="1" aria-pressed="${t2 === 1}">1 qat (standart)</button><button type="button" data-act="gpN" data-v="2" aria-pressed="${t2 === 2}">2 qat — ikiqat qalın</button></div></div>
     <div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn pri" data-act="gpSet">${pk ? 'Dəyiş' : 'Planka qoy'}</button>${pk ? '<button type="button" class="btn ghost" data-act="gpDel">Plankanı sil</button>' : ''}<button type="button" class="btn ghost" data-act="gpX">Bağla</button></div></div>`;
 }
+// ===== Görünən yanda birləşmə xətti: sistem tapır, məsləhət verir; bir parça panel / ortaq yan / ayrı =====
+function seamList() { try { return E.sideSeams(P(), S); } catch (e) { logErr(e, 'seams'); return []; } }
+const seamId = q => q.ids[0] + '|' + q.side, SEAM_SD = { l: 'sol yanı', r: 'sağ yanı', both: 'yanları' };
+const seamWhere = q => q.is.map(i => cabTg(i).sh).join(' + ') + ' — ' + SEAM_SD[q.side];
+const seamIco = m => `<svg viewBox="0 0 16 26" width="16" height="26" aria-hidden="true">${m === 'panel' ? '<rect x="1" y="1" width="14" height="24" fill="#e7d9c3" stroke="#57534e"/>' : m === 'join' ? '<rect x="1" y="1" width="14" height="24" fill="#fff" stroke="#57534e"/><path d="M4 10h11" stroke="#a8a29e" stroke-dasharray="2 2"/>' : '<rect x="1" y="1" width="14" height="24" fill="#fff" stroke="#57534e"/><path d="M1 10h14" stroke="#dc2626" stroke-width="2"/>'}</svg>`;
+const SEAM_T = { panel: q => 'Bir parça dekor panel · ' + fmt(q.L) + ' mm', join: q => (q.box ? 'Ümumi yan panel · ' : 'Ortaq yan (bir korpus) · ') + fmt(q.L) + ' mm', sep: () => 'Ayrı qalsın' };
+const SEAM_I = { panel: 'korpuslar ayrı qalır, yanı bir uzun panel örtür — aparmaq asandır; modullar asılandan sonra vurulur', join: 'yan detallar bütöv kəsilir, iki modul bir korpus kimi yığılır — ayrıca panel lazım olmur', sep: '' };
+function seamBoxHTML(where) {
+  const p = P(), A = seamList(), me = where === 'cab' ? p.cabinets[ui.cab] : null, L = me ? A.filter(q => q.ids.includes(me.id)) : A; if (!L.length) return '';
+  const todo = L.filter(q => q.st === 'sep' && !q.user && q.rec), k = 'sm' + where, op = (ui.gpOpen || {})[k];
+  const row = q => { const M = ['panel', 'join'].filter(m => q.can[m]).sort((a, b) => (b === q.rec) - (a === q.rec)).concat('sep'), cur = q.st === 'sep' ? (q.user ? 'sep' : '') : q.st;
+    return `<div class="stdbox seamrow"${q.st === 'sep' && !q.user && q.rec ? ' style="border-color:#dc2626"' : ''}><b>${esc(seamWhere(q))}</b><span class="info">${q.st === 'sep' ? '<b style="color:#dc2626">Xətt görünür</b> — yerdən ' + fmt(q.at) + ' mm' : '<b style="color:#15803d">✓ Xətt yoxdur</b>'}${q.why ? '. Bir parça olmur: ' + esc(q.why) : ''}</span>
+      ${M.length > 1 ? `<div class="seambs" role="group">${M.map(m => `<button type="button" class="btn ghost" data-act="seam" data-v="${m}" data-i="${esc(seamId(q))}" aria-pressed="${cur === m}">${seamIco(m)}<span><b>${SEAM_T[m](q)}</b>${m === q.rec ? ' <span class="seamrec">məsləhət</span>' : ''}${SEAM_I[m] ? `<br><span class="info">${SEAM_I[m]}</span>` : ''}</span></button>`).join('')}</div>` : ''}</div>`; };
+  return `<details class="box kmod gpbox seambox" data-gpbox="${k}" style="margin-bottom:12px"${(op === undefined ? todo.length : op) ? ' open' : ''}><summary>Görünən yanda birləşmə xətti<span class="tag">${todo.length ? todo.length + ' məsləhət' : L.some(q => q.st === 'sep') ? L.filter(q => q.st === 'sep').length + ' xətt' : '✓ yoxdur'}</span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div style="display:flex;flex-direction:column;gap:10px;padding:0 12px 12px">
+    <p class="info" style="margin:0">Açıq qalan yanda üst-üstə iki modul görüşəndə üfüqi xətt görünür. Seçim edəndə kəsim siyahısı və yığım vərəqəsi özü dəyişir.</p>
+    ${!me && todo.length > 1 ? `<div class="row"><button type="button" class="btn pri" data-act="seam" data-v="all">Hamısını məsləhətlə birləşdir (${todo.length})</button></div>` : ''}${L.map(row).join('')}</div></details>`;
+}
+function seamAct(v, id) {
+  const p = P(), cid = (p.cabinets[ui.cab] || {}).id, A = seamList(), q = A.find(x => seamId(x) === id); let r;
+  if (v === 'all') { const a = E.seamAll(p, S); r = { ok: a.n > 0, project: a.project, warn: [], msg: 'Birləşdiriləsi xətt yoxdur' }; } else if (!q) return; else r = E.seamSet(p, S, q, v === 'rec' ? q.rec : v);
+  if (!r.ok) { toast(r.msg); return; }
+  p.cabinets = r.project.cabinets; if (r.project.kit) p.kit = r.project.kit;
+  // qurucu yenidən qurulanda seçim qalsın
+  if (p.kit && p.kit.extra) { const st = seamList().filter(x => x.can.panel || x.can.join).map(x => x.st), sm = ['panel', 'join'].find(m => st.length && st.every(x => x === m)) || 'ask'; p.kit = Object.assign({}, p.kit, { extra: Object.assign({}, p.kit.extra, { seam: sm }) }); if (ui.kit && ui.kit.o && ui.kit.o.extra) ui.kit.o.extra.seam = sm; }
+  const k = p.cabinets.findIndex(c => c.id === cid); ui.cab = k >= 0 ? k : Math.min(ui.cab, p.cabinets.length - 1); ui.sec = 0; ui.part = null; ui.hl = null;
+  touchP(); gapRender(); mark3D(); renderTop(); toast((v === 'sep' ? 'Ayrı qaldı' : 'Birləşdi — kəsim və yığım yeniləndi') + (r.warn.length ? ' · ' + r.warn[0] : ''));
+}
 function gapRender() { if (!$('#shDecor').hidden) renderDecor(); else renderOlcu(); }
 function gapAct(a, d) {
   const p = P(), val = id => { const e = $(id), v = e ? parseFloat(String(e.value).replace(',', '.')) : NaN; return isFinite(v) ? v : 0; };
@@ -6207,7 +6238,7 @@ function mountHTML() {
   const rails = (L, t) => L.map(r => `<li><b style="color:#c42b1c">Asma relsi (${t}):</b> yerdən ${fmt(r.y)} mm (üst kənarı), soldan ${fmt(r.a)}–${fmt(r.b)}, uzunluq ${fmt(r.L)} mm · ${r.n} modul</li>`).join('');
   return `<div class="mhead"><h2><i class="sw8" style="background:#c42b1c"></i>Montaj vərəqəsi<span>usta üçün — divar üzrə</span></h2><span>asma relsi ${dec(M.railM, 1)} m · asma mexanizmi ${M.hang} əd.</span></div>
     <div class="wtruns">${M.walls.map(w => `<div class="mtrun"><div class="mbh"><b>${w.name} divarı · ${fmt(w.L)} mm</b><span>səth yerdən ${fmt(w.wt)} mm</span></div><div class="scroll">${elevSVG(w, GP)}</div>
-      <ul class="info wtl">${list(w.low, 'Alt sıra və penallar (soldan)')}${list(w.up, 'Üst sıra')}${list(w.ant, 'Antresol')}${(L => L.length ? `<li><b style="color:#dc2626">Boş yerlər:</b> ${L.map(g => esc(gapWhere(g).replace(/^.*? · /, '')) + ' ' + fmt(g.mm) + ' mm').join(' · ')}</li>` : '')(GP.filter(g => g.wi === w.wi && g.mm >= 1))}${(L => L.length ? `<li><b style="color:#c2410c">Dekor plankalar:</b> ${L.map(g => esc(gapWhere(g).replace(/^.*? · /, '')) + ' ' + fmt(g.plank.w) + ' × ' + fmt(g.plank.h) + ' × ' + fmt(g.plank.t)).join(' · ')}</li>` : '')(GP.filter(g => g.wi === w.wi && g.plank))}${rails(w.railUp, 'üst modullar')}${rails(w.railAnt, 'antresol')}</ul></div>`).join('')}</div>
+      <ul class="info wtl">${list(w.low, 'Alt sıra və penallar (soldan)')}${list(w.up, 'Üst sıra')}${list(w.ant, 'Antresol')}${(L => L.length ? `<li><b style="color:#dc2626">Boş yerlər:</b> ${L.map(g => esc(gapWhere(g).replace(/^.*? · /, '')) + ' ' + fmt(g.mm) + ' mm').join(' · ')}</li>` : '')(GP.filter(g => g.wi === w.wi && g.mm >= 1))}${(L => L.length ? `<li><b style="color:#c2410c">Dekor plankalar:</b> ${L.map(g => esc(gapWhere(g).replace(/^.*? · /, '')) + ' ' + fmt(g.plank.w) + ' × ' + fmt(g.plank.h) + ' × ' + fmt(g.plank.t)).join(' · ')}</li>` : '')(GP.filter(g => g.wi === w.wi && g.plank))}${(w.seams || []).map(q => `<li><b style="color:#15803d">Bir parça dekor panel:</b> ${esc(seamWhere(q))}, ${fmt(q.L)} mm — modullar asılıb sıxılandan sonra içəridən şurupla vurulur</li>`).join('')}${rails(w.railUp, 'üst modullar')}${rails(w.railAnt, 'antresol')}</ul></div>`).join('')}</div>
     <p class="info" style="margin:0">Ölçülər divarın sol küncündən, millimetrlə. Asma relsi modulun yuxarısından 15 mm aşağı vurulur; hər asma modula 2 tənzimlənən asma mexanizmi (künc moduluna 3). Nöqtələr — su, kanalizasiya, qaz, ventilyasiya, rozetka. Ayaqlar tənzimlənəndir: döşəmə əyridirsə ən hündür nöqtədən başlayın.</p>`;
 }
 // mətbəx səthi: hər divarın səthi bir parça (künc birləşməsi, uzun sıra hissələrə), kəsiklər və listlər
@@ -7420,6 +7451,7 @@ function renderKit() {
     + (x.tac ? `<div class="fld"><span>Tacın növü</span>${seg('o.extra.tacType', x.tacType || 'flat', E.KTAC_TYPES)}</div>${x.tacType === 'mold' ? `<div class="fld"><span>Bəzək</span>${seg('o.extra.tacProf', x.tacProf || 'ogee', E.KMOLD.map(q => [q.id, moldSVG(q.id, 20) + ' ' + q.name]))}</div>` : ''}${(x.tacType || 'flat') !== 'ceil' ? `<div class="grid3">${num('o.extra.tacH', x.tacH || 60, 'Tacın hündürlüyü', 20, 400)}</div>` : ''}<div class="fld"><span>Tacın yeri</span>${seg('o.extra.tacPos', x.tacPos || 'door', E.KTAC_POS)}</div>` : '')
     + `<div class="line"><span>Üst modulların altında işıq plankası<br><span class="info">LED lenti gizlədir</span></span><button type="button" class="sw" role="switch" aria-checked="${!!x.light}" data-kit="o.extra.light" data-v="${!x.light}" aria-label="İşıq plankası"></button></div>`
     + `<div class="line"><span>Açıq yanlara dekor panel<br><span class="info">sıranın divara söykənməyən ucunda (alt, üst və penal)</span></span><button type="button" class="sw" role="switch" aria-checked="${x.panel !== false}" data-kit="o.extra.panel" data-v="${x.panel === false}" aria-label="Dekor panel"></button></div>`
+    + `<div class="fld"><span>Açıq yanda üst modul ilə antresolun birləşmə xətti</span>${seg('o.extra.seam', x.seam || 'ask', [['ask', 'Məsləhət versin, özüm seçim (standart)'], ['panel', 'Bir parça dekor panel'], ['join', 'Ortaq yan (bir korpus)']])}</div>`
     + `<div class="line"><span>Kiçik boşluqlara doldurucu planka<br><span class="info">divarla modul arasında qalan boşluq qonşu modulun yan plankası ilə bağlanır</span></span><button type="button" class="sw" role="switch" aria-checked="${x.fill !== false}" data-kit="o.extra.fill" data-v="${x.fill === false}" aria-label="Doldurucu"></button></div>`
     + `<div class="line"><span>Kiçik modulları ortaq yan detal ilə birləşdir<br><span class="info">yan-yana duran iki rəfli modul (alt və ya üst) bir korpus olur, aradakı iki yan detal əvəzinə bir ortaq arakəsmə — yığmaq və aparmaq asan olarsa</span></span><button type="button" class="sw" role="switch" aria-checked="${!!x.join}" data-kit="o.extra.join" data-v="${!x.join}" aria-label="Birləşdir"></button></div>`
     + (x.join ? `<div class="grid3">${num('o.extra.joinW', x.joinW || 450, 'Hər modulun eni ən çox (standart 450)', 200, 600)}</div>` : '')
@@ -10592,7 +10624,7 @@ function renderDecor() {
     ${sw('klight', !!p.klight, 'Üst modulların altında planka', 'LED lenti gizlədir, işıq gözə düşmür; aspirator modulunda kəsilir')}
     ${p.klight ? `<div class="fld"><span>Hündürlük</span>${sg('klight.h', LT.h, [[30, '30'], [40, '40'], [60, '60']])}</div>${nm('klight.back', LT.back, 0, 40, 'Qapılardan içəri')}
     <div class="fld"><span>Material</span>${sg('klight.mat', LT.mat, [['facade', 'Fasad kimi'], ['body', 'Korpus kimi']])}</div>${sum(KL)}` : ''}</div></details>`;
-  h += gapBoxHTML('dec');
+  h += seamBoxHTML('dec') + gapBoxHTML('dec');
   el.innerHTML = h;
 }
 function dcAfter() { const p = P(); if (p.kit && p.kit.extra) { const t = p.ktac, x = Object.assign({}, p.kit.extra, { tac: !!t }); if (t) Object.assign(x, { tacType: t.type, tacH: t.h, tacPos: t.pos }, t.prof ? { tacProf: t.prof } : {}); p.kit = Object.assign({}, p.kit, { extra: x }); } p.cabinets = p.cabinets.map(c => E.normCabinet(c, S)); const n = E.normProject(p, S); ['kplinth', 'ktac', 'klight'].forEach(k => { if (n[k]) p[k] = n[k]; else delete p[k]; }); touchP(); mark3D(); safeAll([renderTop, renderChips, renderCabArea, renderWarn, renderDecor]); }
@@ -11557,6 +11589,7 @@ async function act(a, t) {
     case 'gpSel': case 'gpMod': case 'gpN': case 'gpSet': case 'gpDel': case 'gpX': case 'gpAll': case 'gpFree': case 'gpBare': case 'gpWall': gapAct(a, t.dataset); break;
     case 'hidP': { const c = C(), k = ui.part; if (!c || !k) break; c.mods = c.mods || {}; c.mods[k] = Object.assign({}, c.mods[k], { hid: +t.dataset.v }); touchP(); renderPart(); renderOlcu(); mark3D(); renderTop(); toast(+t.dataset.v ? 'Gizli siyirmə əlavə olundu — 3D-də «Açıq» ilə baxın' : 'Gizli siyirmə silindi'); break; }
     case 'hidM': hidAct(+t.dataset.v, t.dataset.i); break;
+    case 'seam': seamAct(t.dataset.v, t.dataset.i); break;
     case 'antJ': antJoinAct(t.dataset.v, t.dataset.i); break;
     case 'wtShow': wtShowSet(t.dataset.v ? t.dataset.v === '1' : !!P().wtHide); break;
     case 'kqZ': if (pinOK(ui.cab)) kqApply(E.kitDoorZoneSet(P(), S, ui.cab, t.dataset.k, t.dataset.v)); else renderCabArea(); break;

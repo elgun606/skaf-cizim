@@ -27,7 +27,7 @@ try:
             pg.evaluate("closeSheets()"); pg.wait_for_timeout(200)
             pg.evaluate("(()=>{const p=__skaf.P();p.cabinets.push(Engine.newCabinet('kupe', Engine.normSettings(JSON.parse(localStorage.getItem('skaf.settings')||'{}'))));__skaf.renderAll()})()"); pg.wait_for_timeout(500)
         pg.evaluate("closeSheets()"); pg.wait_for_timeout(200)
-        pg.evaluate("openSheet('#shCust'); renderCust()"); pg.wait_for_timeout(300); pg.click('#custForm [data-act=dealOpen]'); pg.wait_for_timeout(1500)
+        pg.evaluate("openSheet('#shCust'); renderCust()"); pg.wait_for_timeout(300); pg.click('#custTabs [data-v=shop]'); pg.click('#custForm [data-act=dealOpen]'); pg.wait_for_timeout(1500)
         ok(pg.locator('#shDeal:not([hidden]) [data-act=dealPrep]').count() == 1, 'razılaşma ekranı açılmadı: ' + pg.inner_text('#dealBody')[:200])
         pg.fill('[data-deal=discount]', '100'); pg.fill('[data-deal=paid]', '300'); pg.fill('[data-deal=due]', '2027-02-01')
         pg.click('[data-act=dealMethod][data-v=Kart]'); pg.wait_for_timeout(200)
@@ -59,7 +59,7 @@ try:
         pg.click('[data-act=dealWa]'); pg.wait_for_timeout(800)
         ok(opened and 'wa.me/994' in opened[-1] and 'izle.php?i=%d' % A in urllib.request.unquote(opened[-1]), 'WhatsApp linki açılmadı: %s' % opened)
         # yenidən açanda imzalanmış vəziyyət
-        pg.evaluate("closeSheets()"); pg.wait_for_timeout(200); pg.evaluate("openSheet('#shCust'); renderCust()"); pg.wait_for_timeout(300); pg.click('#custForm [data-act=dealOpen]'); pg.wait_for_timeout(1500)
+        pg.evaluate("closeSheets()"); pg.wait_for_timeout(200); pg.evaluate("openSheet('#shCust'); renderCust()"); pg.wait_for_timeout(300); pg.click('#custTabs [data-v=shop]'); pg.click('#custForm [data-act=dealOpen]'); pg.wait_for_timeout(1500)
         ok(pg.locator('.ddone').count() == 1, 'yenidən açanda imzalanmış görünmür')
         pg.click('[data-act=dealStep][data-v=price]') if pg.locator('[data-act=dealStep][data-v=price]').count() else None
         br.close()

@@ -768,6 +768,22 @@ body.chipdrag,body.chipdrag *{cursor:grabbing!important}
 .sh-b{overflow:auto;padding:14px 16px 28px;display:flex;flex-direction:column;gap:12px}
 .sh-b>*{flex-shrink:0}
 .plist{display:flex;flex-direction:column;gap:8px}
+/* layihələr: müştəri qutusu, sifariş sətri; «Müştəri və sifariş» pəncərəsinin 4 bölməsi */
+@media (min-width:760px){#shProjects{width:640px}}
+.pltabs{display:flex;border-bottom:1px solid var(--rule);overflow-x:auto;scrollbar-width:none}.pltabs button{border:0;background:none;padding:10px 12px;min-height:44px;font-weight:600;font-size:15px;color:var(--mut);white-space:nowrap}.pltabs button[aria-selected=true]{color:var(--ink);box-shadow:inset 0 -3px var(--acc)}.pltabs em{font-style:normal;font-size:12px;background:var(--surf2);color:var(--ink);border-radius:9px;padding:1px 7px;margin-left:6px}
+.ctabs{padding:0 8px;flex:none}@media (max-width:480px){.pltabs button{padding:10px 8px;font-size:14px}.ctabs{padding:0 2px}.ctabs button{padding:10px 7px;font-size:13.5px;flex:1 0 auto}.pltabs em{margin-left:4px;padding:1px 6px}}
+.pfch{min-height:36px!important;flex-direction:row!important;gap:6px!important;align-items:center!important}
+.pno{flex:none;display:inline-block;font-weight:700;font-size:14px;line-height:1.35;color:var(--ink);background:var(--bg);border:1.5px solid var(--ink);border-radius:7px;padding:1px 8px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pcu{border:1px solid var(--rule);border-radius:14px;overflow:hidden}.pch{display:flex;align-items:center;gap:11px;padding:10px 14px;background:var(--surf)}.pch small{font-size:13px;color:var(--mut);white-space:nowrap}.pav{flex:none;width:36px;height:36px;border-radius:50%;background:var(--surf2);display:grid;place-items:center;font-weight:700;font-size:13px}.pcn{flex:1;min-width:0;display:flex;flex-direction:column}.pcn b{font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pcn small{overflow:hidden;text-overflow:ellipsis}
+.pitem.por,.pitem.pdr{flex-wrap:wrap;align-items:center}.pcu .pitem.por{border:0;border-top:1px solid var(--rule);border-radius:0}.pitem.por.cur,.pitem.pdr.cur{background:color-mix(in srgb,var(--acc) 10%,transparent);box-shadow:inset 4px 0 0 var(--acc)}.pitem.pdr{border-style:dashed}#pChips:empty,#pTabs:empty{display:none}
+.pom{flex:1;border:0;background:none;text-align:left;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:10px 4px 10px 14px}.pdr .pom{grid-template-columns:minmax(0,1fr) auto}.pow{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pdr .pow{font-weight:650}.popr{white-space:nowrap;font-size:15px;font-variant-numeric:tabular-nums}.posb{grid-column:1/-1;display:flex;gap:14px;align-items:center;flex-wrap:wrap}.posb small{font-size:13px;color:var(--mut)}.pbind{min-height:38px;padding:0 11px;font-size:13.5px}@media (max-width:520px){.pbind{order:3;flex:1 0 calc(100% - 28px);margin:0 14px 10px}#shProjects{width:100vw}}
+.ptw{flex:1 0 100%;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 14px;background:color-mix(in srgb,var(--warn) 9%,transparent);font-size:13.5px}.ptw span{flex:1 1 200px}.ptw .btn{min-height:38px;font-size:13.5px}.st-x{--c:#c42b1c}
+.custhd{background:#1b1c1e;color:#fff;border:0;padding:12px 10px 12px 16px}.custhd #custHd{flex:1;min-width:0;display:flex;gap:12px;align-items:center}.custhd small{font-size:13px;color:#c9c6be}.custhd .pno{background:#ffc61a;border-color:#ffc61a;color:#1b1c1e;font-size:16px}.custhd .iconbtn{color:#fff}.custhd .iconbtn:hover{background:#333538}
+.osteps{display:flex;justify-content:space-between;gap:4px}.osteps span{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12.5px;color:var(--mut)}.osteps i{font-style:normal;width:30px;height:30px;border-radius:50%;background:var(--surf2);display:grid;place-items:center;font-weight:700}.osteps .ok i{background:#1a7f47;color:#fff}.osteps .on{color:var(--ink);font-weight:700}.osteps .on i{background:#2f6fdb;color:#fff}
+.oerp,.cdiff{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:14px}.oerp{border-top:1px solid var(--rule);padding-top:8px}.cdiff{border:1px solid var(--rule);background:var(--surf);border-radius:12px;padding:9px 12px}.cdiff span{flex:1 1 200px}
+.coth{display:flex;align-items:center;gap:10px;border:1px solid var(--rule);border-radius:12px;background:var(--bg);padding:9px 12px;min-height:44px;text-align:left;margin-top:4px;width:100%}.coth span:nth-child(2){flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.otk{display:flex;gap:12px;align-items:center;border:1px solid var(--rule);border-radius:12px;padding:11px 13px}.otk>span{flex:1;min-width:0;display:flex;flex-direction:column}.otk small{font-size:13px;color:var(--mut)}.otk i{flex:none;font-style:normal;width:28px;height:28px;border-radius:50%;background:var(--surf2);display:grid;place-items:center;font-weight:700;font-size:14px}.otk.ok i{background:#1a7f47;color:#fff}
+#custForm .erpvars{border-top:0;padding-top:0;margin-top:0}
 .pitem{display:flex;align-items:stretch;border:1px solid var(--rule);border-radius:14px;overflow:hidden}
 .pitem.cur{border-color:var(--ink);box-shadow:inset 3px 0 0 var(--acc)}
 .pmain{flex:1;border:0;background:transparent;text-align:left;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
@@ -880,7 +896,7 @@ body.chipdrag,body.chipdrag *{cursor:grabbing!important}
 </style>
 <div class="scrim" id="scrim" hidden data-act="closeSheets"></div>
 <aside class="sheet left" id="shProjects" hidden aria-label="Layihələr">
-  <div class="sh-h"><h2>Layihələr</h2><button class="iconbtn" data-act="closeSheets" aria-label="Bağla"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="sh-h"><h2>Layihələr</h2><button type="button" class="btn pri" data-act="newProject" title="Yeni layihə">+ Yeni</button><button class="iconbtn" data-act="closeSheets" aria-label="Bağla"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="sh-b" id="projBody"></div>
 </aside>
 <aside class="sheet full" id="shSettings" hidden aria-label="Ayarlar">
@@ -917,7 +933,8 @@ body.chipdrag,body.chipdrag *{cursor:grabbing!important}
   <div class="sh-b"><div class="form" id="hesBody"></div></div>
 </aside>
 <aside class="sheet full" id="shCust" hidden aria-label="Müştəri">
-  <div class="sh-h"><h2>Müştəri və sifariş</h2><button class="iconbtn" data-act="closeSheets" aria-label="Bağla"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="sh-h custhd"><span id="custHd"></span><button class="iconbtn" data-act="closeSheets" aria-label="Bağla"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="pltabs ctabs" id="custTabs" role="tablist"></div>
   <div class="sh-b"><div class="form" id="custForm"></div></div>
 </aside>
 <aside class="sheet full" id="shGal" hidden aria-label="Render şəkilləri">

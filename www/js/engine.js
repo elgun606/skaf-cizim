@@ -658,7 +658,8 @@ function normProject(p, S) {
   o.price = Object.assign({ laborPct: null, delivery: null, montaj: false, discount: 0, agreed: 0, paid: 0 }, isObj(o.price) ? o.price : {});
   if (!STATUSES.find(s => s.id === o.status)) o.status = 'measure';
   // ERP (Axça) sifarişi ilə əlaqə: sifarişin id-si, kodu, ERP-dəki versiya, son göndərmə vaxtı
-  o.erp = isObj(o.erp) && int(o.erp.id, 0) > 0 ? { id: int(o.erp.id, 0), code: String(o.erp.code || '').slice(0, 30), rev: Math.max(0, int(o.erp.rev, 0)), sent: String(o.erp.sent || '').slice(0, 30) } : null;
+  o.erp = isObj(o.erp) && int(o.erp.id, 0) > 0 ? { id: int(o.erp.id, 0), code: String(o.erp.code || '').slice(0, 30), rev: Math.max(0, int(o.erp.rev, 0)), sent: String(o.erp.sent || '').slice(0, 30), cut: String(o.erp.cut || '').slice(0, 30) } : null;
+  if (o.from) o.from = String(o.from).slice(0, 30); else delete o.from;   // kopya: hansı sifarişdən götürülüb (nömrə özü köçmür)
   o.cabinets = (Array.isArray(o.cabinets) ? o.cabinets : []).map(c => normCabinet(c, S));
   // mətbəx sokolu (divar boyu bir parça): mətbəx qurucusu yazır
   if (isObj(o.kit)) o.kit = normKitchen(Object.assign({}, KIT_DEF, o.kit)); else delete o.kit;

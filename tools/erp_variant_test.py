@@ -66,7 +66,7 @@ try:
         ok(pg.evaluate("__skaf.P().erp && __skaf.P().erp.id") == A, 'layihə ERP sifarişinə bağlanmadı')
         pg.evaluate("closeSheets()"); pg.wait_for_timeout(200)
         pg.evaluate("(()=>{const p=__skaf.P();p.cabinets=[Engine.newCabinet('kupe', __skaf.S())];__skaf.renderAll()})()"); pg.wait_for_timeout(400)
-        pg.evaluate("openSheet('#shCust'); renderCust()"); pg.wait_for_timeout(1500)
+        pg.evaluate("openSheet('#shCust'); renderCust()"); pg.click('#custTabs [data-v=show]'); pg.wait_for_timeout(1500)
         ok(pg.locator('#custForm .erpvars').count() == 1 and 'Açıq rəngli' in pg.inner_text('#custForm .erpvars'), 'ustada variantlar bölməsi yoxdur: ' + (pg.inner_text('#custForm .erpvars')[:200] if pg.locator('#custForm .erpvars').count() else ''))
         pg.click('#custForm [data-act=varSave]'); pg.wait_for_timeout(2500)
         vs = api('?a=variants&id=%d' % A)['variants']
@@ -75,7 +75,7 @@ try:
         ok(pg.locator('#custForm .erpvar').count() == 2, 'siyahı yenilənmədi: %d' % pg.locator('#custForm .erpvar').count())
         pg.click('#custForm [data-act=varOpen][data-v="2"]'); pg.wait_for_timeout(2000)
         ok(pg.evaluate("__skaf.P().cabinets.length") == 2 and pg.evaluate("__skaf.P().erp.id") == A, 'variant 2 açılmadı (2 şkaf, ERP bağlantısı qalmalıdır)')
-        pg.evaluate("openSheet('#shCust'); renderCust()"); pg.wait_for_timeout(800)
+        pg.evaluate("openSheet('#shCust'); renderCust()"); pg.click('#custTabs [data-v=show]'); pg.wait_for_timeout(800)
         pg.click('#custForm [data-act=varSend][data-v="2"]'); pg.wait_for_timeout(1000)
         ok(opened and 'wa.me/994501234567' in opened[-1] and ('bax%3D' + str(A)) in opened[-1] and 'v%3D2' in opened[-1], 'WhatsApp linki: %s' % (opened[-1:] or ''))
         ctx.close()

@@ -97,9 +97,9 @@ try:
         pg.locator('[data-act=erpHes]').first.click(); pg.wait_for_timeout(400); pg.click('#hesBody [data-act=erpHesGo]'); pg.wait_for_timeout(5000)
         ok(any('yeniləndi' in m for m in msgs) and len(env.sql("USE axt; SELECT id FROM hesabatlar WHERE sifaris_id=%d" % oid).strip().split('\n')) - 1 == len(rows), 'təkrar göndərmə hesabatı ikiləşdirdi')
         # bağlantını sil
-        pg.evaluate("openSheet('#shCust'); renderCust()"); pg.wait_for_timeout(300)
+        pg.evaluate("openSheet('#shCust'); renderCust()"); pg.click('#custTabs [data-v=shop]'); pg.wait_for_timeout(300)
         ok(pg.locator('#custForm [data-act=erpSend]').count() == 1, 'müştəri pəncərəsində ERP bloku yoxdur')
-        pg.click('#custForm [data-act=erpUnlink]'); pg.wait_for_timeout(300)
+        pg.click('#custTabs [data-v=ord]'); pg.click('#custForm [data-act=erpUnlink]'); pg.wait_for_timeout(300)
         ok(pg.evaluate("__skaf.P().erp") is None, 'bağlantı silinmədi')
         br.close()
 finally:

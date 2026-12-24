@@ -66,6 +66,11 @@ try:
     ok(c == 200 and set(codes) == {'1234', '5678'}, 'ölçü siyahısı səhv (hazır/silinmiş düşməməlidir): %s' % codes)
     o1 = [o for o in d['orders'] if o['code'] == '1234'][0]
     ok(o1['musteri'] == 'Leyla Həsənova' and o1['telefon'].endswith('4567') and o1['olcu_status'] == 'gozleyir' and o1['status'] == 'Yeni iş' and o1['en'] == 2400, 'sifariş sahələri səhv: %s' % o1)
+    ids = {o['code']: o['id'] for o in req('?a=orders&f=all')[1]['orders']}
+    c, d, _ = req('?a=stat&ids=%d,%d,0,x' % (ids['1234'], ids['5678'])); st = {o['code']: o for o in d.get('orders', [])}
+    ok(c == 200 and set(st) == {'1234', '5678'} and st['1234']['status'] and st['1234']['slug'] and 'qiymet' not in st['1234'], 'stat: %s %s' % (c, d))
+    c, d, _ = req('?a=stat&ids='); ok(c == 200 and d.get('orders') == [], 'boş stat: %s' % d)
+    c, d, _ = req('?a=stat&ids=%d' % ids['1234'], key=None); ok(c == 401, 'stat açarsız oxundu')
     c, d, _ = req('?a=orders&f=all'); ok({'1234', '5678', '9999'} <= {o['code'] for o in d['orders']} and '7777' not in {o['code'] for o in d['orders']}, 'hamısı siyahısı səhv')
     c, d, _ = req('?a=orders&f=all&q=' + urllib.parse.quote('Sumq')); ok([o['code'] for o in d['orders']] == ['5678'], 'axtarış işləmir')
     c, d, _ = req("?a=orders&f=all&q=" + urllib.parse.quote("' OR 1=1 -- ")); ok(c == 200 and d['orders'] == [], 'axtarışda SQL inyeksiyası')

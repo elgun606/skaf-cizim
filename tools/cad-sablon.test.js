@@ -17,7 +17,7 @@ ok(all.length >= 240, 'şablon az: ' + all.length);
 ok(['loft', 'truClassic', 'truHollywood', 'drawers', 'open', 'hinged', 'base', 'kombi2', 'vanFloat', 'hallClassic', 'wicLClassic', 'shopClothes', 'lauLshape', 'bedClassic', 'tvWall', 'deskLam'].every(k => all.includes(k)), 'əsas şablonlar siyahıda yoxdur');
 ok(!all.includes('kupe') && !all.some(k => /^kp/.test(k)), 'sürüşən qapılı kupe lövhəyə çevrilmir — siyahıda olmamalı');
 all.forEach(k => {
-  const t = E.normCabinet(E.newCabinet(k, S), S), bt = E.build(t, S), free = Array.isArray(t.panels);
+  const t = E.normCabinet(E.newCabinet(k, S), S), free = Array.isArray(t.panels), bt = E.build(free && !t.handle.none && E.HANDLE_BY[t.handle.id].none ? Object.assign({}, t, { handle: Object.assign({}, t.handle, { pd: 0 }) }) : t, S);   // lövhədə tutacağı lövhənin özü təyin edir — basac boşluğu şablonla köçmür
   let r; try { r = E.cadTemplate(empty(), S, { key: k, x: 100, y: 50, z0: 0 }); } catch (e) { ok(false, k + ': xəta ' + e.message); return; }
   if (!r.ok) { ok(false, k + ': ' + r.msg); return; }
   const bb = E.build(r.cab, S);

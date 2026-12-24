@@ -50,7 +50,7 @@ ok(!E.normCabinet({ pin: 'x' }, S).pin && E.normCabinet({ pin: { wi: 1, c: 500 }
 // antresol: üst modulların və penalın üstündə, divara sığır; tavana qədər penalın üstündə yoxdur; bas-aç
 { const p = base(), r = E.kitchenApply(p, S, { ant: { on: true, H: 350, depth: 'tall', handle: 'push' } }), L = E.computePlanLayout(r.project, S), A = r.project.cabinets.filter(c => c.krole === 'ant');
   ok(A.length >= 4, 'antresol azdır: ' + A.length); ok(!L.warn.some(w => /sığmır|girir/.test(w)), 'antresol: ' + L.warn.join('; '));
-  ok(A.every(c => c.H === 350 && c.D === 550 && c.handle && c.handle.none), 'antresolun ölçüsü / bas-aç düz deyil');
+  ok(A.every(c => c.H === 350 && c.D === 550 && c.handle && c.handle.id === 'push'), 'antresolun ölçüsü / bas-aç düz deyil');
   const r3 = E.kitchenApply(p, S, { ant: { on: true, depth: 'upper' } }), A3 = r3.project.cabinets.filter(c => c.krole === 'ant');
   ok(A3.some(c => c.kantT && c.D === 550) && A3.filter(c => !c.kantT).every(c => c.D === 350), 'penalın üstündəki antresol penal dərinliyində deyil');
   const r2 = E.kitchenApply(p, S, { ant: { on: true }, fridge: { to: 'ceil' } }), L2 = E.computePlanLayout(r2.project, S), fr = L2.items.find(it => r2.project.cabinets[it.i].krole === 'fridge');
@@ -126,7 +126,7 @@ process.exit(bad ? 1 : 0);
 { const r = E.kitchenApply(base(), S, { gola: { on: true, G: 30 }, oven: { place: 'tall' }, acc: { lift: 'none' } }), cut = E.cutList(r.project, S, false), co = E.costing(r.project, S, cut, E.nestAll(cut, S));
   const lw = r.project.cabinets.filter(c => c.gola); ok(lw.length > 0 && lw.every(c => !E.build(c, S).warn.some(w => /Gola|uzundur/.test(w))), 'gola modullarında xəbərdarlıq var');
   ok(co.hwl.some(l => /^Gola profil L/.test(l.name) && l.q > 0), 'gola L profili hesabda yoxdur');
-  ok(r.project.cabinets.filter(c => c.elev > 0 && c.krole === 'wall').every(c => c.handle && c.handle.none), 'gola mətbəxində üst modullar bas-aç deyil'); }
+  ok(r.project.cabinets.filter(c => c.elev > 0 && c.krole === 'wall').every(c => c.handle && c.handle.id === 'push'), 'gola mətbəxində üst modullar bas-aç deyil'); }
 // künc modulları: L / U-da üst künc modulu (L və diaqonal), antresol açıqdırsa künc antresolu; kor künc seçilə bilir
 for (const cu of ['L', 'diag', 'blind']) { const p = base(); const r = E.kitchenApply(p, S, { shape: 'L', walls: [0, 1], cornerUp: cu, cornerT: cu === 'diag' ? 'diag' : 'L', ant: { on: true } });
   const cs = r.project.cabinets; ok(r.ok && !E.computePlanLayout(r.project, S).warn.length, 'künc ' + cu + ': xəbərdarlıq var');

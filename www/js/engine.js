@@ -36,6 +36,7 @@ const DEFAULTS = {
   backMount: 'nail', groove: { off: 16, d: 8, w: 4, gap: 1 },
   kerf: 4, trim: 10,
   edge: { v: 3, front: 0.6, facade: 1, thin: 0.6, drawer: 0.6, plinth: 0.6, subtract: false, sub: 'thick', extra: 30, waste: 0, pThin: 0.5, pThick: 1.5, prices: {} },
+  pushD: 5,   // basac (bas-aç) qoyulan şkafın korpusu neçə mm dayaz kəsilir
   doorGap: 3, kupeOverlap: 30, kupeDeduct: 40, kupeZone: 100,
   hingeEdge: 22, hingeOffset: 100, frameW: 60, cncStep: 100, aluDeduct: 30, aluProfileW: 20,
   slideGap: 13, underGap: 5, underGroove: 8, drawerH: 200, shelfSetback: 10, backGap: 2, railW: 100,
@@ -102,6 +103,7 @@ function normSettings(s) {
   { const w0 = isObj(out.worktop) ? out.worktop : {}, st = (Array.isArray(w0.stock) ? w0.stock : [3000, 4100]).map(v => Math.round(clamp(num(v), 1000, 6000))).filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => a - b).slice(0, 4);
     out.worktop = { stock: st.length ? st : [3000, 4100], wideD: clamp(num(w0.wideD, 1200), 700, 1500), kerf: clamp(num(w0.kerf, 4), 0, 10), bill: w0.bill === 'm' ? 'm' : 'sheet', cut: clamp(num(w0.cut, 15), 0, 1000), joint: clamp(num(w0.joint, 12), 0, 1000),
       plinthM: clamp(num(w0.plinthM, 6), 0, 1000), endCap: clamp(num(w0.endCap, 3), 0, 1000), apronM2: clamp(num(w0.apronM2, 0), 0, 10000), apronH: clamp(num(w0.apronH, 0), 0, 1200) }; }
+  out.pushD = pushDef(out);
   { const m0 = isObj(out.metal) ? out.metal : {}; out.metal = { stock: clamp(num(m0.stock, 6000), 1000, 12000), kerf: clamp(num(m0.kerf, 3), 0, 10), bill: m0.bill === 'bar' ? 'bar' : 'm', waste: clamp(num(m0.waste, 5), 0, 50) }; }
   { const g = isObj(out.gola) ? out.gola : {}, q = (k, d, a, b) => clamp(num(g[k], d), a, b);
     out.gola = { Lh: q('Lh', 58, 30, 100), Ld: q('Ld', 26, 10, 60), Ch: q('Ch', 73, 40, 120), Cd: q('Cd', 26, 10, 60), Vw: q('Vw', 48, 20, 100), VCw: q('VCw', 67, 30, 140), Vd: q('Vd', 26, 10, 60), bar: q('bar', 4100, 1000, 7000), kerf: q('kerf', 4, 0, 10), cut: g.cut !== false, rail: g.rail === 'edge' ? 'edge' : 'flat', corner: g.corner === 'miter' ? 'miter' : 'conn' }; }
@@ -664,6 +666,7 @@ function normProject(p, S) {
     customer: { name: '', phone: '', address: '', note: '' }, status: 'measure', measureDate: '', dueDate: '',
     cabinets: [], price: { laborPct: null, delivery: null, montaj: false, discount: 0, agreed: 0, paid: 0 } };
   const o = Object.assign(d, isObj(p) ? clone(p) : {});
+  if (!(o.pgv >= 1)) { pushOld(o); o.pgv = 1; }
   o.customer = Object.assign({ name: '', phone: '', address: '', note: '' }, isObj(o.customer) ? o.customer : {});
   o.price = Object.assign({ laborPct: null, delivery: null, montaj: false, discount: 0, agreed: 0, paid: 0 }, isObj(o.price) ? o.price : {});
   if (!STATUSES.find(s => s.id === o.status)) o.status = 'measure';
@@ -725,15 +728,20 @@ function pvcStrip(p) {
   if (p.ops && (p.ops.contour || p.ops.contour2)) { p.ops = Object.assign({}, p.ops); delete p.ops.contour; delete p.ops.contour2; if (!Object.keys(p.ops).length) delete p.ops; }
 }
 function build(cab, S) {
-  const b = buildRaw(cab, S), md = isObj(cab.mods) ? cab.mods : {}, B = b.mats;
+  let b = buildRaw(cab, S);
+  { const F = b.isKupe ? [] : b.parts.filter(isPdFront), P = F.filter(isPushFront), g = P.length ? Math.max(...P.map(p => p.handle.pd !== undefined ? p.handle.pd : pushDef(S))) : 0;
+    if (g > 0) { const b2 = buildRaw(cab, S, g); if (b2.pushD > 0) b = b2; }
+    if (P.length) { b.pushN = P.length; b.pushG = g; b.pushMix = P.length < F.filter(p => !(p.handle && p.handle.off) && p.fold !== 'leaf').length; } }
+  const md = isObj(cab.mods) ? cab.mods : {}, B = b.mats;
   // detalın kromkası əllə seçilibsə (mods.edges) — seçim qalır
   b.parts.forEach(p => { if (p.noCut || p.metal || p.stone || p.soft) return; const M = p.matId ? matById(S, p.matId) : p.mat === 'facade' ? B.facade : p.mat === 'back' ? B.back : B.body; if (!pvcOff(M)) return;
     const m = md[p.key] || md[String(p.key || '').replace(/:s\d+$/, '')]; if (m && Array.isArray(m.edges)) return; pvcStrip(p); });
   return b;
 }
-function buildRaw(cab, S) {
-  if (isFreeKind(cab.kind)) return buildFree(cab, S);
-  if (isCornerKind(cab.kind) && cab.corner) return buildCorner(cab, S);
+function buildRaw(cab, S, pg) {   // pg — basac boşluğu: qapı ilə korpusun arası, mm
+  pg = pg || 0;
+  if (isFreeKind(cab.kind)) return buildFree(cab, S, pg);
+  if (isCornerKind(cab.kind) && cab.corner) return buildCorner(cab, S, pg);
   const warn = [];
   const W1 = msg => { if (!warn.includes(msg)) warn.push(msg); };
   const bodyM = matById(S, cab.body), facM = matById(S, cab.facade), backM = matById(S, cab.back);
@@ -742,8 +750,9 @@ function buildRaw(cab, S) {
   // Dərinlik: 'total' — qapı/fasad və DVP daxil ümumi ölçü; 'body' — yalnız korpus (yan panel)
   const hasFront = !cab._noFront && (cab.doors.type === 'hinged' || (cab.drawerType === 'facade' && cab.doors.type !== 'sliding' && cab.sections.some(s => s.drawers > 0)));
   const bMount = mountOf(cab, S), GR = S.groove || { off: 16, d: 8, w: 4, gap: 1 }, groove = bMount === 'groove';
-  const extF = hasFront ? tf : 0, extB = cab.backType === 'dvp' && !groove ? tb : 0;
-  const D = cab.depthMode === 'total' ? Math.max(100, cab.D - extF - extB) : cab.D;
+  if (!hasFront) pg = 0;
+  const extF = hasFront ? tf + pg : 0, extB = cab.backType === 'dvp' && !groove ? tb : 0;
+  const D = cab.depthMode === 'total' ? Math.max(100, cab.D - extF - extB) : Math.max(100, cab.D - pg);
   const Dtot = D + extF + extB;
   const E = S.edge, FR = E.front, FA = E.facade, TH = E.thin, TD = E.drawer !== undefined ? E.drawer : TH, TP = E.plinth !== undefined ? E.plinth : TH;
   const parts = [], rods = [], kupe = [];
@@ -1138,10 +1147,10 @@ function buildRaw(cab, S) {
     }
     if (sc.drawers.length) {
       const bw = WS - 2 * sg;
-      const fz = facadeDr ? D - 2 : (isKupe ? zPartFront - 2 : (isHinged ? D - (GCUT && (GOLA || GV) ? Math.max(25, GO.Ld + 3, GV ? GO.Vd + 3 : 0) : 25) : D - 2));
+      const fz = facadeDr ? D + pg - 2 : (isKupe ? zPartFront - 2 : (isHinged ? D - (GCUT && (GOLA || GV) ? Math.max(25, GO.Ld + 3, GV ? GO.Vd + 3 : 0) : 25) : D - 2));
       const frontT = facadeDr ? 0 : t;
       const kPipe = sc.kombi && sc.drawers.some(d => d.kz !== 'a');   // kombinin üstündəki siyirmələrə borular mane olmur
-      const avail = fz - frontT - backInset - 10 - (kPipe ? Math.max(0, -extB + sc.kombi.pd - backInset) : 0);   // kombi: borular arxada
+      const avail = fz - (facadeDr ? pg : 0) - frontT - backInset - 10 - (kPipe ? Math.max(0, -extB + sc.kombi.pd - backInset) : 0);   // kombi: borular arxada
       let Lr = RAILS.filter(r => r <= avail).pop();
       if (!Lr) { Lr = Math.max(100, Math.floor(avail / 10) * 10); W1(label + ': siyirmə üçün dərinlik azdır' + (kPipe ? ' — arxada kombi boruları ' + fmt(sc.kombi.pd) + ' mm tutur, siyirmə ' + fmt(Lr) + ' mm qalır (rels ən azı 250): şkafın dərinliyini ' + fmt(Math.ceil(D + 250 - avail)) + ' mm edin və ya boru zonasını azaldın' : '')); }
       sc.drawers.forEach((d, j) => {
@@ -1201,13 +1210,13 @@ function buildRaw(cab, S) {
     const ext = (p, d) => { if (!d) return; p.Wd = r05(p.Wd + d); p.box.sz = r05(p.box.sz + d); p.fitExt = r05((p.fitExt || 0) + d); };
     parts.forEach(p => {
       if (!p.key) return;
-      if (/^a?side:L$/.test(p.key) && FIT.l === 'in') ext(p, tf + SOFF.l);
-      else if (/^a?side:R$/.test(p.key) && FIT.r === 'in') ext(p, tf + SOFF.r);
-      else if (p.key === 'top' && FIT.t === 'in') ext(p, tf);
-      else if (p.key === 'rail:f' && FIT.t === 'in') { p.box.z += tf; }
-      else if (p.key === 'bottom' && FIT.b === 'in') ext(p, tf);
-      else if (p.key === 'botrail:f' && FIT.b === 'in') { p.box.z += tf; }
-      else if (/^a?part:/.test(p.key) && FIT.m === 'in') ext(p, tf);
+      if (/^a?side:L$/.test(p.key) && FIT.l === 'in') ext(p, tf + pg + SOFF.l);
+      else if (/^a?side:R$/.test(p.key) && FIT.r === 'in') ext(p, tf + pg + SOFF.r);
+      else if (p.key === 'top' && FIT.t === 'in') ext(p, tf + pg);
+      else if (p.key === 'rail:f' && FIT.t === 'in') { p.box.z += tf + pg; }
+      else if (p.key === 'bottom' && FIT.b === 'in') ext(p, tf + pg);
+      else if (p.key === 'botrail:f' && FIT.b === 'in') { p.box.z += tf + pg; }
+      else if (/^a?part:/.test(p.key) && FIT.m === 'in') ext(p, tf + pg);
     });
     if ((FIT.l === 'in' && SOFF.l < 0) || (FIT.r === 'in' && SOFF.r < 0)) W1('Yan panel qapıdan geri çəkilib — qapının kənarı yandan görünəcək');
   }
@@ -1241,7 +1250,7 @@ function buildRaw(cab, S) {
         if (GOLj) { const tp = yB >= mainTopFront - 1 && mainTopFront >= H - 1, gl = tp || !golaAbove(sc, d, j) ? 'L' : 'C'; hw['gola' + gl] = (hw['gola' + gl] || 0) + (xr - xl) / 1000; golaP.push({ t: gl, x0: xl, x1: xr, y: tp ? H : gl === 'L' ? r05(yB) : r05(yB - GOLA / 2) }); }
         const fw = mdd.fw > 0 ? mdd.fw : fw0, fh = mdd.fh > 0 ? mdd.fh : fh0;
         const fp = add({ key: dk, sec: sc.i, item: d.item || null, dj: j, name: 'Siyirmə fasadı', noGola: d.noGola, mat: 'facade', L: fw, Wd: fh, edges: [FA, FA, FA, FA], group: 'drawer', dr: sc.i + '-' + j, Lr: 0,
-          box: { x: xl + gap / 2 + (fw0 - fw) / 2, y: yA + gap / 2, z: D, sx: fw, sy: fh, sz: tf } });
+          box: { x: xl + gap / 2 + (fw0 - fw) / 2, y: yA + gap / 2, z: D + pg, sx: fw, sy: fh, sz: tf } });
         if (mdd.fw > 0 || mdd.fh > 0) { fp.sizeMod = true; fp.auto = { w: r05(fw0), h: r05(fh0) }; }
         occ.push([yA, yB]);
       }
@@ -1276,7 +1285,7 @@ function buildRaw(cab, S) {
           const gvc = GV && GV.cut[dkey] || 0, dw = md.fw > 0 ? md.fw : dw0 - gvc, dh = md.fh > 0 ? md.fh : dh0, dx = zl + j * span + gap / 2 + (hinge === 'R' ? dw0 - dw : 0);
           const style = md.style || cab.kglass || 'flat';   // mətbəx vitrini: alüminium çərçivəli şüşə qapı
           const dp = add({ key: dkey, sec: i, name: nm, mat: 'facade', L: dh, Wd: dw, edges: [FA, FA, FA, FA], group: 'door', hinge, style,
-            box: { x: dx, y: ya + gap / 2, z: D, sx: dw, sy: dh, sz: style === 'glass' ? 6 : style === 'alu' ? 20 : tf } });
+            box: { x: dx, y: ya + gap / 2, z: D + pg, sx: dw, sy: dh, sz: style === 'glass' ? 6 : style === 'alu' ? 20 : tf } });
           const nDef = dh <= 900 ? 2 : dh <= 1600 ? 3 : dh <= 2000 ? 4 : 5, nH = md.hingeN >= 2 ? md.hingeN : nDef;
           // açılış: qapının öz seçimi > antresol qapısının seçimi > şkafın seçimi; şkaf seçimi hündür qapıya (penal) aid deyil
           let op = md.op || (nm === 'Antresol qapısı' && cab.aop) || (cab.klift ? 'up' : cab.kdn ? 'down' : 'side'); if (!md.op && op !== 'side' && dh > DOOR_OP_H) op = 'side';
@@ -1398,7 +1407,7 @@ function buildRaw(cab, S) {
   const PL = cab.plinth, plK = PL.mat || (pt === 'legs' ? 'facade' : 'body'), plM = plK === 'facade' ? facM : bodyM, pts = plM.t;
   const backOff = WL.bh > 0 ? WL.bt + 2 : 0;
   if (pt === 'panel' && P > 0) {
-    const sbk = Math.min(PL.setback, D / 2);
+    const sbk = Math.max(0, Math.min(PL.setback, D / 2) - pg);   // sokolun yeri dəyişmir (qonşu modullarla bir xətt)
     // yerləşmə: inside (yanlar arasına) — W - 2t enlidir; infront (yanların önünə) — tam W enlidir
     // sideReach='top' (yanlar yalnız sokolun üstünə qədər) — sokol ayrı dayanır, yanlar altına düşmür → sokol tam W enlidir
     const underSides = PL.sideReach === 'top';
@@ -1722,7 +1731,7 @@ function buildRaw(cab, S) {
   // üst modulun altı fasad rəngində (seçim): ayrıca panel — qapıların önünə qədər; və ya alt panelin özü fasad materialından
   if (cab.botClad && cab.elev > 0) { const bp = parts.filter(p => p.key === 'bottom' && p.name === 'Alt panel');
     if (cab.botClad === 'mat' && bp.length && Math.abs(tf - t) < 0.6) bp.forEach(p => { p.mat = 'facade'; p.edges = [FA, 0, p.edges[2] || 0, p.edges[3] || 0]; p.clad = 'mat'; });
-    else { const front = parts.some(p => p.group === 'door' && p.box && p.box.z > 1) && !(cab.fdrop > 0 || cab.golaU > 0), dz = D + (front ? tf : 0);
+    else { const front = parts.some(p => p.group === 'door' && p.box && p.box.z > 1) && !(cab.fdrop > 0 || cab.golaU > 0), dz = D + (front ? tf + pg : 0);
       add({ key: 'clad', name: 'Alt üzlük', mat: 'facade', L: W, Wd: dz, edges: [FA, 0, FA, FA], clad: 'clad', box: { x: 0, y: -tf, z: 0, sx: W, sy: tf, sz: dz } }); hw.metalScrews = (hw.metalScrews || 0) + Math.max(4, 2 * Math.ceil(W / 400)); } }
   // tutacaqlar
   if (!isKupe) parts.forEach(p => {
@@ -1840,8 +1849,8 @@ function buildRaw(cab, S) {
     if (cab.appl !== 'dw' && cab.appl !== 'wm') { hw.handles = 0; hw.handleList = {}; doorsInfo.length = 0; }
   }
   splitLong(parts, S, { body: bodyM, facade: facM, back: backM }, W1);
-  return { doorY: { bot: yBot, top: fy1, ant: antSplit, gap }, cab, W, H, D, Dtot, extF, extB, Wtot, Htot, trim: TR, t, tf, tb, P, Y0, pt, bottom, top, innerBot, innerTop, mainTop, antY, antBox: antOK, Hl, partD, shelfD, zPartFront,
-    xl, xr, backInset, zone, secs, parts, rods, kupe, kombi, appl: (cab.kapp || []).map(q => Object.assign({}, q, q.y < 0 && q.y > -60 && parts.some(p => p.clad === 'clad') ? { y: q.y - tf } : {}, q.top ? { y: H + (cab.worktop && cab.worktop.on ? cab.worktop.t : 0) } : {})), doorsInfo, hw, warn: kitchenWarn(cab, warn, hw, W, D), isKupe, isHinged, golaP: cab.appl && cab.appl !== 'dw' && cab.appl !== 'wm' ? [] : golaM, legs: legsPos, obst, worktop: cab.worktop && cab.worktop.on ? Object.assign({ W, D: D + extF + extB + (cab.worktop.over || 0) + (cab.worktop.back || 0) + (cab.bgap || 0) }, cab.worktop, cab.bgap > 0 ? { back: (cab.worktop.back || 0) + cab.bgap } : {}) : null, mats: { body: bodyM, facade: facM, back: backM } };
+  return { pushD: pg, doorY: { bot: yBot, top: fy1, ant: antSplit, gap }, cab, W, H, D, Dtot, extF, extB, Wtot, Htot, trim: TR, t, tf, tb, P, Y0, pt, bottom, top, innerBot, innerTop, mainTop, antY, antBox: antOK, Hl, partD, shelfD, zPartFront,
+    xl, xr, backInset, zone, secs, parts, rods, kupe, kombi, appl: (cab.kapp || []).map(q => Object.assign({}, q, pg && num(q.z) + num(q.d) > D ? { d: r05(D - num(q.z)) } : {}, q.y < 0 && q.y > -60 && parts.some(p => p.clad === 'clad') ? { y: q.y - tf } : {}, q.top ? { y: H + (cab.worktop && cab.worktop.on ? cab.worktop.t : 0) } : {})), doorsInfo, hw, warn: kitchenWarn(cab, warn, hw, W, D), isKupe, isHinged, golaP: cab.appl && cab.appl !== 'dw' && cab.appl !== 'wm' ? [] : golaM, legs: legsPos, obst, worktop: cab.worktop && cab.worktop.on ? Object.assign({ W, D: D + extF + extB + (cab.worktop.over || 0) + (cab.worktop.back || 0) + (cab.bgap || 0) }, cab.worktop, cab.bgap > 0 ? { back: (cab.worktop.back || 0) + cab.bgap } : {}) : null, mats: { body: bodyM, facade: facM, back: backM } };
 }
 
 
@@ -2837,16 +2846,33 @@ const HPOS = ['auto', 'top', 'center', 'bottom', 'mm'];
 function normHandle(h, def) {
   const o = isObj(h) ? h : {}, d = def || {};
   if (o.none) return { none: true };
-  return { id: HANDLE_BY[o.id] ? o.id : (HANDLE_BY[d.id] ? d.id : 'bar-128'), fin: FIN_BY[o.fin] ? o.fin : (FIN_BY[d.fin] ? d.fin : 'chrome'),
+  const id = HANDLE_BY[o.id] ? o.id : (HANDLE_BY[d.id] ? d.id : 'bar-128'), pd = HANDLE_BY[id].none && o.pd !== undefined && o.pd !== null && o.pd !== '' && Number.isFinite(+o.pd) ? { pd: clamp(+o.pd, 0, PUSH_MAX) } : {};   // pd — basac (bas-aç) qapını neçə mm qabağa verir; yazılmayıbsa — ümumi ayar
+  return { id, ...pd, fin: FIN_BY[o.fin] ? o.fin : (FIN_BY[d.fin] ? d.fin : 'chrome'),
     col: /^#[0-9a-f]{6}$/i.test(o.col || '') ? o.col : (/^#[0-9a-f]{6}$/i.test(d.col || '') ? d.col : '#9a7b5c'),
     orient: ['auto', 'v', 'h'].includes(o.orient) ? o.orient : 'auto', pos: HPOS.includes(o.pos) ? o.pos : 'auto',
     y: clamp(num(o.y), 0, 3000), edge: clamp(num(o.edge, 40), 10, 400) };
+}
+// Basac (push-to-open): qapı bağlı halda korpusdan PD mm qabaqda dayanır. Ümumi dərinlik eyni qalsın deyə korpus o qədər dayaz kəsilir — qapının önü tutacaqlı qonşularla bir xətdə olur
+const PUSH_MAX = 20;
+const pushDef = S => clamp(num(S && S.pushD, 5), 0, PUSH_MAX);
+const isPushFront = p => !!(p.handle && p.handle.none && !p.handle.off && (p.group === 'door' || p.name === 'Siyirmə fasadı' || p.fhw === 'door' || p.fhw === 'drawer'));
+const isPdFront = p => p.group === 'door' || p.name === 'Siyirmə fasadı' || p.fhw === 'door' || p.fhw === 'drawer';
+// köhnə layihə (basac ayarı yox idi): kəsim ölçüsü öz-özünə dəyişməsin — oradakı basaclar 0 ilə işarələnir
+function pushOld(p) {
+  const z = h => { if (isObj(h) && !h.none && (HANDLE_BY[h.id] || {}).none && h.pd === undefined) h.pd = 0; };
+  (Array.isArray(p.cabinets) ? p.cabinets : []).forEach(c => { if (!isObj(c)) return; z(c.handle); z(c.ah); if (isObj(c.mods)) Object.values(c.mods).forEach(m => { if (isObj(m)) z(m.handle); }); });
+  if (isObj(p.kit)) { if (p.kit.pd === undefined) p.kit.pd = 0; if (isObj(p.kit.hnd)) Object.values(p.kit.hnd).forEach(z); }
+}
+// bir modulda basac boşluğunu dəyişmək: v — mm, '' — ümumi ayar
+function pushSet(c, S, v) {
+  const f = h => { if (!isObj(h) || h.none || !(HANDLE_BY[h.id] || {}).none) return h; const q = Object.assign({}, h); if (v === '' || v === null || v === undefined || !Number.isFinite(+v)) delete q.pd; else q.pd = clamp(+v, 0, PUSH_MAX); return q; };
+  const n = clone(c); n.handle = f(n.handle); if (n.ah) n.ah = f(n.ah); Object.values(isObj(n.mods) ? n.mods : {}).forEach(m => { if (isObj(m) && m.handle) m.handle = f(m.handle); }); return normCabinet(n, S);
 }
 function handlePrice(S, id, fin) { const h = HANDLE_BY[id]; if (!h) return 0; const ov = S.handlePrices && num(S.handlePrices[id], -1); return Math.round((ov >= 0 ? ov : h.price) * (FIN_BY[fin] || FINISHES[0]).k * 100) / 100; }
 // Fasadın ön görünüşündə tutacağın yeri: u soldan, v aşağıdan (fasadın öz koordinatı)
 function placeHandle(hd, kind, w, h, open, floorY, cab) {
   const M = HANDLE_BY[hd.id]; if (!M) return null;
-  if (M.none) return { m: M, fin: hd.fin, col: hd.col, none: true, holes: [], u: w / 2, v: h / 2, orient: 'h', len: 0 };
+  if (M.none) return { m: M, fin: hd.fin, col: hd.col, none: true, pd: hd.pd, holes: [], u: w / 2, v: h / 2, orient: 'h', len: 0 };
   const top = (cab.elev || 0) + cab.H;
   let pos = hd.pos;
   // lift — yuxarı açılan qapı (tutacaq aşağıda, ortada); flap — aşağı açılan qapı (yuxarıda, ortada)
@@ -7184,7 +7210,25 @@ function genExtras(cab, S, hw, strips, W1, facM) {
     if (g.v === 'lamTower' || g.v === 'lamTop' || g.v === 'mTop') W1('Hündür hissəni divara bərkidin (bucaq / anker) — aşmasın');
   }
 }
-function buildFree(cab, S) {
+// Basac boşluğu şablon mebeldə: basaclı fasadın arxasına söykənən gövdə lövhələri öndən g mm qısalır, fasad yerində qalır
+function pushFree(list, cab, g, tOf) {
+  const hd = normHandle(cab.handle); if (!(g > 0) || hd.none || !(HANDLE_BY[hd.id] || {}).none) return { list, n: 0 };
+  const flat = p => p.shape === 'rect' && !fpTilt(p) && (!p.tk || p.tk === 'none'), out = list.slice(), G = {}; let n = 0;
+  list.forEach((p, i) => { if (!flat(p)) return; const k = Math.round(nrot(+p.rot || 0)); (G[k] = G[k] || []).push(i); });
+  Object.keys(G).forEach(k => { const th = +k * Math.PI / 180, cs = Math.cos(th), sn = Math.sin(th), Z = p => sn * p.x + cs * p.z, X = p => cs * p.x - sn * p.z, idx = G[k];
+    const dz = (p, d) => ({ x: p.x + sn * d, z: p.z + cs * d }), box = /siyirmə[^:]*:|qutu (yanı|önü|arxası|dibi)/i;   // siyirmənin öz detalları (uzun ad kəsilə bilər)
+    const F = idx.filter(i => { const p = list[i]; return p.orient === 'front' && (p.hw === 'door' || p.hw === 'drawer') && p.fold !== 'leaf'; }).map(i => ({ z: Z(list[i]) - tOf(list[i]) / 2, x: X(list[i]), w: list[i].w })); if (!F.length) return;
+    const N = idx.filter(i => { const p = list[i]; return !p.hw && p.mat !== 'back' && !box.test(p.name); }), done = new Set();
+    // eyni düzlükdəki fasadlar bir ön üz sayılır: x üzrə onların tutduğu hissə
+    const span = p => { const w = p.orient === 'side' ? tOf(p) : p.w; return [X(p) - w / 2, X(p) + w / 2]; }, on = (p, z, lo, hi) => { const q = span(p); return Math.min(q[1], hi) - Math.max(q[0], lo) > -3 && z !== null; };
+    const planes = []; F.forEach(f => { let q = planes.find(o => Math.abs(o.z - f.z) < 1.5); if (!q) planes.push(q = { z: f.z, lo: Infinity, hi: -Infinity }); q.lo = Math.min(q.lo, f.x - f.w / 2); q.hi = Math.max(q.hi, f.x + f.w / 2); });
+    const trim = (zp, lo, hi) => N.forEach(i => { if (done.has(i)) return; const p = out[i], t = tOf(p), d = p.orient === 'side' ? p.w : p.orient === 'flat' ? p.h : t, z1 = Z(p) + d / 2; if (Math.abs(z1 - zp) > 1.6 || !on(p, zp, lo, hi)) return;
+      if (p.orient === 'front') { done.add(i); out[i] = Object.assign({}, p, dz(p, -g)); n++; trim(Z(p) - t / 2, lo, hi); }
+      else if (d > g + 60) { done.add(i); out[i] = Object.assign({}, p, p.orient === 'side' ? { w: r05(p.w - g) } : { h: r05(p.h - g) }, dz(p, -g / 2)); n++; } });
+    planes.forEach(q => trim(q.z, q.lo, q.hi)); });
+  return { list: n ? out : list, n };
+}
+function buildFree(cab, S, pg) {
   const warn = [], W1 = m => { if (!warn.includes(m)) warn.push(m); };
   const bodyM = matById(S, cab.body), facM = matById(S, cab.facade), backM = matById(S, cab.back);
   const parts = [], hw = { handleList: {}, pushOpen: 0, cncArea: 0, plinthClips: 0, hingesGlass: 0, hingesAlu: 0, hinges: 0, hingeKinds: { full: 0, half: 0, inset: 0 }, slides: {}, handles: 0, legs: 0, rodLen: 0, rods: 0, supports: 0, confirmat: 0, backScrews: 0, kupeDoors: 0, kupeRail: 0 };
@@ -7192,6 +7236,7 @@ function buildFree(cab, S) {
   const legsPos = [], strips = [];
   const tOfF = fp => (fp.mat === 'body' ? bodyM : fp.mat === 'facade' ? facM : fp.mat === 'back' ? backM : matById(S, fp.mat)).t;
   const FF = frontFitFree(cab, tOfF); FF.warn.forEach(W1);
+  const PF = pushFree(FF.list, cab, pg || 0, tOfF); FF.list = PF.list;
   backInsetFree(FF.list === cab.panels ? cab : Object.assign({}, cab, { panels: FF.list }), S, bodyM, facM, backM).forEach(fp => {
     if (fp.shape === 'soft') {   // parça: önü fp.w × fp.h, dərinliyi fp.sd; x — mərkəz, y — alt, z — mərkəz
       const w = fp.w, h = fp.h, d = fp.sd, loop = [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]];
@@ -7359,7 +7404,7 @@ function buildFree(cab, S) {
     if (!fit) W1(p.name + ' ' + fmt(p.L) + '×' + fmt(p.Wd) + ' mm — list (' + fmt(M.L) + '×' + fmt(M.W) + ') ölçüsündən böyükdür: iki hissəyə bölün (birləşmə arakəsmənin üstünə düşsün) və ya böyük list seçin'); });
   freeEdges(parts, !(cab.elev > 0));
   strips.forEach(p => parts.push(p));
-  return { cab, W, H, D, Dtot: D, extF: 0, extB: 0, Wtot: W, Htot: H, trim: { l: 0, r: 0, top: 0 }, t: bodyM.t, tf: facM.t, tb: backM.t, P: 0, Y0: 0, pt: 'none', bottom: 'between', top: 'between',
+  return { pushD: PF.n ? pg : 0, cab, W, H, D, Dtot: D, extF: 0, extB: 0, Wtot: W, Htot: H, trim: { l: 0, r: 0, top: 0 }, t: bodyM.t, tf: facM.t, tb: backM.t, P: 0, Y0: 0, pt: 'none', bottom: 'between', top: 'between',
     innerBot: 0, innerTop: H, mainTop: H, antY: null, partD: D, shelfD: D, zPartFront: D, backInset: 0, zone: 0, secs: [], parts, rods: [], kupe: [], doorsInfo: [],
     hw: Object.assign(hw, { legs: legsPos.length }), legs: [], freeLegs: legsPos, warn, isKupe: false, isHinged: false, isFree: true, origin: { x: mnx, y: mny, z: mnz }, mats: { body: bodyM, facade: facM, back: backM } };
 }
@@ -7851,17 +7896,19 @@ function logicIssues(c, b, S) {
 // qapı qruplaşdırması: eyni ölçü + görünüş + material
 function doorGroups(list) { const m = new Map(); list.forEach(d => { const g = m.get(d.sig) || (m.set(d.sig, { sig: d.sig, doors: [], d }), m.get(d.sig)); g.doors.push(d); }); return [...m.values()]; }
 function isCornerKind(k) { return typeof k === 'string' && /^corner/.test(k); }
-function buildCorner(cab, S) {
+function buildCorner(cab, S, pg) {
   const warn = [], W1 = m => { if (!warn.includes(m)) warn.push(m); };
   const K = cab.corner, bodyM = matById(S, cab.body), facM = matById(S, cab.facade), backM = matById(S, cab.back);
   const t = bodyM.t, tf = facM.t, tb = backM.t, FR = S.edge.front, FA = S.edge.facade, TH = S.edge.thin;
-  const diag = K.type === 'diag';
+  const diag = K.type === 'diag'; pg = cab.doors.type === 'hinged' ? pg || 0 : 0;
+  // diaqonal qapı korpusa çəpinə baxır: qapıya düz pg mm ara qalsın deyə korpus bir az artıq (45°-də ×1,41) dayazlaşır
+  const px = !diag || !pg ? pg : (() => { const d = Math.max(150, cab.D - tf - 1), a = Math.max(1, cab.W - d), b = Math.max(1, K.W2 - d); return r05(pg * Math.hypot(a, b) / Math.min(a, b)); })(), dg = 1 + px;   // dg — qapı ilə korpusun arası (1 mm + basac boşluğu)
   // dərinlik qapı və arxalıq daxil yazılır (digər modullar kimi) — korpusun öz dərinliyi ondan çıxılır
-  const dSub = (cab.doors.type === 'hinged' ? tf + 1 : 0) + (cab.backType === 'dvp' ? tb : 0);
+  const dSub = (cab.doors.type === 'hinged' ? tf + dg : 0) + (cab.backType === 'dvp' ? tb : 0);
   let W = cab.W, H = cab.H, D = Math.max(150, cab.D - dSub), W2 = K.W2, D2 = diag ? D : (K.D2 > 0 ? Math.max(150, K.D2 - dSub) : D);
   if (W < D2 + 150) { W = D2 + 150; W1('A divarı üzrə en B qanadının dərinliyindən ən azı 150 mm böyük olmalıdır — ' + fmt(W) + ' mm götürüldü'); }
   if (W2 < D + 150) { W2 = D + 150; W1('B divarı üzrə en A qanadının dərinliyindən ən azı 150 mm böyük olmalıdır — ' + fmt(W2) + ' mm götürüldü'); }
-  const pt = cab.plinth.type, P = pt === 'none' ? 0 : cab.plinth.h, ys0 = pt === 'legs' ? P : 0, sb = 50;
+  const pt = cab.plinth.type, P = pt === 'none' ? 0 : cab.plinth.h, ys0 = pt === 'legs' ? P : 0, sb = Math.max(20, 50 - (dg - 1));
   const hasDoors = cab.doors.type === 'hinged', gap = S.doorGap, set = S.shelfSetback, fold = !!K.fold && !diag && hasDoors;
   const parts = [], hw = { handleList: {}, pushOpen: 0, cncArea: 0, plinthClips: 0, hingesGlass: 0, hingesAlu: 0, hingesFold: 0, hinges: 0, slides: {}, handles: 0, legs: 0, rodLen: 0, rods: 0, supports: 0, confirmat: 0, backScrews: 0, kupeDoors: 0, kupeRail: 0 };
   const add = p => { p.edges = p.edges || [0, 0, 0, 0]; parts.push(p); return p; };
@@ -7952,12 +7999,13 @@ function buildCorner(cab, S) {
   } else if (pt === 'legs' && P > 0) hw.legs += diag ? 5 : 6;
   // qapılar
   const doors = [], cornerGola = [];
+  const Dq = D + px, D2q = D2 + px;   // qapıların dayandığı yer: basac boşluğu olanda korpus geri çəkilir, qapılar yerində qalır
   if (hasDoors) {
     const UB = cab.elev > 0 ? (cab.golaU > 0 ? cab.golaU : cab.fdrop > 0 ? -cab.fdrop : 0) : 0, GT = !(cab.elev > 0) && cab.gola > 0 ? cab.gola : 0, dh = H - P - gap - UB - GT, dy = P + UB + gap / 2 + dh / 2;
     if (UB > 0 || GT) { const gt = GT ? 'L' : 'U', gy = GT ? H : P, GO = golaDim(S), R = K.side === 'right';
       hw['gola' + gt] = (hw['gola' + gt] || 0) + (diag ? Math.hypot(W - D, W2 - D) : W - D2 + W2 - D) / 1000;
-      const f = x => R ? W - x : x, X = D2 + tf + 1, Z = D + tf + 1;
-      if (diag) cornerGola.push({ t: gt, y: gy, a: [f(W), Z], b: [f(D + tf + 1), W2], len: r05(Math.hypot(W - D, W2 - D)), dg: 1 });
+      const f = x => R ? W - x : x, X = D2 + tf + dg, Z = D + tf + dg;
+      if (diag) cornerGola.push({ t: gt, y: gy, a: [f(W), Z], b: [f(D + tf + dg), W2], len: r05(Math.hypot(W - D, W2 - D)), dg: 1 });
       else cornerGola.push({ t: gt, y: gy, a: [f(X), Z], b: [f(W), Z], len: r05(W - D2), cn: 'a' }, { t: gt, y: gy, a: [f(X), Z], b: [f(X), W2], len: r05(W2 - D), cn: 'a' });
       if (GO.cut) { const y = GT ? [H - GO.Lh, H + 5] : [P - 5, P + GO.Lh], d = GO.Ld;
         // bütöv L və beşbucaq panel: iç künc kəsiyi profil dərinliyi qədər böyüyür
@@ -7967,8 +8015,8 @@ function buildCorner(cab, S) {
         golaCut(parts, diag ? [{ t: gt, x: [W - t - 1, W + 5], y, z: [D - d, D + 60] }, { t: gt, x: [D2 - d, D2 + 60], y, z: [W2 - t - 1, W2 + 5] }]
           : [{ t: gt, x: [D2 - d, W + 5], y, z: [D - d, D + 60] }, { t: gt, x: [D2 - d, D2 + 60], y, z: [D + 60, W2 + 5] }], GO, W1); } }
     if (diag) {
-      const Ld = Math.hypot(W - D, W2 - D), k = K.dD > 0 ? K.dD : (Ld > 650 ? 2 : 1), nx = (W2 - D) / Ld, nz = (W - D) / Ld, r = Math.atan2(nx, nz);
-      const A = [W, D], B = [D, W2];
+      const Ld = Math.hypot(W - Dq, W2 - Dq), k = K.dD > 0 ? K.dD : (Ld > 650 ? 2 : 1), nx = (W2 - Dq) / Ld, nz = (W - Dq) / Ld, r = Math.atan2(nx, nz);
+      const A = [W, Dq], B = [Dq, W2];
       for (let j = 0; j < k; j++) { const f = (j + 0.5) / k, cx = B[0] + (A[0] - B[0]) * f + nx * (tf / 2 + 1), cz = B[1] + (A[1] - B[1]) * f + nz * (tf / 2 + 1);
         doors.push(rot('Qapı', 'facade', Ld / k - gap, dh, tf, cx, dy, cz, r, { group: 'door', edges: [FA, FA, FA, FA], hingeLoc: k === 1 ? 'R' : (j === 0 ? 'L' : 'R') })); }
     } else {
@@ -7977,26 +8025,26 @@ function buildCorner(cab, S) {
       // ayrı qapılar: hər qapının künc ucu o birinin üzündən ən azı CL0 qədər kənarda — hansı açılsa da dəyməsin.
       // planka seçilməyibsə həmin ~2 sm aralıq dar bağlayıcı planka ilə örtülür (yoxsa küncdə yarıq qalır, içərisi görünür)
       const CL0 = tf + 1 + 2, pk0 = K.cplank > 0 ? K.cplank : CL0, auto = !(K.cplank > 0);
-      const pk = fold ? 0 : Math.min(pk0, Math.max(0, W - D2 - 150), Math.max(0, W2 - D - tf - 1 - 150));
+      const pk = fold ? 0 : Math.min(pk0, Math.max(0, W - D2q - 150), Math.max(0, W2 - Dq - tf - 1 - 150));
       if (pk > 0) {
         const nm = auto ? 'Künc bağlayıcı planka' : 'Künc planka';
-        rot(nm + ' (A qanadı)', 'facade', pk - gap / 2, dh, tf, D2 + (pk - gap / 2) / 2, dy, D + tf / 2 + 1, 0, { group: 'trim', edges: [FA, FA, FA, FA], cplank: auto ? 'auto' : 'user' });
-        rot(nm + ' (B qanadı)', 'facade', pk - gap / 2, dh, tf, D2 + tf / 2 + 1, dy, D + tf + 1 + (pk - gap / 2) / 2, Math.PI / 2, { group: 'trim', edges: [FA, FA, FA, FA], cplank: auto ? 'auto' : 'user' });
+        rot(nm + ' (A qanadı)', 'facade', pk - gap / 2, dh, tf, D2q + (pk - gap / 2) / 2, dy, Dq + tf / 2 + 1, 0, { group: 'trim', edges: [FA, FA, FA, FA], cplank: auto ? 'auto' : 'user' });
+        rot(nm + ' (B qanadı)', 'facade', pk - gap / 2, dh, tf, D2q + tf / 2 + 1, dy, Dq + tf + 1 + (pk - gap / 2) / 2, Math.PI / 2, { group: 'trim', edges: [FA, FA, FA, FA], cplank: auto ? 'auto' : 'user' });
         hw.confirmat += 4;
       }
       const CL = fold || pk > 0 ? 0 : CL0;
-      const sA = D2 + pk + CL, runA = W - sA, kA = fold ? 1 : K.dA >= 0 ? K.dA : Math.max(1, Math.round(runA / 450));
-      const sB = D + tf + 1 + pk + CL, runB = W2 - sB, kB = fold ? 1 : K.dB >= 0 ? K.dB : Math.max(1, Math.round(runB / 450));
+      const sA = D2q + pk + CL, runA = W - sA, kA = fold ? 1 : K.dA >= 0 ? K.dA : Math.max(1, Math.round(runA / 450));
+      const sB = Dq + tf + 1 + pk + CL, runB = W2 - sB, kB = fold ? 1 : K.dB >= 0 ? K.dB : Math.max(1, Math.round(runB / 450));
       // i — küncdən sayılan qapı; avtomatik: tək qapı kənardan, cüt qapılar ortadan açılır
       const side = (hs, k, i) => (hs[i] === 'c' || hs[i] === 'o') ? hs[i] : (k === 1 ? 'o' : i < k / 2 ? 'c' : 'o');
       const boards = [];   // petlə plankası: qapının petlə kənarı yan panelə düşmürsə, içəridə 100 mm planka (petlə ona vurulur)
       const needB = (wing, s0, s1, sd, len) => { const at = sd === 'c' ? s0 : s1; if (Math.abs(at - len) < 1) return;   // kənar yan paneldədir
         boards.push({ wing, a: sd === 'c' ? s0 : s1 - t, b: sd === 'c' ? s0 + t : s1 }); };
       for (let i = 0; i < kA; i++) { const w = runA / kA, s0 = sA + w * i, sd = fold ? 'c' : side(K.hA || '', kA, i);
-        doors.push(rot('Qapı (A qanadı)', 'facade', w - gap, dh, tf, s0 + w / 2, dy, D + tf / 2 + 1, 0, Object.assign({ group: 'door', edges: [FA, FA, FA, FA], hingeLoc: sd === 'c' ? 'L' : 'R', wingIdx: i, wing: 'A', hside: sd }, fold ? { fold: 'leaf' } : {})));
+        doors.push(rot('Qapı (A qanadı)', 'facade', w - gap, dh, tf, s0 + w / 2, dy, Dq + tf / 2 + 1, 0, Object.assign({ group: 'door', edges: [FA, FA, FA, FA], hingeLoc: sd === 'c' ? 'L' : 'R', wingIdx: i, wing: 'A', hside: sd }, fold ? { fold: 'leaf' } : {})));
         if (!fold) needB('A', s0, s0 + w, sd, W); }
       for (let i = 0; i < kB; i++) { const w = runB / kB, s0 = sB + w * i, sd = fold ? 'o' : side(K.hB || '', kB, i);
-        doors.push(rot('Qapı (B qanadı)', 'facade', w - gap, dh, tf, D2 + tf / 2 + 1, dy, s0 + w / 2, Math.PI / 2, Object.assign({ group: 'door', edges: [FA, FA, FA, FA], hingeLoc: sd === 'c' ? 'R' : 'L', wingIdx: i, wing: 'B', hside: sd }, fold ? { fold: 'main' } : {})));
+        doors.push(rot('Qapı (B qanadı)', 'facade', w - gap, dh, tf, D2q + tf / 2 + 1, dy, s0 + w / 2, Math.PI / 2, Object.assign({ group: 'door', edges: [FA, FA, FA, FA], hingeLoc: sd === 'c' ? 'R' : 'L', wingIdx: i, wing: 'B', hside: sd }, fold ? { fold: 'main' } : {})));
         if (!fold) needB('B', s0, s0 + w, sd, W2); }
       // eyni tikişdə iki qapı petlələnirsə — bir planka, tikişin ortasında
       const BD = Math.min(100, D - 20, D2 - 20), merged = [];
@@ -8047,7 +8095,7 @@ function buildCorner(cab, S) {
   });
   const cladM = cab.botClad === 'mat' && Math.abs(tf - t) < 0.6;
   if (cab.botClad && cab.elev > 0 && !cladM && !diag) {   // L-künc: iki parça, qonşu modulların üzlüyü ilə bir xətdə (qapıların önünə qədər)
-    const ft = hasDoors && !(cab.fdrop > 0 || cab.golaU > 0) ? tf + 1 : 0, R = K.side === 'right', z1 = D + ft, x1 = D2 + ft;
+    const ft = hasDoors && !(cab.fdrop > 0 || cab.golaU > 0) ? tf + dg : 0, R = K.side === 'right', z1 = D + ft, x1 = D2 + ft;
     add({ name: 'Alt üzlük (A qanadı)', mat: 'facade', L: W, Wd: z1, edges: [FA, 0, FA, FA], clad: 'clad', box: { x: 0, y: yb - tf, z: 0, sx: W, sy: tf, sz: z1 } });
     if (W2 - z1 > 20) add({ name: 'Alt üzlük (B qanadı)', mat: 'facade', L: W2 - z1, Wd: x1, edges: [FA, 0, FA, 0], clad: 'clad', box: { x: R ? W - x1 : 0, y: yb - tf, z: z1, sx: x1, sy: tf, sz: W2 - z1 } });
     hw.metalScrews = (hw.metalScrews || 0) + 10;
@@ -8056,14 +8104,14 @@ function buildCorner(cab, S) {
     const q = clone(p); q.name = p.name.replace('Alt panel', 'Alt üzlük'); q.mat = 'facade'; q.clad = 'clad'; q.box.y = p.box.y - tf; q.box.sy = tf; if (q.c) q.c.y -= (tf + t) / 2; if (q.key) q.key = 'clad' + q.key; parts.push(q); });
   parts.forEach(p => { p.L = r05(p.L); p.Wd = r05(p.Wd); });
   for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; if (!(p.L > 0 && p.Wd > 0 && p.box.sx > 0 && p.box.sy > 0 && p.box.sz > 0)) { parts.splice(i, 1); W1('Bəzi detallar bu ölçüyə sığmır — ölçüləri yoxlayın'); } }
-  const bT = cab.backType === 'dvp' ? tb : 0, Dt = D + (hasDoors ? tf + 1 : 0) + bT, D2t = D2 + (hasDoors ? tf + 1 : 0) + bT;
+  const bT = cab.backType === 'dvp' ? tb : 0, Dt = D + (hasDoors ? tf + dg : 0) + bT, D2t = D2 + (hasDoors ? tf + dg : 0) + bT;
   const DtF = Dt, D2tF = D2t; // plan: digər modullar kimi ümumi dərinliklə
-  let foot = diag ? [[0, 0], [W, 0], [W, DtF], [D + (hasDoors ? tf : 0), W2], [0, W2]] : [[0, 0], [W, 0], [W, DtF], [D2tF, DtF], [D2tF, W2], [0, W2]];
+  let foot = diag ? [[0, 0], [W, 0], [W, DtF], [D + (hasDoors ? tf + dg - 1 : 0), W2], [0, W2]] : [[0, 0], [W, 0], [W, DtF], [D2tF, DtF], [D2tF, W2], [0, W2]];
   if (K.side === 'right') foot = foot.map(([x, z]) => [W - x, z]);
-  return { cab, W, H, D, Dtot: Dt, extF: hasDoors ? tf + 1 : 0, extB: bT, Wtot: W, Htot: H, trim: { l: 0, r: 0, top: 0 }, t, tf, tb, P, Y0: P, pt, bottom: 'between', top: 'between',
+  return { pushD: pg, cab, W, H, D, Dtot: Dt, extF: hasDoors ? tf + dg : 0, extB: bT, Wtot: W, Htot: H, trim: { l: 0, r: 0, top: 0 }, t, tf, tb, P, Y0: P, pt, bottom: 'between', top: 'between',
     innerBot: yb + t, innerTop: yt, mainTop: yt, antY: null, partD: D, shelfD: D - set, zPartFront: D, backInset: 0, zone: 0, secs: [], parts, rods: [], cornerRods: rods, kupe: [], doorsInfo: [],
     appl: (cab.kapp || []).map(q => Object.assign({}, q, q.y < 0 && q.y > -60 && parts.some(p => p.clad === 'clad') ? { y: q.y - tf } : {}, q.top ? { y: H + (cab.worktop && cab.worktop.on ? cab.worktop.t : 0) } : {})),   // künc moyka / plitə — görüntü (kəsimə düşmür)
-    worktopL: cornerWorktop(cab, K, W, W2, D, D2, diag, hasDoors ? tf + 1 : 0, (cab.backType === 'dvp' ? tb : 0) + (cab.bgap || 0)),
+    worktopL: cornerWorktop(cab, K, W, W2, D, D2, diag, hasDoors ? tf + dg : 0, (cab.backType === 'dvp' ? tb : 0) + (cab.bgap || 0)),
     hw, warn: (cab.worktop && cab.worktop.on ? (hw.worktop = (hw.worktop || 0) + W2 - D) : 0, kitchenWarn(cab, warn, hw, W, D)), isKupe: false, isHinged: hasDoors, golaP: cornerGola, isCorner: true, corner: Object.assign({}, K, { W2, D2 }), foot, mats: { body: bodyM, facade: facM, back: backM } };
 }
 // künc şkafının iş səthi (3D): L-forma — iki düzbucaqlı (A qanadı arxa divar boyu, B qanadı yan divar boyu), diaqonalda — bir düzbucaqlı + üçbucaq yox, sadə: iki hissə də arxa divara qədər
@@ -8507,6 +8555,7 @@ function normKitchen0(o) {
     hnd: (() => { const h = isObj(o.hnd) ? o.hnd : {}, r = {}; KIT_GRP.forEach(g => { if (isObj(h[g])) r[g] = normHandle(h[g]); }); return r; })(),
     opn: (() => { const h = isObj(o.opn) ? o.opn : {}, r = {}; KIT_GRP.forEach(g => { if (['side', 'up', 'down'].includes(h[g])) r[g] = h[g]; }); return r; })(),
     // antresol: üst modulların və penalların üstündə; H 0 — tavana qədər; dərinlik üst modul və ya penal kimi; tutacaq və ya bas-aç
+    pd: o.pd === '' || o.pd === undefined || o.pd === null || !Number.isFinite(+o.pd) ? '' : clamp(+o.pd, 0, PUSH_MAX),   // bas-aç: korpus neçə mm dayaz ('' — ümumi ayar)
     ant: (() => { const a = isObj(o.ant) ? o.ant : {}; return { on: !!a.on, H: num(a.H, 0) > 0 ? clamp(num(a.H), 150, 900) : 0, depth: a.depth === 'tall' ? 'tall' : 'upper', handle: a.handle === 'push' ? 'push' : 'same', join: a.join === 'side' ? 'side' : 'sep', top: a.top === 'over' ? 'over' : 'between', bot: ['under', 'rails'].includes(a.bot) ? a.bot : 'between' }; })(),
     sink: { W: clamp(num(sk.W, 780), 300, 1200), at: num(sk.at, -1) >= 0 ? num(sk.at) : -1, pin: kitPinN(sk.pin, 'c') },
     dw: [0, 450, 600].includes(int(o.dw, 450)) ? int(o.dw, 450) : 450, dwPin: kitPinN(o.dwPin, 'e'), variant: clamp(int(o.variant, 0), 0, 59),
@@ -8587,17 +8636,18 @@ function kitchenPlan(project, S, o0, X) {
   return r;
 }
 // gola: alt sıra — profil (fasad qısa), üst / antresol / penal — bas-aç (seçimə görə)
+const kitPush = o => o.pd === '' || o.pd === undefined ? { id: 'push' } : { id: 'push', pd: o.pd };
 function kitGola(c, md, o) {
   const tall = ['fridge', 'ovenTall', 'mwTall', 'penal'].includes(md.role) || md.row === 'tall';
   if (md.row === 'low' && !tall && !['fridge', 'wmf'].includes(c.appl)) { c.handle = { id: 'gola', fin: o.gola.col }; c.gola = o.gola.G; }
   else if (md.row === 'up') {
     // üst modul: bas-aç / adi tutacaq / qapı aşağı düşür / korpus qısa (qapı yerində) / altında gola profil
     const u = o.gola.up, d = o.gola.ud;
-    if (u === 'push') c.handle = { none: true };
+    if (u === 'push') c.handle = kitPush(o);
     else if (u === 'drop') c.fdrop = d;
     else if (u === 'short') { c.fdrop = d; c.H = Math.max(150, c.H - d); c.elev += d; }
     else if (u === 'gola') c.golaU = o.gola.G;
-  } else if (o.gola.up !== 'same') c.handle = { none: true };
+  } else if (o.gola.up !== 'same') c.handle = kitPush(o);
 }
 // ===== Montaj vərəqəsi: hər divar üçün modulların yeri (soldan), asma relsinin hündürlüyü və uzunluğu, səth, ayaq, çıxışlar =====
 // asma relsi: üst modulların (və antresolun) yuxarısından 15 mm aşağı, hər asma modula 2 asma mexanizmi (künc moduluna 3)
@@ -9331,12 +9381,12 @@ function kitchenCabs0(md, K, o, S) {
     c.W = md.W; c.D = ant ? kitAntD(o) : o.upper.D; c.H = ant ? K.antH : K.uH; c.elev = ant ? K.antElev : K.uElev;
     c.corner = Object.assign({}, c.corner, { type: o.cornerUp === 'diag' && !ant ? 'diag' : 'L', side: 'left', W2: md.W2, shelves: ant ? (K.antH > 500 ? 1 : 0) : 2, fold: true });
     c.plinth = { type: 'none', h: 0 };
-    if (ant ? o.ant.handle === 'push' : (o.gola && o.gola.on && o.gola.up === 'push')) c.handle = { none: true };
+    if (ant ? o.ant.handle === 'push' : (o.gola && o.gola.on && o.gola.up === 'push')) c.handle = kitPush(o);
     return [{ c, dx: 0 }];
   }
   if (md.row === 'ant') {
     const a = newCabinet('wallAnt', S); a.name = 'Antresol'; a.W = md.W; a.D = md.over === 'tall' ? (md.overD || kitTall0(o)) : kitAntD(o); a.elev = K.antElev; a.H = K.antH; if (md.over === 'tall') a.kantT = true;
-    a.sections = [sec({ shelves: K.antH > 500 ? 1 : 0 })]; if (o.ant.handle === 'push') a.handle = { none: true };   // bas-aç: tutacaqsız, push-to-open
+    a.sections = [sec({ shelves: K.antH > 500 ? 1 : 0 })]; if (o.ant.handle === 'push') a.handle = kitPush(o);   // bas-aç: tutacaqsız, push-to-open
     return [{ c: a, dx: 0 }];
   }
   let c = newCabinet(kind, S); c.name = md.name;
@@ -9560,9 +9610,9 @@ function antJoinCab(u, a, S) {
 function antSplitCab(c, S) {
   const u = clone(c), k = c.kantJ || {}, a = newCabinet('wallAnt', S), h = r05(c.antresol - antJHalf(c, S));
   u.H = r05(c.H - h); u.antresol = 0; u.top = k.top || 'between'; u.name = c.kjoin || !k.name ? c.name.replace(/ \+ antresol$/, '') : k.name; delete u.kantJ; u.sections.forEach(s => { s.adoors = -1; });
-  const push = Object.keys(u.mods || {}).some(q => /^door:.*:1:\d$/.test(q) && u.mods[q].handle && u.mods[q].handle.none); Object.keys(u.mods || {}).forEach(q => { if (/^door:.*:1:\d$/.test(q) || /^ant/.test(q)) delete u.mods[q]; });
+  const isP = h => isObj(h) && (h.none || (HANDLE_BY[h.id] || {}).none), pk = Object.keys(u.mods || {}).find(q => /^door:.*:1:\d$/.test(q) && isP(u.mods[q].handle)), push = pk ? clone(u.mods[pk].handle) : null; Object.keys(u.mods || {}).forEach(q => { if (/^door:.*:1:\d$/.test(q) || /^ant/.test(q)) delete u.mods[q]; });
   a.name = 'Antresol'; a.W = c.W; a.D = c.D; a.H = h; a.elev = r05((c.elev || 0) + u.H); a.top = c.top; a.bottom = k.bot || 'between'; a.body = c.body; a.facade = c.facade; a.back = c.back; a.backType = c.backType;
-  a.handle = c.ah ? clone(c.ah) : push ? { none: true } : clone(c.handle); delete u.ah; delete u.aop; if (c.aop === 'up' || (!c.aop && c.klift)) a.klift = 'HK'; else if (c.aop === 'down') a.kdn = true; else if (c.klift) a.kside = true;
+  a.handle = c.ah ? clone(c.ah) : push || clone(c.handle); delete u.ah; delete u.aop; if (c.aop === 'up' || (!c.aop && c.klift)) a.klift = 'HK'; else if (c.aop === 'down') a.kdn = true; else if (c.klift) a.kside = true;
   a.sections = [sec({ shelves: h > 500 ? 1 : 0, doors: c.kjoin ? -1 : c.sections[0].adoors })];
   ['pw', 'pgap'].forEach(q => { a[q] = c[q]; }); a.kis = true; a.krole = 'ant'; if (c.sidePanel) a.sidePanel = c.sidePanel; if (c.trim) a.trim = clone(c.trim); if (c.pin) a.pin = clone(c.pin);
   return [normCabinet(u, S), normCabinet(a, S)];
@@ -10108,7 +10158,7 @@ function kitGrpState(p, S, g) {
   const u = A => [...new Set(A)], hu = u(H).map(x => JSON.parse(x)), f = k => { const v = u(hu.map(h => h[k])); return v.length === 1 ? v[0] : ''; }, ou = u(O);
   const mode = h => h.none ? 'none' : (HANDLE_BY[h.id] || {}).none ? 'push' : (HANDLE_BY[h.id] || {}).t === 'gola' ? 'gola' : 'h', GL = L.filter(q => !q.ant).map(q => p.cabinets[q.i]), gok = GL.filter(c => golaKind(c)), gon = GL.filter(c => golaOf(c)), mu = gon.length && gon.length === gok.length ? ['gola'] : gon.length ? ['', 'gola'] : u(hu.map(mode));
   const gG = u(gon.map(c => c.gola || c.golaU || c.gv)), gF = u(gon.map(c => golaFin(c, p)));
-  return { golaN: gok.length, golaG: gG.length === 1 ? gG[0] : '', golaFin: gF.length === 1 ? gF[0] : '', golaK: u(gok.map(golaKind)), cabs: L.length, fronts: fr, doors, mode: mu.length === 1 ? mu[0] : '', id: f('id'), fin: f('fin'), col: f('col'), pos: f('pos'), orient: f('orient'), y: f('y'), edge: f('edge'), h: hu.find(h => mode(h) === 'h') || null, open: ou.length === 1 ? ou[0] : '' };
+  return { golaN: gok.length, golaG: gG.length === 1 ? gG[0] : '', golaFin: gF.length === 1 ? gF[0] : '', golaK: u(gok.map(golaKind)), cabs: L.length, fronts: fr, doors, mode: mu.length === 1 ? mu[0] : '', id: f('id'), fin: f('fin'), col: f('col'), pos: f('pos'), orient: f('orient'), y: f('y'), edge: f('edge'), pd: (() => { const v = u(hu.filter(h => mode(h) === 'push').map(h => h.pd !== undefined ? h.pd : pushDef(S))); return v.length === 1 ? v[0] : ''; })(), h: hu.find(h => mode(h) === 'h') || null, open: ou.length === 1 ? ou[0] : '' };
 }
 // ── Qurucunun ayarı dəyişəndə: yalnız dəyişən şey mətbəxə keçir, əl ilə edilən düzəlişlər qalır ──
 // A — köhnə ayarla, B — yeni ayarla qurulan mətbəx; A ilə B-nin fərqi istifadəçinin şkaflarına köçürülür
@@ -12010,7 +12060,7 @@ function erpHesabat(project, S) {
   return out;
 }
 const hasThickBack = (c, S, fpId) => { if (!Array.isArray(c.panels)) return false; const c2 = Object.assign({}, c); delete c2.backIn; const o = backInsetFree(c2, S, matById(S, c.body), matById(S, c.facade), matById(S, c.back)); return o.some((p, i) => p !== c.panels[i] && /arxa/i.test(p.note || '') && (!fpId || p.id === fpId)); };   // laminat arxa içəri sala bilinərmi
-const api = { kitGapDepth, kitReObst, kitDepth, kitLowD, kitTall0, kitAntD, backOff, occW, kitGrpGola, KMOLD, KMOLD_BY, KTAC_POS, moldLegs, GOLA_NAMES, golaDim, golaList, golaKind, golaSet, golaOf, golaFin, barNest, baseInfo, shelfGaps, kitTopPlan, kitDoorZones, kitDoorZoneSet, kitMany, kitManyState, kitManyList, kitGapSet, hidList, hidSet, HID_H, kitchenRetune, KIT_GRP, kitGrpOf, kitGrpList, kitGrpHandle, kitGrpOpen, kitGrpClad, kitGrpState, kitClashes, kitUnclash, cabTags, kitGaps, kitBetween, kitPlank, kitPlankAll, kitWallGapSet, kitAntJoin, antJoinOK, KIT_WALLGAP, genIn, KIT_STD_KEYS, kitLetters, kitchenResizeLinked, kitchenRegroup, kitchenRegroupCand, kitFridgeD, kitTallD, kitSplit, kitDoorN, CAD_PARTS, CAD_KINDS, cadName, cadTplGroups, cadTplOK, cadTplDims, cadTemplate, cadTplInfo, cadTplDel, cadTplMove, cadTplEdit, cadTplCopy, cadTplShift, genExtras, cadSnap, cadAdd, cadModule, cadModInfo, cadModDel, cadModEdit, cadModCopy, cadFill, cadDivide, cadCheck, cadPlan, cadMaxL, cadCorners, cadJoint, partsDelete, freeFill, normFreePanel, genSync, frontFitFree, FFIT_K, FFIT_M, genStamp, genStale, GEN_VER, regenKeep, FREE_ADD, freeOpening, freeSnapRect, freeRectAdd, freeGroups, freeGroupResize, tvGroupParam, BED_SIDE, BED_TY, BED_MT, BED_FO, BED_HB, BED_HBW, BED_DEF, BED_V, BED_TPL, BED_KIND, bedNorm, bedGeo, bedDeco, SHOP_COL, SHOP_CNT, SHOP_CPOS, SHOP_ISL, SHOP_DEF, SHOP_V, SHOP_TPL, SHOP_KIND, shopNorm, shopGeo, shopDeco, WIC_SHP, WIC_COL, WIC_DR, WIC_ISL, WIC_DEF, WIC_V, WIC_TPL, WIC_KIND, wicNorm, wicGeo, wicDeco, LAU_LAY, LAU_POS, LAU_BK, LAU_UP, LAU_TALL, LAU_TK, LAU_TDO, LAU_DRY, LAU_SW, LAU_CO, PEN_DRN, LAU_DEF, LAU_V, LAU_TPL, LAU_KIND, lauNorm, lauGeo, lauDeco, GZ_TYPES, GZ_SIDE, GZ_IN_MIN, GZ_WIN_F, normGlaze, glazeOf, logicIssues, hasThickBack, cutOvKey, EMBA_DECORS, DECOR_CATS, ALL_DECORS, decorById, TPL_LOOK, tplLook, FAB_TYPES, FAB_COLORS, FAB_BY, SOFT_K, fabPrice, shopExtraRows, drawerBoxOwner, HALL_TPL, HALL_V, HALL_K, HALL_IN, HALL_BKL, HALL_BKU, HALL_LEGS, tplOpts, tplSet, tplFamily, tplFixSnap, WR_KINDS, BK_KINDS, BK_FORMS, BK_COL, KUPE_INS, KUPE_FILL, KUPE_MT, kupeSegs, KUPE_KINDS, tplDecors, tplEnsure, HALL_BACK, HALL_BENCH, HALL_COL, HALL_KIND, VAN_V, VAN_TPL, VAN_KIND, TRU_V, TRU_TPL, TRU_KIND, TRU_DEF, TRU_MT, TRU_PED, TRU_PK, TRU_MIR, TRU_MM, TRU_SUP, TRU_TC, TRU_TK, TRU_DSU, TRU_DSF, TRU_DSA, TRU_DSJ, TRU_TSP, truNorm, truDesk, truGeo, truMirrors, truDeco, VAN_DEF, VAN_STONE, VAN_TOP, VAN_BT, VAN_BS, VAN_BC, VAN_MT, VAN_FR, VAN_SH, VAN_SD, VAN_MIR, VAN_FC, vanNorm, vanGeo, vanBasins, vanDeco, hallCol, hallInfo, hallDeco, hallKeys, kitOpenSides, KTAC_TYPES, kitchenStrips, normKtac, normKlight, doorCheck, doorGroups, doorHingeN, DOOR_KIT, BTOP_KEEP, isFrontPart, cabWhere, FAC_GROUPS, facGroupOf, setDoorColor, CNC_LINES, CNC_STEP, cncStepOf, GLASS_TYPES, GLASS_NAME, PROF_COLORS, PROF_W, LOCK_TYPES, LOCK_BY, FAC_COLORS, kitMount, WT_TYPES, WT_PROPS, wtPrice, kitCollide, kitCollideFix, HW_ITEMS, HW_BRANDS, hwItem, kitIdeal, kitRules, kitchenVariants, kitFixed, KBASE_ROLES, kitRoleOf, kitModOpts, kitModNoOven, kitchenModRebuild, KMOD_ROLES, kitModGaps, kitModGrow, kitQuickInfo, kitQuick, KQ_ACC, kitchenPlinth, kitchenExt, worktopPlan, computePlanLayout, KAPP, KAPP_COL, KIT_WT, LOFT_SHAPE, loftShape, loftSketchAuto, loftCell, loftCellAt: (c, x, y) => loftSketchOK(c) ? loftCell(loftSk(c), x, y) : null, KIT_DEF, KIT_OVEN_Y, KIT_MW_Y, KIT_MW_UP, normKitchen, kitchenRoom, kitchenPlan, kitchenApply, loftSketchOK, loftSketchBlank, loftSketchApply, loftSketchHit, loftSketchEdit, freeFrontOff, sketchMove, doorRect, sketchDoorCut, sketchDoorMerge, sketchDoorRemove, skComp, skBoards, extendPart, secToManual, sortSecItems, sketchLine, sketchApply, sketchCell, sketchCellAt, sketchPart, sketchBlank, erpHesabat, KOMBI_DEF, normKombi, kombiRange, kombiShelf, kombiTopClr, SHELF_KINDS, planFreeSegs, shelfFit, planShelfPlan, planShelfFill, ASM_STEPS, assemblyPlan, asmStepOf, ACC, SEC_PRESETS, secPreset, cabCombos, drawerZone, HINGE_ZONE, PLAN_OBJ, PLAN_NAMES, normPlan, planGeom, planClose, planFromPoints, polyHit, MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, TVM_DEF, tvMediaZones, tvMediaLed, TVS_DEF, tvSymZones, tvSymLed, slatSpan, TVD_STY, TVD_OPEN, tvDoorKeys, SLAT_DEF, SLAT_PROF, slatLayout, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, dxfXf, liveSafeSettings, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
+const api = { pushDef, pushSet, PUSH_MAX, isPushFront, kitGapDepth, kitReObst, kitDepth, kitLowD, kitTall0, kitAntD, backOff, occW, kitGrpGola, KMOLD, KMOLD_BY, KTAC_POS, moldLegs, GOLA_NAMES, golaDim, golaList, golaKind, golaSet, golaOf, golaFin, barNest, baseInfo, shelfGaps, kitTopPlan, kitDoorZones, kitDoorZoneSet, kitMany, kitManyState, kitManyList, kitGapSet, hidList, hidSet, HID_H, kitchenRetune, KIT_GRP, kitGrpOf, kitGrpList, kitGrpHandle, kitGrpOpen, kitGrpClad, kitGrpState, kitClashes, kitUnclash, cabTags, kitGaps, kitBetween, kitPlank, kitPlankAll, kitWallGapSet, kitAntJoin, antJoinOK, KIT_WALLGAP, genIn, KIT_STD_KEYS, kitLetters, kitchenResizeLinked, kitchenRegroup, kitchenRegroupCand, kitFridgeD, kitTallD, kitSplit, kitDoorN, CAD_PARTS, CAD_KINDS, cadName, cadTplGroups, cadTplOK, cadTplDims, cadTemplate, cadTplInfo, cadTplDel, cadTplMove, cadTplEdit, cadTplCopy, cadTplShift, genExtras, cadSnap, cadAdd, cadModule, cadModInfo, cadModDel, cadModEdit, cadModCopy, cadFill, cadDivide, cadCheck, cadPlan, cadMaxL, cadCorners, cadJoint, partsDelete, freeFill, normFreePanel, genSync, frontFitFree, FFIT_K, FFIT_M, genStamp, genStale, GEN_VER, regenKeep, FREE_ADD, freeOpening, freeSnapRect, freeRectAdd, freeGroups, freeGroupResize, tvGroupParam, BED_SIDE, BED_TY, BED_MT, BED_FO, BED_HB, BED_HBW, BED_DEF, BED_V, BED_TPL, BED_KIND, bedNorm, bedGeo, bedDeco, SHOP_COL, SHOP_CNT, SHOP_CPOS, SHOP_ISL, SHOP_DEF, SHOP_V, SHOP_TPL, SHOP_KIND, shopNorm, shopGeo, shopDeco, WIC_SHP, WIC_COL, WIC_DR, WIC_ISL, WIC_DEF, WIC_V, WIC_TPL, WIC_KIND, wicNorm, wicGeo, wicDeco, LAU_LAY, LAU_POS, LAU_BK, LAU_UP, LAU_TALL, LAU_TK, LAU_TDO, LAU_DRY, LAU_SW, LAU_CO, PEN_DRN, LAU_DEF, LAU_V, LAU_TPL, LAU_KIND, lauNorm, lauGeo, lauDeco, GZ_TYPES, GZ_SIDE, GZ_IN_MIN, GZ_WIN_F, normGlaze, glazeOf, logicIssues, hasThickBack, cutOvKey, EMBA_DECORS, DECOR_CATS, ALL_DECORS, decorById, TPL_LOOK, tplLook, FAB_TYPES, FAB_COLORS, FAB_BY, SOFT_K, fabPrice, shopExtraRows, drawerBoxOwner, HALL_TPL, HALL_V, HALL_K, HALL_IN, HALL_BKL, HALL_BKU, HALL_LEGS, tplOpts, tplSet, tplFamily, tplFixSnap, WR_KINDS, BK_KINDS, BK_FORMS, BK_COL, KUPE_INS, KUPE_FILL, KUPE_MT, kupeSegs, KUPE_KINDS, tplDecors, tplEnsure, HALL_BACK, HALL_BENCH, HALL_COL, HALL_KIND, VAN_V, VAN_TPL, VAN_KIND, TRU_V, TRU_TPL, TRU_KIND, TRU_DEF, TRU_MT, TRU_PED, TRU_PK, TRU_MIR, TRU_MM, TRU_SUP, TRU_TC, TRU_TK, TRU_DSU, TRU_DSF, TRU_DSA, TRU_DSJ, TRU_TSP, truNorm, truDesk, truGeo, truMirrors, truDeco, VAN_DEF, VAN_STONE, VAN_TOP, VAN_BT, VAN_BS, VAN_BC, VAN_MT, VAN_FR, VAN_SH, VAN_SD, VAN_MIR, VAN_FC, vanNorm, vanGeo, vanBasins, vanDeco, hallCol, hallInfo, hallDeco, hallKeys, kitOpenSides, KTAC_TYPES, kitchenStrips, normKtac, normKlight, doorCheck, doorGroups, doorHingeN, DOOR_KIT, BTOP_KEEP, isFrontPart, cabWhere, FAC_GROUPS, facGroupOf, setDoorColor, CNC_LINES, CNC_STEP, cncStepOf, GLASS_TYPES, GLASS_NAME, PROF_COLORS, PROF_W, LOCK_TYPES, LOCK_BY, FAC_COLORS, kitMount, WT_TYPES, WT_PROPS, wtPrice, kitCollide, kitCollideFix, HW_ITEMS, HW_BRANDS, hwItem, kitIdeal, kitRules, kitchenVariants, kitFixed, KBASE_ROLES, kitRoleOf, kitModOpts, kitModNoOven, kitchenModRebuild, KMOD_ROLES, kitModGaps, kitModGrow, kitQuickInfo, kitQuick, KQ_ACC, kitchenPlinth, kitchenExt, worktopPlan, computePlanLayout, KAPP, KAPP_COL, KIT_WT, LOFT_SHAPE, loftShape, loftSketchAuto, loftCell, loftCellAt: (c, x, y) => loftSketchOK(c) ? loftCell(loftSk(c), x, y) : null, KIT_DEF, KIT_OVEN_Y, KIT_MW_Y, KIT_MW_UP, normKitchen, kitchenRoom, kitchenPlan, kitchenApply, loftSketchOK, loftSketchBlank, loftSketchApply, loftSketchHit, loftSketchEdit, freeFrontOff, sketchMove, doorRect, sketchDoorCut, sketchDoorMerge, sketchDoorRemove, skComp, skBoards, extendPart, secToManual, sortSecItems, sketchLine, sketchApply, sketchCell, sketchCellAt, sketchPart, sketchBlank, erpHesabat, KOMBI_DEF, normKombi, kombiRange, kombiShelf, kombiTopClr, SHELF_KINDS, planFreeSegs, shelfFit, planShelfPlan, planShelfFill, ASM_STEPS, assemblyPlan, asmStepOf, ACC, SEC_PRESETS, secPreset, cabCombos, drawerZone, HINGE_ZONE, PLAN_OBJ, PLAN_NAMES, normPlan, planGeom, planClose, planFromPoints, polyHit, MDF_FACADES, FAC_NAME, loftY0, loftLevels, loftCabDepth, DESK_KIND, DESK_METAL, DESK_SIDED, deskKnee, metalNest, LOFT_FIXED, LOFT_KIND, loftNodes, loftBrace, loftPoint, loftBrace2, loftFrame, METAL_WALLS, metalWall, metalKg, LDSP_DECORS, ensureDecor, PRESET_GROUPS, TVM_DEF, tvMediaZones, tvMediaLed, TVS_DEF, tvSymZones, tvSymLed, slatSpan, TVD_STY, TVD_OPEN, tvDoorKeys, SLAT_DEF, SLAT_PROF, slatLayout, BRACE_PAT, braceBars, metalName, METAL, METAL_BY, metalPrice, KSTD, kitchenOf, dxfExport, dxfXf, liveSafeSettings, partGeom, GEN, genPanels, legHalf, legSil, LEGS, LEG_BY, LEG_FIN, FREE_SHAPES, FREE_ORIENT, isFreeKind, fpanel, freeOutline, freeXf, JOINS, joinOf, mountOf, EDGE_TH, edgePrice, ePK, STD_KEYS, pickStd, resolveItems, isCornerKind, computeLayout, HANDLES, HANDLE_TYPES, HANDLE_BY, FINISHES, FIN_BY, handlePrice, normHandle, CNC, cncPaths, slideName, opsText, partAxes, partOutline, cornerName, RAILS, STATUSES, DEFAULTS, PRESETS, uid, clone, num, int, clamp, r05, fmt, normSettings, normProject, normCabinet, newCabinet, sec,
   pvcOff, kitAntFlush, kitAntFloor, APPL, applPrice, applList, build, cutList, edgeCode, rowEdges, packMaterial, nestAll, costing, frontPrims, sheetPrims, sampleProject, matById, CAT };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

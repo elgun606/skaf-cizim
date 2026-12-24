@@ -478,6 +478,7 @@ body.chipdrag,body.chipdrag *{cursor:grabbing!important}
 .fitrow{display:flex;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid var(--rule);padding-top:8px}
 .fitrow>div:first-child{display:flex;flex-direction:column;gap:6px;flex:1}
 .fitseg{flex-wrap:wrap}
+.obgrp{display:flex;flex-direction:column;gap:10px;border-top:2px solid var(--rule);padding-top:12px}.obcard{display:flex;flex-direction:column;gap:8px;border:1px solid var(--rule);border-radius:12px;padding:10px 12px}.obh{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap}.obh>div:first-child{display:flex;flex-direction:column;gap:4px;flex:1 1 170px}.obh svg{display:block;max-width:100%;height:auto}.obms{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:6px}.obms .btn{display:block;text-align:left;white-space:normal;height:auto;padding:8px 10px}.obms .info{font-weight:400}.obms .btn[aria-pressed=true]{outline:2px solid #15803d;outline-offset:-2px}.obt summary{cursor:pointer;font-weight:600;padding:4px 0}.obt table{width:100%;border-collapse:collapse;font-size:13px}.obt td,.obt th{text-align:left;padding:5px 8px 5px 0;border-bottom:1px solid var(--rule);vertical-align:top}
 .seambs{display:flex;flex-direction:column;gap:6px}.seambs .btn{display:flex;align-items:center;gap:10px;text-align:left;white-space:normal;height:auto;padding:8px 10px;justify-content:flex-start}.seambs .btn>svg{flex:none}.seambs .info{font-weight:400}.seambs .btn[aria-pressed=true]{outline:2px solid #15803d;outline-offset:-2px}.seamrec{font-size:11px;font-weight:700;color:#fff;background:#15803d;border-radius:8px;padding:1px 6px}
 .stdbox{display:flex;flex-direction:column;gap:6px;border:1px dashed var(--rule);border-radius:12px;padding:10px 12px;margin-top:6px}
 .fromseg{flex-wrap:wrap}.fromseg button{flex:1 1 auto}
@@ -920,6 +921,10 @@ body.chipdrag,body.chipdrag *{cursor:grabbing!important}
 <aside class="sheet full" id="shDecor" hidden aria-label="Tac, yan dekor, kürsü">
   <div class="sh-h"><h2>👑 Tac · yan dekor · kürsü</h2><button class="iconbtn" data-act="closeSheets" aria-label="Bağla"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="sh-b"><div class="form" id="decorBody"></div></div>
+</aside>
+<aside class="sheet full" id="shObst" hidden aria-label="Kolon və riger rejimi">
+  <div class="sh-h"><h2>🧱 Kolon və riger rejimi</h2><button class="iconbtn" data-act="closeSheets" aria-label="Bağla"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="sh-b"><div class="form" id="obstBody"></div></div>
 </aside>
 <aside class="sheet full" id="shErp" hidden aria-label="ERP sifarişləri">
   <div class="sh-h"><h2>ERP sifarişləri</h2><button class="iconbtn" data-act="closeSheets" aria-label="Bağla"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>

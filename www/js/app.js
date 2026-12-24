@@ -101,7 +101,7 @@ function histGo(dir) {
   finally { HIST.lock = false; }
   HIST.st[n].j = histKey(P()); histBtns(); toast(dir < 0 ? '↶ Geri qaytarıldı' : '↷ İrəli qaytarıldı');
 }
-function touchP(p) { p = p || P(); try { E.seamSync(p, S); } catch (e) { console.warn(e); } p.updated = Date.now(); if (p.sample) p.sample = false; Cloud.dirty.add(p.id); REV++; mapNests = null; mapLay = null; saveLocal(); scheduleFlush(); histSoon(); }
+function touchP(p) { p = p || P(); try { E.obstSync(p, S); E.seamSync(p, S); } catch (e) { console.warn(e); } p.updated = Date.now(); if (p.sample) p.sample = false; Cloud.dirty.add(p.id); REV++; mapNests = null; mapLay = null; saveLocal(); scheduleFlush(); histSoon(); }
 function touchS() { S.updated = Date.now(); Cloud.sDirty = true; REV++; mapNests = null; mapLay = null; saveLocal(); scheduleFlush(); }
 
 /* ================= Bulud (db) ================= */
@@ -696,7 +696,7 @@ function allHTML() {
     h += `<div class="row" style="margin-top:8px"><button type="button" class="btn" data-act="kitOpen">Mətbəx qurucusunu aç</button></div>`;
   }
   h += `</div>`;
-  h += seamBoxHTML('all') + gapBoxHTML('all');
+  h += obBoxHTML('all') + seamBoxHTML('all') + gapBoxHTML('all');
   if (P().plan && P().plan.on) h += `<div class="card allbox"><div class="allhead"><b>Açılış yoxlaması</b><span class="info">qapı və siyirmələr açılanda divara, başqa şkafa dəyirmi</span></div>${colHTML()}</div>`;
   // cihazlı modulların xüsusiyyətləri (soyuducu, duxovka, plitə …) — burada da
   if (kit) ['fridge', 'ovenTall', 'mwTall', 'penal', 'mwUpper', 'hob', 'hood', 'sink', 'dw', 'wm'].forEach(role => { const i = cabs.findIndex(c => E.kitRoleOf(c) === role); if (i >= 0) h += kitModHTML(cabs[i], i); });
@@ -1256,6 +1256,7 @@ function kitModBind() {
     // siyahıda şkaflar arasındakı boş yerə toxunmaq — bütün şkaflar
     if (t.id === 'cabChips' && P().cabinets.length > 1 && !ui.all) allOn(); });
   document.addEventListener('change', e => { const t = e.target; if (t && t.dataset && t.dataset.gpw !== undefined) gapAct('gpWall', { w: t.dataset.gpw, s: t.dataset.s, v: t.value }); if (t && t.dataset && t.dataset.gpf !== undefined) gapAct('gpFree', { v: t.value }); });
+  document.addEventListener('change', e => { const t = e.target; if (t && t.dataset && t.dataset.obk) obInput(t); });
   document.addEventListener('toggle', e => { const t = e.target; if (t && t.dataset && t.dataset.gpbox) { ui.gpOpen = Object.assign({}, ui.gpOpen, { [t.dataset.gpbox]: t.open }); } }, true);
   document.addEventListener('change', e => { const t = e.target; if (t && t.tagName === 'SELECT' && t.dataset && t.dataset.all) allSet(t.dataset.all, t.value); });
   document.addEventListener('change', e => { const t = e.target; if (!t || t.tagName !== 'INPUT' || !t.dataset || !t.dataset.kchip) return; const n = parseFloat(String(t.value).replace(',', '.')); if (!isFinite(n) || !String(t.value).trim()) return; kstdPick(n, t.dataset.kchip, true); });
@@ -1451,7 +1452,7 @@ function renderCabArea() {
     return;
   }
   el.innerHTML = `
-    ${pinHTML(c)}${c.kis || (P().plan && P().plan.on) ? colHTML(ui.cab) : ''}${kitQuickHTML(c)}${kitRegHTML(c)}${seamBoxHTML('cab')}${gapBoxHTML('cab')}${kitModHTML(c)}
+    ${pinHTML(c)}${c.kis || (P().plan && P().plan.on) ? colHTML(ui.cab) : ''}${kitQuickHTML(c)}${kitRegHTML(c)}${obBoxHTML('cab')}${seamBoxHTML('cab')}${gapBoxHTML('cab')}${kitModHTML(c)}
     <div class="dims" id="dimsBox">${stepFld('c.W', 'En', c.W, 10, 150, 6000)}${stepFld('c.H', 'Hündürlük', c.H, 10, 150, 3500)}${stepFld('c.D', 'Dərinlik', c.D, 10, 100, 1200)}</div>
     ${kitchenChips(c)}
     ${hasBgap(c) ? `<div class="line" style="margin-top:8px"><span>Arxada boru boşluğu<br><span class="info">su, kanalizasiya üçün — dəzgah və qapı xətti yerində qalır, modul dayazlaşır</span></span>${mmIn('c.bgap', c.bgap || 0, 0, 250, 'in-c-bgap', 'mm', 'Arxada boru boşluğu')}</div>` : ''}
@@ -1608,6 +1609,7 @@ function planBoxHTML() {
     <div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn" data-act="planWallAdd">+ Divar</button><button type="button" class="btn" data-act="planClose"${pl.walls.length < 3 ? ' disabled' : ''}>Otağı bağla (son divarı hesabla)</button></div>
     <h4 class="ph">${NM[sw]} divarı · ${fmt(W0.L)} mm</h4>
     <div class="line"><span>Şkaflar bu divarda<br><span class="info">tutur ${fmt(used)} mm · ${used > W0.L ? '<b class="warn-t">artıq ' + fmt(used - W0.L) + ' mm</b>' : 'boş ' + fmt(W0.L - used) + ' mm'}</span></span>${segB('planWallS', [['L', 'soldan'], ['R', 'sağdan']], W0.s)}</div>
+    <button type="button" class="btn" data-act="obOpen">🧱 Kolon və riger rejimi</button>
     <div class="info">Divara əlavə et:</div>
     <div class="pobjs">${Object.keys(T).map(k => `<button type="button" class="btn" data-act="planAdd" data-v="${k}"><span aria-hidden="true">${PLAN_ICON[k]}</span> ${T[k].name}</button>`).join('')}</div>
     ${pl.objs.filter(o => o.w === sw).length ? `<div class="pchips">${pl.objs.filter(o => o.w === sw).sort((a, b) => a.x - b.x).map(o => `<button type="button" class="chipb" data-act="planObj" data-v="${o.id}" aria-pressed="${o.id === ui.pobj}">${PLAN_ICON[o.t]} ${T[o.t].name} · ${fmt(o.x)}</button>`).join('')}</div>` : ''}`;
@@ -2398,7 +2400,7 @@ function warnCollect(B3) {
     E.logicIssues(c, b, S).forEach(x => put(i, x.anchor || 'cab', x.at, { lvl: x.lvl, msg: x.msg, key: x.key, fixes: x.fix ? [Object.assign({ src: 'logic' }, x.fix)] : [] }));
     // 2) qurulma xəbərdarlıqları (bölmə / detal adı ilə)
     // yumşaq qeydlər (qeyri-standart ölçü) və qapı yoxlamasında onsuz da olanlar burada göstərilmir
-    (b.warn || []).filter(w => !/qeyri-standartdır|hündürlük adətən|standart həddə gətirildi|^Qapı eni|tutacağı fasaddan uzundur/.test(w)).forEach(w => { const m = /^Bölmə (\d+)/.exec(w), sc = m && b.secs && b.secs[+m[1] - 1];
+    (b.warn || []).filter(w => !/qeyri-standartdır|hündürlük adətən|standart həddə gətirildi|^Qapı eni|tutacağı fasaddan uzundur|keçən yerdə|riger altında kəsildi/.test(w)).forEach(w => { const m = /^Bölmə (\d+)/.exec(w), sc = m && b.secs && b.secs[+m[1] - 1];
       const pt = !sc && b.parts.find(q => q.box && q.name && w.startsWith(q.name + ':'));
       const at = sc ? [sc.x0 + sc.w / 2, ((b.innerBot || 0) + (b.mainTop || b.H)) / 2, (b.D || 0) + 2] : pt ? partAt(b, pt.key) || cabAt(b) : cabAt(b);
       put(i, sc ? 'sec' + sc.i : pt ? 'p' + pt.key : 'cab', at, { lvl: 'warn', msg: w, key: pt ? pt.key : null, sec: sc ? sc.i : null, fixes: [] }); });
@@ -2410,6 +2412,8 @@ function warnCollect(B3) {
       fixes: (w.kind === 'door' ? [{ src: 'col', k, how: 'flip', label: 'Petləni o biri tərəfə keçir' }] : []).concat([{ src: 'col', k, how: 'plank', label: 'Yanına 50 mm planka' }]) }); });
   });
   try { E.kitClashes(p, S).forEach(x => { const q = B3.find(z => z.i === x.a); if (q && q.b) put(x.a, 'clash', cabAt(q.b), { lvl: 'err', msg: x.b < 0 ? 'Modul divardan ' + fmt(x.mm) + ' mm kənara çıxır' : '«' + p.cabinets[x.b].name + '» ilə ' + fmt(x.mm) + ' mm üst-üstə düşür', key: null, fixes: [{ src: 'unclash', label: 'Düzəlt' }] }); }); } catch (e) { /* yox */ }
+  obstList().filter(q => !q.how).forEach(q => { const z = B3.find(x => x.i === q.i); if (!z || !z.b) return;
+    put(q.i, 'ob' + q.key, [Math.max(20, Math.min(q.W - 20, q.type === 'beam' ? q.W / 2 : q.x + q.w / 2)), q.type === 'beam' ? Math.max(60, q.under) : z.b.H * 0.6, (z.b.D || 0) + 2], { lvl: 'err', msg: E.OBST_NM[q.type] + ' şkafa düşür (' + obWhere(q) + '). ' + (q.rec ? 'Məsləhət: ' + OB_HOW[q.rec][0].toLowerCase() + ' — ' : '') + q.why, key: null, fixes: (q.rec ? [{ src: 'obst', id: q.id, k: q.key, v: q.rec, label: OB_HOW[q.rec][0] }] : []).concat([{ src: 'obopen', label: 'Bütün üsullar' }]) }); });
   // açıq yanda birləşmə xətti: məsləhət (seçim edilənə qədər)
   seamList().filter(q => q.st === 'sep' && !q.user && q.rec).forEach(q => { const z = B3.find(x => x.i === q.is[0]); if (!z || !z.b) return; const b = z.b, sd = q.side === 'l' ? 0 : b.Wtot || b.W;
     put(q.is[0], 'seam' + q.side, [sd, q.at - (z.c.elev || 0), (b.D || 0) / 2], { lvl: 'warn', msg: 'Açıq yanda birləşmə xətti görünür (' + seamWhere(q) + '). Məsləhət: ' + SEAM_T[q.rec](q), key: null, fixes: [{ src: 'seam', id: seamId(q), v: q.rec, label: 'Birləşdir' }, { src: 'seam', id: seamId(q), v: 'sep', label: 'Ayrı qalsın' }] }); });
@@ -2437,6 +2441,8 @@ function warnFix(k, j, fi) {
   const wp = $('#warnPop'); if (wp) wp.remove();
   if (f.src === 'unclash') unclashAct();
   else if (f.src === 'seam') seamAct(f.v, f.id);
+  else if (f.src === 'obopen') { openObst(); return; }
+  else if (f.src === 'obst') { const r = E.obstSet(P(), S, f.id, f.k, f.v); if (r.ok) obDone(r.project, OB_HOW[f.v][0]); else toast(r.msg); }
   else if (f.src === 'logic') {
     if (f.t === 'split') { ui.all = false; ui.cab = i; ensureCur(); const b = E.build(C(), S), sc = b.secs[f.si]; if (sc) splitSection(f.si, sc.x0 + sc.w / 2); }
     else { const c = p.cabinets[i]; if (f.t === 'D') c.D = f.v; else if (f.t === 'shelves' && c.sections[f.si]) c.sections[f.si].shelves = f.n;
@@ -5895,7 +5901,7 @@ const OBST = { column: { n: 'Kolon', d: 'şaquli beton sütun' }, beam: { n: 'Ri
 function obstHTML(c) {
   const L = c.obst || [];
   const f = (i, k, lab, v, min, max) => `<label class="fld"><span>${lab}</span>${mmIn('c.obst.' + i + '.' + k, v, min, max, 'in-ob-' + k + i, 'mm', lab)}</label>`;
-  return `<div class="fld"><span>Kolon, riger, boru<br><span class="info">şkaf bunların ətrafında kəsilir: kolon — rəf və panellər arxadan kəsilir, arakəsmə qısalır; riger — yan panellərin yuxarı-arxa küncü, üst panel və arxalıq kəsilir</span></span>
+  return `<button type="button" class="btn" data-act="obOpen">🧱 Kolon və riger rejimi — üsul, məsləhət, kəsim cədvəli</button><div class="fld"><span>Kolon, riger, boru<br><span class="info">şkaf bunların ətrafında kəsilir: kolon — rəf və panellər arxadan kəsilir, arakəsmə qısalır; riger — yan panellərin yuxarı-arxa küncü, üst panel və arxalıq kəsilir</span></span>
     ${L.map((o, i) => `<div class="obrow"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><div class="seg" role="group" style="flex-wrap:wrap">${Object.keys(OBST).map(k => `<button type="button" data-set="c.obst.${i}.type" data-v="${k}" aria-pressed="${o.type === k}">${OBST[k].n}</button>`).join('')}</div><button type="button" class="iconbtn" data-act="obstDel" data-i="${i}" aria-label="Sil">${ICO.trash}</button></div>
       <span class="info">${OBST[o.type].d}</span>
       ${o.type === 'beam'
@@ -6204,6 +6210,68 @@ function seamAct(v, id) {
   touchP(); gapRender(); mark3D(); renderTop(); toast((v === 'sep' ? 'Ayrı qaldı' : 'Birləşdi — kəsim və yığım yeniləndi') + (r.warn.length ? ' · ' + r.warn[0] : ''));
 }
 function gapRender() { if (!$('#shDecor').hidden) renderDecor(); else renderOlcu(); }
+// ===== Kolon və riger rejimi =====
+const OB_HOW = { cut: ['Detalları kəs', 'rəf, yan və arxalıq maneənin ölçüsündə kəsilir, yanlarda tam dərinlik qalır'], shallow: ['Korpusu dayaz et', 'bütün korpus arxadan qısalır, kəsik yoxdur, qapılar bir xətdə qalır'], low: ['Rigerin altına alçalt', 'şkafın hündürlüyü rigerin altında bitir'], lowp: ['Alçalt + üstünə planka', 'şkaf alçalır, tavana qədər qabaqdan dekor planka bağlayır'], gap: ['Kolonda ara ver', 'şkaf kolonun yanında bitir, yer varsa o biri tərəfdə ikinci şkaf olur, ara planka ilə bağlanır'] };
+function obstList() { try { return E.obstScan(P(), S); } catch (e) { logErr(e, 'obst'); return []; } }
+const obWhere = q => cabTg(q.i).sh + ' · ' + (q.type === 'beam' ? 'altı ' + fmt(q.y) + ' mm, divardan ' + fmt(q.d) + ' mm' : 'soldan ' + fmt(q.type === 'pipe' ? q.x - q.w / 2 : q.x) + ' mm, en ' + fmt(q.w) + ', divardan ' + fmt(q.type === 'pipe' ? q.d + q.w / 2 : q.d) + ' mm');
+// sxem: kolon — üstdən görünüş, riger — yandan
+function obSvg(q, how) {
+  const cl = q.cl, cut = how === 'cut', sh = how === 'shallow', low = how === 'low' || how === 'lowp', gap = how === 'gap', T = (x, y, t, a, c) => `<text x="${x}" y="${y}" text-anchor="${a || 'middle'}" font-size="10" fill="${c || '#44403c'}">${t}</text>`;
+  if (q.type === 'beam') {   // yandan: solda divar, sağda qapı
+    const k = Math.min(150 / q.H, 1.4 * 90 / q.D * 1), W = q.D * k, H = q.H * k, x = 34, y = 26, dep = q.dep * k, yb = y + H - q.under * k, by = y + H - q.y * k, body = low ? `M${x} ${yb}H${x + W}V${y + H}H${x}Z` : sh ? `M${x + dep} ${y}H${x + W}V${y + H}H${x + dep}Z` : cut ? `M${x + dep} ${y}H${x + W}V${y + H}H${x}V${yb}H${x + dep}Z` : `M${x} ${y}H${x + W}V${y + H}H${x}Z`;
+    return `<svg viewBox="0 0 ${Math.round(W + 110)} ${Math.round(H + 46)}" width="${Math.round(W + 110)}" height="${Math.round(H + 46)}" role="img" aria-label="Yandan görünüş"><rect x="${x - 6}" y="6" width="6" height="${H + 24}" fill="#a8a29e"/><path d="${body}" fill="#f5efe4" stroke="#57534e"/>${how === 'lowp' ? `<rect x="${x + W - 4}" y="${y - 8}" width="4" height="${yb - y + 8}" fill="#c2410c"/>` : ''}<rect x="${x}" y="8" width="${q.d * k}" height="${by - 8}" fill="#cfc9bf" stroke="#c42b1c" stroke-dasharray="${how ? '' : '4 3'}"/>${cut && q.clad ? `<path d="M${x + dep + 2} ${y}V${yb + 2}H${x}" fill="none" stroke="#15803d" stroke-width="3"/>` : ''}<line x1="${x + W + 8}" y1="${yb}" x2="${x + W + 8}" y2="${y + H}" stroke="#44403c"/>${T(x + W + 12, (yb + y + H) / 2, fmt(q.under), 'start')}${cut || sh ? T(x + dep / 2, by - 12 > 16 ? 20 : 20, fmt(q.dep), 'middle', '#c42b1c') : ''}${T(x + W / 2, y + H + 14, fmt(q.D))}</svg>`; }
+  const k = Math.min(230 / q.W, 1), W = q.W * k, D = Math.max(46, q.D * k), kd = D / q.D, x = 10, y = 24, hw = q.type === 'pipe' ? q.w / 2 : 0, ox = x + (q.x - hw) * k, ow = q.w * k, a = Math.max(x, ox - cl * k), b = Math.min(x + W, ox + ow + cl * k), dep = q.dep * kd;   // üstdən: yuxarıda divar, aşağıda qapı
+  const body = sh ? `M${x} ${y + dep}H${x + W}V${y + D}H${x}Z` : cut ? `M${x} ${y}${a > x ? `H${a}V${y + dep}` : `V${y + dep}`}H${b}${b < x + W ? `V${y}H${x + W}` : `H${x + W}`}V${y + D}H${x}Z` : gap ? `M${x} ${y}H${a}V${y + D}H${x}ZM${b} ${y}H${x + W}V${y + D}H${b}Z` : `M${x} ${y}H${x + W}V${y + D}H${x}Z`;
+  const d2 = cut && a <= x ? `M${x} ${y + dep}H${b}${b < x + W ? `V${y}H${x + W}` : ''}V${y + D}H${x}Z` : body;
+  return `<svg viewBox="0 0 ${Math.round(W + 60)} ${Math.round(D + 46)}" width="${Math.round(W + 60)}" height="${Math.round(D + 46)}" role="img" aria-label="Üstdən görünüş"><rect x="0" y="${y - 6}" width="${W + 20}" height="6" fill="#a8a29e"/><path d="${d2}" fill="#f5efe4" stroke="#57534e"/>${gap ? `<rect x="${a}" y="${y + D - 4}" width="${b - a}" height="4" fill="#c2410c"/>` : ''}${q.type === 'pipe' ? `<circle cx="${ox + ow / 2}" cy="${y + q.d * kd}" r="${Math.max(3, ow / 2)}" fill="#cfc9bf" stroke="#c42b1c"/>` : `<rect x="${ox}" y="${y}" width="${ow}" height="${q.d * kd}" fill="#cfc9bf" stroke="#c42b1c"/>`}${cut && q.clad ? `<path d="M${a - 2} ${y}V${y + dep + 2}H${b + 2}V${y}" fill="none" stroke="#15803d" stroke-width="3"/>` : ''}${T(ox + ow / 2, y - 10, fmt(q.w), 'middle', '#c42b1c')}<line x1="${x + W + 8}" y1="${y + dep}" x2="${x + W + 8}" y2="${y + D}" stroke="#44403c"/>${T(x + W + 12, y + dep + (D - dep) / 2 + 3, fmt(Math.max(0, q.rem)), 'start')}${T(x + W / 2, y + D + 14, fmt(q.W))}</svg>`;
+}
+function obBoxHTML(where) { const p = P(), A = obstList(), me = where === 'cab' ? p.cabinets[ui.cab] : null, L = me ? A.filter(q => q.id === me.id) : A; if (!L.length) return ''; const todo = L.filter(q => !q.how).length;
+  return `<div class="stdbox obbox"${todo ? ' style="border-color:#dc2626"' : ''}><b>${todo ? '<span style="color:#dc2626">Kolon / riger şkafa düşür</span>' : 'Kolon / riger nəzərə alınıb'}</b><span class="info">${L.slice(0, 3).map(q => esc(E.OBST_NM[q.type] + ' — ' + obWhere(q)) + (q.how ? ': ' + OB_HOW[q.how][0].toLowerCase() : '')).join('<br>')}${L.length > 3 ? '<br>və daha ' + (L.length - 3) : ''}</span><button type="button" class="btn${todo ? ' pri' : ''}" data-act="obOpen">Kolon və riger rejimi</button></div>`; }
+function openObst() { openSheet('#shObst'); renderObst(); }
+function renderObst() {
+  const el = $('#obstBody'); if (!el) return; const p = P(), pl = p.plan && p.plan.on ? p.plan : null, A = obstList(), todo = A.filter(q => !q.how && q.rec), NM = E.PLAN_NAMES;
+  const op = new Set([...el.querySelectorAll('details[open][data-obd]')].map(d => d.dataset.obd));
+  const f = (id, k, lab, v) => `<label class="fld"><span>${lab}</span><div class="inpmm" data-u="mm"><input class="inp" inputmode="decimal" data-ob="${esc(id)}" data-obk="${k}" value="${fin(v)}" aria-label="${lab}"></div></label>`;
+  const card = q => { const cur = q.how, H = ['cut', 'shallow', 'low', 'lowp', 'gap'].filter(h => q.can[h]).sort((a, b) => (b === q.rec) - (a === q.rec)), id = esc(q.id), ky = esc(q.key), tb = cur ? E.obstTable(p.cabinets[q.i], S) : [];
+    return `<div class="obcard"${cur ? '' : ' style="border-color:#dc2626"'}><div class="obh"><div><b>${esc(cabTg(q.i).full)}</b><span class="info">${esc(obWhere(q).replace(/^.*? · /, ''))}<br>${q.type === 'beam' ? 'rigerin altında ' + fmt(q.under) + ' mm, qabağında ' + fmt(Math.max(0, q.rem)) + ' mm qalır' : 'qabağında ' + fmt(Math.max(0, q.rem)) + ' mm dərinlik qalır'}</span>${cur ? '<b style="color:#15803d">✓ ' + OB_HOW[cur][0] + '</b>' : '<b style="color:#dc2626">Hələ kəsilməyib</b>'}</div><div class="scroll">${obSvg(q, cur || q.rec)}</div></div>
+      ${q.rec ? `<span class="info"><b>Məsləhət: ${OB_HOW[q.rec][0].toLowerCase()}</b> — ${esc(q.why)}</span>` : `<span class="warn">${esc(q.why)}</span>`}
+      <div class="obms" role="group">${H.map(h => `<button type="button" class="btn ghost" data-act="obSet" data-i="${id}" data-k="${ky}" data-v="${h}" aria-pressed="${cur === h}"><b>${OB_HOW[h][0]}</b>${h === q.rec ? ' <span class="seamrec">məsləhət</span>' : ''}<br><span class="info">${OB_HOW[h][1]}</span></button>`).join('')}</div>
+      ${cur ? `<div class="fld"><span>Betondan boşluq<br><span class="info">divar əyri olanda çox verin</span></span><div class="seg" role="group">${[0, 5, 10, 15, 20].concat([0, 5, 10, 15, 20].includes(q.cl) ? [] : [q.cl]).map(v => `<button type="button" data-act="obCl" data-i="${id}" data-k="${ky}" data-v="${v}" aria-pressed="${q.cl === v}">${v}${v === 5 ? ' (standart)' : ''}</button>`).join('')}</div></div>
+      ${cur === 'cut' ? `<div class="line"><span>Şkafın içində betonu LDSP ilə üzlə<br><span class="info">açılanda beton görünmür; üzləmə detalları kəsimə düşür</span></span><button type="button" class="sw" role="switch" aria-checked="${q.clad}" data-act="obClad" data-i="${id}" data-k="${ky}" aria-label="Üzləmə"></button></div>` : ''}
+      ${tb.length ? `<details class="obt" data-obd="${id + ky}"${op.has(q.id + q.key) ? ' open' : ''}><summary>Usta üçün: dəyişən detallar (${tb.reduce((n, z) => n + z.n, 0)})</summary><div class="scroll"><table><tr><th>Detal</th><th>Kolonsuz</th><th>Kəsiləcək ölçü</th></tr>${tb.map(z => `<tr><td>${esc(z.name)}${z.n > 1 ? ' × ' + z.n : ''}</td><td class="num">${esc(z.was)}</td><td>${esc(z.now)}</td></tr>`).join('')}</table></div></details>` : ''}
+      ${!p.cabinets[q.i].kis || !q.src ? `<button type="button" class="btn ghost" data-act="obSet" data-i="${id}" data-k="${ky}" data-v="">${q.src ? 'Kəsməyi ləğv et' : 'Bu maneəni sil'}</button>` : ''}` : ''}</div>`; };
+  let h = `<p class="info" style="margin:0">Kolonun və ya rigerin ölçüsünü yazın — proqram hansı şkafa düşdüyünü tapır, necə kəsməyi məsləhət görür. Seçim dərhal 3D-də, kəsim siyahısında və yığım vərəqəsində görünür. Kolonun yerini dəyişəndə kəsiklər özü yenilənir.</p>`;
+  if (todo.length) h += `<button type="button" class="btn pri" data-act="obAuto">Hamısını məsləhətlə həll et (${todo.length})</button>`;
+  const O = pl ? pl.objs.filter(o => ['column', 'beam', 'pipe'].includes(o.t) && o.w >= 0) : [], done = new Set();
+  O.forEach(o => { const L = A.filter(q => q.key === o.id); L.forEach(q => done.add(q)); const Lw = pl.walls[o.w].L;
+    h += `<div class="obgrp"><div class="line"><b>${PLAN_ICON[o.t]} ${E.OBST_NM[o.t]} · ${NM[o.w]} divarı</b><button type="button" class="iconbtn" data-act="obDel" data-k="${esc(o.id)}" aria-label="Sil">${ICO.trash}</button></div>
+      ${pl.walls.length > 1 ? `<div class="line"><span>Divar</span><div class="seg" role="group">${pl.walls.map((w, i) => `<button type="button" data-act="obWall" data-k="${esc(o.id)}" data-v="${i}" aria-pressed="${o.w === i}">${NM[i]}</button>`).join('')}</div></div>` : ''}
+      <div class="grid3">${f(o.id, 'x', 'Sol küncdən', o.x)}${f(o.id, 'xr', 'Sağ küncdən', Lw - o.x - o.W)}${f(o.id, 'W', o.t === 'pipe' ? 'Diametr' : o.t === 'beam' ? 'Uzunluq' : 'En', o.W)}${f(o.id, 'D', o.t === 'pipe' ? 'Divardan (mərkəzi)' : 'Divardan çıxır', o.D)}${o.t === 'beam' ? f(o.id, 'y', 'Altı döşəmədən', o.y) : ''}</div>
+      ${L.length > 1 ? `<div class="fld"><span>Bu ${E.OBST_NM[o.t].toLowerCase()} üçün hamısına</span><div class="seg" role="group" style="flex-wrap:wrap">${['cut', 'shallow', 'low', 'lowp', 'gap'].filter(k => L.some(q => q.can[k])).map(k => `<button type="button" data-act="obAll" data-k="${esc(o.id)}" data-v="${k}" aria-pressed="${L.every(q => q.how === k)}">${OB_HOW[k][0]}</button>`).join('')}</div></div>` : ''}
+      ${L.length ? L.map(card).join('') : '<span class="info">✓ Heç bir şkafa toxunmur.</span>'}</div>`; });
+  const M = A.filter(q => !done.has(q)); if (M.length) h += `<div class="obgrp"><b>Şkafın özünə yazılan maneələr</b>${M.map(card).join('')}</div>`;
+  if (!O.length && !M.length) h += `<div class="stdbox"><b>Hələ kolon və ya riger yoxdur</b><span class="info">Aşağıdan əlavə edin, sonra ölçülərini yazın.</span></div>`;
+  h += `<div class="fld"><span>${pl ? 'Otağa əlavə et' : 'Seçilmiş şkafa əlavə et — ' + esc(cabTg(ui.cab).full)}</span><div class="row" style="flex-wrap:wrap;gap:6px">${['column', 'beam', 'pipe'].map(t => `<button type="button" class="btn" data-act="obAdd" data-v="${t}">${ICO.plus} ${E.OBST_NM[t]}</button>`).join('')}</div>${pl ? '' : '<span class="info">Otaq planı qurulsa, kolon bir dəfə yazılır və bütün şkaflar ona görə hesablanır.</span>'}</div>`;
+  el.innerHTML = h;
+}
+function obDone(np, msg) { const p = P(); if (np) { const cid = (p.cabinets[ui.cab] || {}).id; p.cabinets = np.cabinets; if (np.plan) p.plan = np.plan; const k = p.cabinets.findIndex(c => c.id === cid); ui.cab = k >= 0 ? k : Math.min(ui.cab, p.cabinets.length - 1); } ui.sec = 0; ui.part = null; ui.hl = null;
+  touchP(); renderObst(); mark3D(); safeAll([renderTop, renderChips, renderView, renderWarn]); if (msg) toast(msg); }
+function obstActs(a, d) {
+  const p = P(), q = d.i && obstList().find(z => z.id === d.i && z.key === d.k);
+  switch (a) {
+    case 'obOpen': openObst(); return;
+    case 'obAuto': { const r = E.obstAuto(p, S); obDone(r.project, r.n + ' yerdə həll olundu'); return; }
+    case 'obAll': { const o = p.plan.objs.find(z => z.id === d.k), r = E.obstAuto(p, S, { key: d.k, how: d.v }); const o2 = r.project.plan.objs.find(z => z.id === d.k); if (o && o2) { if (['shallow', 'gap'].includes(d.v)) o2.how = d.v; else delete o2.how; } obDone(r.project, OB_HOW[d.v][0] + ': ' + r.n + ' şkaf'); return; }
+    case 'obAdd': { if (p.plan && p.plan.on) { const t = d.v, wi = Math.max(0, Math.min((C() && C().pw >= 0 ? C().pw : ui.pwall | 0), p.plan.walls.length - 1)), L = p.plan.walls[wi].L, H = p.plan.H; p.plan.objs.push(Object.assign({ id: 'o' + Date.now().toString(36), t, w: wi }, t === 'beam' ? { x: 0, W: L, D: 300, H: 300, y: H - 300 } : t === 'pipe' ? { D: 80, W: 110 } : { W: 400, D: 300 })); p.plan = E.normPlan(p.plan); }
+      else { const c = C(); if (!c || E.isCornerKind(c.kind)) { toast('Əvvəl adi şkaf seçin'); return; } c.obst = (c.obst || []).concat([d.v === 'beam' ? { type: 'beam', x: 0, w: c.W, d: 250, y: Math.max(0, c.H - 250) } : { type: d.v, x: Math.round(c.W / 2), w: d.v === 'pipe' ? 50 : 300, d: d.v === 'pipe' ? 60 : 200 }]); p.cabinets[ui.cab] = E.normCabinet(c, S); }
+      obDone(null, E.OBST_NM[d.v] + ' əlavə olundu — ölçüsünü yazın'); return; }
+    case 'obDel': p.plan.objs = p.plan.objs.filter(o => o.id !== d.k); obDone(null, 'Silindi'); return;
+    case 'obWall': { const o = p.plan.objs.find(z => z.id === d.k); if (o) { o.w = +d.v; if (o.t === 'beam') { o.x = 0; o.W = p.plan.walls[o.w].L; } p.plan = E.normPlan(p.plan); obDone(null); } return; }
+    case 'obSet': case 'obCl': case 'obClad': { if (!q) return; const r = E.obstSet(p, S, d.i, d.k, a === 'obSet' ? d.v : undefined, a === 'obCl' ? { cl: +d.v } : a === 'obClad' ? { clad: !q.clad } : undefined); if (!r.ok) { toast(r.msg); return; } obDone(r.project, a === 'obSet' ? (d.v ? OB_HOW[d.v][0] + (r.n === 2 ? ' — 2 şkaf oldu' : '') : 'Ləğv olundu') : ''); return; }
+  }
+}
+function obInput(t) { const p = P(), o = p.plan && p.plan.objs.find(z => z.id === t.dataset.ob), v = parseFloat(String(t.value).replace(',', '.')), k = t.dataset.obk; if (!o || !isFinite(v)) { renderObst(); return; } const L = p.plan.walls[o.w].L;
+  if (k === 'xr') o.x = Math.max(0, L - v - o.W); else o[k] = Math.max(0, v); if (o.t === 'beam' && k === 'y') o.H = Math.max(0, p.plan.H - o.y); p.plan = E.normPlan(p.plan); obDone(null); }
 function gapAct(a, d) {
   const p = P(), val = id => { const e = $(id), v = e ? parseFloat(String(e.value).replace(',', '.')) : NaN; return isFinite(v) ? v : 0; };
   const done = (r, msg) => { if (!r.ok) { toast(r.msg); return false; } p.cabinets = r.project.cabinets; if (r.project.kit) p.kit = r.project.kit; ui.part = null; ui.hl = null; touchP(); mark3D(); renderTop(); gapRender(); toast(msg + (r.warn && r.warn.length ? ' · ' + r.warn[0] : '')); return true; };
@@ -7728,7 +7796,7 @@ function bindKit(el) {
   el.addEventListener('change', e => { const t = e.target; if (!t.dataset || !t.dataset.kit) return; let v = t.value; if (t.tagName === 'INPUT') { const n = parseFloat(String(v).replace(',', '.')) || 0, mn = +t.dataset.min, mx = +t.dataset.max; v = String(Math.max(isFinite(mn) ? mn : -1e9, Math.min(isFinite(mx) ? mx : 1e9, n))); } kitSet(t.dataset.kit, v, t.tagName === 'INPUT'); });
 }
 function openSheet(id) {
-  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust', '#shErp', '#shDeal', '#shHes', '#shKit', '#shDoors', '#shDecor'].forEach(s => { $(s).hidden = s !== id; });
+  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust', '#shErp', '#shDeal', '#shHes', '#shKit', '#shDoors', '#shDecor', '#shObst'].forEach(s => { $(s).hidden = s !== id; });
   if (id === '#shKit') bindKit();
   if (ui.part) { ui.part = null; drawFront(); hl3D(); }
   $('#scrim').hidden = false;
@@ -7782,7 +7850,7 @@ function mselTap3D(hit) {
 }
 function closeSheets() {
   const wasSettings = !$('#shSettings').hidden;
-  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust', '#shErp', '#shDeal', '#shHes', '#shKit', '#shDoors', '#shDecor'].forEach(s => { $(s).hidden = true; });
+  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust', '#shErp', '#shDeal', '#shHes', '#shKit', '#shDoors', '#shDecor', '#shObst'].forEach(s => { $(s).hidden = true; });
   $('#scrim').hidden = true;
   if (ui.part) { ui.part = null; drawFront(); hl3D(); }
   if (wasSettings) { S = E.normSettings(S); const p = P(); p.cabinets = p.cabinets.map(c => E.normCabinet(c, S)); REV++; saveLocal(); renderAll(); }
@@ -8717,7 +8785,9 @@ function cabGroup(b, withDims) {
   const noWt = !!(P() || {}).wtHide;
   if (b.worktop && !noWt) { const wt = b.worktop, m = new T.Mesh(new T.BoxGeometry(wt.W, wt.t, wt.D), matFor(wt.col || '#d9d4cb', 'body')); m.userData.own = true; m.castShadow = true; m.receiveShadow = true; m.position.set(wt.W / 2, b.H + wt.t / 2, wt.D / 2 - (b.extB || 0) - (wt.back || 0)); g.add(m); }
   if (b.worktopL && !noWt) { const wt = b.worktopL; wt.boxes.forEach(q => { const m = new T.Mesh(new T.BoxGeometry(q.sx, wt.t, q.sz), matFor(wt.col || '#d9d4cb', 'body')); m.userData.own = true; m.castShadow = true; m.receiveShadow = true; m.position.set(q.x + q.sx / 2, b.H + wt.t / 2, q.z + q.sz / 2); g.add(m); }); }   // künc modulunun L-forma səthi
+  const obPl = P() && P().plan && P().plan.on ? P().plan : null;
   (b.obst || []).forEach(o => {
+    if (o.src && obPl && ui.scope === 'all') return;   // otaq görünüşündə kolon / riger onsuz da divarda çəkilir
     if (o.type === 'beam') { const hh = Math.max(200, b.H + 200 - o.y), mesh = new T.Mesh(new T.BoxGeometry(o.w, hh, o.d), matFor('#cfc9bf', 'body')); mesh.userData.own = true; mesh.castShadow = true; mesh.position.set(o.x + o.w / 2, o.y + hh / 2, o.z0 + o.d / 2); g.add(mesh); return; }
     const m = matFor(o.type === 'column' ? '#cfc9bf' : '#b9bec4', o.type === 'column' ? 'body' : 'metal'), hh = b.H + 300;
     const geo = o.type === 'column' ? new T.BoxGeometry(o.w, hh, o.d) : new T.CylinderGeometry(o.w / 2, o.w / 2, hh, 20);
@@ -11589,6 +11659,7 @@ async function act(a, t) {
     case 'gpSel': case 'gpMod': case 'gpN': case 'gpSet': case 'gpDel': case 'gpX': case 'gpAll': case 'gpFree': case 'gpBare': case 'gpWall': gapAct(a, t.dataset); break;
     case 'hidP': { const c = C(), k = ui.part; if (!c || !k) break; c.mods = c.mods || {}; c.mods[k] = Object.assign({}, c.mods[k], { hid: +t.dataset.v }); touchP(); renderPart(); renderOlcu(); mark3D(); renderTop(); toast(+t.dataset.v ? 'Gizli siyirmə əlavə olundu — 3D-də «Açıq» ilə baxın' : 'Gizli siyirmə silindi'); break; }
     case 'hidM': hidAct(+t.dataset.v, t.dataset.i); break;
+    case 'obOpen': case 'obAuto': case 'obAll': case 'obAdd': case 'obDel': case 'obWall': case 'obSet': case 'obCl': case 'obClad': obstActs(a, t.dataset); break;
     case 'seam': seamAct(t.dataset.v, t.dataset.i); break;
     case 'antJ': antJoinAct(t.dataset.v, t.dataset.i); break;
     case 'wtShow': wtShowSet(t.dataset.v ? t.dataset.v === '1' : !!P().wtHide); break;

@@ -1,0 +1,29 @@
+// Penal və soyuducu fasadları: üstdə az yer — planka, çox yer — qapı; bütün fasadlar bir üzdə, panel və rəf kənarı örtülü; seçimlər
+const fs = require('fs'), vm = require('vm'), path = require('path'), x = { console }; x.window = x.self = x; vm.createContext(x);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '../www/js/engine.js'), 'utf8'), x); const E = x.Engine, S = E.normSettings({}); let bad = 0, n = 0; const ok = (c, m) => { n++; if (!c) { bad++; console.log('■ ' + m); } };
+const mk = (o, S1) => { const p = { cabinets: [] }; p.plan = E.kitchenRoom(5600, 3300, 2700); p.cabinets = []; const r = E.kitchenApply(p, S1 || S, E.normKitchen(Object.assign({ shape: 'line', walls: [0], replace: true, ant: { on: false }, oven: { place: 'tall' }, mw: { place: 'tall' }, penal: { n: 1 } }, o))); if (!r.ok) throw Error(r.msg); return r.project; };
+const fr = (H, q) => Object.assign({ type: 'free', box: 'side', W: 600, H, D: 650 }, q), by = (p, r) => p.cabinets.find(c => E.kitRoleOf(c) === r), P = c => E.build(c, S).parts.filter(q => q.box);
+const fronts = c => P(c).filter(q => q.group === 'door' || q.name === 'Siyirmə fasadı' || q.zpl), pl = c => P(c).filter(q => q.zpl), dr = c => P(c).filter(q => q.group === 'door');
+for (let H = 1700; H <= 2140; H += 10) for (const q of [{}, { box: 'full' }, { ptrim: true }]) { const c = by(mk({ fridge: fr(H, q) }), 'fridge'), sh = P(c).find(v => v.name === 'Rəf'), op = sh ? 2182 - sh.box.y - 18 : 0, t = H + JSON.stringify(q), top = dr(c).filter(d => d.box.y > H);
+  if (!sh) { ok(op === 0 && !pl(c).length && !top.length, t + ' rəfsiz'); ok(H >= (q.box === 'full' ? 2060 : 2090), t + ' rəf itdi'); continue; }
+  ok(op < 150 ? pl(c).length === 1 && !top.length : !pl(c).length && top.length === 2, t + ' yer ' + op + ' planka ' + pl(c).length + ' qapı ' + top.length);
+  const f = pl(c)[0] || top[0]; ok(Math.abs(f.box.y + f.box.sy - 2198.5) < .6 && f.box.y < sh.box.y + 3 + (q.box === 'full' ? 9 : 0), t + ' örtmür'); if (pl(c)[0]) ok(Math.abs(f.box.sx - (c.W - 3)) < .6 && f.mat === 'facade' && f.edges.every(Boolean), t + ' planka eni'); ok(new Set(fronts(c).map(v => v.box.z)).size === 1, t + ' üz fərqli'); }
+for (const f of [fr(1850), fr(2050), fr(1850, { to: 'ceil' }), { type: 'built', W: 600, H: 1780, D: 550 }, { type: 'built', W: 600, H: 1940, D: 550 }]) for (const ov of ['tall', 'hob', 'none']) for (const mw of ['tall', 'upper', 'none']) for (const ant of [{ on: false }, { on: true, H: 350 }]) for (const join of [false, true]) {
+  const p = mk({ fridge: f, oven: { place: ov }, mw: { place: mw, stack: 0 }, ant, extra: { seam: join ? 'join' : 'ask' } });
+  p.cabinets.forEach(c => { const r = E.kitRoleOf(c); if (c.appl || !['fridge', 'ovenTall', 'mwTall', 'mwUpper', 'penal'].includes(r)) return; const b = E.build(c, S), F = fronts(c), t = [r, JSON.stringify(f), ov, mw, ant.on].join(' '), y0 = c.plinth.h > 0 ? c.plinth.h : 0;
+    ok(Math.abs(Math.max(...F.map(q => q.box.y + q.box.sy)) - (c.H - 1.5)) < .6, t + ' üst panel açıq'); if (r !== 'mwUpper' && !c.nicheFloor) ok(Math.abs(Math.min(...F.map(q => q.box.y)) - (y0 + 1.5)) < .6, t + ' alt panel açıq');
+    const zs = Math.max(...P(c).filter(q => /^Yan panel/.test(q.name)).map(q => q.box.z + q.box.sz)); F.forEach(q => ok(q.box.z >= zs - .5, t + ' fasad içəridə'));
+    F.forEach((a, i) => F.slice(i + 1).forEach(q => ok(a.box.x + a.box.sx <= q.box.x + .1 || q.box.x + q.box.sx <= a.box.x + .1 || a.box.y + a.box.sy <= q.box.y + .1 || q.box.y + q.box.sy <= a.box.y + .1, t + ' fasadlar üst-üstə')));
+    (c.kapp || []).filter(q => !q.top && ['oven', 'mw'].includes(q.t)).forEach(q => F.forEach(d => ok(d.box.y + d.box.sy <= q.y + 1 || d.box.y >= q.y + q.h - 1, t + ' fasad cihazı örtür: ' + q.t))); }); }
+// seçimlər
+{ const g = (H, x1, q) => by(mk({ fridge: fr(H, q), extra: x1 }), 'fridge');
+  ok(pl(g(1850, { tover: 'plank' })).length === 1, 'həmişə planka'); ok(dr(g(2000, { tover: 'door' })).length === 2, 'həmişə qapı'); { const c = g(2000, { tover: 'open' }); ok(!pl(c).length && !dr(c).length, 'açıq'); } ok(pl(g(1850, { tovMin: 300 })).length === 1, 'hədd 300');
+  const e = by(mk({ fridge: { type: 'built' }, extra: { fcov: 'edge' } }), 'ovenTall'); ok(Math.max(...fronts(e).map(q => q.box.y + q.box.sy)) < 2182, 'kənarı görünsün');
+  mk({ extra: { ffit: 'in' } }).cabinets.filter(c => c.kis && !c.corner && !c.appl).forEach(c => ok(c.fit.t === 'in' && c.fit.l === 'in', 'içəri: ' + c.name));
+  for (const [H, w] of [[1850, 0], [1980, 1], [2030, 1]]) { const c = g(H, {}, { box: 'top' }); ok(c.kind === 'wallFtop' && pl(c).length === w && !!dr(c).length === !w && Math.abs(c.elev + c.H - 2200) < 1, 'üst qutu ' + H + ' ' + c.H + ' ' + pl(c).length); }
+  ok(P(g(2050, {}, { box: 'frame', to: 'ceil' })).length > 0, 'panel qutu'); const fm = g(2050, {}, { box: 'frame' }); ok(P(fm).some(q => q.key === 'ptrim:t' && q.box.sy > 70 && q.box.sy < 90), 'panel qutu planka'); }
+// köhnə yadda saxlanan «içəri» standartı mətbəxin bir modulunu fərqli etmir
+{ const S1 = E.normSettings(JSON.parse(JSON.stringify(S))); S1.std = { tall: { fit: { l: 'in', r: 'in', t: 'in', b: 'in', m: 'in' } } }; const c = by(mk({}, S1), 'ovenTall'); ok(c.fit.l === 'over', 'standart «içəri» penalda qaldı'); }
+// plankanın saxlanması və kəsim / qiymət
+{ const p = mk({ fridge: fr(2050) }), c = by(p, 'fridge'), c2 = E.normCabinet(JSON.parse(JSON.stringify(c)), S); ok(pl(c2).length === 1 && pl(c2)[0].key === pl(c)[0].key, 'saxlananda'); const r = E.kitchenModRebuild(p, S, p.cabinets.indexOf(c), Object.assign({}, p.kit, { fridge: Object.assign({}, p.kit.fridge, { H: 1850 }) }), {}); ok(r.ok && !pl(r.cab).length && dr(r.cab).length === 2, 'soyuducu alçalanda qapı'); ok(E.kitFitAll(p, S, 'in').cabinets.find(q => q.id === c.id).fit.l === 'in', 'hamısı içəri'); }
+console.log(bad ? '✗ ' + bad + ' / ' + n : '✓ penal fasadları OK (' + n + ')'); process.exit(bad ? 1 : 0);

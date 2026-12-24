@@ -73,7 +73,7 @@ function saveNow() {
   LS.set(K.p, [...projects.values()]); LS.set(K.s, S);
   histSoon();
   const m = document.getElementById('main');
-  LS.set(K.u, { warn3d: ui.warn3d, tab: ui.tab, cur: ui.cur, cab: ui.cab, sec: ui.sec, byCab: ui.byCab, cutView: ui.cutView, door: ui.door, scope: ui.scope, dims: ui.dims, filter: ui.filter, openCust: ui.openCust, openCons: ui.openCons, openNiche: ui.openNiche, openRoom: ui.openRoom, pdims: ui.pdims, pane: ui.pane, ptab: ui.ptab, pick: ui.pick, consOpen: ui.consOpen, mapOpts: ui.mapOpts, skMetal: ui.skMetal, kit: ui.kit,
+  LS.set(K.u, { warn3d: ui.warn3d, gaps3: ui.gaps3, tab: ui.tab, cur: ui.cur, cab: ui.cab, sec: ui.sec, byCab: ui.byCab, cutView: ui.cutView, door: ui.door, scope: ui.scope, dims: ui.dims, filter: ui.filter, openCust: ui.openCust, openCons: ui.openCons, openNiche: ui.openNiche, openRoom: ui.openRoom, pdims: ui.pdims, pane: ui.pane, ptab: ui.ptab, pick: ui.pick, consOpen: ui.consOpen, mapOpts: ui.mapOpts, skMetal: ui.skMetal, kit: ui.kit,
     part: $('#shPart') && !$('#shPart').hidden ? ui.part : null, scroll: m ? m.scrollTop : 0 });
 }
 function saveLocal() { clearTimeout(tSave); tSave = setTimeout(saveNow, 250); }
@@ -7850,6 +7850,7 @@ function render3DTools() {
   $$('[data-door]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.door === ui.door)));
   $$('[data-scope]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.scope === ui.scope)));
   $('#dimsBtn').setAttribute('aria-pressed', String(ui.dims)); if ($('#measBtn')) $('#measBtn').setAttribute('aria-pressed', String(!!ui.meas)); { const wb = $('#warn3dBtn'); if (wb) { const n = V.warnN || 0, on = ui.warn3d !== false; wb.setAttribute('aria-pressed', String(on)); wb.classList.toggle('bad', on && n > 0); wb.classList.toggle('ok', on && !n); wb.innerHTML = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + (on && !n ? '<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>' : '<path d="M12 3.5 21.5 20h-19z"/><path d="M12 10v4.5M12 17.2v.1"/>') + '</svg><span class="lb">' + (on ? (n ? 'Səhv' : 'Səhvsiz') : 'Yoxla') + '</span>' + (on && n ? '<b class="cnt">' + n + '</b>' : ''); wb.title = on ? (n ? n + ' xəbərdarlıq — işarələri gizlətmək üçün toxunun' : 'Məntiqi səhv tapılmadı') : 'Səhvləri 3D-də göstər'; } }
+  { const q = $('#gapsBtn'); if (q) { q.hidden = !ui.dims; q.setAttribute('aria-pressed', String(ui.gaps3 !== false)); } }
   { const w = $('#wtBtn'); if (w) { w.hidden = !hasWt(p); w.setAttribute('aria-pressed', String(!p.wtHide)); } }
   tpLater();
   $('#roomBtn').setAttribute('aria-pressed', String(!!(p.room && p.room.on)));
@@ -8366,7 +8367,7 @@ function cabGroup(b, withDims) {
       const host = isDoor ? new T.Group() : grp; if (isDoor) { host.position.set(ox, 0, oz); grp.add(host); }
       const ms = boxMesh(p.dim.w, p.dim.h, p.dim.d, rm, isDoor ? 'y' : undefined); ms.position.set(-ox, 0, -oz); if (isDoor) ms.userData.pkey = p.key; host.add(ms);
       if (p.handle) addHandle3D({ handle: p.handle, box: { x: -p.dim.w / 2 - ox, y: -p.dim.h / 2, z: -p.dim.d / 2 - oz, sx: p.dim.w, sy: p.dim.h, sz: p.dim.d } }, host, 0, 0, 0);
-      if (isDoor) V.dyn.push({ k: 'door', o: host, sign: left ? -1 : 1, cur: 0, tg: 0, fold: p.fold || '' });
+      if (isDoor) V.dyn.push({ k: 'door', o: host, sign: left ? -1 : 1, cur: 0, tg: 0, fold: p.fold || '', gk: p.key });
       g.add(grp);
       // qatlanan cüt: kiçik qanad əsas qapının petləsinə bağlanır — birlikdə açılır
       if (p.fold) { const F = g.userData.fold || (g.userData.fold = {}); F[p.fold] = p.fold === 'main' ? host : grp;
@@ -8474,7 +8475,7 @@ function cabGroup(b, withDims) {
   });
   if (b.kupe.length) {
     const km = new T.MeshStandardMaterial({ color: new T.Color(b.mats.facade.color).convertSRGBToLinear(), roughness: 0.6, transparent: true, opacity: 1 });
-    b.kupe.forEach(k => {
+    b.kupe.forEach((k, ki) => {
       const sg = k.seg || [{ y: 0, h: k.h, f: k.fill, mt: '', gl: 'clear', matId: k.matId }];
       // köhnə görünüş: bütöv qapı, profil fasad rəngində — dəyişmir
       if (sg.length === 1 && !k.pc) {
@@ -8485,7 +8486,7 @@ function cabGroup(b, withDims) {
         const mesh = boxMesh(k.w, k.h, 20, kmat, special ? undefined : 'y');
         if (special) { const inner = new T.Mesh(new T.BoxGeometry(k.w - 40, k.h - 40, 22), special); inner.userData.own = true; mesh.add(inner); }
         mesh.position.set(k.x + k.w / 2, k.y + k.h / 2, b.D - b.zone * (k.track ? 0.72 : 0.36));
-        g.add(mesh); V.dyn.push({ k: 'kupe', o: mesh, mat: kmat, cur: 1, tg: 1 }); return;
+        g.add(mesh); V.dyn.push({ k: 'kupe', gk: 'kupe:' + ki, o: mesh, mat: kmat, cur: 1, tg: 1 }); return;
       }
       // kombinə qapı: hissələr (LDSP / güzgü / şüşə) + profil çərçivəsi və aralarında arakəsmə (impost)
       const grp = new T.Group(), own = [], pw = k.pw === 45 ? 45 : 20, ip = 10;
@@ -8500,7 +8501,7 @@ function cabGroup(b, withDims) {
       add(k.w - 2 * pw, pw, 22, pm, 0, -k.h / 2 + pw / 2, 0); add(k.w - 2 * pw, pw, 22, pm, 0, k.h / 2 - pw / 2, 0);
       grp.traverse(o => { if (o.isMesh) o.userData.own = true; });
       grp.position.set(k.x + k.w / 2, k.y + k.h / 2, b.D - b.zone * (k.track ? 0.72 : 0.36));
-      g.add(grp); V.dyn.push({ k: 'kupe', o: grp, mat: own[0], mats: own, cur: 1, tg: 1 });
+      g.add(grp); V.dyn.push({ k: 'kupe', gk: 'kupe:' + ki, o: grp, mat: own[0], mats: own, cur: 1, tg: 1 });
     });
   }
   Object.values(drawers).forEach(dg => { const d = V.dyn.find(x => x.o === dg); if (d) d.depth = dg.userData.depth || 300; });
@@ -8512,7 +8513,7 @@ function cabGroup(b, withDims) {
   if (b.isFree && b.cab && Array.isArray(b.cab.subs)) b.cab.subs.forEach(sb => { const sg = sb.gen; if (!sg) return; const o = b.origin || { x: 0, y: 0, z: 0 }, d = E.cadTplShift(sb);
     const b2 = Object.assign({}, b, { cab: Object.assign({}, b.cab, { gen: sg }), origin: { x: o.x - d.x, y: o.y - d.y, z: (o.z || 0) - d.z } });
     try { if (sg.t === 'hall') hallDeco3D(g, b2); else if (['van', 'tru', 'lau', 'bed'].includes(sg.t)) vanDeco3D(g, b2); else if (sg.t === 'wic') wicDeco3D(g, b2); else if (sg.t === 'shop') shopDeco3D(g, b2); } catch (e) { console.warn(e); } });
-  if (withDims) dims3D(g, b, withDims);
+  if (withDims) { dims3D(g, b, withDims); if (!EMB_Q) { try { baseDim3(g, b, withDims); if (ui.gaps3 !== false) gapDims3(g, b); } catch (e) { console.warn(e); } } }
   if (ui.cbPick && b.cab && b.cab.id === ui.cbPick.cab) {
     const A = ui.cbPick.A, geo = new T.SphereGeometry(16, 14, 10), nm = new T.MeshBasicMaterial({ color: '#2f6bff', depthTest: false, transparent: true, opacity: 0.8 });
     E.loftNodes(b.cab, b).forEach(n => { const m = new T.Mesh(geo, nm); m.renderOrder = 999; m.position.set(n.x, n.y, n.z); m.userData.own = true; m.userData.node = n; g.add(m); });
@@ -8560,9 +8561,27 @@ function dims3D(g, b, mode) {
   if (many) b.secs.forEach(sc => dimLine3(g, [sc.ex0, 0, front], [sc.ex1, 0, front], [0, 0, 130], fmt(sc.w), true, 3));
   dimLine3(g, [x0, 0, front], [x0, b.Htot, front], [-140, 0, 0], fmt(b.Htot), false, 1);
   dimLine3(g, [x1, 0, 0], [x1, 0, front], [150, 0, 0], fmt(b.Dtot), false, 2);
-  if (b.P > 0) dimLine3(g, [x1, 0, front], [x1, b.P, front], [110, 0, 0], fmt(b.P), true, 4);
   if (b.antY !== null) dimLine3(g, [x1, b.antY + b.t, front], [x1, b.innerTop, front], [110, 0, 0], fmt(Math.round(b.innerTop - b.antY - b.t)), true, 4);
 }
+// ayağın / sokolun hündürlüyü: ön sağ küncdə, tünd etiketlə; «Hamısı»nda eyni hündürlük bir dəfə yazılır
+function baseDim3(g, b, mode) {
+  const q = E.baseInfo(b); if (!q || q.h < 10) return;
+  if (b.cab && b.cab.elev > 0) return;
+  if (mode !== 'full') { const k = q.legs + '|' + q.h; if (V.baseSeen.has(k)) return; V.baseSeen.add(k); }
+  const K = b.corner, z = b.isCorner ? (b.Dtot || K.W2) : b.D + (b.extF || 0), x = b.isCorner ? (K.side === 'right' ? 0 : b.W) : b.W + (b.trim ? b.trim.r : 0), sg = b.isCorner && K.side === 'right' ? -1 : 1;
+  dimLine3(g, [x, 0, z], [x, q.h, z], [sg * 60, 0, 0], (q.legs ? 'Ayaq ' : 'Sokol ') + fmt(q.h), true, 1.5);
+  const l = V.labels[V.labels.length - 1]; l.el.classList.add('leg'); l.dx = sg; l.nudge = true;
+}
+// rəflər arasındakı təmiz məsafə: yalnız içi görünəndə (açıq / gizli qapı, iki toxunuşla açılmış qapı, qapısız bölmə)
+function gapDims3(g, b) {
+  const T = window.THREE, L = E.shelfGaps(b); if (!L.length) return;
+  if (!V.gapMat) V.gapMat = new T.LineBasicMaterial({ color: 0x1b8fd6, depthTest: false, transparent: true });
+  L.forEach(q => { const z = q.z - 4, tk = Math.min(45, (q.x1 - q.x0) * 0.16), P3 = (x, y) => new T.Vector3(x, y, z), pts = [P3(q.x, q.y0), P3(q.x, q.y1), P3(q.x - tk, q.y0 + 1), P3(q.x + tk, q.y0 + 1), P3(q.x - tk, q.y1 - 1), P3(q.x + tk, q.y1 - 1)];
+    const ln = new T.LineSegments(new T.BufferGeometry().setFromPoints(pts), V.gapMat); ln.userData.own = true; ln.raycast = () => {}; ln.renderOrder = 900; ln.visible = false; g.add(ln);
+    const el = document.createElement('div'); el.className = 'vlab s gap'; el.textContent = fmt(q.h); el.style.display = 'none'; $('#vlabels').appendChild(el);
+    V.labels.push({ el, g, ln, cov: q.cov, p: P3(q.x, (q.y0 + q.y1) / 2), pri: 5 }); });
+}
+const gapSeen = l => ui.door !== 'closed' || !l.cov.length || l.cov.some(k => V.dyn.some(d => (d.pkey === k || d.gk === k) && (d.k === 'kupe' ? d.tg < 0.9 : d.tg > 0.01) && d.o.parent && (d.o.parent === l.g || l.g === d.o.parent.parent)));
 // «Hamısı»: divarlar boyunca ümumi uzunluqlar
 function runDims3D(root, LY) {
   const T = window.THREE, by = { A: [], B: [] };
@@ -8625,7 +8644,7 @@ function rebuild3D(instant) {
   if (!p.cabinets.length && !planOn) { msg3D('Şkaf əlavə edin.'); kick(); return; }
   const multi = (ui.scope === 'all' && p.cabinets.length > 1) || (planOn && p.cabinets.length > 0);
   const idx = !p.cabinets.length ? [] : multi ? p.cabinets.map((c, i) => i) : [ui.cab];
-  V.root = new T.Group();
+  V.root = new T.Group(); V.baseSeen = new Set();
   const LY = multi ? E.computeLayout(p, S) : null;
   const B3 = [];
   idx.forEach(i => {
@@ -8699,7 +8718,8 @@ function fitCam(view, noShift, goalOverride) {
   const DIRS = { front: [0, 0.03, 1], rFront: [0.05, 0.16, 1], isoR: [0.62, 0.3, 1], close: [-0.42, 0.22, 1], high: [-0.45, 0.85, 0.85] };
   const dir = new T.Vector3(...(DIRS[view] || (EMB_Q ? [-0.36, 0.17, 1] : [-0.6, 0.32, 1])));   // mağaza: yumşaq bucaq, mebel öndən yaxşı görünsün
   dir.normalize();
-  const goal = goalOverride || (noShift ? 0.86 : 0.78);
+  const big = !EMB_Q && !V.hq && !noShift && !goalOverride && $('#viewer').clientWidth >= 700;   // geniş ekranda mebel daha böyük görünsün
+  const goal = goalOverride || (noShift ? 0.86 : big ? 0.86 : 0.78);
   let dist = Math.max(800, size.length() * 1.6);
   for (let it = 0; it < 8; it++) {
     V.cam.position.copy(ctr).addScaledVector(dir, dist);
@@ -8711,7 +8731,7 @@ function fitCam(view, noShift, goalOverride) {
     if (Math.abs(m - goal) < 0.008) break;
     dist *= m / goal;
   }
-  const shift = noShift ? 0 : 0.12 * dist * Math.tan(V.cam.fov * Math.PI / 360);
+  const shift = noShift ? 0 : (big ? 0.07 : 0.12) * dist * Math.tan(V.cam.fov * Math.PI / 360);
   const tgt = ctr.clone(); tgt.y += shift;
   V.cam.position.copy(tgt).addScaledVector(dir, dist);
   V.ctl.target.copy(tgt); V.cam.updateProjectionMatrix(); V.ctl.update();
@@ -8765,10 +8785,15 @@ function updateLabels() {
   V.labels.slice().sort((a, b) => (a.pri ?? 1) - (b.pri ?? 1)).forEach(l => {
     const v = l.p.clone().applyMatrix4(l.g.matrixWorld).project(V.cam);
     if (v.z > 1) { l.el.style.display = 'none'; return; }
-    const x = (v.x * 0.5 + 0.5) * w, y = (-v.y * 0.5 + 0.5) * h;
+    let x = (v.x * 0.5 + 0.5) * w, y = (-v.y * 0.5 + 0.5) * h;
+    if (l.cov && !gapSeen(l)) { l.el.style.display = 'none'; if (l.ln.visible) { l.ln.visible = false; V.need = true; } return; }
     if (!l.sz) { l.el.style.display = ''; l.sz = [l.el.offsetWidth || 40, l.el.offsetHeight || 20]; }
-    const r = [x - l.sz[0] / 2 - 2, y - l.sz[1] / 2 - 2, x + l.sz[0] / 2 + 2, y + l.sz[1] / 2 + 2];
-    if (!l.warn && placed.some(o => r[0] < o[2] && r[2] > o[0] && r[1] < o[3] && r[3] > o[1])) { l.el.style.display = 'none'; return; }
+    const box = () => [x - l.sz[0] / 2 - 2, y - l.sz[1] / 2 - 2, x + l.sz[0] / 2 + 2, y + l.sz[1] / 2 + 2], hits = r => placed.some(o => r[0] < o[2] && r[2] > o[0] && r[1] < o[3] && r[3] > o[1]);
+    if (l.dx) x += l.dx * (l.sz[0] / 2 + 4);   // ayaq ölçüsü: xəttin yanında, üstündə yox
+    let r = box();
+    if (l.nudge && hits(r)) { const y0 = y; for (const d of [16, -16, 30, -30]) { y = y0 + d; r = box(); if (!hits(r)) break; } }
+    const hid = !l.warn && hits(r); if (l.ln && l.ln.visible === hid) { l.ln.visible = !hid; V.need = true; }
+    if (hid) { l.el.style.display = 'none'; return; }
     placed.push(r);
     l.el.style.display = '';
     l.el.style.transform = `translate(${x}px, ${y}px) translate(-50%,-50%)`;
@@ -11733,6 +11758,7 @@ async function act(a, t) {
     case 'measClear': V.meas = []; V.measA = null; V.measLast = null; measBar(); measDraw(); break;
     case 'pan3d': ui.pan3d = !ui.pan3d; applyNav3D(); toast(ui.pan3d ? 'Sürüşdürmə: bir barmaqla mebeli istədiyiniz tərəfə çəkin. Fırlatmaq üçün düyməni yenidən basın' : 'Fırlatma rejimi'); break;
     case 'nav3d': { if (!V.ok) break; const v = t.dataset.v, el = V.r.domElement; if (v === 'in') zoomAt3D(0.8); else if (v === 'out') zoomAt3D(1.25); else pan3D((v === 'L' ? -1 : 1) * el.clientWidth * 0.15, 0); break; }
+    case 'toggle-gaps': ui.gaps3 = ui.gaps3 === false; saveLocal(); render3DTools(); if (V.ok) rebuild3D(true); if (ui.gaps3 && ui.door === 'closed') toast('Rəf araları qapı açılanda və ya «Gizli» rejimdə görünür'); break;
     case 'toggle-dims': ui.dims = !ui.dims; saveLocal(); render3DTools(); if (V.ok) rebuild3D(true); break;
   }
 }

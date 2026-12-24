@@ -14,8 +14,7 @@ with sync_playwright() as pw:
         ctx = br.new_context(viewport={'width': 400, 'height': 820}, has_touch=True, is_mobile=True) if mobile else br.new_context(viewport={'width': 1300, 'height': 900})
         pg = ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('dialog', lambda d: d.accept()); pg.route('**/fonts.g*/**', lambda r: r.abort())
         pg.goto('file://' + ROOT + '/www/index.html'); pg.wait_for_timeout(1500); pg.evaluate("localStorage.clear()"); pg.reload(); pg.wait_for_timeout(1500)
-        pg.evaluate("openTpl()"); pg.wait_for_timeout(300)
-        pg.evaluate("document.querySelector('.tpl[data-kind=\"shopMarket\"]').click()"); pg.wait_for_timeout(900)
+        pg.evaluate("(()=>{const p=__skaf.P();p.cabinets=[Engine.newCabinet('shopMarket',__skaf.S())];__skaf.ui().cab=0;__skaf.renderAll();touchP()})()")
         pg.evaluate("closeSheets()"); pg.evaluate("setTab('3d')"); pg.wait_for_timeout(1200)
         tag = 'telefon' if mobile else 'kompüter'
         nav = pg.locator('.vnav'); ok(nav.is_visible(), tag + ': düymələr görünmür')

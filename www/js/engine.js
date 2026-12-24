@@ -8433,12 +8433,15 @@ function kitAlign(c, md, o, S) {
   const b = build(normCabinet(Object.assign(clone(c), { __zr: undefined }), S), S), cr = isCornerKind(c.kind), eb = b.extB || 0;   // c.D — qapı və arxalıq daxil ümumi dərinlik
   if (low) { const F = kitLowD(o); c.D = r05(Math.min(F, o.baseD + (o.baseM === 'body' ? b.mats.facade.t + eb : 0))); c.bgap = r05(F - c.D); }
   else { let F = kitTall0(o); if (md.role === 'fridge') F = Math.max(F, kitFridgeD(o, 18)); if (md.over === 'tall' && md.overD) F = Math.max(F, md.overD); c.D = F; c.bgap = 0; }
-  if (cr) { const ex = c.bgap + eb; c.W = r05(c.W - ex); c.corner = Object.assign({}, c.corner, { W2: r05(c.corner.W2 - ex) }); }
+  if (cr) { const ex = c.bgap + eb; c.W = r05(c.W - ex); c.corner = Object.assign({}, c.corner, { W2: r05(c.corner.W2 - ex) }); kitSinkFit(c); }
 }
+// künc modulu daralanda moyka enindən çıxmasın
+function kitSinkFit(c) { (c.kapp || []).forEach(q => { if (q.t === 'sink' && q.x + q.w > c.W - 40) q.w = r05(c.W - 80 - q.x); }); }
 // qurulmuş alt modulda: dərinlik və ya arxa boşluq dəyişəndə qapı xətti (və dəzgah) yerində qalır — biri artan qədər o biri azalır
 function kitGapDepth(c, q) {
   const F = c.D + (c.bgap || 0), R = KSTD.base.Dr, D = r05(clamp(q.gap !== undefined ? F - Math.max(0, num(q.gap)) : num(q.D, c.D), R[0], R[1])), g0 = c.bgap || 0, g = Math.max(0, r05(F - D));
   if (isCornerKind(c.kind) && c.corner) { const d = g - g0; c.W = r05(c.W - d); if (c.corner.W2) c.corner.W2 = r05(c.corner.W2 - d); }
+  if (isCornerKind(c.kind)) kitSinkFit(c);
   c.D = D; c.bgap = g; return c;
 }
 function kitFridgeD(o, t) {
@@ -8941,8 +8944,10 @@ function kitchenPlan0(project, S, o0, X) {
   // üst künc modulu ilə penal arasında 250 mm-dən az qalıbsa — künc modulu penala qədər enlənir
   cornersU.forEach(c => { const uc = up.find(q => q.what === 'ucorner' && Math.abs(q.a - c.a) < 1e-6 && Math.abs(q.b - c.b) < 1e-6);
     slots.filter(sl => sl.row === 'tall').forEach(sl => {
-      if (sl.a > c.b + 1e-6 && sl.a - c.b < 250) { c.W += sl.a - c.b; c.b = sl.a; }
-      if (sl.b < c.a - 1e-6 && c.a - sl.b < 250) { c.W2 += c.a - sl.b; c.a = sl.b; } });
+      // penalın yanında planka yeri («tallfill») saxlanılıbsa — künc həmin yerə qədər
+      const fl = up.find(q => q.what === 'tallfill' && Math.abs(q.b - sl.a) < 1e-6), fr = up.find(q => q.what === 'tallfill' && Math.abs(q.a - sl.b) < 1e-6), sa = fl ? fl.a : sl.a, sb = fr ? fr.b : sl.b;
+      if (sa > c.b + 1e-6 && sa - c.b < 250) { c.W += sa - c.b; c.b = sa; }
+      if (sb < c.a - 1e-6 && c.a - sb < 250) { c.W2 += c.a - sb; c.a = sb; } });
     if (uc) { uc.a = c.a; uc.b = c.b; } });
   // əlavə penal: yanında 1–150 mm-lik boşluq qalıbsa (oraya modul sığmır) — penal enlənir
   slots.filter(sl => sl.role === 'penal' && !sl.keep).forEach(sl => {
@@ -9395,7 +9400,7 @@ function kitchenCabs0(md, K, o, S) {
   }
   c.W = md.W; c.H = K.baseH; c.D = o.baseD;
   if (md.role === 'corner') { c.W = md.W; c.corner = Object.assign({}, c.corner, { side: 'left', W2: md.W2, type: o.cornerT === 'diag' ? 'diag' : 'L' }); if (o.cornerT === 'diag') c.name = 'Künc modulu (diaqonal)';
-    if (md.sinkC) { c.name = 'Künc moyka modulu' + (o.cornerT === 'diag' ? ' (diaqonal)' : ''); c.ksink = true; c.kapp = [{ t: 'sink', top: true, x: 40, y: 0, z: 40, w: Math.min(o.sink.W, md.W - 120), h: 4, d: 460, col: 'inox' }]; c.corner.shelves = 0; } }
+    if (md.sinkC) { c.name = 'Künc moyka modulu' + (o.cornerT === 'diag' ? ' (diaqonal)' : ''); c.ksink = true; c.kapp = [{ t: 'sink', top: true, x: 40, y: 0, z: 40, w: Math.min(o.sink.W, c.W - 120), h: 4, d: 460, col: 'inox' }]; c.corner.shelves = 0; } }
   if (md.role === 'dw') { c.appl = 'dw'; c.backType = 'none'; c.sections = [sec({ shelves: 0, doors: 1 })]; c.name = 'Qabyuyan yeri ' + md.W; }
   if (md.role === 'wm') { c.appl = o.wm.type === 'free' ? 'wmf' : 'wm'; c.backType = 'none'; c.sections = [sec({ shelves: 0, doors: 1 })]; c.name = (o.wm.type === 'free' ? 'Paltaryuyan yeri (sərbəst) ' : 'Paltaryuyan yeri ') + md.W; if (o.wm.type === 'free') c.plinth = { type: 'none', h: 0 }; }
   if (md.role === 'sink') c.name = 'Moyka altı (moyka ' + fmt(o.sink.W) + ')';

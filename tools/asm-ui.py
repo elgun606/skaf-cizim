@@ -37,7 +37,7 @@ with sync_playwright() as pw:
     ok(json.loads(pg.evaluate("JSON.stringify(edgeHuman([2,0,0.4,0]))")) == ['2 mm: 1 uzun', '0,4 mm: 1 qısa'], 'kromka mətni səhv')
     ok(json.loads(pg.evaluate("JSON.stringify(edgeHuman([2,2,2,2]))")) == ['2 mm: 2 uzun, 2 qısa'] and json.loads(pg.evaluate("JSON.stringify(edgeHuman([0,0,0,0]))")) == ['kromkasız'], 'kromka mətni səhv (2)')
     hd = pg.evaluate("[...document.querySelectorAll('.cutE')[0].querySelectorAll('thead th')].map(t=>t.textContent).join('|')")
-    ok(hd == '№|Detal|Ölçü (U × E)|Say|Kromka|Deşmə', 'başlıq səhv: ' + hd)
+    ok(hd == '№|Detal|Uzunluq|En|Say|Kromka|Deşmə və qeyd', 'başlıq səhv: ' + hd)
     nrows = pg.evaluate("document.querySelectorAll('.cutE tbody tr:not(.cabh):not(.drrow)').length")
     want = pg.evaluate("Engine.cutList(__skaf.P(),__skaf.S(),(__skaf.ui().cutView==='all'?false:__skaf.ui().cutView==='cab'?true:'mod')).groups.reduce((a,g)=>a+g.rows.length,0)")   # cədvəlin özü kimi: şkaflara bölünmüş və ya birləşmiş
     ok(nrows == want, 'sətir sayı %s ≠ %s' % (nrows, want))

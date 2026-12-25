@@ -18,8 +18,8 @@ with sync_playwright() as pw:
     rows = "(()=>{const u=__skaf.ui().cutView,c=Engine.cutList(__skaf.P(),__skaf.S(),u==='all'?false:u==='cab'?true:'mod');return c.groups.flatMap(g=>g.rows.map(r=>({no:r.no,n:r.name,L:r.cL,W:r.cW,q:r.qty,ov:!!r.ovFrom})))})()"
     r0 = pg.evaluate(rows); big = max(r0, key=lambda r: r['L'] * r['W'])
     pg.click('[data-tab="kesim"]'); pg.wait_for_timeout(600)
-    ok(pg.locator('button.szed').count() == len(r0), 'hər sətirdə ölçü düyməsi olmalıdır')
-    pg.click('button.szed[data-v="%d"]' % big['no']); pg.wait_for_timeout(300)
+    ok(pg.locator('.cutE tr.cr').count() == len(r0), 'hər sətir toxunulan olmalıdır')
+    pg.click('.cutE tr.cr[data-v="%d"] td.nm' % big['no']); pg.click('#cutV button.szed'); pg.wait_for_timeout(300)
     ok(pg.locator('#cutEd').count() == 1, 'ölçü pəncərəsi açılmadı')
     pg.fill('#cutEdL', '1300'); pg.fill('#cutEdW', '600'); pg.click('[data-act="cutEdSave"]'); pg.wait_for_timeout(500)
     r1 = pg.evaluate(rows); ch = [r for r in r1 if r['n'] == big['n'] and r['ov']]
@@ -47,7 +47,7 @@ with sync_playwright() as pw:
         ok(pg.evaluate("!__skaf.P().cutOv"), 'cutOv silinmədi')
     # böyük ölçü — xəbərdarlıq
     pg.click('[data-tab="kesim"]'); pg.wait_for_timeout(500)
-    pg.click('button.szed[data-v="%d"]' % big['no']); pg.fill('#cutEdL', '5000'); pg.click('[data-act="cutEdSave"]'); pg.wait_for_timeout(300)
+    pg.click('.cutE tr.cr[data-v="%d"] td.nm' % big['no']); pg.click('#cutV button.szed'); pg.fill('#cutEdL', '5000'); pg.click('[data-act="cutEdSave"]'); pg.wait_for_timeout(300)
     ok('böyükdür' in pg.inner_text('#cutEdMsg'), 'listdən böyük ölçüdə xəbərdarlıq yoxdur')
     pg.click('#cutEd .dm-h [data-act="cutEdClose"]'); ok(pg.locator('#cutEd').count() == 0, 'pəncərə bağlanmadı')
     ok(not errs, 'JS xətaları: %s' % errs)

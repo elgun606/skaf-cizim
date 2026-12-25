@@ -73,7 +73,7 @@ function saveNow() {
   LS.set(K.p, [...projects.values()]); LS.set(K.s, S);
   histSoon();
   const m = document.getElementById('main');
-  LS.set(K.u, { warn3d: ui.warn3d, gaps3: ui.gaps3, tab: ui.tab, cur: ui.cur, cab: ui.cab, sec: ui.sec, byCab: ui.byCab, cutView: ui.cutView, door: ui.door, scope: ui.scope, dims: ui.dims, filter: ui.filter, ptb: ui.ptb, openCust: ui.openCust, openCons: ui.openCons, openNiche: ui.openNiche, openRoom: ui.openRoom, pdims: ui.pdims, pane: ui.pane, ptab: ui.ptab, pick: ui.pick, consOpen: ui.consOpen, mapOpts: ui.mapOpts, skMetal: ui.skMetal, kit: ui.kit,
+  LS.set(K.u, { warn3d: ui.warn3d, gaps3: ui.gaps3, tab: ui.tab, cur: ui.cur, cab: ui.cab, sec: ui.sec, byCab: ui.byCab, cutView: ui.cutView, cvOne: ui.cvOne, door: ui.door, scope: ui.scope, dims: ui.dims, filter: ui.filter, ptb: ui.ptb, openCust: ui.openCust, openCons: ui.openCons, openNiche: ui.openNiche, openRoom: ui.openRoom, pdims: ui.pdims, pane: ui.pane, ptab: ui.ptab, pick: ui.pick, consOpen: ui.consOpen, mapOpts: ui.mapOpts, skMetal: ui.skMetal, kit: ui.kit,
     part: $('#shPart') && !$('#shPart').hidden ? ui.part : null, scroll: m ? m.scrollTop : 0 });
 }
 function saveLocal() { clearTimeout(tSave); tSave = setTimeout(saveNow, 250); }
@@ -522,6 +522,7 @@ function renderTop() {
 }
 const TABS = ['olcu', '3d', 'kesim', 'xerite', 'hesab'];
 function setTab(t) {
+  if (t !== 'kesim' && CV.k) cvClose();
   if (!TABS.includes(t)) t = 'olcu';
   ui.tab = t;
   $$('.tab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
@@ -1653,6 +1654,8 @@ function chipDragBind() {
     if (!K.length && !one) return;
     e.preventDefault(); mselDelete(one || K); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#decModal')) { e.stopPropagation(); decClose(); } }, true);
+  document.addEventListener('keydown', e => { const t = e.target; if (e.key === 'Enter' && t && t.matches && t.matches('tr.cr')) { e.preventDefault(); cvShow(t.dataset.v); cvSee(); return; }
+    if (!CV.k || $('#cutEd') || (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return; if (e.key === 'Escape') cvClose(); else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); cvStep(e.key === 'ArrowDown' ? 1 : -1); } });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && ui.meas && !$('#decModal')) measToggle(false); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && chipDrag && chipDrag.on) stop(false); });
   // sürüşdürmədən sonra gələn klik şkafı seçməsin
@@ -5435,7 +5438,9 @@ function deskOptsHTML(c) {
   if (hut) { const G = E.deskHutGeo(g); h += `<p class="info" style="margin:0">Niş: <b>${fmt(G.niche)} mm</b> hündür (masanın üstündən dolabın altına qədər).</p>`
     + (g.dn > 0 ? box('Üst qapıların açılması', '', sg('uop', [['side', 'Yana (standart)'], ['up', 'Yuxarı']], g.uop)) : '')
     + box('Üstün altındakı ön hissə', 'diz yerinin üstündə', sg('apr', Object.entries(E.DESK_APR), g.apr)) + (g.apr !== 'none' ? `<div class="dims">${stepFld('c.gen.ah', 'Ön hissənin hündürlüyü', g.ah, 10, 60, 200)}</div>` : '')
-    + box('Nişdə LED işıq', 'dolabın altında, lentlə', sg('led', [[1, 'Var (standart)'], [0, 'Yox']], g.led ? 1 : 0, 'int')) + box('Nişin və üst dolabın arxası', '', sg('nb', [['ldsp', 'LDSP (standart)'], ['hdf', 'HDF'], ['none', 'Açıq']], g.nb)); }
+    + box('Nişdə LED işıq', 'dolabın altında, lentlə', sg('led', [[1, 'Var (standart)'], [0, 'Yox']], g.led ? 1 : 0, 'int')) + box('Nişin arxası', 'masanın üstü ilə dolabın arasında', sg('nb', [['ldsp', 'LDSP (standart)'], ['hdf', 'HDF'], ['none', 'Açıq — divar görünür']], g.nb))
+    + box('Üst dolabın arxası', 'qapıların arxasında', sg('cbk', [['ldsp', 'LDSP (standart)'], ['hdf', 'HDF'], ['none', 'Açıq']], g.cbk || g.nb)); }
+  if (v === 'lamTop' || v === 'lamTower') h += box(v === 'lamTop' ? 'Üst hissənin arxası' : 'Qüllənin arxası', 'rəflərin arxasında', sg('cbk', [['none', 'Açıq (standart)'], ['ldsp', 'LDSP'], ['hdf', 'HDF']], g.cbk || 'none'));
   if (!metal) h += box('Arxa panel (diz qabağı)', 'ayaqları örtür və masanı bərkidir', sg('mod', [[1, 'Var'], [0, 'Yox']], g.mod ? 1 : 0, 'int'));
   h += box('Üstün qalınlığı', 'qalınlaşdırma: altdan eyni materialdan zolaq yapışdırılır, kromka enli olur', sg('tk', [['none', '18 mm'], ['front', 'Ön kənar 36 mm'], ['perim', 'Bütün kənarlar 36 mm']], g.tk));
   if (metal) { const profs = E.METAL.filter(m => !m.strip && !m.rod).map(m => [m.id, m.id]);
@@ -6271,9 +6276,11 @@ function edgeHuman(e) {
   });
   return out.length ? out : ['kromkasız'];
 }
+const edgeShort = e => { const v = [...new Set(e.filter(x => x > 0))].sort((a, b) => b - a); return v.length ? v.map(th => { const u = e.slice(0, 2).filter(x => x === th).length, q = e.slice(2).filter(x => x === th).length;
+  return [String(th).replace('.', ','), u + q === 4 ? '4 tərəf' : [u ? u + ' uzun' : '', q ? q + ' qısa' : ''].filter(Boolean).join(' + ')]; }) : [['', 'yoxdur']]; };
 function edgeCell(e) {
   const st = v => v >= 1 ? 'stroke="var(--ink)" stroke-width="3.6"' : v > 0 ? 'stroke="#c98a00" stroke-width="2.2"' : 'stroke="var(--rule)" stroke-width="1" stroke-dasharray="3 3"';
-  return `<span class="egE"><svg width="40" height="24" viewBox="0 0 40 24" aria-hidden="true"><line x1="3" y1="3" x2="37" y2="3" ${st(e[0])}/><line x1="3" y1="21" x2="37" y2="21" ${st(e[1])}/><line x1="3" y1="3" x2="3" y2="21" ${st(e[2])}/><line x1="37" y1="3" x2="37" y2="21" ${st(e[3])}/></svg><span>${edgeHuman(e).map(x => `<span>${esc(x)}</span>`).join('')}</span></span>`;
+  return `<span class="egE" title="Kromka: ${esc(edgeHuman(e).join(' · '))}"><svg width="34" height="20" viewBox="0 0 40 24" aria-hidden="true"><line x1="3" y1="3" x2="37" y2="3" ${st(e[0])}/><line x1="3" y1="21" x2="37" y2="21" ${st(e[1])}/><line x1="3" y1="3" x2="3" y2="21" ${st(e[2])}/><line x1="37" y1="3" x2="37" y2="21" ${st(e[3])}/></svg><span>${edgeShort(e).map(([t, x]) => `<span>${t ? `<b>${t}</b> · ` : ''}${esc(x)}</span>`).join('')}</span></span>`;
 }
 // əməliyyatları ayrı-ayrı maddəyə bölür: başlıq (iri) + təfərrüat (kiçik, mövqelər)
 function opsItems(o) {
@@ -6403,13 +6410,13 @@ const golaAcc = g => g.acc.brk + ' bərkidici · ' + g.acc.cap + ' uc qapağı' 
 function golaTableHTML(cut) {
   const g = cut.gola; if (!g || !g.rows.length) return '';
   return `<div class="mhead" id="golaCut"><h2><i class="sw8" style="background:#8b9098"></i>Gola profil kəsimi<span>divar boyu birləşdirilib</span></h2><span>${dec(g.total / 1000, 2)} m · ${golaAcc(g)}</span></div>
-    <div class="scroll"><table class="cut"><thead><tr><th class="r">№</th><th>Profil</th><th>Harada</th><th class="r">Uzunluq</th><th class="r">Say</th><th>Uclar (sol / sağ)</th></tr></thead><tbody>${g.rows.map(q => `<tr><td class="no">${q.no}</td><td><b>${esc(q.name)}</b></td><td class="nm">${esc(q.where)}</td><td class="n">${fmt(q.len)}</td><td class="n"><b>${q.qty}</b></td><td>${GOLA_END[q.a] || q.a} / ${GOLA_END[q.b] || q.b}</td></tr>`).join('')}</tbody></table></div>
+    <div class="scroll cutbox"><table class="cut"><thead><tr><th class="r">№</th><th>Profil</th><th>Harada</th><th class="r">Uzunluq</th><th class="r">Say</th><th>Uclar (sol / sağ)</th></tr></thead><tbody>${g.rows.map(q => `<tr class="cr" data-act="cutShow" data-v="g${q.no}" tabindex="0"><td class="no">${q.no}</td><td><b>${esc(q.name)}</b></td><td class="nm">${esc(q.where)}</td><td class="n">${fmt(q.len)}</td><td class="n"><b>${q.qty}</b></td><td>${GOLA_END[q.a] || q.a} / ${GOLA_END[q.b] || q.b}</td></tr>`).join('')}</tbody></table></div>
     ${profBarsHTML(g.nests, g.dim.kerf)}<p class="info" style="margin:0">${golaNote(g)}</p>`;
 }
 function tacTableHTML(cut) {
   const g = cut.tacp; if (!g || !g.rows.length) return '';
   return `<div class="mhead" id="tacCut"><h2><i class="sw8" style="background:#b08a4f"></i>Bəzəkli tac kəsimi<span>uzunluq ən uzun kənar üzrə</span></h2><span>${dec(g.total / 1000, 2)} m · ${g.miters} ədəd 45° kəsik</span></div>
-    <div class="scroll"><table class="cut"><thead><tr><th class="r">№</th><th>Profil</th><th>Harada</th><th class="r">Uzunluq</th><th class="r">Say</th><th>Uclar (sol / sağ)</th></tr></thead><tbody>${g.rows.map(q => `<tr><td class="no">${q.no}</td><td><b>${moldSVG(q.prof, 22)} ${esc(q.name)}</b><span class="ops">${esc(q.mat)}</span></td><td class="nm">${esc(q.where)}</td><td class="n">${fmt(q.len)}</td><td class="n"><b>${q.qty}</b></td><td>${q.cut}</td></tr>`).join('')}</tbody></table></div>
+    <div class="scroll cutbox"><table class="cut"><thead><tr><th class="r">№</th><th>Profil</th><th>Harada</th><th class="r">Uzunluq</th><th class="r">Say</th><th>Uclar (sol / sağ)</th></tr></thead><tbody>${g.rows.map(q => `<tr class="cr" data-act="cutShow" data-v="t${q.no}" tabindex="0"><td class="no">${q.no}</td><td><b>${moldSVG(q.prof, 22)} ${esc(q.name)}</b><span class="ops">${esc(q.mat)}</span></td><td class="nm">${esc(q.where)}</td><td class="n">${fmt(q.len)}</td><td class="n"><b>${q.qty}</b></td><td>${q.cut}</td></tr>`).join('')}</tbody></table></div>
     ${profBarsHTML(g.nests, 4)}<p class="info" style="margin:0">Çöl küncdə ön kənar uzundur, iç küncdə arxa kənar uzundur — yazılan ölçü həmişə ən uzun kənardır.${S.hw.tacMold ? '' : ' Profilin 1 metr qiyməti yazılmayıb (Ayarlar → «Bəzəkli tac profili, 1 m») — hesaba 0 düşür.'}</p>`;
 }
 const moldSVG = (id, h) => { const M = E.KMOLD_BY[id] || E.KMOLD[0], k = Math.min(1, M.pw / M.h), W = 24 * k; return `<svg width="${Math.round(h * k + 4)}" height="${h}" viewBox="-1 -1 ${W + 2} 26" fill="currentColor" aria-hidden="true" style="vertical-align:middle"><path d="M${M.pts.map(([z, y]) => (z * W).toFixed(1) + ' ' + ((1 - y) * 24).toFixed(1)).join('L')}Z"/></svg>`; };
@@ -6418,8 +6425,8 @@ function metalTableHTML(cut) {
   const byP = {}; M.forEach(m => { const k = m.prof + '|' + (m.ws || 0); byP[k] = (byP[k] || 0) + m.len * m.qty; });
   const kg = Object.keys(byP).reduce((a, k) => { const [id, ws] = k.split('|'); return a + byP[k] / 1000 * E.metalKg(id, +ws); }, 0);
   return `<div class="mhead"><h2><i class="sw8" style="background:#26282c"></i>Metal profil kəsimi<span>qaynaq + toz boya</span></h2><span>${Object.keys(byP).map(k => E.metalName(...k.split('|').map((x, i) => i ? +x : x)) + ': ' + dec(byP[k] / 1000, 2) + ' m').join(' · ')} · ~${dec(kg, 1)} kq</span></div>
-    <div class="scroll"><table class="cut"><thead><tr><th class="r">№</th><th>Profil</th><th>Harada</th><th class="r">Uzunluq</th><th class="r">Say</th><th>Rəng</th></tr></thead><tbody>${M.map(m => { const pr = E.METAL_BY[m.prof] || {};
-      return `<tr><td class="no">${m.no}</td><td><b>${E.metalName(m.prof, m.ws)}</b></td><td class="nm">${esc(m.names.join(', '))}${m.brace ? '<span class="ops">bərkitmə — uclar yerində kəsilir/əyilir</span>' : ''}</td><td class="n">${fmt(m.len)}</td><td class="n"><b>${m.qty}</b></td><td>${esc((E.LEG_FIN[m.fin] || {}).name || '')}</td></tr>`; }).join('')}</tbody></table></div>
+    <div class="scroll cutbox"><table class="cut"><thead><tr><th class="r">№</th><th>Profil</th><th>Harada</th><th class="r">Uzunluq</th><th class="r">Say</th><th>Rəng</th></tr></thead><tbody>${M.map(m => { const pr = E.METAL_BY[m.prof] || {};
+      return `<tr class="cr" data-act="cutShow" data-v="m${m.no}" tabindex="0"><td class="no">${m.no}</td><td><b>${E.metalName(m.prof, m.ws)}</b></td><td class="nm">${esc(m.names.join(', '))}${m.brace ? '<span class="ops">bərkitmə — uclar yerində kəsilir/əyilir</span>' : ''}</td><td class="n">${fmt(m.len)}</td><td class="n"><b>${m.qty}</b></td><td>${esc((E.LEG_FIN[m.fin] || {}).name || '')}</td></tr>`; }).join('')}</tbody></table></div>
     ${metalBarsHTML(cut)}
     <p class="info" style="margin:0">Uzunluqlar 90° kəsimlə, qaynaq üçün ehtiyatsızdır. Dirəklər yerə tənzimlənən ayaqla oturur; rəflər çərçivənin üstünə şurupla bərkidilir.</p>`;
 }
@@ -6680,16 +6687,20 @@ function renderKesim() {
   const edgeTot = eks.reduce((a, k) => a + ed[k], 0);
   const tables = A.cut.groups.map((g, gi) => {
     const M = g.mat, n = A.nests[gi], st = { k: '' };
-    const rows = g.rows.map(r => {
+    // hər sətrin deşmə / qeyd maddələri; adi kontur kromka «Kromka» sütununda onsuz da görünür — təkrar yazılmır
+    const DR = g.rows.map(r => opsItems(r.ops).filter(it => !(/^Kontur kromka/.test(it.t) && r.contour && !r.contour.wide))), hasD = DR.some(d => d.length);
+    const secN = {}; { const s2 = { k: '' }; let k = -1; g.rows.forEach(r => { if (cutSecOf(r, s2)) k++; secN[k] = (secN[k] || 0) + r.qty; }); }
+    let sk = -1;
+    const rows = g.rows.map((r, ri) => {
       let pre = ''; const sec = cutSecOf(r, st);
-      if (sec) pre = `<tr class="cabh${r.rk === 2 && cutMode() === 'mod' ? ' cabh-dr' : ''}"><td colspan="6">${esc(sec)}</td></tr>`;
+      if (sec) { sk++; pre = `<tr class="cabh${r.rk === 2 && cutMode() === 'mod' ? ' cabh-dr' : ''}"><td colspan="6"><div><b>${esc(sec)}</b><span>${secN[sk]} detal</span></div></td>${hasD ? '<td class="dr"></td>' : ''}</tr>`; }
       const fr = cutMode() === 'mod' && r.rk === 2;
       const refs = fr ? cutCabNm(r.ci) : !cutMode() && p.cabinets.length > 1 ? cutRefsL(r.cabs) : '';
-      const dr = opsItems(r.ops);
-      return pre + `<tr${dr.length ? ' class="has-dr"' : ''}><td class="no"><span class="nob">${r.no}</span></td><td class="nm"><b>${esc(r.name)}</b>${isShaped(r) ? ' <span class="shtag">forma — eskizə bax</span>' : ''}${refs ? `<span${fr ? ' class="drwhere"' : ''}>${fr ? '🚪 ' : ''}${esc(refs)}</span>` : ''}<span class="edm">Kromka: ${esc(edgeHuman(E.rowEdges(r)).join(' · '))}</span></td><td class="sz"><button type="button" class="szp szed" data-act="cutEd" data-v="${r.no}" title="Kəsim ölçüsünü dəyiş">${fmt(r.cL)} <i>×</i> ${fmt(r.cW)} <span class="szi">✎</span></button>${r.ovFrom ? `<span class="ovtag">dəyişdirilib · layihədə ${fmt(r.ovFrom.L)}×${fmt(r.ovFrom.W)}</span>` : r.cL !== r.L || r.cW !== r.W ? `<span class="fintag">kromka ilə ${fmt(r.L)}×${fmt(r.W)}</span>` : ''}</td><td class="q${r.qty > 1 ? ' qm' : ''}"><b>${r.qty}</b></td><td class="ed">${edgeCell(E.rowEdges(r))}</td><td class="dr">${dr.length ? drillHTML(dr) : '<span class="mut">—</span>'}</td></tr>${dr.length ? `<tr class="drrow"><td></td><td colspan="4">${drillHTML(dr)}</td></tr>` : ''}`;
+      const dr = DR[ri], ed0 = E.rowEdges(r);
+      return pre + `<tr class="cr${dr.length ? ' has-dr' : ''}" data-act="cutShow" data-v="${r.no}" tabindex="0" title="3D-də göstər"><td class="no">${r.no}</td><td class="nm"><b>${esc(r.name)}</b>${isShaped(r) ? ' <span class="shtag">forma — eskizə bax</span>' : ''}${refs ? `<span${fr ? ' class="drwhere"' : ''}>${esc(refs)}</span>` : ''}${r.ovFrom ? `<span class="ovtag">dəyişdirilib · layihədə ${fmt(r.ovFrom.L)}×${fmt(r.ovFrom.W)}</span>` : r.cL !== r.L || r.cW !== r.W ? `<span class="fintag">kromka ilə ${fmt(r.L)}×${fmt(r.W)}</span>` : ''}</td><td class="sz">${fmt(r.cL)}</td><td class="sz">${fmt(r.cW)}</td><td class="q${r.qty > 1 ? ' qm' : ''}"><b>${r.qty}</b></td><td class="ed">${edgeCell(ed0)}</td>${hasD ? `<td class="dr">${dr.length ? drillHTML(dr) : ''}</td>` : ''}</tr>${dr.length ? `<tr class="drrow"><td></td><td colspan="5">${drillHTML(dr)}</td></tr>` : ''}`;
     }).join('');
     return `<div class="mhead mhy"><h2><i class="sw8" style="background:${esc(M.color)}"></i>${esc(M.name)}<span>${fmt(M.t)} mm</span></h2><span>${g.count} detal · ${dec(g.area, 2)} m² · ${sheetsOf(n)} list${M.grain ? ' · tekstura boyunca' : ''}</span></div>
-      <div class="scroll"><table class="cut cutE"><thead><tr><th class="c">№</th><th>Detal</th><th>Ölçü (U × E)</th><th class="c">Say</th><th>Kromka</th><th class="dr">Deşmə</th></tr></thead><tbody>${rows}</tbody></table></div>${shapeCards(g)}`;
+      <div class="scroll cutbox"><table class="cut cutE"><thead><tr><th class="c">№</th><th>Detal</th><th class="r">Uzunluq</th><th class="r">En</th><th class="c">Say</th><th>Kromka</th>${hasD ? '<th class="dr">Deşmə və qeyd</th>' : ''}</tr></thead><tbody>${rows}</tbody></table></div>${shapeCards(g)}`;
   }).join('');
   const hw = A.cut.hw;
   const hwRows = [];
@@ -6727,11 +6738,12 @@ function renderKesim() {
       <button type="button" class="btn pri" data-act="copyCut">${ICO.copy} Mətni kopyala</button>
       <button type="button" class="btn" data-act="pdfShop">${ICO.file} PDF — sex üçün</button><button type="button" class="btn" data-act="pdfAsm">${ICO.file} PDF — yığım ustası üçün</button>${P().erp ? `<button type="button" class="btn pri" data-act="erpSend">📤 ERP-yə göndər (${esc(P().erp.code || P().erp.id)})</button><button type="button" class="btn" data-act="erpHes">✂️ Kəsimə göndər (hesabat)</button><button type="button" class="btn" data-act="erpAsm" title="Yığım təlimatı ERP-də yığım ustasının ekranına səhifə-səhifə düşür">🔩 Yığım ustasına göndər</button>` : ''}
       <button type="button" class="btn pri" data-act="qrLabels">🏷 QR etiketlər (hər detal)</button><button type="button" class="btn" data-act="qrMake">＋ QR yarat (əl ilə)</button><button type="button" class="btn" data-act="qrScan">📷 QR oxut</button><button type="button" class="btn" data-act="qOpen">📦 Qalıq anbarı (${qLive().length})</button>
-      <button type="button" class="btn" data-act="csv">${ICO.down} CSV (Excel)</button>
+      <details class="cutmore"><summary class="btn">${ICO.down} Fayllar: CSV, DXF</summary><div><button type="button" class="btn" data-act="csv">${ICO.down} CSV (Excel)</button>
       <button type="button" class="btn" data-act="dxf" data-v="parts" title="Hər detalın konturu, deşiklər, petlə kasaları, kanal və CNC frez — laylara bölünüb">${ICO.down} DXF — detallar (CNC)</button>
-      <button type="button" class="btn" data-act="dxf" data-v="sheets" title="List xəritəsi: detallar listin üstündə yerləşdirilib">${ICO.down} DXF — list xəritəsi (CNC)</button>
+      <button type="button" class="btn" data-act="dxf" data-v="sheets" title="List xəritəsi: detallar listin üstündə yerləşdirilib">${ICO.down} DXF — list xəritəsi (CNC)</button></div></details>
     </div>
     <div class="row" style="justify-content:space-between"><div class="seg wrap" role="group" aria-label="Siyahının görünüşü">${[['mod', 'Modullar, qapılar sonda (standart)'], ['cab', 'Modullar, qapılar içində'], ['all', 'Birləşdirilmiş']].map(([v, l]) => `<button type="button" data-act="cutView" data-v="${v}" aria-pressed="${(ui.cutView || 'mod') === v}">${l}</button>`).join('')}</div><span class="info">Uzunluq × en, mm${S.edge.sub === 'all' ? ' · bütün kromka çıxılıb' : S.edge.sub === 'thick' ? ' · 1 mm+ kromka çıxılıb' : ' · hazır ölçü'}</span></div>
+    <p class="cuthint">👆 Detalın üstünə toxunun — 3D-də harada olduğu narıncı görünəcək.</p>
     ${tables}
     ${metalTableHTML(A.cut)}
     ${golaTableHTML(A.cut)}
@@ -6742,9 +6754,103 @@ function renderKesim() {
       <div><h2 class="h2">Kromka</h2><table><tbody>${edgeRows || '<tr><td>—</td></tr>'}</tbody></table></div>
       <div><h2 class="h2">Furnitura</h2><table><tbody>${hwRows.join('') || '<tr><td>—</td></tr>'}</tbody></table></div>
     </div>
-    ${A.cut.orders.length ? `<h2 class="h2">Şüşə, güzgü və profil sifarişi</h2><div class="scroll"><table><thead><tr><th>Detal</th><th>Növ</th><th class="r">Qapı</th><th class="r">Şüşə</th><th class="r">Profil</th></tr></thead><tbody>${A.cut.orders.map(o => `<tr><td>${esc(o.name)}<br><span class="info">${esc(o.cab)}</span></td><td>${esc(orderKindTxt(o))}</td><td class="n">${fmt(o.w)} × ${fmt(o.h)}</td><td class="n">${fmt(o.gw)} × ${fmt(o.gh)}</td><td class="n">${o.prof ? dec(o.prof, 2) + ' m' : '—'}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    ${A.cut.orders.length ? `<h2 class="h2">Şüşə, güzgü və profil sifarişi</h2><div class="scroll cutbox"><table class="cut"><thead><tr><th>Detal</th><th>Növ</th><th class="r">Qapı</th><th class="r">Şüşə</th><th class="r">Profil</th></tr></thead><tbody>${A.cut.orders.map((o, i) => `<tr${o.at ? ` class="cr" data-act="cutShow" data-v="o${i + 1}" tabindex="0"` : ''}><td>${esc(o.name)}<br><span class="info">${esc(o.cab)}</span></td><td>${esc(orderKindTxt(o))}</td><td class="n">${fmt(o.w)} × ${fmt(o.h)}</td><td class="n">${fmt(o.gw)} × ${fmt(o.gh)}</td><td class="n">${o.prof ? dec(o.prof, 2) + ' m' : '—'}</td></tr>`).join('')}</tbody></table></div>` : ''}
     ${kupe ? `<h2 class="h2">Kupe qapıları — profil sifarişi üçün</h2><div class="scroll"><table><thead><tr><th>Şkaf</th><th class="r">Say</th><th class="r">En × hündürlük</th><th class="r">Rels (üst və alt, hərəsi)</th></tr></thead><tbody>${kupe}</tbody></table></div>` : ''}
     <p class="legend">Kromka: U — uzun tərəf, Q — qısa tərəf. Qalın xətt — 1 mm və qalın, nazik xətt — 0,4/0,8 mm kromka. Uzunluq tekstura boyunca götürülür. Kromka metrajına hər kənar üçün ${fmt(S.edge.extra)} mm ehtiyat${S.edge.waste ? ' və ' + fmt(S.edge.waste) + '% itki' : ''} əlavə olunub. ${esc(joinNote(A.cut))}</p>`;
+  if (CV.k) { const o = CV.o, n = o && o.r ? cvList().find(q => q.r && q.r.ovKey === o.r.ovKey && q.r.ci === o.r.ci && q.r.rk === o.r.rk) : cvFind(CV.k); if (n) cvShow(n.k); else cvClose(); }
+}
+/* ---------- Kəsim siyahısından 3D: detalın mebeldə yeri ---------- */
+// Cədvəl açıq qalır: kompüterdə panel sağda, telefonda aşağıda; ‹ › — növbəti detal
+const CV = { k: '', G: null, key: '', view: 'iso' };
+function cvList() {
+  const c = calc().cut, L = [], el = o => L.push(o);
+  c.groups.forEach(g => g.rows.forEach(r => el({ k: String(r.no), no: r.no, name: r.name, size: fmt(r.cL) + ' × ' + fmt(r.cW), mat: g.mat.name + ' · ' + fmt(g.mat.t) + ' mm', qty: r.qty, at: r.at || [], r })));
+  (c.metal || []).forEach(m => el({ k: 'm' + m.no, no: m.no, name: m.names.join(', '), size: fmt(m.len), mat: E.metalName(m.prof, m.ws), qty: m.qty, at: m.at || [] }));
+  ((c.gola || {}).rows || []).forEach(q => el({ k: 'g' + q.no, no: q.no, name: q.name, size: fmt(q.len), mat: 'Gola profil', qty: q.qty, at: q.at || [], modOnly: true }));
+  ((c.tacp || {}).rows || []).forEach(q => el({ k: 't' + q.no, no: q.no, name: q.name, size: fmt(q.len), mat: q.mat, qty: q.qty, at: q.at || [] }));
+  (c.orders || []).forEach((o, i) => { if (o.at) el({ k: 'o' + (i + 1), no: '', name: o.name, size: fmt(o.w) + ' × ' + fmt(o.h), mat: orderKindTxt(o), qty: 1, at: o.at }); });
+  return L;
+}
+const cvFind = k => cvList().find(q => q.k === String(k));
+function cvClose() { const el = $('#cutV'); if (el) el.remove(); const G = CV.G; CV.G = null; CV.k = ''; CV.o = null; CV.key = ''; document.body.classList.remove('cv-on'); $$('#kesimWrap tr.on').forEach(t => t.classList.remove('on'));
+  if (G) { try { G.ro.disconnect(); G.ctl.dispose(); G.r.dispose(); G.r.forceContextLoss(); } catch (e) { /* yox */ } } }
+function cvStep(d) { const L = cvList(), i = L.findIndex(q => q.k === CV.k); if (i < 0) return; const n = L[(i + d + L.length) % L.length]; cvShow(n.k); cvSee(); }
+// seçilmiş sətir görünən hissədə qalsın (telefonda panel aşağını tutur)
+function cvSee() { const tr = $(`#kesimWrap tr.cr[data-v="${CV.k}"]`), m = $('#main'), el = $('#cutV'); if (!tr || !m || !el) return; const a = m.getBoundingClientRect(), q = el.getBoundingClientRect(), b = tr.getBoundingClientRect(), low = q.left <= a.left + 4 ? q.top : a.bottom;
+  if (b.top < a.top + 6 || b.bottom > low - 6) m.scrollTop += b.top + b.height / 2 - (a.top + low) / 2; }
+function cvPlace(q) {
+  const c = P().cabinets[q.ci]; if (q.w) return 'Mətbəxin ümumi detalı — ' + cabTg(q.ci).full + ' tərəfdə'; if (!q.p || !q.p.box) return '';
+  const b = q.p.box, y = b.y + (c.elev || 0), f = v => fmt(Math.round(v)); return 'soldan ' + f(b.x) + ' · yerdən ' + f(y) + ' · arxadan ' + f(b.z) + ' mm';
+}
+function cvShow(k) {
+  const o = cvFind(k); if (!o) return; const p = P(), many = p.cabinets.length > 1; CV.k = o.k; CV.o = o;
+  let el = $('#cutV');
+  if (!el) { el = document.createElement('div'); el.id = 'cutV'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Detalın 3D-də yeri');
+    el.innerHTML = '<div class="cv-h"></div><div class="cv-3"><div class="cv-c"></div><p class="cv-m">3D yüklənir…</p></div><div class="cv-b"></div><div class="cv-i"></div>'; document.body.appendChild(el); document.body.classList.add('cv-on'); }
+  { const q = $('#main').getBoundingClientRect(); el.style.setProperty('--cvt', Math.max(0, Math.round(q.top)) + 'px'); el.style.setProperty('--cvb', Math.max(0, Math.round(window.innerHeight - q.bottom)) + 'px'); }
+  $$('#kesimWrap tr.cr').forEach(t => t.classList.toggle('on', t.dataset.v === o.k));
+  $('.cv-h', el).innerHTML = `${o.no ? `<i class="cv-n">${o.no}</i>` : ''}<div><b>${esc(o.name)}</b><span>${esc(o.size)} mm · ${o.qty} ədəd</span></div><button type="button" class="iconbtn" data-act="cvStep" data-d="-1" aria-label="Əvvəlki detal">‹</button><button type="button" class="iconbtn" data-act="cvStep" data-d="1" aria-label="Növbəti detal">›</button><button type="button" class="iconbtn" data-act="cvClose" aria-label="Bağla">✕</button>`;
+  const B = (a, v, l, on) => `<button type="button" data-act="${a}" data-v="${v}" aria-pressed="${on}">${l}</button>`;
+  $('.cv-b', el).innerHTML = (many ? `<span class="seg">${B('cvAll', 1, 'Hamısı', !ui.cvOne) + B('cvAll', 0, 'Modul', !!ui.cvOne)}</span>` : '') + `<span class="seg">${[['iso', 'Bucaqdan'], ['front', 'Öndən'], ['side', 'Yandan'], ['top', 'Üstdən']].map(([v, l]) => B('cvView', v, l, CV.view === v)).join('')}</span>`;
+  const by = new Map(); o.at.forEach(q => { if (!by.has(q.ci)) by.set(q.ci, []); by.get(q.ci).push(q); });
+  const where = [...by].map(([ci, L]) => { const pl = L.map(cvPlace).filter(Boolean); return `<li><b>${esc(cabTg(ci).full)}</b>${pl.slice(0, 6).map(t => `<span>${esc(t)}</span>`).join('')}${pl.length > 6 ? `<span>və daha ${pl.length - 6} yer</span>` : ''}</li>`; }).join('');
+  const dr = o.r ? opsItems(o.r.ops) : [];
+  $('.cv-i', el).innerHTML = `<p><b>${esc(o.mat)}</b></p>${o.r ? edgeCell(E.rowEdges(o.r)) : ''}${dr.length ? `<div class="cv-d">${drillHTML(dr)}</div>` : ''}${o.modOnly ? '<p class="info">Profil seçilmiş modullar boyu gedir.</p>' : ''}<ul>${where}</ul>
+    <div class="row">${o.r ? `<button type="button" class="btn szed" data-act="cutEd" data-v="${o.no}">✎ Kəsim ölçüsünü dəyiş</button>` : ''}${o.at.length ? `<button type="button" class="btn" data-act="cvGo" data-i="${o.at[0].ci}">Modulu aç</button>` : ''}</div>`;
+  loadThree().then(() => { if (CV.k !== o.k || !$('#cutV')) return; cvMount(); cvDraw(o); const m = $('#cutV .cv-m'); if (m) m.hidden = true; }).catch(e => { console.warn(e); const m = $('#cutV .cv-m'); if (m) { m.hidden = false; m.textContent = '3D bu cihazda açılmadı — detalın yeri aşağıda yazılıb.'; } });
+}
+function cvMount() {
+  if (CV.G) return; const T = window.THREE, host = $('#cutV .cv-c'), r = new T.WebGLRenderer({ antialias: true });
+  r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); r.outputEncoding = T.sRGBEncoding; host.appendChild(r.domElement);
+  const scene = new T.Scene(); scene.background = new T.Color(0xf4f3ef).convertSRGBToLinear(); scene.add(new T.HemisphereLight(0xffffff, 0xa8a298, 0.95));
+  const d = new T.DirectionalLight(0xffffff, 0.55); d.position.set(-0.6, 1.1, 1); scene.add(d);
+  const cam = new T.PerspectiveCamera(32, 1, 10, 90000), ctl = new T.OrbitControls(cam, r.domElement); ctl.enableDamping = false; ctl.screenSpacePanning = true; ctl.minDistance = 150; ctl.maxDistance = 40000;
+  const G = CV.G = { r, scene, cam, ctl, root: null, hl: null, draw: () => { if (CV.G === G) r.render(scene, cam); } }; ctl.addEventListener('change', G.draw);
+  const size = () => { const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return; r.setSize(w, h, false); r.domElement.style.width = r.domElement.style.height = '100%'; cam.aspect = w / h; cam.updateProjectionMatrix(); if (G.root && !G.fit) cvFit(); G.draw(); };
+  G.ro = new ResizeObserver(size); G.size = size; size(); G.ro.observe(host);
+  const m = (c, o) => new T.MeshLambertMaterial({ color: new T.Color(c).convertSRGBToLinear(), transparent: true, opacity: o, depthWrite: false, side: T.DoubleSide }), l = (c, o) => new T.LineBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false });
+  G.M = { near: m('#c9b48a', 0.13), far: m('#c4c2bc', 0.07), lnear: l(0x3b3a37, 0.6), lfar: l(0x6b6963, 0.2), hl: new T.MeshLambertMaterial({ color: new T.Color('#ff6a13').convertSRGBToLinear(), emissive: new T.Color('#7a2600').convertSRGBToLinear(), side: T.DoubleSide }), lhl: new T.LineBasicMaterial({ color: 0x5a1c00 }) };
+}
+// seçilmiş detalın özü (şəffaf modulların içində bütöv narıncı)
+function cvMesh(q, grp) {
+  const T = window.THREE, M = CV.G.M, w = q.w, out = []; let m = null, p = q.p;
+  if (p && !p.box && p.stripOf) p = calc().cut.builds[q.ci].parts.find(x => x.key === 'fp:' + p.stripOf) || p;   // qalınlaşdırma zolağı — yapışdığı detal göstərilir
+  const box = b => { const x = new T.Mesh(new T.BoxGeometry(b.sx, b.sy, b.sz), M.hl); x.position.set(b.x + b.sx / 2, b.y + b.sy / 2, b.z + b.sz / 2); return x; };
+  if (w) { if (w.kind === 'mold') m = moldMesh(w, M.hl); else { m = new T.Mesh(new T.BoxGeometry(w.len, w.h, w.t), M.hl); m.position.set((w.a[0] + w.b[0]) / 2, (w.y || 0) + w.h / 2, (w.a[1] + w.b[1]) / 2); m.rotation.y = w.rot || 0; } }
+  else if (p) {
+    // formalı, əyri və metal çərçivə detalları: modulun öz fiquru rənglənir (açarı təkdirsə)
+    if (grp && p.key && (isShaped(p) || (p.metal && p.metal.brace) || !(p.free || p.slant || p.mold || p.box)) ) { const L = []; grp.traverse(x => { if (x.isMesh && x.userData.pkey === p.key) L.push(x); }); if (L.length) { L.forEach(x => { x.userData.cvM = x.material; x.material = M.hl; out.push(x); }); return out; } }
+    try { m = p.mold ? moldMesh(p.mold, M.hl) : p.free && p.free.loop ? freeMesh(p, M.hl) : p.slant && p.slant.loop ? freeMesh({ key: p.key, free: p.slant }, M.hl) : null; } catch (e) { m = null; }
+    if (!m && p.box) m = box(p.box);
+  }
+  if (!m) return out;
+  m.traverse(x => { if (x.isMesh) { x.material = M.hl; out.push(x); } else if (x.isLine) x.visible = false; });
+  out.slice().forEach(x => { const ln = new T.LineSegments(new T.EdgesGeometry(x.geometry, 25), M.lhl); x.add(ln); });
+  m.userData.cvOwn = true; return [m];
+}
+function cvDraw(o) {
+  const G = CV.G, T = window.THREE, p = P(), one = p.cabinets.length < 2 || !!ui.cvOne, c0 = o.at.length ? o.at[0].ci : ui.cab, idx = one ? [c0] : p.cabinets.map((c, i) => i), key = [p.id, REV, one ? 'c' + c0 : 'all'].join('|');
+  if (CV.key !== key) {
+    if (G.root) { G.scene.remove(G.root); G.root.traverse(x => { if (x.geometry && x.userData.own) x.geometry.dispose(); }); }
+    CV.key = key; G.root = new T.Group(); G.by = {}; G.hl = null; const LY = one ? null : E.computeLayout(p, S);
+    idx.forEach(i => { const c = p.cabinets[i], b = E.build(c, S); let g; try { g = cad3Group(b); } catch (e) { console.warn(e); return; }
+      if (!one) { const it = LY.items.find(x => x.i === i); if (it) { g.position.set(it.x, c.elev || 0, it.z); g.rotation.y = it.rot; } }
+      G.root.add(g); G.by[i] = g; });
+    G.scene.add(G.root); G.fit = false;
+  }
+  // əvvəlki detalı söndür
+  (G.hl || []).forEach(x => { if (x.userData.cvM) { x.material = x.userData.cvM; delete x.userData.cvM; } else { if (x.parent) x.parent.remove(x); x.traverse(y => { if (y.geometry) y.geometry.dispose(); }); } });
+  const on = new Set(o.at.map(q => q.ci)); Object.keys(G.by).forEach(i => { const near = on.has(+i); G.by[i].traverse(x => { if (x.isMesh) { x.material = near ? (o.modOnly ? G.M.modm || (G.M.modm = Object.assign(G.M.near.clone(), { opacity: 0.35, color: G.M.hl.color.clone() })) : G.M.near) : G.M.far; x.renderOrder = 2; } else if (x.isLine) x.material = near ? G.M.lnear : G.M.lfar; else if (x.isSprite) x.visible = false; }); });
+  G.hl = []; o.at.forEach(q => { if (o.modOnly) return; const g = G.by[q.ci]; if (!g && !q.w) return; if (q.w && one) return;
+    cvMesh(q, g).forEach(x => { if (!x.userData.cvM) (q.w ? G.root : g).add(x); x.renderOrder = 1; G.hl.push(x); }); });
+  if (!G.fit) cvFit(); G.draw();
+}
+function cvFit() {
+  const G = CV.G; if (!G || !G.root) return; const T = window.THREE, bb = new T.Box3(); G.root.updateMatrixWorld(true); bb.setFromObject(G.root); if (bb.isEmpty() || !G.r.domElement.clientWidth) return;
+  const c = bb.getCenter(new T.Vector3()), dir = new T.Vector3(...({ front: [0, 0.02, 1], side: [1, 0.05, 0.02], top: [0, 1, 0.02] }[CV.view] || [-0.55, 0.36, 1])).normalize(); let dist = bb.getSize(new T.Vector3()).length() * 2;
+  const pts = Array.from({ length: 8 }, (_, i) => new T.Vector3(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z));
+  for (let n = 0; n < 8; n++) { G.cam.position.copy(c).addScaledVector(dir, dist); G.cam.lookAt(c); G.cam.updateMatrixWorld(true); let m = 0; pts.forEach(q => { const v = q.clone().project(G.cam); m = Math.max(m, Math.abs(v.x), Math.abs(v.y)); }); if (!(m > 0) || !isFinite(m)) break; dist *= m / 0.86; }
+  G.cam.position.copy(c).addScaledVector(dir, dist); G.cam.near = Math.max(5, dist / 60); G.cam.far = dist * 20; G.cam.updateProjectionMatrix(); G.ctl.target.copy(c); G.ctl.update(); G.fit = true;
 }
 
 /* ================= Xəritə (ERP-dəki «Lövhə üzərində bölmə» ilə eyni) ================= */
@@ -12525,6 +12631,12 @@ async function act(a, t) {
     case 'decMine': DP.tab = 'mine'; break;
     case 'decClose': decClose(); break;
     case 'cutEd': cutEdOpen(t.dataset.v); break;
+    case 'cutShow': cvShow(t.dataset.v); cvSee(); break;
+    case 'cvClose': cvClose(); break;
+    case 'cvStep': cvStep(+t.dataset.d); break;
+    case 'cvAll': ui.cvOne = t.dataset.v === '0'; saveLocal(); cvShow(CV.k); break;
+    case 'cvView': CV.view = t.dataset.v; cvShow(CV.k); cvFit(); if (CV.G) CV.G.draw(); break;
+    case 'cvGo': { const i = +t.dataset.i; cvClose(); ui.cab = i; ui.all = false; ui.sec = 0; ui.part = null; ui.hl = null; setTab('olcu'); renderAll(); break; }
     case 'cutEdClose': cutEdClose(); break;
     case 'cutEdSave': cutEdSave(); break;
     case 'cutEdReset': { const m = $('#cutEd'); if (m) { cutEdApply(m.dataset.key, null); toast('Layihədəki ölçüyə qaytarıldı'); } break; }

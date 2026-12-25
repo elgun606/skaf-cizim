@@ -1166,6 +1166,7 @@ function kitVarApply(v) {
   toast('Görünüş dəyişdi' + (r.layoutWarn && r.layoutWarn.length ? ' · ' + r.layoutWarn[0] : ''));
 }
 function kitModSet(k, v, idx) {
+  if (k === 'penal.W' && (idx === undefined || idx === ui.cab) && !ui.all && P().cabinets.filter(c => E.kitRoleOf(c) === 'penal').length === 1 && $('#kwBox') && pinOK(ui.cab) && kwAsk(+v)) { const i = $('#in-c-W'); if (i && kwOn()) i.value = fin(ui.kw.W); return; }
   const p = P(), ci = idx === undefined || idx === null || isNaN(idx) ? ui.cab : idx, c = p.cabinets[ci]; if (!c) return;
   if (!pinOK(ci)) { renderCabArea(); return; }
   const o = JSON.parse(JSON.stringify(kitModO(c))), opt = { base: ui.kit && ui.kit.o };
@@ -1323,6 +1324,38 @@ function kitQuickHTML(c) {
   if (!h) return '';
   return kqWrap(h);
 }
+// ── En dəyişəndə tətbiq soruşur: yer hansı moduldan götürülsün (daralsın / çıxsın), daralanda — kimə verilsin ──
+const kwOn = () => { const c = C(); return !!(ui.kw && c && ui.kw.id === c.id && ui.kw.from === c.W); };
+function kwAsk(W) { const c = C(), p = P(); if (!c || !c.kis || !p.plan || !p.plan.on || !(W > 0)) return false; if (Math.abs(W - c.W) < 0.5) { ui.kw = null; kwDraw(); return true; }
+  if (kwOn() && ui.kw.W === W) return true; let g = null, I = null; try { I = E.kitWInfo(p, S, c.id, W, 'R') || E.kitWInfo(p, S, c.id, W, 'L'); g = I && I.rows.length ? E.kitWSuggest(p, S, c.id, W) : null; } catch (e) { logErr(e, 'kw'); return false; }
+  if (!I || !I.rows.length) return false; const any = ['R', 'L'].some(s => { const q = E.kitWInfo(p, S, c.id, W, s); return q && q.rows.some(k => q.row[k].seq.some(z => z.cut || z.del)); }); if (!any) return false;
+  ui.kw = { id: c.id, from: c.W, W, side: g ? g.side : 'R', pick: g ? g.pick : {}, free: g ? g.free : {} }; kwDraw(); setTimeout(() => { const b = $('#kwBox .kw'); if (!b) return; const q = b.getBoundingClientRect(); if (q.top < 70 || q.top > innerHeight - 200) b.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60); return true; }
+function kwDraw() { const b = $('#kwBox'); if (b) b.innerHTML = kwHTML(); }
+const KW_ROW = { low: 'Alt sıra', up: 'Üst sıra', ant: 'Antresol' };
+function kwHTML() { if (!kwOn()) return ''; const p = P(), k = ui.kw, c = C(), d = k.W - c.W, up = d > 0; let r, LT = {}; try { r = E.kitWSet(p, S, k.id, k.W, k.side, k.pick, k.free); LT = E.kitLetters(p, S); } catch (e) { logErr(e, 'kw'); return ''; } if (!r.I) return '';
+  const has = s => { const q = E.kitWInfo(p, S, k.id, k.W, s); return !!q && q.rows.some(x => q.row[x].seq.some(z => z.cut || z.del) || (up && q.row[x].free > 1)); }, sides = ['L', 'R'].filter(has);
+  const rows = r.I.rows.map(x => { const X = r.I.row[x], bl = X.seq.findIndex(q => q.fix), Q = (bl < 0 ? X.seq : X.seq.slice(0, bl)).filter(q => q.cut || (q.del && up)); if (k.side === 'L') Q.reverse();
+    const chips = Q.map(q => { const m = k.pick[q.id], z = r.w[x].res.get(q.id), nw = z ? Math.round((q.W + z.dW) * 2) / 2 : q.W, t = m === 'del' ? 'çıxır' : m === 'cut' ? fmt(q.W) + ' → ' + fmt(nw) : fmt(q.W);
+      return `<span class="kwc"><button type="button" class="btn ghost${m === 'del' ? ' kwdel' : ''}" data-act="kwPick" data-i="${esc(q.id)}" data-v="${m ? '' : q.cut ? 'cut' : 'del'}" aria-pressed="${!!m}" title="${esc(q.name)}"><b>${esc(LT[q.id] || '')}</b> <span class="info">${t}</span></button>${up && q.del ? `<button type="button" class="btn ghost kwx" data-act="kwPick" data-i="${esc(q.id)}" data-v="${m === 'del' ? '' : 'del'}" aria-pressed="${m === 'del'}" aria-label="${esc((LT[q.id] || '') + ' modulunu çıxar')}">×</button>` : ''}</span>`; });
+    if (up && X.free > 1) chips.push(`<button type="button" class="btn ghost" data-act="kwFree" data-v="${x}" aria-pressed="${!!k.free[x]}"><b>Boş yer</b> <span class="info">${fmt(Math.floor(X.free))} mm</span></button>`);
+    const s = r.short[x] || 0; return `<div class="fld"><span>${KW_ROW[x]}${s > 0.4 ? ` <b class="kwbad">hələ ${fmt(Math.ceil(s))} mm çatmır</b>` : up ? ' <b class="kwok">✓</b>' : ''}</span><div class="row kwr">${chips.join('') || '<span class="info">bu tərəfdə dəyişən modul yoxdur</span>'}</div></div>`; }).join('');
+  return `<div class="stdbox kw"><b>En ${fmt(c.W)} → ${fmt(k.W)}: ${up ? fmt(d) + ' mm haradan götürülsün?' : fmt(-d) + ' mm hansı modula verilsin?'}</b><span>${up ? 'Hərfə toxunun — həmin modul daralır, × — modul tam çıxır. Bir neçəsini seçsəniz, bərabər bölünür.' : 'Hərfə toxunun — həmin modul enlənir. Heç birini seçməsəniz, yer boş qalır.'}</span>
+    ${sides.length > 1 ? `<div class="seg" role="group">${sides.map(s => `<button type="button" data-act="kwSide" data-v="${s}" aria-pressed="${k.side === s}">${s === 'L' ? '◀ Sol tərəfdən' : 'Sağ tərəfdən ▶'}</button>`).join('')}</div>` : ''}${rows}
+    ${r.ok ? (r.note.length || r.warn.length ? `<span class="info">Nəticə: ${esc(r.note.concat(r.warn.slice(0, 2)).join(' · '))}</span>` : '') : `<span class="info">${esc(r.msg)}</span>`}
+    <div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn pri" data-act="kwGo"${r.ok ? '' : ' disabled'}>Tətbiq et</button><button type="button" class="btn ghost" data-act="kwNo">Ləğv et</button><button type="button" class="btn ghost" data-act="kwRaw">Yalnız eni dəyiş</button></div></div>`; }
+// 250 mm-dən dar modul: bir toxunuşla yanındakına qatılır
+function slimHTML(c) { if (!c.kis || c.W >= 250) return ''; let L = [], LT = {}; try { L = E.kitSlim(P(), S, c.id); LT = E.kitLetters(P(), S); } catch (e) { logErr(e, 'slim'); } if (!L.length) return '';
+  return `<div class="stdbox kw" id="slimBox"><b>Bu modul çox dardır — ${fmt(c.W)} mm</b><span>Yerini yanındakı modula verə bilərsiniz:</span><div class="row kwr">${L.map(q => `<button type="button" class="btn ghost" data-act="kwSlim" data-v="${q.to}"><b>${esc(LT[q.id] || '')}</b> <span class="info">${fmt(q.W0)} → ${fmt(q.W)}</span></button>`).join('')}</div></div>`; }
+function kwAct(a, t) { if (a === 'kwSlim') { const p = P(), r = E.kitSlim(p, S, C().id, t.dataset.v); if (!r || !r.ok) { toast('Alınmadı'); return; } p.cabinets = r.project.cabinets; ui.kw = null; ui.cab = Math.max(0, p.cabinets.findIndex(c => c.id === r.id)); ui.sec = 0; ui.part = null; ui.hl = null; ui.kreg = null; touchP(); renderOlcu(); mark3D(); renderTop(); toast('Dar modul qatıldı: ' + fmt(r.W0) + ' → ' + fmt(r.W) + ' mm'); return; }
+   if (!kwOn()) { ui.kw = null; kwDraw(); return; } const k = ui.kw, p = P(), v = t.dataset.v;
+  if (a === 'kwPick') { k.pick = Object.assign({}, k.pick); if (v) k.pick[t.dataset.i] = v; else delete k.pick[t.dataset.i]; kwDraw(); return; }
+  if (a === 'kwFree') { k.free = Object.assign({}, k.free, { [v]: !k.free[v] }); kwDraw(); return; }
+  if (a === 'kwSide') { k.side = v; k.pick = {}; k.free = {}; kwDraw(); return; }
+  if (a === 'kwNo') { ui.kw = null; renderCabArea(); return; }
+  if (a === 'kwRaw') { const W = k.W; ui.kw = null; C().W = W; p.cabinets[ui.cab] = E.normCabinet(C(), S); touchP(); renderOlcu(); mark3D(); renderTop(); toast('Yalnız bu modulun eni dəyişdi'); return; }
+  const id = k.id, W0 = k.from, r = E.kitWSet(p, S, id, k.W, k.side, k.pick, k.free); if (!r.ok) { toast(r.msg); return; }
+  p.cabinets = r.project.cabinets; if (r.project.kit) p.kit = r.project.kit; const W1 = k.W; ui.kw = null; ui.cab = Math.max(0, p.cabinets.findIndex(c => c.id === id)); ui.sec = 0; ui.part = null; ui.hl = null; ui.kreg = null; touchP(); renderOlcu(); mark3D(); renderTop();
+  toast('En ' + fmt(W0) + ' → ' + fmt(W1) + ' mm' + (r.drop ? ' · ' + r.drop + ' modul çıxdı' : '') + (r.note.length ? ' · ' + r.note[0] : '')); }
 // Yan-yana modulları birlikdə yenidən bölmək: neçə modul, neçə qapı (və ya siyirmə)
 function kitRegHTML(c) {
   if (!c || !c.kis || ui.all) return '';
@@ -1398,6 +1431,7 @@ function kqGrow(side) {
   kqApply(r, r.ok ? '«' + r.project.cabinets[ui.cab].name + '» ' + (side === 'L' ? 'sola' : 'sağa') + ' uzandı · en ' + fmt(W0) + ' → ' + fmt(r.W) + ' mm' + (r.capped ? ' (ən böyük en) — ' + fmt(r.left) + ' mm boş qaldı, ora ayrıca modul qoyun' : '') : '');
 }
 function kitModBind() {
+  document.addEventListener('change', e => { const t = e.target; if (t && t.dataset && t.dataset.k === 'c.W' && ui.kw && C() && Math.abs(parseFloat(String(t.value).replace(',', '.')) - C().W) < 0.5) { ui.kw = null; kwDraw(); } }, true);
   document.addEventListener('change', e => { const t = e.target; if (t && t.dataset && t.dataset.kqto !== undefined && t.value) { const g = t.value; t.value = ''; kqTo(t.dataset.k, t.dataset.v, g); } });
   document.addEventListener('click', e => { const t = e.target;
     if (t.closest && t.closest('[data-all-on]')) { allOn(); return; }
@@ -1602,8 +1636,8 @@ function renderCabArea() {
     return;
   }
   el.innerHTML = `
-    <div class="edw">${c.kis || (P().plan && P().plan.on) ? colHTML(ui.cab) : ''}<div class="dims" id="dimsBox">${stepFld('c.W', 'En', c.W, 10, 150, 6000)}${stepFld('c.H', 'Hündürlük', c.H, 10, 150, 3500)}${stepFld('c.D', 'Dərinlik', c.D, 10, 100, 1200)}</div>
-    ${kitchenChips(c)}
+    <div class="edw">${c.kis || (P().plan && P().plan.on) ? colHTML(ui.cab) : ''}<div class="dims" id="dimsBox">${stepFld('c.W', 'En', kwOn() ? ui.kw.W : c.W, 10, 150, 6000)}${stepFld('c.H', 'Hündürlük', c.H, 10, 150, 3500)}${stepFld('c.D', 'Dərinlik', c.D, 10, 100, 1200)}</div>
+    <div id="kwBox">${kwHTML()}</div>${slimHTML(c)}${kitchenChips(c)}
     <div class="edb">${E.KBASE_ROLES.includes(E.kitRoleOf(c)) ? kitQuickHTML(c) + kitModHTML(c) : kitModHTML(c) + kitQuickHTML(c)}${trayHTML('cab')}${gapBoxHTML('cab')}${kitRegHTML(c)}${obBoxHTML('cab')}${seamBoxHTML('cab')}${pinHTML(c)}</div></div>
     ${hasBgap(c) ? `<div class="line" style="margin-top:8px"><span>Arxada boru boşluğu<br><span class="info">su, kanalizasiya üçün — dəzgah və qapı xətti yerində qalır, modul dayazlaşır</span></span>${mmIn('c.bgap', c.bgap || 0, 0, 250, 'in-c-bgap', 'mm', 'Arxada boru boşluğu')}</div>` : ''}
     <div class="info" data-out="depthinfo" style="margin-top:6px">${depthInfo(c)}</div>${pushCabHTML(c)}
@@ -7308,7 +7342,7 @@ function kstdPick(v, f, typed) {
   const c = C(), kt = c && E.kitchenOf(c), K = kt && E.KSTD[kt]; if (!K || !['W', 'H', 'D', 'elev'].includes(f)) return;
   const rg = f === 'elev' ? K.elev : K[f + 'r'];
   if (!isFinite(v) || v < rg[0] || v > rg[1]) { toast('Mətbəx ' + K.name + ': ' + rg.join('–') + ' mm arasında yazın'); renderCabArea(); return; }
-  v = Math.round(v); if (f === 'D') setPath('c.D', v); else c[f] = v; afterEdit('c.' + f, 'btn');
+  v = Math.round(v); if (f === 'D') setPath('c.D', v); else if (f !== 'W' || !kwAsk(v)) c[f] = v; afterEdit('c.' + f, 'btn');
   S.std = S.std || {}; S.std[c.kind] = Object.assign({}, S.std[c.kind] || {}, { [f]: v });
   const list = f === 'elev' ? (K.elevStd || []) : K[f];
   if (typed && !list.includes(v)) { S.kchip = S.kchip || {}; const q = S.kchip[kt] = S.kchip[kt] || {}; q[f] = (q[f] || []).filter(x => x !== v).concat([v]); }
@@ -7597,7 +7631,7 @@ function renderKit() {
   ${o.hood.type !== 'none' ? `<div class="fld"><span>Eni</span>${seg('o.hood.W', o.hood.W, [[500, '500'], [600, '600'], [900, '900']])}</div>
   <div class="grid3">${num('o.hood.clr', o.hood.clr, 'Plitədən hündürlük', 400, 1000)}</div>
   ${o.hood.type === 'built' ? `<div class="fld"><span>Aspirator modulunun altı</span>${seg('o.hood.align', o.hood.align, [['clr', 'Plitədən hündürlüyə görə (standart)'], ['line', 'Üst modulların altı ilə bir xətdə']])}</div>
-    <div class="fld"><span>Aspirator modulunun eni<br><span class="info">yanında 250 mm-dən dar yer qalanda</span></span>${seg('o.hood.fit', o.hood.fit, [['keep', 'Öz enində qalır — ' + fmt(o.hood.W) + ' (standart)'], ['widen', 'Dar yerə qədər enlənir']])}</div>` : ''}
+    <div class="fld"><span>Aspirator modulunun eni<br><span class="info">yanında 250 mm-dən dar yer qalanda</span></span>${seg('o.hood.fit', o.hood.fit, [['keep', 'Öz enində qalır — ' + fmt(o.hood.W) + ' (standart)'], ['widen', 'Dar yerə qədər enlənir']])}</div>${o.hood.fit !== 'widen' && o.upper.on ? `<div class="fld"><span>Aspiratorun yanında dar yer (150–250 mm)<br><span class="info">əvvəlcə plitə ilə aspirator sürüşdürülür ki, dar yer qalmasın; mümkün olmasa — bu</span></span>${seg('o.upper.slim', o.upper.slim, [['open', 'Açıq rəf, qapısız (standart)'], ['door', 'Dar şkaf, qapılı'], ['plank', 'Planka ilə bağlansın']])}</div>` : ''}` : ''}
   <p class="info" style="margin:0">Tövsiyə: qazda 650–750, elektrik / induksiyada 550–650 mm. ${o.hood.type === 'built' ? (o.hood.align === 'line' ? 'Aspirator modulunun altı üst modulların altı ilə bir xətdədir (səthdən ' + fmt(o.upper.gap) + ' mm), altı aspirator üçün kəsilir.' : 'Aspirator modulunun altı plitədən ' + fmt(o.hood.clr) + ' mm yuxarıdan başlayır (səthdən ' + fmt(o.hood.clr) + ', üst modulların altı isə ' + fmt(o.upper.gap) + ' mm) — ona görə aspirator modulu qısa görünür.') + ' Üstü həmişə üst modulların üstü ilə bir xətdədir — bu seçim yalnız altını dəyişir. Seçim yadda qalır.' : 'Plitənin üstündə modul qoyulmur — aspiratorun yeri boş saxlanılır.'}</p>` : ''}
   <h4 class="kitsub">Əlavə penal</h4>
   <div class="fld"><span>Sayı</span>${seg('o.penal.n', o.penal.n, [[0, 'Yoxdur'], [1, '1'], [2, '2'], [3, '3']])}</div>
@@ -11662,7 +11696,7 @@ function fpMoveFill() {
 const hasBgap = c => !!c && c.kis && c.pw >= 0 && E.kitchenOf(c) === 'base';
 function setPath(k, v) {
   if ((k === 'c.bgap' || (k === 'c.D' && C() && C().bgap !== undefined)) && hasBgap(C())) { E.kitGapDepth(C(), k === 'c.bgap' ? { gap: v } : { D: v }); const p = P(); if (p.plan && p.plan.on) { p.cabinets[ui.cab] = E.normCabinet(C(), S); E.kitReObst(p, S, C().pw); } return; }
-  if (k === 'c.W' && !pinOK()) { setTimeout(renderCabArea, 0); return; } if (k.startsWith('c.gen.') && C() && C().gen && !ui.genPrev) ui.genPrev = E.clone(C().gen);   // «Ləğv et» basılsa köhnə dəyər qayıtsın
+  if (k === 'c.W' && !pinOK()) { setTimeout(renderCabArea, 0); return; } if (k === 'c.W' && kwAsk(v)) return; if (k.startsWith('c.gen.') && C() && C().gen && !ui.genPrev) ui.genPrev = E.clone(C().gen);   // «Ləğv et» basılsa köhnə dəyər qayıtsın
   const a = k.split('.'); let o = target(a[0]); if (!o) return; for (let i = 1; i < a.length - 1; i++) { if (o[a[i]] == null) o[a[i]] = {}; o = o[a[i]]; } o[a[a.length - 1]] = v; }
 function parseVal(t, final) {
   const ty = t.dataset.type || 'text';
@@ -11872,6 +11906,7 @@ async function act(a, t) {
     case 'kqD': kqDoorSet(t.dataset.k, t.dataset.v); break;
     case 'kqOpn': kqOpnSet(t.dataset.v); break;
     case 'kq': kqSet(t.dataset.k, t.dataset.v); break;
+    case 'kwSlim': case 'kwPick': case 'kwFree': case 'kwSide': case 'kwNo': case 'kwRaw': case 'kwGo': kwAct(a, t); break;
     case 'kqTo': kqTo(t.dataset.k, t.dataset.v, t.dataset.g); break;
     case 'kregT': case 'kregN': case 'kregM': case 'kregGo': case 'kregWGo': kregAct(a, t.dataset.v); break;
     case 'kqGrow': kqGrow(t.dataset.v); break;
@@ -12256,7 +12291,7 @@ async function act(a, t) {
     case 'inc': case 'dec': {
       const st = t.closest('.step'), k = st.dataset.k, step = +st.dataset.step, min = +st.dataset.min, max = +st.dataset.max;
       if (k === 'secs') { setSecCount(C().sections.length + (a === 'inc' ? 1 : -1)); break; }
-      let cur = +getPath(k) || (k === 'c.qty' ? 1 : 0);
+      let cur = (k === 'c.W' && kwOn() ? ui.kw.W : +getPath(k)) || (k === 'c.qty' ? 1 : 0);
       if (k === 'pm.hingeN') { const inf = partInfo(); if (inf && inf.p.hinges) cur = inf.p.hinges.n; const mm = target('pm'); delete mm.hingePos; }
       const v = Math.min(max, Math.max(min, cur + (a === 'inc' ? step : -step)));
       if (v === cur) break;

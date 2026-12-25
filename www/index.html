@@ -460,6 +460,14 @@ body.chipdrag,body.chipdrag *{cursor:grabbing!important}
 .mirs button{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:84px;padding:7px 4px;border:1.5px solid var(--rule);border-radius:10px;background:var(--bg);color:inherit;font:inherit;font-size:11.5px;line-height:1.2;text-align:center;cursor:pointer}
 .mirs svg{width:44px;height:44px;fill:#cfdde3;stroke:currentColor;stroke-width:1.2;stroke-linejoin:round}
 .mirs button[aria-pressed=true]{border-color:#2f6fe0;box-shadow:inset 0 0 0 1.5px #2f6fe0;font-weight:600}
+.libmap{display:grid;gap:3px;width:100%;max-width:560px;max-height:440px;margin:0 auto}
+.libmap button{min-width:0;min-height:0;padding:2px;border:1px solid var(--line,#bbb);border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;color:#2b2520;font-size:12px;line-height:1.15;cursor:pointer}
+.libmap button small{font-size:10px;opacity:.75;white-space:nowrap}
+.libmap button.k-void{border-style:dashed;color:inherit}
+.libmap button.k-arc{border-radius:40px 40px 6px 6px}
+.libmap button.alt{box-shadow:inset 0 -5px 0 #8a5a2b}
+.libmap button[aria-pressed=true]{outline:3px solid var(--accent,#1a73e8);outline-offset:-1px}
+.libsz{display:flex;align-items:center;gap:8px;margin:3px 0}.libsz>span{min-width:18px;text-align:right}.libsz .step{flex:1}
 .gens{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px}
 .gen{flex:0 0 auto;width:132px;display:flex;flex-direction:column;align-items:center;gap:4px;border:1.5px solid var(--rule);border-radius:12px;background:var(--bg);padding:6px;font-size:12px;cursor:pointer}
 .gen[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}

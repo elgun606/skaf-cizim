@@ -89,7 +89,7 @@ ok(tplCh.size >= 150, 'seçim çox az şablonda işləyir: ' + tplCh.size);
 { const src = fs.readFileSync(require('path').join(__dirname, '../www/js/app.js'), 'utf8').split('\n');
   const grab = name => { const i = src.findIndex(l => l.startsWith('function ' + name + '(')); let j = i + 1; while (j < src.length && !/^(async function |function |const |let |\/\/|\/\*)/.test(src[j])) j++; return src.slice(i, j).join('\n'); };
   let edits = [], cab = E.normCabinet(E.newCabinet('truDesk', S), S);
-  const ctx = { E, S, C: () => cab, ui: {}, HP_OPTS: [['', 'Avto']], HO_OPTS: [['', 'Avto'], ['v', 'Şaquli'], ['h', 'Üfüqi']], toast: () => {}, glazeHTML: () => '', afterEdit: k => edits.push(k), esc: x => String(x), console, Object, String, Math, JSON };
+  const ctx = { E, S, C: () => cab, ui: {}, HP_OPTS: [['', 'Avto']], HO_OPTS: [['', 'Avto'], ['v', 'Şaquli'], ['h', 'Üfüqi']], toast: () => {}, glazeHTML: () => '', afterEdit: k => edits.push(k), fkSeg: () => '', fkOwnGap: () => '', esc: x => String(x), console, Object, String, Math, JSON };
   vm.createContext(ctx); vm.runInContext(grab('levelOf') + '\n' + grab('fpDoorHTML') + '\n' + grab('fpCmd'), ctx);
   ok(ctx.levelOf('c.ffit.s') === 'cons', 'şkaf seçimi menyunu yeniləməli');
   const fp = cab.panels.find(p => p.name === 'Mərkəzi siyirmə'), h = ctx.fpDoorHTML(fp);

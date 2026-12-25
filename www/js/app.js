@@ -907,6 +907,41 @@ function asmAllSet(k0, v) {
   toast((nm ? nm + ' ' + (k === 'asmTop' ? 'üst' : 'alt') + ' panel' : k === 'asmTop' ? 'Üst panel' : 'Alt panel') + ': ' + (v === 'over' ? 'yanların üstündə' : v === 'under' ? 'yanların altında' : v === 'rails' ? '2 planka' : 'yanların arasında') + ' (' + n + ')' + (skip ? ' · ' + skip + ' sokol panelli dəyişmədi' : '') + (full ? ' · ' + full + ' antresolun altı tam örtülmür, bütöv panel qaldı' : ''));
   touchP(); renderOlcu(); mark3D(); renderTop();
 }
+// ── Fasadın növü və zazoru — bütün yerlərdə eyni seçim: bir qapı, toplu, modul, qrup, şablon ──
+const FG_V = [2, 3, 4, 5, 6];
+const fkSeg = (act, cur, o) => { o = o || {}; return `<div class="seg wrap fkseg" role="group" aria-label="Qapının növü">${E.FAC_KINDS.filter(([k]) => !o.mat || !E.isGlassK(k)).map(([k, l]) => `<button type="button" data-act="${act}"${o.k ? ` data-k="${o.k}"` : ''}${o.id ? ` data-id="${esc(o.id)}"` : ''} data-v="${o.pre || ''}${k}" aria-pressed="${cur === k}">${l}</button>`).join('')}</div>`; };
+// növün ümumi zazoru (iki fasad arası); LDSP-də ölçü PVC-yə görədir
+function fkGapHTML(k) {
+  if (!k) return ''; if (k === 'ldsp') return `<p class="info fkgap" style="margin:0">LDSP: qapılar arası ${dec(S.doorGap, 1)} mm, kəsim ölçüsündən PVC-nin qalınlığı çıxılır (indi ${dec(S.edge.facade, 1)} mm). PVC seçimi: Ayarlar → PVC kromka.</p>`;
+  const v = E.facGapOf(S, k), np = [...new Set(P().cabinets.map(c => c.facade))].map(id => E.matById(S, id)).find(m => m && E.facKind(m) === k && E.FAC_NOPR.includes(m.id) && !(m.m2 > 0) && !(m.price > 0));
+  return `<div class="fld fkgap"><span>Zazor: ${E.FAC_KN[k]}<br><span class="info">iki fasad arasındakı boşluq, hər kənardan yarısı. ${k === 'akril' ? 'Akrilin kənarına PVC vurulur, kəsimdən LDSP kimi çıxılır' : 'PVC yoxdur, kəsimdən heç nə çıxılmır'}. Bütün layihələrdə bu növün standartıdır</span></span><div class="row" style="gap:6px;flex-wrap:wrap"><div class="seg" role="group">${FG_V.map(x => `<button type="button" data-act="fkGap" data-k="${k}" data-v="${x}" aria-pressed="${v === x}">${x} mm${x === E.FAC_GAP0 ? ' (standart)' : ''}</button>`).join('')}</div>${mmIn('set.facGap.' + k, v, 0, 12, 'in-fg-' + k, 'mm', 'Zazor: ' + E.FAC_KN[k])}</div></div>${np ? `<p class="info" style="margin:0">«${esc(np.name)}» materialının qiyməti yazılmayıb — hesabda 0 ₼. Ayarlar → Materiallar.</p>` : ''}`;
+}
+// bir fasadın öz zazoru (pm.fg / fp.fg)
+const fkOwnGap = (path, k, own) => k === 'ldsp' ? fkGapHTML(k) : `<div class="fld fkgap"><span>Zazor — bu fasad üçün<br><span class="info">iki fasad arasındakı boşluq; ümumi standart «Qapılar» rejimində dəyişir</span></span><div class="seg" role="group"><button type="button" data-set="${path}" data-v="" aria-pressed="${own === undefined}">Ümumi: ${dec(E.facGapOf(S, k), 1)} mm (standart)</button>${FG_V.map(x => `<button type="button" data-set="${path}" data-v="${x}" aria-pressed="${own === x}">${x}</button>`).join('')}</div></div>`;
+// bir qapının növü: m — c.mods yazısı
+function fkMod(m, c, k) {
+  if (E.isGlassK(k)) { m.style = k; if (k === 'alu' && !m.prof) m.prof = { c: 'silver', w: 20 }; if (k === 'glass' && m.lock && m.lock.t === 'cam') m.lock.t = 'glass'; ['gz', 'gzs', 'gzm', 'gzt', 'gzf', 'gzg', 'gzn'].forEach(q => delete m[q]); return; }
+  if (c.kglass) { if (m.style !== 'cnc') m.style = 'flat'; } else if (E.isGlassK(m.style)) delete m.style;
+  if (E.facKind(E.matById(S, c.facade)) === k) delete m.matId; else { m.matId = E.facMatId(S, k, m.matId || c.facade); if (E.ensureDecor(S, m.matId)) touchS(); }
+  if (!['paint', 'mem', 'akril'].includes(k)) { delete m.col; delete m.colName; }
+}
+function fkPanel(fp, c, k) {
+  if (E.isGlassK(k)) { E.glassPanel(fp, k); return; } ['dst', 'gl', 'pfc', 'pfw'].forEach(q => delete fp[q]);
+  if (E.facKind(E.matById(S, c.facade)) === k) { fp.mat = 'facade'; if (fp.edge === 0) fp.edge = -1; } else { fp.mat = E.facMatId(S, k, fp.mat); if (E.ensureDecor(S, fp.mat)) touchS(); fp.edge = /^mdf/.test(fp.mat) ? 0 : fp.edge === 0 ? -1 : fp.edge; }
+}
+function fkDone(r, nm) { if (!r.n) { toast(r.skip ? 'Şüşə qoyulacaq qapı yoxdur' : 'Bu qrupda mebel yoxdur'); return; } touchS(); toast(nm + ': ' + E.FAC_KN[r.kind] + ' (' + r.n + ' mebel' + (r.skip ? ', ' + r.skip + ' mebeldə qapı yoxdur' : '') + ')'); fkDraw(); }
+function fkDraw() { touchP(); renderOlcu(); mark3D(); renderTop(); safeAll([renderChips, renderCabArea, renderWarn]); if ($('#doorsBody') && $('#doorsBody').offsetParent) renderDoors(); if (!$('#shPart').hidden && ui.part) safeAll([renderPart]); }
+function fkAct(a, t) {
+  const p = P(), c = C(), v = t.dataset.v;
+  if (a === 'fkGap') { S.facGap[t.dataset.k] = +v; fkGapSet(); toast('Zazor: ' + E.FAC_KN[t.dataset.k] + ' — ' + v + ' mm'); return; }
+  if (a === 'fkAll') { fkDone(E.setFacKind(p, S, DCG.g, v, { deco: DCG.deco }), DCG.g === 'all' ? 'Bütün qapılar' : (E.FAC_GROUPS.find(x => x[0] === DCG.g) || [, ''])[1]); return; }
+  if (!c || !pinOK(ui.cab)) { renderCabArea(); return; }
+  if (a === 'fkCab') { fkDone(E.setFacKind(p, S, 'all', v, { ids: [c.id] }), c.name); return; }
+  if (a === 'fkPm') { fkMod(target('pm'), c, v); afterEdit('pm.style', 'btn'); return; }
+  if (a === 'fkFp') { const fp = (c.panels || []).find(x => x.id === t.dataset.id); if (!fp) return; fkPanel(fp, c, v); fp.usr = Object.assign({}, fp.usr, { mat: 1, dst: 1, gl: 1, pfc: 1, pfw: 1 }); afterEdit('fp.dst', 'btn'); }
+}
+function fkGapSet() { touchS(); S = E.normSettings(S); const p = P(); p.cabinets = p.cabinets.map(c => E.normCabinet(c, S)); REV++; saveLocal(); fkDraw(); }
+function fkCabHTML(c) { const k = E.cabFacKind(c, S); return `<div class="fld"><span>Fasadın növü${k ? '' : ' <span class="info">· qapılarda fərqlidir</span>'}<br><span class="info">bu mebelin bütün qapıları və siyirmə üzləri; şüşə yalnız qapılara qoyulur</span></span>${fkSeg('fkCab', k)}</div>${fkGapHTML(k)}`; }
 // Qapıların rəngi birdən — bütün mebel növlərində; qrup: hamısı (standart) / alt / üst / antresol / penal / digər
 const DCG = { g: 'all', deco: false };
 function doorColGroups() { const cabs = P().cabinets, n = {}; cabs.forEach(c => { const g = E.facGroupOf(c); n[g] = (n[g] || 0) + 1; }); return E.FAC_GROUPS.filter(([g]) => g === 'all' || n[g]).map(([g, l]) => [g, l, g === 'all' ? cabs.length : n[g]]); }
@@ -915,9 +950,10 @@ function doorColHTML() {
   const cabs = P().cabinets.filter(c => DCG.g === 'all' || E.facGroupOf(c) === DCG.g), u = [...new Set(cabs.map(c => c.facade))], cur = u.length === 1 ? u[0] : '';
   const nm = (gs.find(x => x[0] === DCG.g) || [, 'Hamısı'])[1];
   const opt = `${cur ? '' : '<option value="" selected>— qarışıq —</option>'}${S.materials.map(m => `<option value="${esc(m.id)}"${m.id === cur ? ' selected' : ''}>${esc(m.name)} · ${fmt(m.t)} mm</option>`).join('')}`;
-  return `<div class="fld allmat dcol"><span>Qapıların və fasadların rəngi</span>
+  return `<div class="fld allmat dcol"><span>Qapıların və fasadların növü, rəngi</span>
     ${gs.length > 2 ? `<div class="seg wrap" role="group" aria-label="Hansı qapılar">${gs.map(([g, l, n]) => `<button type="button" data-act="dcolGrp" data-v="${g}" aria-pressed="${DCG.g === g}">${l}${g === 'all' ? ' (standart)' : ''} <small>${n}</small></button>`).join('')}</div>` : ''}
     <span class="info">${DCG.g === 'all' ? 'bütün mebellərin bütün qapıları və siyirmə üzləri birdən' : esc(nm) + ' — yalnız bunların qapıları'}${u.length > 1 ? ' · indi fərqli rənglər var' : ''}. Qapıya ayrıca verilmiş rəng də sıfırlanır.</span>
+    ${(() => { const ks = [...new Set(cabs.map(c => E.cabFacKind(c, S)))], k = ks.length === 1 ? ks[0] : ''; return `<div class="fld"><span>Qapının növü${k ? '' : ' <span class="info">· indi fərqlidir</span>'}</span>${fkSeg('fkAll', k)}</div>${fkGapHTML(k)}<span class="info">Rəng və material:</span>`; })()}
     ${decPick('dcolSet', cur, DCG.g)}
     <div class="line"><span>Dekor yan panellər və plankalar da<br><span class="info">${DCG.deco ? 'yan panellər (bakavin), nalıçnik və tac da qapı rəngində olur' : 'yan panellər (bakavin), nalıçnik və tac öz rəngində qalır (standart)'}</span></span><button type="button" class="sw" role="switch" aria-checked="${DCG.deco}" data-act="dcolDeco" aria-label="Dekor panellər də"></button></div>
     <details class="mpall"><summary>Bütün materiallar (siyahı, qalınlıq)</summary><select class="inp" data-all="facade" aria-label="Qapıların rəngi">${opt}</select></details></div>`;
@@ -1046,7 +1082,7 @@ const ED_O = (() => {
   [2, 3, 4, 5].forEach(n => { O['n' + n] = drw(n); }); return O;
 })();
 const ED_K = {   // seçimin açarı → dəyər → şəkil
-  'kq:door': v => v, 'kqZ': v => v, 'kq:drN': v => 'n' + v, 'kq:glass': v => +v ? 'glass' : 'flat', 'kqD:style': v => v ? 'glass' : 'flat', 'kqD:op': v => v, 'gOpen': v => v, 'kqOpn': v => v, 'kq:hinge': v => v, 'kq:acc': v => 'a_' + v.split(':')[0], 'gClad': v => 'c_' + v, 'antJ': v => 'j_' + v,
+  'kq:door': v => v, 'kqZ': v => v, 'kq:drN': v => 'n' + v,  'kqD:op': v => v, 'gOpen': v => v, 'kqOpn': v => v, 'kq:hinge': v => v, 'kq:acc': v => 'a_' + v.split(':')[0], 'gClad': v => 'c_' + v, 'antJ': v => 'j_' + v,
   'm:fridge.type': v => v, 'm:fridge.box': v => 'f_' + v, 'm:fridge.to': v => v, 'm:extra.tover': v => 'tv_' + v, 'm:extra.fcov': v => 'fc_' + v, 'm:extra.ffit': v => 'ff_' + v, 'm:fridge.doors': v => v, 'm:hob.gas': v => +v ? 'gas' : 'ind', 'm:role': v => ({ base: 2, drawers: 'drw' })[v] || v, 'm:noOven': v => +v ? 'ovn' : 'drw', 'm:ant.handle': v => 'h_' + v, 'm:mw.place': v => v === 'none' ? '' : 'ovn', 'm:wm.type': v => v === 'built' ? 1 : '',
   's:c.top': v => ({ between: 't_full', over: 't_over', rails: 't_rails' })[v], 's:c.bottom': v => ({ between: 'c_mat', under: 'b_under' })[v], 'a:btop': v => 't_' + v,
 };
@@ -1055,7 +1091,7 @@ function edDecor(root) {
   $$('.fld>span:first-child,.line>span:first-child,.box>summary,.cons summary,.kith,.kstd>b,.kchips>span:first-child,.panes button,.allhead>b', root).forEach(e => {
     if (e.querySelector(':scope>.eic,:scope>svg:not(.chev)')) return; const own = [...e.childNodes].filter(n => n.nodeType === 3 || (n.nodeType === 1 && /^(B|SPAN)$/.test(n.tagName) && !/info|tag/.test(n.className))).map(n => n.textContent).join(' ');
     const i = e.closest('.panes') ? ({ sec: edSvg('shelf', 'b'), cons: edSvg('box', 'v'), room: edSvg('room', 'g'), niche: edSvg('size', 'b'), sum: edSvg('note', 'n') })[e.dataset.v] : edIconOf(own); if (i) e.insertAdjacentHTML('afterbegin', i); });
-  $$('.seg', root).forEach(g => { if (g.classList.contains('pic')) return; const B = [...g.children].filter(b => b.tagName === 'BUTTON'), P = B.map(edOptOf); if (P.filter(Boolean).length < Math.min(2, B.length) || !B.length) return;
+  $$('.seg', root).forEach(g => { if (g.classList.contains('pic') || g.classList.contains('fkseg')) return; const B = [...g.children].filter(b => b.tagName === 'BUTTON'), P = B.map(edOptOf); if (P.filter(Boolean).length < Math.min(2, B.length) || !B.length) return;
     g.classList.add('pic'); B.forEach((b, i) => { const t = b.firstChild; if (P[i] && t && t.nodeType === 3) t.data = t.data.replace(/^[◧⬆⬇]\uFE0E?\s*/, ''); b.insertAdjacentHTML('afterbegin', P[i] || '<svg class="eop" viewBox="0 0 44 40" aria-hidden="true"><path d="M14 12l16 16M30 12L14 28"/></svg>'); }); });
 }
 // yuxarıdakı sürətli keçid: yalnız bu modulda olan bölmələr
@@ -1254,11 +1290,12 @@ function kqDoorCur(c) { const D = kqDoors(c); return D.find(d => ui.kqSc && d.ke
 function kqScHTML(c) { const G = kqGrps(), D = kqDoors(c), cur = kqScOf(c), L = (D.length ? ['door'] : []).concat('mod', G, G.length > 1 ? ['all'] : []); if (L.length < 3 && cur === 'mod') return '';
   return `<div class="fld" id="kqScope"><span>Seçim hara aid olsun<br><span class="info">əvvəl yeri, sonra aşağıda seçimi basın</span></span><div class="seg edmini" role="group" style="flex-wrap:wrap">${L.map(v => `<button type="button" data-act="kqSc" data-v="${v}" aria-pressed="${cur === v}">${KQ_SC_T[v]}</button>`).join('')}</div></div>`; }
 // bir qapı: açılış, fasad, petlə tərəfi — qalanı qapının öz pəncərəsində
-function kqDoorHTML(c) { const D = kqDoors(c), d = kqDoorCur(c); if (!d) return '<span class="info">Bu modulda qapı yoxdur.</span>'; const m = (c.mods || {})[d.key] || {}, st = m.style || c.kglass || 'flat', op = d.lift ? 'up' : d.flap ? 'down' : 'side', nA = D.filter(q => q.name === 'Antresol qapısı').length; let i = 0, j = 0;
+function kqDoorHTML(c) { const D = kqDoors(c), d = kqDoorCur(c); if (!d) return '<span class="info">Bu modulda qapı yoxdur.</span>'; const m = (c.mods || {})[d.key] || {}, op = d.lift ? 'up' : d.flap ? 'down' : 'side', nA = D.filter(q => q.name === 'Antresol qapısı').length; let i = 0, j = 0;
   const nm = q => q.name === 'Antresol qapısı' ? 'Antresol' + (nA > 1 ? ' ' + (++j) : '') : 'Qapı ' + (++i), b = (k, v, l, on) => `<button type="button" data-act="kqD" data-k="${k}" data-v="${v}" aria-pressed="${!!on}">${l}</button>`;
-  const gD = d.name === 'Antresol qapısı' ? 'ant' : E.kitGrpOf(c), glD = ['glass', 'alu'].includes(st);
+  const gD = d.name === 'Antresol qapısı' ? 'ant' : E.kitGrpOf(c), fkD = E.partFacKind(d, S, E.matById(S, c.facade));
   return `<div class="fld"><span>Hansı qapı <span class="info">(soldan sağa)</span></span>${modChips(D.map(q => ({ id: q.key, l: nm(q), s: fmt(q.box.sx) + '×' + fmt(q.box.sy), on: q.key === d.key, v: 1 })), 'kqDoor')}</div>
-    <div class="fld ka"><span>Fasad</span>${kqToBtn('glass', glD ? 1 : 0, gD)}<div class="seg" role="group">${b('style', '', 'Adi', !['glass', 'alu'].includes(st))}${b('style', 'alu', 'Şüşəli (alüminium çərçivə)', ['glass', 'alu'].includes(st))}</div></div>
+    <div class="fld ka"><span>Fasad</span>${kqToBtn('fk', fkD, gD)}${fkSeg('kqD', fkD, { k: 'fk' })}</div>
+    ${fkGapHTML(fkD)}
     ${E.isCornerKind(c.kind) ? '' : `<div class="fld ka"><span>Qapı hara açılır</span>${kqToBtn('opn', op, gD)}<div class="seg" role="group">${OPN_L.map(([v, l]) => b('op', v, l, op === v)).join('')}</div></div>`}
     <div class="row"><button type="button" class="btn ghost" data-act="kqDoorAll">Qapının bütün ayarları (petlə, tutacaq, ölçü)</button></div>`; }
 // ── hər seçimin sağında: modulda edilən seçim bir basmaqla bütün qrupa (▾ — başqa qrupa və ya hamısına) keçir ──
@@ -1285,7 +1322,7 @@ function kqTo(k, v, g) { const c = C(); if (!c || !g) return; const p = P(), gs 
 function kqGrpHTML(sc) { const p = P(), gs = kqGs(sc), Q = E.kitManyState(p, S, gs), b = (k, v, l, on) => `<button type="button" data-act="kq" data-k="${k}" data-v="${v}" aria-pressed="${!!on}">${l}</button>`, seg = (lbl, items, cur) => `<div class="fld"><span>${lbl}${cur === '' ? ' <span class="info">· modullarda fərqlidir</span>' : ''}</span><div class="seg" role="group" aria-label="${esc(lbl)}" style="flex-wrap:wrap">${items.join('')}</div></div>`; let h = '';
   if (Q.door !== null) h += seg('Qapılar', [['open', 'Açıq (qapısız)'], ['1', '1 qapı'], ['2', '2 qapı']].concat(Q.up ? [['lift', 'Yuxarı açılan (lift)']] : [], Q.low && gs.includes('base') ? [['drw', 'Siyirmələr']] : []).map(([v, l]) => b('door', v, l, Q.door === v)), Q.door);
   if (Q.drN !== null) h += seg('Siyirmə sayı', [2, 3, 4, 5].map(n => b('drN', n, n, Q.drN === String(n))), Q.drN);
-  if (Q.glass !== null) h += seg('Fasad', [b('glass', 0, 'Adi', Q.glass === 'false'), b('glass', 1, 'Şüşəli (alüminium çərçivə)', Q.glass === 'true')], Q.glass);
+  if (Q.fk !== null) h += `<div class="fld"><span>Fasad${Q.fk === '' ? ' <span class="info">· modullarda fərqlidir</span>' : ''}</span>${fkSeg('kq', Q.fk, { k: 'fk' })}</div>${fkGapHTML(Q.fk)}`;
   const O = gs.map(g => E.kitGrpState(p, S, g)).filter(q => q.doors), o = [...new Set(O.map(q => q.open))]; if (O.length) h += seg('Qapı hara açılır', OPN_L.map(([v, l]) => `<button type="button" data-act="kqOpn" data-v="${v}" aria-pressed="${o.length === 1 && o[0] === v}">${l}</button>`), o.length === 1 ? o[0] : '');
   if (gs.includes('wall')) { const L = [...new Set(p.cabinets.filter(cladOK).map(cladOf))]; if (L.length) h += seg('Üst modulun altı — qapı rəngində', CLAD_L.map(([v, l]) => `<button type="button" data-act="gClad" data-v="${v}" aria-pressed="${L.length === 1 && L[0] === v}">${l}</button>`), L.length === 1 ? L[0] : ''); }
   if (Q.shelves !== null) h += seg('Rəf sayı', [0, 1, 2, 3, 4, 5, 6].map(n => b('shelves', n, n, Q.shelves === String(n))), Q.shelves);
@@ -1295,7 +1332,7 @@ function kqGrpHTML(sc) { const p = P(), gs = kqGs(sc), Q = E.kitManyState(p, S, 
   const ak = Object.keys(Q.acc); if (ak.length) h += seg('Aksesuar (qiymətə düşür)', ak.map(k => { const a = Q.acc[k], on = a.on === a.n; return b('acc', k + ':' + (on ? 0 : 1), (on ? '✓ ' : '+ ') + (KQ_ACC_T[k] || k) + (a.on && !on ? ' (' + a.on + '/' + a.n + ')' : ''), on); }));
   return `<div class="stdbox"><b>${KQ_SC_T[sc]}: ${Q.cabs} modul</b><span>Aşağıdakı seçim onların hamısına keçir. Səhv olsa, yuxarıdakı geri oxu hamısını birdən qaytarır.</span></div>` + h; }
 function kqDoorSet(k, v) { const c = C(), d = kqDoorCur(c); if (!d) return; if (!pinOK(ui.cab)) { renderCabArea(); return; } c.mods = c.mods || {}; const m = Object.assign({}, c.mods[d.key]);
-  if (k === 'op') m.op = v; else if (v) m.style = v; else if (c.kglass) m.style = 'flat'; else delete m.style; c.mods[d.key] = m; const p = P(); p.cabinets[ui.cab] = E.normCabinet(c, S); ui.kqSc = { id: c.id, v: 'door', d: d.key };
+  if (k === 'op') m.op = v; else if (k === 'fk') fkMod(m, c, v); else if (v) m.style = v; else if (c.kglass) m.style = 'flat'; else delete m.style; c.mods[d.key] = m; const p = P(); p.cabinets[ui.cab] = E.normCabinet(c, S); ui.kqSc = { id: c.id, v: 'door', d: d.key };
   touchP(); renderOlcu(); mark3D(); renderTop(); const e = kqDoorCur(p.cabinets[ui.cab]), got = e && (e.lift ? 'up' : e.flap ? 'down' : 'side'); toast(k === 'op' && got !== v ? 'Bu qapı hündürdür — yana açılan qaldı' : 'Yalnız bu qapı dəyişdi'); }
 function kqOpnSet(v) { const p = P(), sc = kqScOf(C()); let n = 0, t = 0; kqGs(sc).forEach(g => { const r = E.kitGrpOpen(p, S, g, v, undefined, p.kit || undefined); n += r.n; t += r.tall; }); touchP(); renderOlcu(); mark3D(); renderTop(); toast(KQ_SC_T[sc] + ' ' + (v === 'up' ? 'üstə' : v === 'down' ? 'aşağı' : 'yana') + ' açılır (' + n + ')' + (t ? ' · ' + t + ' yerdə qapı hündürdür — yana qaldı' : '')); }
 function kitQuickHTML(c) {
@@ -1311,8 +1348,9 @@ function kitQuickHTML(c) {
     const opts = [['open', 'Açıq (qapısız)'], [1, '1 qapı'], [2, '2 qapı']].concat(I.up ? [['lift', 'Yuxarı açılan (lift)']] : [['drw', 'Siyirmələr']]);
     h += kqRow(seg('Qapılar', opts.map(([v, l]) => b('door', v, l, String(I.door) === String(v)))), kqToBtn('door', I.door === 1 ? '1|' + opOf(G0) : I.door, G0, I.door === 'drw' ? ['base'] : I.door === 'lift' ? ['wall', 'ant'] : null));
     if (I.door === 'drw') h += kqRow(seg('Siyirmə sayı', [2, 3, 4, 5].map(n => b('drN', n, n, I.drN === n))), kqToBtn('drN', I.drN, G0, ['base']));
-    if (I.door === 1 || I.door === 2) h += kqRow(seg('Fasad', [b('glass', 0, 'Adi', !I.glass), b('glass', 1, 'Şüşəli (alüminium çərçivə)', I.glass)]), kqToBtn('glass', I.glass ? 1 : 0, G0));
+    
   }
+  if (I.door !== 'open') { const k = E.cabFacKind(c, S); h += `<div class="fld ka"><span>Fasad${k ? '' : ' <span class="info">· qapılarda fərqlidir</span>'}</span>${k ? kqToBtn('fk', k, G0) : ''}${fkSeg('kq', k, { k: 'fk', mat: I.door === 'drw' })}</div>${fkGapHTML(k)}`; }
   E.kitDoorZones(c, S).forEach(z => { const one = Math.round(z.w), two = Math.round((z.w - 3) / 2);
     const gz = z.id === 'ant' ? 'ant' : G0;
     h += `<div class="fld ka"><span>${esc(z.id === 'ant' ? 'Antresol qapıları' : z.name === 'Qapı' ? 'Qapılar' : z.name + ' — qapılar')}</span>${z.front ? '' : kqToBtn('door', z.k === 1 ? '1|' + opOf(gz) : z.k || 'open', gz)}<div class="seg" role="group" style="flex-wrap:wrap">${(z.open ? [[0, 'Açıq (qapısız)']] : []).concat([[1, '1 qapı <span class="info">' + fmt(one) + ' mm</span>'], [2, '2 qapı <span class="info">' + fmt(two) + ' mm</span>']]).map(([v, l]) => `<button type="button" data-act="kqZ" data-k="${z.id}" data-v="${v}" aria-pressed="${z.k === v}">${l}</button>`).join('')}</div>${z.front && z.k === 2 ? '<span class="info">Quraşdırılan soyuducunun bir qapısı varsa, qarşısında 1 fasad olmalıdır.</span>' : ''}</div>`; });
@@ -1536,6 +1574,7 @@ function cHinge(t) {
 function kqSet(k, v) {
   if (!pinOK(ui.cab)) { renderCabArea(); return; }
   const sc = kqScOf(C()); if (sc !== 'mod' && sc !== 'door') { const r = E.kitMany(P(), S, kqGs(sc), k, v); kqApply(r, r.ok ? KQ_SC_T[sc] + ': ' + r.n + ' yerdə tətbiq olundu' + (r.wide ? ' · ' + r.wide + ' modulun eni uyğun deyil, qaldı' : '') + (r.skip ? ' · ' + r.skip + ' modulda bu seçim yoxdur' : '') : ''); return; }
+  if (k === 'fk') { fkDone(E.setFacKind(P(), S, 'all', v, { ids: [C().id] }), C().name); return; }
   kqApply(E.kitQuick(P(), S, ui.cab, k, v));
 }
 function kqGrow(side) {
@@ -4804,7 +4843,7 @@ function renderDoor(info) {
     return;
   }
   $('#partTitle').textContent = p.name + ' · bölmə ' + (p.sec + 1);
-  const style = m.style || 'flat', mt = m.matId ? E.matById(S, m.matId) : b.mats.facade, h = p.hinges;
+  const style = m.style || c.kglass || 'flat', mt = m.matId ? E.matById(S, m.matId) : b.mats.facade, h = p.hinges, fk0 = E.partFacKind(p, S, b.mats.facade);
   const glassy = style === 'glass' || style === 'alu';
   const ax = E.partAxes(p);
   el.innerHTML = `
@@ -4813,7 +4852,9 @@ function renderDoor(info) {
     ${sizeHTML(p, m, 'Qapı')}
     ${extHTML(p, m)}
     <h4 class="ph4" data-tl="Görünüş">Görünüş</h4>
-    <div class="fld"><span>Qapının növü</span>${seg('pm.style', style, [['flat', 'Düz'], ['cnc', 'Xonça (CNC frez)'], ['glass', 'Şüşə'], ['alu', 'Profil + şüşə']])}</div>
+    <div class="fld"><span>Qapının növü</span>${fkSeg('fkPm', fk0)}</div>
+    ${fkOwnGap('pm.fg', fk0, m.fg)}
+    ${glassy ? '' : `<div class="fld"><span>Fasadın üzü</span>${seg('pm.style', style, [['flat', 'Düz (standart)'], ['cnc', 'Xonça (CNC frez)']])}</div>`}
     ${!glassy ? `${matPickHTML('pm.matId', m.matId || b.mats.facade.id, [['', 'Şkafın fasadı', !m.matId]], `<select class="inp" id="in-pm-mat" data-k="pm.matId">${matOpts(m.matId, b.mats.facade)}</select>`)}
       ${mt.grain ? `<div class="fld"><span>Tekstura istiqaməti</span>${seg('pm.grain', m.grain || 'v', [['v', 'Şaquli ↕'], ['h', 'Üfüqi ↔']])}</div>` : '<p class="info" style="margin:0">Teksturalı material (məs. Sonoma palıd) seçsəniz istiqamət də seçiləcək.</p>'}` : ''}
     ${style === 'cnc' ? cncHTML(p, m, mt) : ''}
@@ -5194,6 +5235,7 @@ function renderCons0() {
       <p class="info" style="margin:0">Hər panelin materialını ayrıca seçmək olar. «Korpus» və «Fasad» seçilmiş panellər buradakı materialla kəsilir.</p>
       <div class="fld"><span>Korpus materialı</span>${decPick('matSet', c.body, 'c.body')}</div>
       <div class="fld"><span>Fasad materialı (görünən panellər)</span>${decPick('matSet', c.facade, 'c.facade')}</div>
+      ${hasHandles(c) ? fkCabHTML(c) : ''}
       ${c.gen ? '' : tacGenHTML(c)}
       ${E.hasThickBack(c, S) ? `<div class="fld"><span>Laminat arxa necə vurulsun?<br><span class="info">içəridən: yanların, altın və üstün arasına oturur, rəf və arakəsmələr arxa qalınlığı qədər qısa kəsilir; arxadan üstə: bütün qutunu arxadan örtür</span></span><div class="seg" role="group"><button type="button" data-set="c.backIn" data-vt="int" data-v="1" aria-pressed="${c.backIn !== false}">İçəridən</button><button type="button" data-set="c.backIn" data-vt="int" data-v="0" aria-pressed="${c.backIn === false}">Arxadan üstə</button></div></div>` : ''}
       ${c.panels.some(p => p.hw && p.orient === 'front') ? `<div class="fld"><span>Qapı və siyirmə fasadları necə oturur?<br><span class="info">arasına — fasad lövhələrin arasında (vkladnoy); üstünə — fasad lövhəni örtür (nakladnoy, ortaq arakəsmədə yarım). Fasadın yeri dəyişmir, fasadın və lövhələrin kəsim ölçüsü buna görə hesablanır. Ayrı fasad üçün — fasadın öz panelində</span></span></div>${Object.keys(E.FFIT_K).map(k => `<div class="fld"><span>${E.FFIT_K[k]}</span><div class="seg" role="group" style="flex-wrap:wrap">${['', 'in', 'over'].map(m => `<button type="button" data-set="c.ffit.${k}" data-v="${m}" aria-pressed="${((c.ffit || {})[k] || '') === m}">${E.FFIT_M[m || 'auto']}</button>`).join('')}</div></div>`).join('')}` : ''}
@@ -5222,6 +5264,7 @@ function renderCons0() {
     `)}
     ${grp('mat', 'Material', `
     <div class="fld"><span>Korpus materialı</span>${decPick('matSet', c.body, 'c.body')}</div>
+    ${isK ? '' : fkCabHTML(c)}
     <div class="fld"><span>Fasad və qapı materialı</span>${decPick('matSet', c.facade, 'c.facade')}</div>
     <label class="fld"><span>Arxa divar və siyirmə dibi</span><select class="inp" id="in-c-back" data-k="c.back">${opt(c.back)}</select></label>
     `)}
@@ -5990,6 +6033,7 @@ function keepLook(old, nw) {
 }
 // panelləri şablonun yeni ayarı ilə yenidən qur. base — panellərin əvvəlki ayarı: varsa əl düzəlişləri (yer, ölçü, rəng, çəkilmiş / silinmiş detal) qalır
 function genRebuild(c, base) {
+  if (c.gen.dr && Object.values(c.gen.dr).filter(q => q && E.FAC_MAT[q.s] && E.ensureDecor(S, E.FAC_MAT[q.s])).length) touchS();   // yuvada seçilən fasad növünün materialı siyahıda olsun
   if (c.gen.eq === undefined) c.gen.eq = 'auto';   // köhnə layihə: ilk yenidən qurmada bərabər bölgü qaydasına keçir (əl düzəlişləri qalır)
   if (c.gen.v === 'lamHut') { const f = c.ffit || {}; delete c.gen.fs; delete c.gen.fm; if (f.s === 'in') c.gen.fs = 'in'; if (f.m === 'in') c.gen.fm = 'in'; }
   const r = base ? E.regenKeep(c.panels, base, c.gen, S) : null;
@@ -6150,7 +6194,8 @@ function fpDoorHTML(fp) {
   // fasadın kənarları: lövhələrin arasına və ya üstünə (boş — şkafın ümumi seçimi / şablon); «Qoyuluşu» qapını yalnız öndən-arxaya sürüşdürür, bu isə kəsim ölçüsünü dəyişir
   const ff = fp.ffit || {}, ffRow = fp.hw && fp.orient === 'front' && fp.shape === 'rect' ? `<div class="fld"><span>Fasad lövhələrə necə oturur<br><span class="info">arasına — yanların / altın / üstün arasında; üstünə — onları örtür (ortaq arakəsmədə yarım). Fasadın və lövhənin ölçüsü buna görə dəyişir</span></span></div>` +
     [['l', 'Sol kənar'], ['r', 'Sağ kənar'], ['t', 'Üst kənar'], ['b', 'Alt kənar']].map(([e, l]) => `<div class="fld"><span>${l}</span><div class="seg" role="group" style="flex-wrap:wrap">${b('ff' + e, '', 'Şkafa görə', !ff[e])}${b('ff' + e, 'in', 'Arasına', ff[e] === 'in')}${b('ff' + e, 'over', 'Üstünə', ff[e] === 'over')}</div></div>`).join('') : '';
-  if (!isD) return h + (fp.hw ? hpRow + hoRow + ffRow : '');
+  const c0 = C(), fkP = dst || E.facKind(fp.mat === 'facade' || fp.mat === 'body' || fp.mat === 'back' ? E.matById(S, c0[fp.mat]) : E.matById(S, fp.mat));
+  if (!isD) return h + (fp.hw ? (fp.shape === 'rect' && fp.orient === 'front' ? `<div class="fld"><span>Fasadın növü</span>${fkSeg('fkFp', fkP, { id: fp.id, mat: 1 })}</div>${fkOwnGap('fp.fg', fkP, fp.fg)}` : '') + hpRow + hoRow + ffRow : '');
   h += hpRow + hoRow + ffRow;
   // qapının qoyuluşu: üstdən (nakladnoy) — yan və üstü örtür; içəri (vkladnoy) — korpusun içində, yanlarla eyni xətdə; yarım — ara
   const fit = fp.fit || 'over';
@@ -6160,7 +6205,7 @@ function fpDoorHTML(fp) {
     return `<svg viewBox="0 0 60 42" aria-hidden="true"><rect x="12" y="4" width="36" height="34" ${fr}/><rect x="12" y="8" width="36" height="26" ${fa}/></svg>`;
   };
   h += `<div class="fld"><span>Qoyuluşu<br><span class="info">yan və üst panellərə görə qapının yerləşməsi</span></span><div class="seg fitseg" role="group" style="flex-wrap:wrap">${[['over', 'Üstdən', 'yan və üstü örtür (nakladnoy)'], ['half', 'Yarım', 'yanlar içində, üst-alt örtülür'], ['inset', 'İçəri', 'korpusun içində — yanlar və üst xaricdə (vkladnoy)']].map(([v, l, tip]) => `<button type="button" title="${esc(tip)}" data-act="fpFit" data-v="${fp.id}" data-x="${v}" aria-pressed="${fit === v}" style="display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 10px">${fitSVG(v, fit === v)}<span>${l}</span></button>`).join('')}</div></div>`;
-  h += `<div class="fld"><span>Qapının növü</span><div class="seg" role="group" style="flex-wrap:wrap">${b('dst', '', 'LDSP / MDF', !dst)}${b('dst', 'glass', 'Şüşə (çərçivəsiz)', dst === 'glass')}${b('dst', 'alu', 'Alüminium profil + şüşə', dst === 'alu')}</div></div>
+  h += `<div class="fld"><span>Qapının növü</span>${fkSeg('fkFp', fkP, { id: fp.id })}</div>${fkOwnGap('fp.fg', fkP, fp.fg)}
     <div class="fld"><span>Açılış</span><div class="seg" role="group" style="flex-wrap:wrap">${b('op', 'L', 'Petlə solda', op === 'L' && !fp.op)}${b('op', 'R', 'Petlə sağda', op === 'R' && !fp.op)}${b('op', 'up', 'Yuxarı (qaldırıcı)', fp.op === 'up')}${b('op', 'down', 'Aşağı açılır', fp.op === 'down')}</div></div>`;
   if (dst) h += `<div class="fld"><span>Şüşə</span><div class="seg" role="group" style="flex-wrap:wrap">${E.GLASS_TYPES.map(([v, l]) => b('gl', v, l, fp.gl === v)).join('')}</div></div>`;
   if (dst === 'alu') h += `<div class="fld"><span>Profil</span><div class="seg" role="group" style="flex-wrap:wrap">${E.PROF_COLORS.map(x => b('pfc', x[0], x[1], fp.pfc === x[0])).join('')}</div><div class="seg" role="group" style="flex-wrap:wrap">${E.PROF_W.map(x => b('pfw', x[0], x[1], fp.pfw === x[0])).join('')}</div></div>`;
@@ -7509,7 +7554,7 @@ function renderSettings() {
     <h4 class="ph4 tabmark" data-tl="Qapı və siyirmə">Qapı və siyirmə</h4>
     <h3>Qapı, siyirmə, rəf</h3>
     <div class="grid2">
-      ${setNum('set.doorGap', 'Qapılar arası boşluq', S.doorGap, 'mm', 0, 10)}${setNum('set.pushD', 'Basac (bas-aç): korpus neçə mm dayaz', S.pushD, 'mm', 0, 20)}${setNum('set.hingeEdge', 'Petlə kasası kənardan', S.hingeEdge, 'mm', 10, 50)}${setNum('set.hingeOffset', 'Petlə altdan/üstdən', S.hingeOffset, 'mm', 40, 300)}${setNum('set.frameW', 'CNC naxışı kənardan', S.frameW, 'mm', 10, 200)}${setNum('set.cncStep', 'CNC xətləri arası addım', S.cncStep, 'mm', 30, 500)}${setNum('set.aluDeduct', 'Profil: şüşə qapıdan kiçik', S.aluDeduct, 'mm', 0, 120)}${setNum('set.shelfSetback', 'Rəf öndən geri', S.shelfSetback, 'mm', 0, 100)}
+      ${setNum('set.doorGap', 'Qapılar arası boşluq (LDSP)', S.doorGap, 'mm', 0, 10)}${E.FAC_KINDS.slice(1).map(([k, l]) => setNum('set.facGap.' + k, 'Zazor: ' + l, S.facGap[k], 'mm', 0, 12)).join('')}${setNum('set.pushD', 'Basac (bas-aç): korpus neçə mm dayaz', S.pushD, 'mm', 0, 20)}${setNum('set.hingeEdge', 'Petlə kasası kənardan', S.hingeEdge, 'mm', 10, 50)}${setNum('set.hingeOffset', 'Petlə altdan/üstdən', S.hingeOffset, 'mm', 40, 300)}${setNum('set.frameW', 'CNC naxışı kənardan', S.frameW, 'mm', 10, 200)}${setNum('set.cncStep', 'CNC xətləri arası addım', S.cncStep, 'mm', 30, 500)}${setNum('set.aluDeduct', 'Profil: şüşə qapıdan kiçik', S.aluDeduct, 'mm', 0, 120)}${setNum('set.shelfSetback', 'Rəf öndən geri', S.shelfSetback, 'mm', 0, 100)}
       ${setNum('set.kupeZone', 'Kupe qapı zonası', S.kupeZone, 'mm', 40, 200)}${setNum('set.kupeOverlap', 'Kupe qapı üst-üstə', S.kupeOverlap, 'mm', 0, 100)}
       ${setNum('set.kupeDeduct', 'Kupe hündürlükdən çıx', S.kupeDeduct, 'mm', 0, 150)}${setNum('set.slideGap', 'Yandan rels boşluğu, hər tərəf', S.slideGap, 'mm', 0, 40)}${setNum('set.underGap', 'Gizli rels boşluğu, hər tərəf', S.underGap, 'mm', 0, 40)}${setNum('set.underGroove', 'Dib kanalının dərinliyi', S.underGroove, 'mm', 0, 15)}
       ${setNum('set.drawerH', 'Siyirmə hündürlüyü', S.drawerH, 'mm', 80, 600)}${setNum('set.backGap', 'DVP kənardan içəri', S.backGap, 'mm', 0, 20)}
@@ -7980,7 +8025,7 @@ function renderKit() {
   ${o.gola.up === 'drop' || o.gola.up === 'short' ? `<div class="fld"><span>Qapı korpusdan nə qədər aşağı (mm)</span>${seg('o.gola.ud', o.gola.ud, [[15, '15'], [20, '20'], [25, '25'], [30, '30']])}</div>` : ''}
   <p class="info" style="margin:0">Alt modulların qapı və siyirmə fasadları üstdən ${fmt(o.gola.G)} mm qısa olur: səthin altında L-profil, siyirmələr arasında C-profil (metrlə hesaba düşür). Yan panellərdə, arakəsmədə və ön plankada profilin yeri avtomatik kəsilir; profil kəsimi «Kəsim» bölməsindədir. Profilin ölçüləri: «Tutacaqlar» → «Gola profil».</p>` : ''}
   <h4 class="kitsub">Rənglər</h4>
-  ${(() => { const cl = o.col || {}, dec = (path, cur, list, def) => `${decPick('kitDec', cur || '', path)}<div class="seg wrap" role="group" aria-label="Tez seçim" style="margin-top:6px">${def ? `<button type="button" data-kit="${path}" data-v="" aria-pressed="${!cur}">${def}</button>` : ''}${list.filter(d2 => /^mdf/.test(d2.id)).map(d2 => `<button type="button" data-kit="${path}" data-v="${d2.id}" aria-pressed="${cur === d2.id}">${esc(d2.name)}</button>`).join('')}</div>`;
+  ${(() => { const cl = o.col || {}, dec = (path, cur, list, def) => `${decPick('kitDec', cur || '', path)}<div class="seg wrap" role="group" aria-label="Tez seçim" style="margin-top:6px">${def ? `<button type="button" data-kit="${path}" data-v="" aria-pressed="${!cur}">${def}</button>` : ''}${list.filter(d2 => /^mdf|^akril/.test(d2.id)).map(d2 => `<button type="button" data-kit="${path}" data-v="${d2.id}" aria-pressed="${cur === d2.id}">${esc(d2.name)}</button>`).join('')}</div>`;
     const facs = decList().concat(E.MDF_FACADES);
     return catBar() + `<div class="fld"><span>Fasad (alt modullar)</span>${dec('o.col.fac', cl.fac, facs, 'Standart')}</div>`
       + (o.penal && o.penal.n || o.fridge ? `<div class="fld"><span>Penalların fasadı</span>${dec('o.col.facT', cl.facT, facs, 'Alt ilə eyni (standart)')}</div>` : '')
@@ -9221,7 +9266,7 @@ function cabGroup(b, withDims) {
       const isDoor = p.group === 'door', left = p.hinge === 'L', lf = p.fold === 'leaf', fo = lf ? p.dim.d + 1 : 0;
       const ox = isDoor ? (left ? -p.dim.w / 2 + fo : p.dim.w / 2 - fo) : 0, oz = isDoor ? (lf ? p.dim.d / 2 : -p.dim.d / 2) : 0;
       const host = isDoor ? new T.Group() : grp; if (isDoor) { host.position.set(ox, 0, oz); grp.add(host); }
-      const ms = boxMesh(p.dim.w, p.dim.h, p.dim.d, rm, isDoor ? 'y' : undefined); ms.position.set(-ox, 0, -oz); if (isDoor) ms.userData.pkey = p.key; host.add(ms);
+      const ms = isDoor && E.isGlassK(p.style) ? glassDoor(Object.assign({}, p, { box: { sx: p.dim.w, sy: p.dim.h, sz: p.style === 'glass' ? 6 : p.dim.d } })) : boxMesh(p.dim.w, p.dim.h, p.dim.d, rm, isDoor ? 'y' : undefined); if (isDoor) ms.traverse(o2 => { if (o2.isMesh) o2.userData.pkey = p.key; }); ms.position.set(-ox, 0, -oz); if (isDoor) ms.userData.pkey = p.key; host.add(ms);
       if (p.handle) addHandle3D({ handle: p.handle, box: { x: -p.dim.w / 2 - ox, y: -p.dim.h / 2, z: -p.dim.d / 2 - oz, sx: p.dim.w, sy: p.dim.h, sz: p.dim.d } }, host, 0, 0, 0);
       if (isDoor) V.dyn.push({ k: 'door', o: host, sign: left ? -1 : 1, cur: 0, tg: 0, fold: p.fold || '', gk: p.key });
       g.add(grp);
@@ -10959,8 +11004,8 @@ function drSvg(d, bw, bh) {
   return s + '</svg>';
 }
 function drDesc(d) {
-  const st = { flat: 'Düz', cnc: 'Xonça', glass: 'Şüşə', alu: 'Profil + şüşə' }[d.style] || d.style;
-  return [st + (d.cnc ? ' · ' + ((E.CNC.find(x => x.id === d.cnc) || {}).name || d.cnc) + (d.gold ? ' (patina)' : '') : ''),
+  const st = E.isGlassK(d.fk) ? E.FAC_KN[d.fk] : (E.FAC_KN[d.fk] || '') + (d.style === 'cnc' ? ' · xonça' : '');
+  return [st + ' · zazor ' + dec(d.fg, 1) + ' mm' + (d.cnc ? ' · ' + ((E.CNC.find(x => x.id === d.cnc) || {}).name || d.cnc) + (d.gold ? ' (patina)' : '') : ''),
     d.glass && (d.style === 'glass' || d.style === 'alu') ? E.GLASS_NAME[d.glass] : '', d.prof ? (E.PROF_COLORS.find(q => q[0] === d.prof.c) || [])[1] + ' ' + d.prof.w + ' mm' : '',
     d.glaze ? (d.glaze.t === 'mir' ? 'güzgü ' + (d.glaze.side === 'in' ? 'içəridə' : 'çöldə') : (d.glaze.n === 2 ? '2 pəncərə' : 'pəncərə') + ' · ' + (E.GLASS_NAME[d.glaze.gl] || '').toLowerCase()) : '',
     d.col ? (d.colName || d.col) : d.mat, d.handle || 'tutacaqsız', d.lock ? (E.LOCK_BY[d.lock] || {}).name : ''].filter(Boolean).join(' · ');
@@ -11005,6 +11050,7 @@ function renderDoors() {
   });
   h += `<details class="cg"><summary><b>Ümumi qapı ayarları</b> <span class="info">bütün layihələr</span></summary><div class="cgb">
     <div class="line"><span>Qapılar arası boşluq</span>${mmIn('set.doorGap', S.doorGap, 0, 10, 'in-dr-gap', 'mm', 'Qapılar arası boşluq')}</div>
+    ${E.FAC_KINDS.slice(1).map(([k, l]) => `<div class="line sub"><span>${l}: zazor</span>${mmIn('set.facGap.' + k, S.facGap[k], 0, 12, 'in-dr-fg-' + k, 'mm', l + ': zazor')}</div>`).join('')}
     <div class="line"><span>Basac: korpus dayaz</span>${mmIn('set.pushD', S.pushD, 0, 20, 'in-dr-pd', 'mm', 'Basac üçün korpus neçə mm dayaz')}</div>
     <div class="line"><span>Petlə kasası kənardan</span>${mmIn('set.hingeEdge', S.hingeEdge, 10, 50, 'in-dr-he', 'mm', 'Petlə kasası kənardan')}</div>
     <div class="line"><span>Petlə altdan / üstdən</span>${mmIn('set.hingeOffset', S.hingeOffset, 40, 300, 'in-dr-ho', 'mm', 'Petlə altdan')}</div>
@@ -11026,7 +11072,8 @@ function drBulkHTML(ed, nSel) {
   const hs = E.HANDLE_TYPES.map(x => [x.t, x.name]);
   return `<details class="cg drbulk" ${nSel ? 'open' : ''}><summary><b>Toplu dəyiş</b> <span class="info">${who}</span></summary><div class="cgb">
     ${nSel ? `<div class="row"><button type="button" class="btn ghost" data-act="drSelNone">Seçimi təmizlə</button></div>` : '<p class="info" style="margin:0">Qrupun şəklinə toxunub seçin — dəyişiklik yalnız seçilənlərə gedəcək.</p>'}
-    <div class="fld"><span>Görünüş</span><div class="seg wrap" role="group">${[['flat', 'Düz'], ['cnc', 'Xonça'], ['glass', 'Şüşə'], ['alu', 'Profil + şüşə']].map(([v, l]) => b('drB', 'style:' + v, l, st === v)).join('')}</div></div>
+    <div class="fld"><span>Qapının növü</span>${fkSeg('drB', one(d => d.fk), { pre: 'fk:' })}</div>${fkGapHTML(one(d => d.fk))}
+    ${st !== 'glass' && st !== 'alu' ? `<div class="fld"><span>Fasadın üzü</span><div class="seg wrap" role="group">${[['flat', 'Düz'], ['cnc', 'Xonça']].map(([v, l]) => b('drB', 'style:' + v, l, st === v)).join('')}</div></div>` : ''}
     ${st === 'cnc' ? `<div class="fld"><span>Xonça naxışı</span><div class="pats">${E.CNC.map(x => `<button type="button" class="pat" data-act="drB" data-v="cnc:${x.id}" aria-pressed="${cn === x.id}" title="${esc(x.name)}">${cncSvg({ p: x.id, f: x.id === 'lineH' || x.id === 'lineV' ? 0 : 60, s: 100 }, 300, 450, 30, 44)}</button>`).join('')}</div></div>
       <div class="fld"><span>Qızılı patina</span><div class="seg">${b('drB', 'gold:', 'Yoxdur', false)}${b('drB', 'gold:1', 'Var', ed.length && ed.every(d => d.gold))}</div></div>` : ''}
     ${st === 'glass' || st === 'alu' ? `<div class="fld"><span>Şüşə</span><div class="seg wrap">${E.GLASS_TYPES.map(g => b('drB', 'glass:' + g[0], g[1], gl === g[0])).join('')}</div></div>` : ''}
@@ -11073,6 +11120,7 @@ function drBulk(v) {
   const i = v.indexOf(':'), k = v.slice(0, i), x = v.slice(i + 1);
   const n = drMod(tg, (m, d, c) => {
     switch (k) {
+      case 'fk': fkMod(m, c, x); break;
       case 'style': m.style = x; if (x === 'cnc' && !m.cnc) m.cnc = { p: 'classic', f: 0, s: 0 }; if (x === 'alu' && !m.prof) m.prof = { c: 'silver', w: 20 }; if (x === 'glass' && m.lock && m.lock.t === 'cam') m.lock.t = 'glass'; break;
       case 'cnc': m.style = 'cnc'; m.cnc = Object.assign({ f: 0, s: 0 }, m.cnc || {}, { p: x }); break;
       case 'gold': m.cnc = Object.assign({ p: 'classic', f: 0, s: 0 }, m.cnc || {}); if (x) m.cnc.gold = true; else delete m.cnc.gold; break;
@@ -12034,6 +12082,7 @@ function afterEdit(k, src) {
     if (sc && sc.mode === 'manual' && sortItems(E.build(c, S), sc.items)) { afterEdit('s.items', 'btn'); return; }
   }
   if (pre === 'set' || pre === 'm') touchS();
+  if (/^set\.facGap\./.test(k) && src !== 'input' && $('#shSettings').hidden) { fkGapSet(); return; }
   if (pre === 'set' && src !== 'input' && !$('#shDoors').hidden) { S = E.normSettings(S); const pj = P(); pj.cabinets = pj.cabinets.map(c => E.normCabinet(c, S)); REV++; saveLocal(); mark3D(); safeAll([renderTop, renderCabArea, renderWarn, renderDoors]); return; }
   else {
     if (pre === 'c' || pre === 's' || pre === 'pm' || pre === 'ps' || pre === 'pi') { const p = P(); if (p.cabinets[ui.cab]) p.cabinets[ui.cab] = E.normCabinet(p.cabinets[ui.cab], S); }
@@ -12574,7 +12623,7 @@ async function act(a, t) {
       const c = C(), src = (c.mods || {})[ui.part] || {};
       const keys = info.p.kupe ? info.b.kupe.map(k => k.key) : info.b.doorsInfo.map(d => d.key);
       c.mods = c.mods || {};
-      keys.forEach(k => { if (k === ui.part) return; const m = c.mods[k] || (c.mods[k] = {}); ['style', 'matId', 'grain', 'glass', 'frame', 'fill', 'cnc', 'fill2', 'ins', 'glass2', 'mt', 'mt2', 'matId2', 'gz', 'gzs', 'gzm', 'gzt', 'gzf', 'gzg', 'gzn'].forEach(f => { if (src[f] !== undefined) m[f] = src[f]; else delete m[f]; }); });
+      keys.forEach(k => { if (k === ui.part) return; const m = c.mods[k] || (c.mods[k] = {}); ['style', 'fg', 'matId', 'grain', 'glass', 'frame', 'fill', 'cnc', 'fill2', 'ins', 'glass2', 'mt', 'mt2', 'matId2', 'gz', 'gzs', 'gzm', 'gzt', 'gzf', 'gzg', 'gzn'].forEach(f => { if (src[f] !== undefined) m[f] = src[f]; else delete m[f]; }); });
       afterEdit('pm.all', 'btn'); toast(keys.length + ' qapıya tətbiq edildi');
       break;
     }
@@ -12652,6 +12701,7 @@ async function act(a, t) {
     case 'matSet': { const c = C(), f = (t.dataset.k || '').replace(/^c\./, ''); if (!c || (f !== 'body' && f !== 'facade')) break; if (E.ensureDecor(S, t.dataset.v)) touchS(); c[f] = t.dataset.v; const pj = P(); pj.cabinets[ui.cab] = E.normCabinet(c, S); touchP(); mark3D(); renderCabArea(); renderTop(); break; }
     case 'dcolGrp': DCG.g = t.dataset.v || 'all'; safeAll([renderCabArea]); if ($('#doorsBody') && $('#doorsBody').offsetParent) renderDoors(); break;
     case 'kitDec': { const v = t.dataset.v || '', k = t.dataset.k || ''; if (!/^o\.col\.(fac|facU|facT|body)$/.test(k) || !v) break; if (E.ensureDecor(S, v)) touchS(); kitSet(k, v); break; }
+    case 'fkAll': case 'fkCab': case 'fkPm': case 'fkFp': case 'fkGap': fkAct(a, t); break;
     case 'dcolDeco': DCG.deco = !DCG.deco; safeAll([renderCabArea]); if ($('#doorsBody') && $('#doorsBody').offsetParent) renderDoors(); break;
     case 'dcolSet': { const v = t.dataset.v || ''; if (!v) break; doorColSet(t.dataset.k || DCG.g, v); break; }
     case 'allMat': { const k = t.dataset.k, v = t.dataset.v || ''; if (!/^(body|facade)$/.test(k) || !v) break; if (E.ensureDecor(S, v)) touchS(); allSet(k, v); break; }

@@ -1675,6 +1675,16 @@ const stepHTML = (k, v, step, min, max, id, label) => `<div class="step" data-k=
 const METAL_FINS = () => Object.keys(E.LEG_FIN).filter(k => E.LEG_FIN[k].metal || k === 'white');
 const finBtn = (attrs, k, on) => `<button type="button" ${attrs} data-v="${k}" aria-pressed="${on}"><i class="dot" style="background:${E.LEG_FIN[k].color}"></i>${esc(E.LEG_FIN[k].name)}</button>`;
 const wallSeg = (attrs, prof, cur) => { const m = E.METAL_BY[prof] || {}; return `<div class="seg" role="group" style="flex-wrap:wrap"><button type="button" ${attrs} data-vt="num" data-v="0" aria-pressed="${!(cur > 0)}">Standart (${m.s})</button>${E.METAL_WALLS.filter(w => w <= Math.min(m.a, m.b) / 6.5).map(w => `<button type="button" ${attrs} data-vt="num" data-v="${w}" aria-pressed="${+cur === w}">${String(w).replace('.', ',')} mm</button>`).join('')}</div>`; };
+/* «Sokol / baza» — bütün şablonlarda eyni blok: hazır ölçülər, dəqiq rəqəm; o.legs — sokol əvəzinə ayaq seçimi olan şablonlar */
+const PL_CHIPS = [0, 60, 80, 100, 120, 150];
+const plChips = (k, v, std, min, max) => `<div class="seg plchips" role="group" style="flex-wrap:wrap">${[...new Set(PL_CHIPS.concat(std === undefined ? [] : [std]))].sort((a, b) => a - b).filter(x => x >= min && x <= max).map(x => `<button type="button" data-set="${k}" data-vt="num" data-v="${x}" aria-pressed="${+v === x}">${x ? fmt(x) : 'Yoxdur'}${x === std ? ' (standart)' : ''}</button>`).join('')}</div>`;
+function bazaHTML(c, o) {
+  o = o || {}; const g = c.gen, leg = o.legs && g.leg, std = o.std !== undefined ? o.std : ((E.GEN[g.t].vdef || {})[g.v] || {}).pl, min = leg ? 60 : o.min || 0, max = o.max || E.PL_MAX, nm = o.name || (leg ? 'Ayağın hündürlüyü' : 'Sokolun hündürlüyü');
+  return `<div class="tvmp baza"><b>${o.title || 'Sokol / baza'}</b>${o.info ? `<p class="info" style="margin:0">${o.info}</p>` : ''}
+    ${o.legs ? `<div class="seg" role="group" style="flex-wrap:wrap">${Object.entries(E.HALL_LEGS).filter(([k]) => k || !o.legOnly).map(([k, l]) => `<button type="button" data-set="c.gen.leg" data-v="${k}" aria-pressed="${(g.leg || '') === k}">${esc(l)}${k === (o.legStd || '') ? ' (standart)' : ''}</button>`).join('')}</div>` : ''}
+    ${plChips('c.gen.pl', g.pl, std, min, max)}<div class="dims">${stepFld('c.gen.pl', nm, g.pl, 10, min, max)}</div>
+    ${leg ? `<div class="fld"><span>Ayağın rəngi</span><div class="seg" role="group" style="flex-wrap:wrap">${Object.entries(E.LEG_FIN).map(([k, f]) => `<button type="button" data-set="c.gen.lf" data-v="${k}" aria-pressed="${g.lf === k}">${esc(f.name)}</button>`).join('')}</div></div>` : ''}</div>`;
+}
 // hər modulun penalı üçün eyni seçim: altında siyirmələr (0 — standart), hündürlüyü
 const penDrwHTML = g => `<div class="fld pendrw"><span>Altında siyirmə<br><span class="info">siyirmələrin üstündə qapı və rəflər qalır</span></span><div class="seg" role="group" style="flex-wrap:wrap">${E.PEN_DRN.map(([v, l]) => `<button type="button" data-set="c.gen.pdn" data-vt="int" data-v="${v}" aria-pressed="${(g.pdn | 0) === v}">${l}</button>`).join('')}</div></div>` + (g.pdn ? `<div class="dims">${stepFld('c.gen.pdh', 'Siyirmənin hündürlüyü', g.pdh || 200, 10, 120, 450)}</div>` : '');
 const stepFld = (k, label, v, step, min, max) => `<div class="fld"><span>${label}<em class="mut" style="font-style:normal">mm</em></span>${stepHTML(k, v, step, min, max, 'in-' + k.replace(/\./g, '-'), label)}</div>`;
@@ -5219,7 +5229,7 @@ function renderCons0() {
     `)}
     ${grp('base', 'Sokol və ayaqlar', `
     <div class="fld"><span>Sokol</span>${seg('c.plinth.type', c.plinth.type, [['panel', 'LDSP sokol'], ['legs', 'Ayaqlar']].concat(E.isCornerKind(c.kind) || E.isFreeKind(c.kind) ? [] : [['metal', '🔩 Metal karkas']], [['none', 'Yoxdur']]))}</div>
-    ${c.plinth.type !== 'none' ? `<div class="line sub"><span>${c.plinth.type === 'legs' || c.plinth.type === 'metal' ? 'Ayaq hündürlüyü' : 'Sokol hündürlüyü'}</span>${mmIn('c.plinth.h', c.plinth.h, 0, c.plinth.type === 'metal' ? 900 : 400, 'in-c-ph', 'mm', 'Sokol hündürlüyü')}</div>` : ''}
+    ${c.plinth.type !== 'none' ? `<div class="line sub"><span>${c.plinth.type === 'legs' || c.plinth.type === 'metal' ? 'Ayaq hündürlüyü' : 'Sokol hündürlüyü'}</span>${mmIn('c.plinth.h', c.plinth.h, 0, c.plinth.type === 'metal' ? 900 : 400, 'in-c-ph', 'mm', 'Sokol hündürlüyü')}</div>${c.plinth.type === 'metal' ? '' : plChips('c.plinth.h', c.plinth.h, (() => { try { const p0 = E.PRESETS[c.kind].make().plinth; return p0 && p0.type === c.plinth.type && p0.h > 0 ? p0.h : undefined; } catch (e) { return undefined; } })(), 60, 400)}` : ''}
     ${c.plinth.type === 'metal' ? metalBaseHTML(c, seg) : ''}
     ${c.plinth.type === 'legs' ? legPickHTML(c) : ''}
     ${c.plinth.type === 'panel' ? `<div class="line sub"><span>Yanların uzunluğu<br><span class="info">yan panellərin aşağısı harada bitir</span></span>${seg('c.plinth.sideReach', c.plinth.sideReach || 'floor', [['floor', 'Döşəməyə qədər'], ['top', 'Sokolun üstünədək']])}</div>
@@ -5435,6 +5445,7 @@ function deskOptsHTML(c) {
   if (hut) d.push(stepFld('c.gen.ch', 'Üst dolabın hündürlüyü', g.ch, 10, 200, 1200), stepFld('c.gen.hd', 'Üst hissənin dərinliyi', g.hd, 10, 200, 600), cnt('dn', 'Üst qapı sayı (0 — açıq)', g.dn, 0, 6), cnt('us', 'Üst dolabda rəf', g.us, 0, 3));
   if (hasN) d.push(cnt('n', v === 'lamTop' ? 'Rəf sayı (hər bölmədə)' : 'Rəf sayı', g.n, 1, 6));
   if (d.length) h += `<div class="dims">${d.join('')}</div>`;
+  if (E.DESK_BASE.includes(v)) h += bazaHTML(c, { legs: true, std: 60, title: v === 'lamTower' ? 'Qüllənin sokolu / bazası' : 'Tumbanın sokolu / bazası', info: 'masanın hündürlüyü dəyişmir — ' + (v === 'lamTower' ? 'rəflər' : 'siyirmələr') + ' qalan yerə bölünür' });
   if (hut) { const G = E.deskHutGeo(g); h += `<p class="info" style="margin:0">Niş: <b>${fmt(G.niche)} mm</b> hündür (masanın üstündən dolabın altına qədər).</p>`
     + (g.dn > 0 ? box('Üst qapıların açılması', '', sg('uop', [['side', 'Yana (standart)'], ['up', 'Yuxarı']], g.uop)) : '')
     + box('Üstün altındakı ön hissə', 'diz yerinin üstündə', sg('apr', Object.entries(E.DESK_APR), g.apr)) + (g.apr !== 'none' ? `<div class="dims">${stepFld('c.gen.ah', 'Ön hissənin hündürlüyü', g.ah, 10, 60, 200)}</div>` : '')
@@ -5479,7 +5490,7 @@ function tvSymHTML(c) {
   return `<div class="tvmbar" aria-hidden="true">${bar.map(([l, w, col]) => `<span style="flex:${w};background:${col};color:#333">${l}<br>${fmt(w)}</span>`).join('')}</div>
     <div class="dims">${stepFld('c.gen.W', 'Ümumi en (divar boyu)', g.W, 10, 1800, 6000)}${stepFld('c.gen.H', 'Hündürlük (tavana qədər)', g.H, 10, 1500, 3200)}</div>
     <p class="info" style="margin:0">Orta (TV) hissə = ümumi en − dolablar − rəflər = <b>${fmt(Z.cw)} mm</b>.</p>
-    <div class="tvmp"><b>Alt tumba (bütün en boyu)</b><div class="dims">${stepFld('c.gen.bh', 'Tumbanın hündürlüyü (sokolla)', g.bh, 10, 300, 1000)}${stepFld('c.gen.pl', 'Sokol', g.pl, 10, 0, 200)}${stepFld('c.gen.D', 'Dərinlik (tumba, dolablar)', g.D, 10, 300, 700)}</div>
+    <div class="tvmp"><b>Alt tumba (bütün en boyu)</b><div class="dims">${stepFld('c.gen.bh', 'Tumbanın hündürlüyü (sokolla)', g.bh, 10, 300, 1000)}${stepFld('c.gen.D', 'Dərinlik (tumba, dolablar)', g.D, 10, 300, 700)}</div>${bazaHTML(c, { info: 'tumbada və kənar dolablarda' })}
       <div class="fld"><span>Qapılar<br><span class="info">bölmələr ən çox 600 mm-lik qapılara bölünür</span></span>${tvDoorRows(g, rowsB)}</div></div>
     ${part('tow', 'Yan açıq rəflər (işıqlı)', g.tow, `<div class="dims">${stepFld('c.gen.tw', 'Hər birinin eni', g.tw, 10, 300, 1200)}${cnt('ns', 'Rəf sayı', g.ns, 0, 10)}${stepFld('c.gen.ud', 'Dərinlik (rəflər, üst dolab)', g.ud, 10, 200, 600)}</div>${cells('l', g.ns, 'Sol rəflər')}${cells('r', g.ns, 'Sağ rəflər')}`)}
     ${part('top', 'TV-nin üstündə dolab', g.top, `<div class="dims">${stepFld('c.gen.th', 'Hündürlüyü', g.th, 10, 250, 900)}${cnt('nt', 'Qapı sayı', g.nt, 1, 6)}</div><div class="fld"><span>Qapılar</span>${tvDoorRows(g, Array.from({ length: g.nt }, (_, i) => ['u' + i, (i + 1) + '-ci qapı']))}</div>`)}
@@ -5506,7 +5517,7 @@ function tvMediaHTML(c) {
     <div class="tvmp"><b>Asma tumba</b><div class="dims">${stepFld('c.gen.tl', 'Tumbanın eni', g.tl, 10, 600, 6000)}${stepFld('c.gen.th', 'Tumbanın hündürlüyü', g.th, 10, 200, 800)}${stepFld('c.gen.D', 'Tumbanın dərinliyi', g.D, 10, 250, 700)}${stepFld('c.gen.ty', 'Döşəmədən hündürlük', g.ty, 10, 0, 1200)}${cnt('nd', 'Bölmə (qapı) sayı', g.nd, 1, 6)}${stepFld('c.gen.bph', 'Arxada planka (0 — yoxdur)', g.bph, 10, 0, 300)}${g.bph ? stepFld('c.gen.bpy', 'Plankanın döşəmədən hündürlüyü', g.bpy || (g.ty + g.th), 10, 10, 3000) : ''}</div><p class="info" style="margin:0">Planka arxa kənar boyunca dik durur — reyka ilə vitrin / penal arasında (standart 80 mm). Standartda tumbanın üstündədir (${g.ty + g.th} mm); daha böyük rəqəm yazsanız yuxarı qalxır, kiçik yazsanız tumbanın arxasına düşür (tumba planka qalınlığı qədər irəli çəkilir).</p>${tvDoorsHTML(g, 't')}</div>
     ${part('vit', 'Vitrin (işıqlı rəflər)', g.vit, `<div class="dims">${stepFld('c.gen.vw', 'Vitrinin eni', g.vw, 10, 200, 1200)}${cnt('ns', 'Rəf sayı', g.ns, 0, 10)}</div>${tvDoorsHTML(g, 'v')}<div class="fld"><span>Vitrinin karkası və rəfləri<br><span class="info">indi: ${esc(E.matById(S, g.vmat).name)}</span></span>${sw('vmat', g.vmat)}</div>`)}
     ${part('col', 'Penal', g.col, `<div class="dims">${stepFld('c.gen.cw', 'Penalın eni', g.cw, 10, 200, 1200)}${cnt('nc', 'İçində rəf sayı', g.nc, 0, 10)}</div>${penDrwHTML(g)}${tvDoorsHTML(g, 'p')}`)}
-    ${g.vit || g.col ? `<div class="dims">${stepFld('c.gen.kd', 'Vitrin və penalın dərinliyi', g.kd, 10, 150, 700)}</div>` : ''}
+    ${g.vit || g.col ? `<div class="dims">${stepFld('c.gen.kd', 'Vitrin və penalın dərinliyi', g.kd, 10, 150, 700)}</div>${bazaHTML(c, { std: 0, title: 'Vitrin və penalın sokolu / bazası', info: 'ümumi hündürlük dəyişmir; tumba asmadır — onun yeri «Döşəmədən hündürlük» sahəsindədir' })}` : ''}
     ${g.vit && g.col ? `<div class="fld"><span>Vitrin və penalın yığılması<br><span class="info">bitişik: aralarında bir ortaq yan — lövhəyə qənaət, aralıq yox; ayrıca: iki qutu, ayrı daşınır və quraşdırılır</span></span>${sg('share', [[0, 'Ayrıca (iki yan)'], [1, 'Bitişik (ortaq yan)']], g.share ? 1 : 0, 'int')}</div>
       ${(() => { const t = 18, sh = !!g.share, vi = g.vw - (sh ? 1.5 : 2) * t, pi = g.cw - (sh ? 1.5 : 2) * t, f = v => String(Math.round(v * 10) / 10).replace('.', ',');
         return `<div class="fld tvsplit"><span>Vitrin və penalın bölünməsi<br><span class="info">qapı: vitrin ${f(g.vw - 3)} · penal ${f(g.cw - 3)} mm; içi: ${f(vi)} · ${f(pi)} mm${sh ? ' — ortaq yan sərhədin tam ortasındadır' : ''}. İstədiyiniz ölçünü yuxarıdakı «Vitrinin eni» və «Penalın eni» sahələrinə yazın.</span></span><div class="seg" role="group"><button type="button" data-act="tvEq" aria-pressed="${g.vw === g.cw}">Ortadan bərabər böl${g.vw === g.cw ? ' (indi bərabərdir)' : ' — ' + Math.round((g.vw + g.cw) / 2) + ' + ' + (g.vw + g.cw - Math.round((g.vw + g.cw) / 2))}</button></div></div>`; })()}
@@ -5609,9 +5620,8 @@ function hallHTML(c) {
     return h + '</div>'; };
   const slat = cols.some(q => q.k === 'nic' && q.back === 'slat'), soft = cols.some(q => q.k === 'nic' && q.back === 'soft');
   return `<div class="tvmbar" aria-hidden="true">${cols.map(q => `<span style="flex:${q.w};background:${COLC[q.k]};color:#333">${esc(E.HALL_K[q.k].replace(/ \(.*\)/, ''))}<br>${fmt(q.w)}</span>`).join('')}</div>
-    <div class="dims">${stepFld('c.gen.W', 'Ümumi en', g.W, 10, 600, 6000)}${stepFld('c.gen.H', 'Hündürlük (tavana qədər)', g.H, 10, 600, 3000)}${stepFld('c.gen.D', 'Dərinlik', g.D, 10, 300, 800)}${stepFld('c.gen.pl', g.leg ? 'Ayağın hündürlüyü' : 'Sokol', g.pl, 10, 0, 200)}${stepFld('c.gen.top', 'Antresol (0 — yoxdur)', g.top, 10, 0, 900)}</div>
-    <div class="fld"><span>Dolabın altı</span><div class="seg" role="group" style="flex-wrap:wrap">${Object.entries(E.HALL_LEGS).map(([k, l]) => `<button type="button" data-set="c.gen.leg" data-v="${k}" aria-pressed="${(g.leg || '') === k}">${esc(l)}${k ? '' : ' (standart)'}</button>`).join('')}</div></div>
-    ${g.leg ? `<div class="fld"><span>Ayağın rəngi</span><div class="seg" role="group" style="flex-wrap:wrap">${Object.entries(E.LEG_FIN).map(([k, f]) => `<button type="button" data-set="c.gen.lf" data-v="${k}" aria-pressed="${g.lf === k}">${esc(f.name)}</button>`).join('')}</div></div>` : ''}
+    <div class="dims">${stepFld('c.gen.W', 'Ümumi en', g.W, 10, 600, 6000)}${stepFld('c.gen.H', 'Hündürlük (tavana qədər)', g.H, 10, 600, 3000)}${stepFld('c.gen.D', 'Dərinlik', g.D, 10, 300, 800)}${stepFld('c.gen.top', 'Antresol (0 — yoxdur)', g.top, 10, 0, 900)}</div>
+    ${bazaHTML(c, { legs: true, info: 'ümumi hündürlük dəyişmir' })}
     ${cols.length > 1 ? `<div class="line"><span>Qonşu sütunlarda ortaq yan<br><span class="info">iki yan əvəzinə bir — lövhəyə qənaət, sütunlar sıx birləşir</span></span><button type="button" class="sw" role="switch" aria-checked="${!!g.share}" data-toggle="c.gen.share" aria-label="Ortaq yan"></button></div>` : ''}
     <p class="info" style="margin:0">Ümumi eni dəyişəndə sütunlar mütənasib dəyişir; sütunun enini dəyişəndə ümumi en özü hesablanır.${I.hooks ? ' Qarmaq: ' + I.hooks + ' əd.' : ''}${I.led ? ' · LED: ' + String(I.led).replace('.', ',') + ' m' : ''}${I.soft ? ' · Yumşaq panel: ' + String(I.soft).replace('.', ',') + ' m²' : ''}</p>
     ${cols.map(card).join('')}
@@ -5631,7 +5641,7 @@ function vanHTML(c) {
   const dec = (act, cur) => `${decPick(act, cur)}`;
   const hasBox = g.fr !== 'none', tt = g.tt || E.VAN_TOP[g.stk].t;
   return `<div class="dims">${stepFld('c.gen.W', 'Eni (üstlük)', g.W, 10, 400, 2400)}${stepFld('c.gen.D', 'Dərinliyi', g.D, 10, 300, 650)}${hasBox || g.mt === 'frame' ? stepFld('c.gen.H', g.mt === 'frame' ? 'Asma siyirmənin hündürlüyü' : 'Tumbanın hündürlüyü', g.H, 10, 120, 900) : ''}
-      ${g.mt === 'legs' ? stepFld('c.gen.lh', 'Ayağın hündürlüyü', g.lh, 10, 80, 700) : g.mt === 'plinth' ? stepFld('c.gen.pl', 'Sokol', g.pl, 10, 40, 200) : stepFld('c.gen.TH', 'Üstlüyün yerdən hündürlüyü', g.TH, 10, 600, 1000)}</div>
+      ${g.mt === 'legs' ? stepFld('c.gen.lh', 'Ayağın hündürlüyü', g.lh, 10, 80, 700) : g.mt === 'plinth' ? '' : stepFld('c.gen.TH', 'Üstlüyün yerdən hündürlüyü', g.TH, 10, 600, 1000)}</div>${g.mt === 'plinth' ? bazaHTML(c, { min: 40, info: 'sokol gövdənin hündürlüyünə əlavə olunur — üstlük də o qədər qalxır / enir' }) : ''}
     <p class="info" style="margin:0">Üstlük yerdən ${fmt(Math.round(G.TH))} mm${G.TH < 780 || G.TH > 920 ? ' — adətən 820–900 mm olur' : ''}. Çanaq, kran, güzgü 3D-də görünür; hesabda daş m², deşiklər və çanaq ayrıca sətirdir.</p>
     ${box('Montaj', '', sg('mt', ent(E.VAN_MT), g.mt))}
     ${g.mt === 'legs' ? box('Ayaq', '', sg('leg', [['taper', 'Konus'], ['round', 'Dairəvi'], ['square', 'Kvadrat'], ['hairpin', 'Hairpin'], ['cabriole', 'Ceyran (klassik)']], g.leg) + sg('lf', [['gold', 'Qızılı'], ['black', 'Qara'], ['chrome', 'Xrom'], ['brass', 'Latun'], ['oak', 'Palıd']], g.lf)) : ''}
@@ -5688,7 +5698,7 @@ function truHTML(c) {
   const fins = [['gold', 'Qızılı'], ['black', 'Qara'], ['chrome', 'Xrom'], ['brass', 'Latun'], ['white', 'Ağ']];
   const hasPed = g.ped !== 'none', knee = G.kneeW < 500 || G.kneeH < 580;
   return `<div class="dims">${stepFld('c.gen.W', 'Eni (üstlük)', g.W, 10, 600, 2400)}${stepFld('c.gen.D', 'Dərinliyi (çöldən çölə)', g.D, 10, 300, 650)}${stepFld('c.gen.TH', 'Üstlüyün hündürlüyü', g.TH, 10, 600, 850)}
-      ${g.mt === 'legs' ? stepFld('c.gen.lh', 'Ayağın hündürlüyü', g.lh, 10, 80, 600) : g.mt === 'floor' ? stepFld('c.gen.pl', 'Sokol', g.pl, 10, 0, 150) : stepFld('c.gen.H', g.mt === 'frame' ? 'Asma tumbanın hündürlüyü' : 'Asma tumbanın hündürlüyü', g.H, 10, 150, 600)}</div>
+      ${g.mt === 'legs' ? stepFld('c.gen.lh', 'Ayağın hündürlüyü', g.lh, 10, 80, 600) : g.mt === 'floor' ? '' : stepFld('c.gen.H', 'Asma tumbanın hündürlüyü', g.H, 10, 150, 600)}</div>${g.mt === 'floor' ? bazaHTML(c) : ''}
     <p class="info" style="margin:0${knee ? ';color:#b3261e' : ''}">Diz yeri: ${fmt(G.kneeW)} mm en × ${fmt(G.kneeH)} mm hündürlük${knee ? ' — oturmaq üçün ən azı 500 × 600 mm lazımdır' : ''}. Güzgü, lampalar, LED 3D-də görünür; güzgü şüşə sifarişinə, lampalar və pufik hesaba düşür.</p>
     ${box('Montaj', '', sg('mt', ent(E.TRU_MT), g.mt))}
     ${g.mt === 'legs' ? box('Ayaq', '', sg('leg', [['taper', 'Konus'], ['round', 'Dairəvi'], ['square', 'Kvadrat'], ['hairpin', 'Hairpin'], ['cabriole', 'Ceyran (klassik)'], ['turned', 'Torna']], g.leg) + sg('lf', fins.concat([['oak', 'Palıd']]), g.lf)) : ''}
@@ -5739,7 +5749,7 @@ function lauHTML(c) {
   const fins = [['chrome', 'Xrom'], ['black', 'Qara'], ['gold', 'Qızılı'], ['brass', 'Latun'], ['white', 'Ağ']];
   const nw = Math.round(G.niches[0] ? G.niches[0].x1 - G.niches[0].x0 : 0);
   return `<div class="dims">${stepFld('c.gen.W', 'Eni (divar boyu)', n.W, 10, 650, 6000)}${stepFld('c.gen.H', 'Hündürlüyü (tavana qədər)', n.H, 10, 1800, 3000)}${stepFld('c.gen.D', 'Dərinliyi', n.D, 10, 450, 750)}
-      ${n.lay !== 'raised' ? stepFld('c.gen.TH', 'Üstlüyün hündürlüyü', n.TH, 10, 850, 1300) : ''}${stepFld('c.gen.pl', 'Sokol', n.pl, 10, 0, 150)}</div>
+      ${n.lay !== 'raised' ? stepFld('c.gen.TH', 'Üstlüyün hündürlüyü', n.TH, 10, 850, 1300) : ''}</div>${bazaHTML(c)}
     <p class="info" style="margin:0">Maşın yeri ${fmt(nw)} mm en${n.lay !== 'stack' ? ', üstlük ' + fmt(G.TH) + ' mm hündürlükdə' : ''}. Paltaryuyan və quruducu 3D-də görünür, hesaba düşmür; səbət, çanaq, ütü taxtası, quruducu və dəstlər hesaba düşür.</p>
     <div class="tvmp"><b>Paltaryuyan və quruducu</b>
       ${box('Düzülüş', '', sg('lay', ent(E.LAU_LAY), n.lay))}
@@ -5786,7 +5796,7 @@ function bedHTML(c) {
     <div class="tvmp"><b>Tumbalar</b>
       ${box('Harada', '', sg('side', ent(E.BED_SIDE), n.side))}
       <div class="dims">${stepFld('c.gen.nw', 'Eni', n.nw, 10, 300, 800)}${stepFld('c.gen.nh', 'Üstünün hündürlüyü', n.nh, 10, 300, 900)}${stepFld('c.gen.nd', 'Dərinliyi', n.nd, 10, 250, 550)}
-        ${n.mt === 'floor' ? stepFld('c.gen.pl', 'Sokol', n.pl, 10, 0, 150) : n.mt === 'legs' ? stepFld('c.gen.lh', 'Ayağın hündürlüyü', n.lh, 10, 80, 400) : stepFld('c.gen.bh', 'Asma tumbanın hündürlüyü', n.bh, 10, 150, 600)}</div>
+        ${n.mt === 'floor' ? '' : n.mt === 'legs' ? stepFld('c.gen.lh', 'Ayağın hündürlüyü', n.lh, 10, 80, 400) : stepFld('c.gen.bh', 'Asma tumbanın hündürlüyü', n.bh, 10, 150, 600)}</div>${n.mt === 'floor' ? bazaHTML(c) : ''}
       ${box('İçi', '', sg('ty', ent(E.BED_TY), n.ty))}
       ${n.ty === 'drw' ? box('Siyirmə sayı', '', sg('nn', [[1, '1'], [2, '2'], [3, '3'], [4, '4']], n.nn, 'int')) : ''}
       ${n.ty !== 'open' ? box('Fasadın hündürlüyü', 'standartda qapı / siyirmə üst panelin önünü örtür — tumbanın üstü ilə bir səviyyədə', sg('fo', ent(E.BED_FO), n.fo)) : ''}
@@ -5824,7 +5834,7 @@ function wicHTML(c) {
       ${Wl && Wl.cols.some(q => q.auto) ? '<p class="info" style="margin:0">Küncdə künc rəfi avtomatik qoyulur.</p>' : ''}</div>`; };
   return `${box('Otağın forması', 'mebel hansı divarlar boyu düzülür', sg('shp', ent(E.WIC_SHP), n.shp))}
     <div class="dims">${stepFld('c.gen.RW', n.shp === 'II' ? 'Otağın eni (divardan divara)' : 'Arxa divarın uzunluğu', n.RW, 10, 900, 6000)}${n.shp !== 'I' ? stepFld('c.gen.RD', 'Yan divarın uzunluğu', n.RD, 10, 900, 6000) : ''}
-      ${stepFld('c.gen.H', 'Hündürlük (tavana qədər)', n.H, 10, 1800, 3000)}${stepFld('c.gen.D', 'Dərinlik', n.D, 10, 300, 700)}${stepFld('c.gen.pl', 'Sokol', n.pl, 10, 0, 150)}</div>
+      ${stepFld('c.gen.H', 'Hündürlük (tavana qədər)', n.H, 10, 1800, 3000)}${stepFld('c.gen.D', 'Dərinlik', n.D, 10, 300, 700)}</div>${bazaHTML(c)}
     ${n.shp !== 'I' ? `<p class="info" style="margin:0">Ortada keçid: ${fmt(G.pass)} mm.</p>` : ''}
     ${wallBox('bk', n.shp === 'I' ? 'Divar boyu sütunlar' : 'Arxa divar')}${wallBox('lf', n.shp === 'II' ? 'Sol divar' : 'Sol divar')}${wallBox('rt', 'Sağ divar')}
     <div class="tvmp"><b>Qapılar və əlavələr</b>
@@ -5876,7 +5886,7 @@ function shopHTML(c) {
       ${Wl && Wl.cols.some(q => q.auto) ? '<p class="info" style="margin:0">Küncdə künc rəfi avtomatik qoyulur.</p>' : ''}</div>`; };
   return `${box('Mağazanın forması', 'rəflər hansı divarlar boyu düzülür', sg('shp', ent(E.WIC_SHP), n.shp))}
     <div class="dims">${stepFld('c.gen.RW', n.shp === 'II' ? 'Mağazanın eni (divardan divara)' : 'Arxa divarın uzunluğu', n.RW, 10, 1200, 12000)}${stepFld('c.gen.RD', n.shp === 'I' ? 'Otağın dərinliyi (girişə qədər)' : 'Yan divarın uzunluğu', n.RD, 10, 1200, 12000)}
-      ${stepFld('c.gen.H', 'Rəflərin hündürlüyü', n.H, 10, 1800, 3200)}${stepFld('c.gen.D', 'Rəflərin dərinliyi', n.D, 10, 250, 700)}${stepFld('c.gen.pl', 'Sokol', n.pl, 10, 0, 150)}</div>
+      ${stepFld('c.gen.H', 'Rəflərin hündürlüyü', n.H, 10, 1800, 3200)}${stepFld('c.gen.D', 'Rəflərin dərinliyi', n.D, 10, 250, 700)}</div>${bazaHTML(c)}
     ${wallBox('bk', n.shp === 'I' ? 'Divar boyu sütunlar' : 'Arxa divar')}${wallBox('lf', 'Sol divar')}${wallBox('rt', 'Sağ divar')}
     <div class="tvmp"><b>Kassa piştaxtası</b>
       ${box('Növü', '', sg('cnt', ent(E.SHOP_CNT), n.cnt))}
@@ -5914,6 +5924,7 @@ function genHTML(c) {
   return `<div class="genbox"><b>${G.label}: nümunə seçin</b><div class="gens" role="group">${Object.keys(G.v).map(v => `<button type="button" class="gen" data-act="genV" data-v="${v}" aria-pressed="${g.v === v}">${genThumb(g, v)}<span>${esc(G.v[v])}</span></button>`).join('')}</div>
     ${g.t === 'van' ? vanHTML(c) : g.t === 'tru' ? truHTML(c) : g.t === 'lau' ? lauHTML(c) : g.t === 'bed' ? bedHTML(c) : g.t === 'wic' ? wicHTML(c) : g.t === 'shop' ? shopHTML(c) : g.t === 'hall' ? hallHTML(c) : g.t === 'slat' ? slatHTML(c) : g.t === 'tv' && g.v === 'sym' ? tvSymHTML(c) : g.t === 'tv' && g.v === 'media' ? tvMediaHTML(c) : `<div class="dims">${stepFld('c.gen.W', g.t === 'desk' && (g.v === 'lamL' || g.v === 'mL') ? 'En (divar boyu)' : 'En', g.W, 10, 300, 6000)}${stepFld('c.gen.H', (g.t === 'tv' || g.t === 'loft') && g.v === 'wall' ? 'Rəflərin hündürlüyü' : g.t === 'desk' ? 'Masanın hündürlüyü' : 'Hündürlük', g.H, 10, g.t === 'desk' ? 450 : 150, 2600)}${stepFld('c.gen.D', 'Dərinlik', g.D, 10, 150, 2000)}</div>`}
     ${g.t === 'desk' ? deskOptsHTML(c) : ''}
+    ${g.t === 'tv' && E.TVB_PL[g.v] !== undefined ? bazaHTML(c, g.v === 'wall' ? { std: E.TVB_PL.wall, max: 1500, title: 'Yerdən hündürlük', name: 'Döşəmədən tumbanın altına qədər' } : { legs: true, legOnly: g.v === 'legs', legStd: g.v === 'legs' ? 'taper' : '', std: E.TVB_PL[g.v], max: g.v === 'legs' ? 400 : E.PL_MAX, info: 'ümumi hündürlük dəyişmir' }) : ''}
     ${tacGenHTML(c)}
     ${g.t === 'loft' ? `${['hall', 'tetris', 'honey', 'stepcab', 'slatstep'].includes(g.v) ? '' : `<div class="dims">${stepFld('c.gen.n', g.v === 'hanger' ? 'Rəf sayı (asılqanlı: 2)' : 'Rəf sayı (üst səth daxil)', g.n, 1, 2, 10).replace('>mm<', '>əd.<')}</div>`}${loftGapsHTML(c)}
       ${(() => { const sg = (k, items, cur) => `<div class="seg" role="group" style="flex-wrap:wrap">${items.map(([v, l]) => `<button type="button" data-set="c.gen.${k}" data-v="${v}" aria-pressed="${String(cur) === String(v)}">${l}</button>`).join('')}</div>`;
@@ -12506,7 +12517,7 @@ async function act(a, t) {
     case 'liveOpen': case 'liveClose': case 'liveSetup': case 'liveSetupX': case 'liveSave': case 'liveStart': case 'liveEnd': case 'liveMute': case 'liveCopy': case 'liveWa': case 'liveShare': case 'liveHPlay': case 'lgJoin': case 'lgJoinMute': case 'lgMic': case 'lgFollow': case 'lgPlay': liveAct(a); break;
     case 'deskBody': { const c = C(); if (c) { if (E.ensureDecor(S, t.dataset.v)) touchS(); c.body = t.dataset.v; const pj = P(); pj.cabinets[ui.cab] = E.normCabinet(c, S); touchP(); mark3D(); renderCabArea(); renderTop(); } break; }
     case 'tvEq': { const c = C(); if (c && c.gen && c.gen.v === 'media') { const s2 = c.gen.vw + c.gen.cw, a = Math.round(s2 / 2); c.gen.vw = a; c.gen.cw = s2 - a; regenFree(); } break; }
-    case 'genV': { const c = C(); if (c && c.gen) { const G = E.GEN[c.gen.t], was = c.gen.v; c.gen.v = t.dataset.v; if (c.gen.v === 'lamHut' && was !== 'lamHut') { const L = E.deskHutLook(); if (!(c.trim.top >= 1)) c.trim = L.trim; if (!c.ffit) c.ffit = L.ffit; } if (c.gen.t === 'tv' && (was === 'media' || was === 'sym') && c.gen.v !== 'media' && c.gen.v !== 'sym') Object.assign(c.gen, G.def); Object.assign(c.gen, E.clone((G.vdef || {})[t.dataset.v] || {}));
+    case 'genV': { const c = C(); if (c && c.gen) { const G = E.GEN[c.gen.t], was = c.gen.v; c.gen.v = t.dataset.v; if (c.gen.t === 'tv') { delete c.gen.pl; delete c.gen.leg; delete c.gen.lf; } if (c.gen.v === 'lamHut' && was !== 'lamHut') { const L = E.deskHutLook(); if (!(c.trim.top >= 1)) c.trim = L.trim; if (!c.ffit) c.ffit = L.ffit; } if (c.gen.t === 'tv' && (was === 'media' || was === 'sym') && c.gen.v !== 'media' && c.gen.v !== 'sym') Object.assign(c.gen, G.def); Object.assign(c.gen, E.clone((G.vdef || {})[t.dataset.v] || {}));
       if (c.gen.t === 'van' || c.gen.t === 'tru' || c.gen.t === 'lau' || c.gen.t === 'bed' || c.gen.t === 'wic' || c.gen.t === 'shop') { const T = c.gen.t === 'bed' ? E.BED_TPL[c.gen.v] || E.BED_TPL.classic : c.gen.t === 'shop' ? E.SHOP_TPL[c.gen.v] || E.SHOP_TPL.clothes : c.gen.t === 'wic' ? E.WIC_TPL[c.gen.v] || E.WIC_TPL.uClassic : c.gen.t === 'lau' ? E.LAU_TPL[c.gen.v] || E.LAU_TPL.sideL : c.gen.t === 'tru' ? E.TRU_TPL[c.gen.v] || E.TRU_TPL.classic : E.VAN_TPL[c.gen.v] || E.VAN_TPL.float; ['facade', 'body'].forEach((k, i) => { if (E.ensureDecor(S, T[i])) touchS(); c[k] = T[i]; }); c.handle = E.clone(T[2]); }
       if (c.gen.t === 'hall') { const T = E.HALL_TPL[c.gen.v] || {}; ['facade', 'body'].forEach(k => { if (T[k]) { E.ensureDecor(S, T[k]); c[k] = T[k]; } }); if (T.handle) c.handle = E.clone(T.handle); delete c.gen.cw; }
       if (c.gen.v === 'media' || c.gen.t === 'hall') { let ch = false; [c.gen.wmat, c.gen.vmat, c.gen.bmat, c.gen.smat].forEach(id => { if (id && E.ensureDecor(S, id)) ch = true; }); if (ch) touchS(); } regenFree(); } break; }

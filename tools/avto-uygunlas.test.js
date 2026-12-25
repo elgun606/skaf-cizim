@@ -16,7 +16,7 @@ const xr = (b, nm) => { const p = b.parts.find(q => q.name === nm); return p ? M
   const b = E.build(r.cab, S);
   [['Mərkəzi siyirmə: alt panel', '1064×480', '1082×480'], ['Mərkəzi siyirmə: qutu önü', '1002×70', '1020×70'], ['Mərkəzi siyirmə: qutu arxası', '1002×70', '1020×70'], ['Mərkəzi siyirmə: qutu dibi', '1036×398', '1054×398']]
     .forEach(([nm, a, z]) => ok(sz(b0, nm) === a && sz(b, nm) === z, nm + ': ' + sz(b0, nm) + ' → ' + sz(b, nm) + ' (' + z + ' olmalıdır)'));
-  ok(xr(b, 'Mərkəzi siyirmə') === '20-1099' && xr(b0, 'Mərkəzi siyirmə') === '20-1081', 'siyirmə fasadı penala qədər uzanmalı: ' + xr(b, 'Mərkəzi siyirmə'));
+  ok(xr(b, 'Mərkəzi siyirmə') === '21-1097' && xr(b0, 'Mərkəzi siyirmə') === '21-1079', 'siyirmə fasadı penala qədər uzanmalı: ' + xr(b, 'Mərkəzi siyirmə'));
   const dz = b.parts.find(p => p.name === 'Arxa panel (diz yeri)'), dz0 = b0.parts.find(p => p.name === 'Arxa panel (diz yeri)'); ok(dz && dz0 && Math.abs(dz.box.sx - dz0.box.sx - 18) < 0.6, 'dizlik 18 mm uzanmalı');
   const ks = b.parts.filter(p => p.name === 'Mərkəzi siyirmə: qutu yanı').map(p => Math.round(p.box.x)).sort((a, q) => a - q); ok(ks.join() === '31,1069', 'siyirmə qutusunun sağ yanı 18 mm sürüşməli: ' + ks);
   ok(sz(b, 'Penal sol yan') === sz(b0, 'Penal sol yan') && xr(b, 'Penal sol yan') === xr(b0, 'Penal sol yan'), 'penal yerində qalmalı');
@@ -27,7 +27,7 @@ const xr = (b, nm) => { const p = b.parts.find(q => q.name === nm); return p ? M
   b0.parts.forEach(p => { const q = b2.parts.find(x => x.key === p.key); ok(q && q.L === p.L && q.Wd === p.Wd && (!p.box || Math.abs(q.box.x - p.box.x) < 0.6), 'geri qoyulanda ' + p.name + ' ' + p.L + '×' + p.Wd + ' → ' + (q ? q.L + '×' + q.Wd : '-')); });
   // yeri dəyişəndə (sola 30 mm): qonşular 30 mm qısalır
   const m = Object.assign({}, N, { x: N.x - 30 }), mv = E.freeFill(Object.assign({}, c, { panels: c.panels.map(p => p.id === N.id ? m : p) }), S, [{ mv: m, from: N }]);
-  const b3 = E.build(E.normCabinet(Object.assign({}, c, { panels: mv.panels }), S), S); ok(sz(b3, 'Mərkəzi siyirmə: alt panel') === '1034×480' && xr(b3, 'Mərkəzi siyirmə') === '20-1051', 'yan sola sürüşəndə qonşular qısalmalı: ' + sz(b3, 'Mərkəzi siyirmə: alt panel') + ', ' + xr(b3, 'Mərkəzi siyirmə'));
+  const b3 = E.build(E.normCabinet(Object.assign({}, c, { panels: mv.panels }), S), S); ok(sz(b3, 'Mərkəzi siyirmə: alt panel') === '1034×480' && xr(b3, 'Mərkəzi siyirmə') === '21-1049', 'yan sola sürüşəndə qonşular qısalmalı: ' + sz(b3, 'Mərkəzi siyirmə: alt panel') + ', ' + xr(b3, 'Mərkəzi siyirmə'));
   // ortada yan olmayanda (açıq tərəf) heç nə dəyişmir; dekor / qutu hissəsi silinəndə qonşular uyğunlaşmır
   const bx = c.panels.find(p => p.name === 'Mərkəzi siyirmə: qutu yanı'), r2 = E.partsDelete(c, S, ['fp:' + bx.id]); ok(r2.ok && !r2.fill, 'siyirmə qutusunun yanı silinəndə qonşular dəyişməməli'); }
 

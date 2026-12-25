@@ -36,16 +36,16 @@ kinds.forEach(k => { const { c, b } = mk(k), g = c.gen;
 
 // ── 2) fasadın yerləşməsi: masa siyirməsi (istifadəçinin nümunəsi)
 { const base = mk('truDesk'), dr = 'Mərkəzi siyirmə';
-  ok(sz(base.b, dr) === '1079×118', 'masa siyirməsi şablonda arasındadır: ' + sz(base.b, dr));
+  ok(sz(base.b, dr) === '1076×117.5', 'masa siyirməsi şablonda arasındadır: ' + sz(base.b, dr));
   const o = mk('truDesk', null, { s: 'over', b: 'over' });
-  ok(sz(o.b, dr) === '1097×146.5' || sz(o.b, dr) === '1097×146', 'yanların və altın üstünə: siyirmə ' + sz(o.b, dr));
+  ok(sz(o.b, dr) === '1095.5×145.5' || sz(o.b, dr) === '1097×145.5', 'yanların və altın üstünə: siyirmə ' + sz(o.b, dr));
   ok(sz(o.b, 'Yan dayaq (sol)') === '732×462' && sz(o.b, 'Mərkəzi siyirmə: alt panel') === '1082×462', 'üstünə gələndə yan dayaq və alt panel fasadın arxasına qısalır: ' + sz(o.b, 'Yan dayaq (sol)') + ', ' + sz(o.b, 'Mərkəzi siyirmə: alt panel'));
   const f0 = P(base.b, /^Mərkəzi siyirmə$/)[0].box, f1 = P(o.b, /^Mərkəzi siyirmə$/)[0].box; ok(Math.abs(f0.z - f1.z) < 0.01 && Math.abs(f0.sz - f1.sz) < 0.01, 'fasadın müstəvisi yerində qalır');
-  const ob = mk('truDesk', null, { b: 'over' }); ok(sz(ob.b, dr) === '1079×146.5' || sz(ob.b, dr) === '1079×146', 'yalnız altın üstünə: ' + sz(ob.b, dr));
-  const ot = mk('truDesk', null, { t: 'over' }); ok(sz(ot.b, dr) === '1079×118' && (ot.b.warn || []).some(w => /Üstlük fasaddan önə çıxır/.test(w)), 'masanın üstlüyü önə çıxır — üstünə gələ bilməz, xəbərdarlıq olmalı');
+  const ob = mk('truDesk', null, { b: 'over' }); ok(sz(ob.b, dr) === '1076×145.5', 'yalnız altın üstünə: ' + sz(ob.b, dr));
+  const ot = mk('truDesk', null, { t: 'over' }); ok(sz(ot.b, dr) === '1076×117.5' && (ot.b.warn || []).some(w => /Üstlük fasaddan önə çıxır/.test(w)), 'masanın üstlüyü önə çıxır — üstünə gələ bilməz, xəbərdarlıq olmalı');
   // fasadın öz kənarı: yalnız solda üstünə
   let c = E.normCabinet(E.newCabinet('truDesk', S), S); const fp = c.panels.find(p => p.name === dr); fp.ffit = { l: 'over' }; c = E.normCabinet(c, S);
-  const b1 = E.build(c, S); ok(sz(b1, dr) === '1097.5×118' || sz(b1, dr) === '1097×118', 'fasadın öz seçimi (sol kənar üstünə): ' + sz(b1, dr));
+  const b1 = E.build(c, S); ok(sz(b1, dr) === '1095.5×117.5', 'fasadın öz seçimi (sol kənar üstünə): ' + sz(b1, dr));
   ok(sz(b1, 'Yan dayaq (sol)') === '732×462' && sz(b1, 'Masa: Yan dayaq (sağ)') === '732×480', 'yalnız sol yan qısalır');
   // fasadın öz seçimi şkafın seçimindən üstündür
   c.ffit = { s: 'over' }; c = E.normCabinet(c, S); c.panels.find(p => p.name === dr).ffit = { l: 'in' }; c = E.normCabinet(c, S);
@@ -66,7 +66,7 @@ kinds.forEach(k => { const { c, b } = mk(k), g = c.gen;
 // penal: qapı yanların üstündədir → arasına
 { const a = mk('truDesk'), i = mk('truDesk', null, { s: 'in', m: 'in', b: 'in' }), q = 'Penal qapısı (aşağı)';
   const w0 = +sz(a.b, q).split('×')[1], w1 = +sz(i.b, q).split('×')[1];
-  ok(w0 === 417 && w1 === 381, 'penal qapısı arasına girəndə daralmalı: ' + sz(a.b, q) + ' → ' + sz(i.b, q));
+  ok(w0 === 417 && w1 === 378, 'penal qapısı arasına girəndə daralmalı: ' + sz(a.b, q) + ' → ' + sz(i.b, q));
   const sd = P(i.b, /^Penal sol yan$/)[0].box, dq = P(i.b, /^Penal qapısı \(aşağı\)$/)[0].box; ok(Math.abs(sd.z + sd.sz - (dq.z + dq.sz)) < 0.6, 'arasına: penal yanı fasadın önünə qədər uzanmalı');
   ok(Math.abs(dq.z + dq.sz - P(a.b, /^Penal qapısı \(aşağı\)$/)[0].box.z - P(a.b, /^Penal qapısı \(aşağı\)$/)[0].box.sz) < 0.01, 'arasına: penalın ümumi dərinliyi dəyişməməli'); }
 

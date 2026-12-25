@@ -914,7 +914,7 @@ const fkSeg = (act, cur, o) => { o = o || {}; return `<div class="seg wrap fkseg
 function fkGapHTML(k) {
   if (!k) return ''; if (k === 'ldsp') return `<p class="info fkgap" style="margin:0">LDSP: qapılar arası ${dec(S.doorGap, 1)} mm, kəsim ölçüsündən PVC-nin qalınlığı çıxılır (indi ${dec(S.edge.facade, 1)} mm). PVC seçimi: Ayarlar → PVC kromka.</p>`;
   const v = E.facGapOf(S, k), np = [...new Set(P().cabinets.map(c => c.facade))].map(id => E.matById(S, id)).find(m => m && E.facKind(m) === k && E.FAC_NOPR.includes(m.id) && !(m.m2 > 0) && !(m.price > 0));
-  return `<div class="fld fkgap"><span>Zazor: ${E.FAC_KN[k]}<br><span class="info">iki fasad arasındakı boşluq, hər kənardan yarısı. ${k === 'akril' ? 'Akrilin kənarına PVC vurulur, kəsimdən LDSP kimi çıxılır' : 'PVC yoxdur, kəsimdən heç nə çıxılmır'}. Bütün layihələrdə bu növün standartıdır</span></span><div class="row" style="gap:6px;flex-wrap:wrap"><div class="seg" role="group">${FG_V.map(x => `<button type="button" data-act="fkGap" data-k="${k}" data-v="${x}" aria-pressed="${v === x}">${x} mm${x === E.FAC_GAP0 ? ' (standart)' : ''}</button>`).join('')}</div>${mmIn('set.facGap.' + k, v, 0, 12, 'in-fg-' + k, 'mm', 'Zazor: ' + E.FAC_KN[k])}</div></div>${np ? `<p class="info" style="margin:0">«${esc(np.name)}» materialının qiyməti yazılmayıb — hesabda 0 ₼. Ayarlar → Materiallar.</p>` : ''}`;
+  return `<div class="fld fkgap"><span>Zazor: ${E.FAC_KN[k]}<br><span class="info">hər boşluqda qalan ara: iki qapının arası və (qapı yanların arasındadırsa) qapı ilə yanın arası. ${k === 'akril' ? 'Akrilin kənarına PVC vurulur, kəsimdən LDSP kimi çıxılır' : 'PVC yoxdur, kəsimdən heç nə çıxılmır'}. Bütün layihələrdə bu növün standartıdır</span></span><div class="row" style="gap:6px;flex-wrap:wrap"><div class="seg" role="group">${FG_V.map(x => `<button type="button" data-act="fkGap" data-k="${k}" data-v="${x}" aria-pressed="${v === x}">${x} mm${x === E.FAC_GAP0 ? ' (standart)' : ''}</button>`).join('')}</div>${mmIn('set.facGap.' + k, v, 0, 12, 'in-fg-' + k, 'mm', 'Zazor: ' + E.FAC_KN[k])}</div></div>${np ? `<p class="info" style="margin:0">«${esc(np.name)}» materialının qiyməti yazılmayıb — hesabda 0 ₼. Ayarlar → Materiallar.</p>` : ''}`;
 }
 // bir fasadın öz zazoru (pm.fg / fp.fg)
 const fkOwnGap = (path, k, own) => k === 'ldsp' ? fkGapHTML(k) : `<div class="fld fkgap"><span>Zazor — bu fasad üçün<br><span class="info">iki fasad arasındakı boşluq; ümumi standart «Qapılar» rejimində dəyişir</span></span><div class="seg" role="group"><button type="button" data-set="${path}" data-v="" aria-pressed="${own === undefined}">Ümumi: ${dec(E.facGapOf(S, k), 1)} mm (standart)</button>${FG_V.map(x => `<button type="button" data-set="${path}" data-v="${x}" aria-pressed="${own === x}">${x}</button>`).join('')}</div></div>`;
@@ -3815,7 +3815,7 @@ function cadDlgOpen(o) {
 }
 // nöqtədən rejimində cadAdd-a gedən dəyərlər
 function cadPtO(D) { const P0 = E.CAD_PARTS[D.part]; return Object.assign({ part: D.part, x: D.x, y: D.y, sx: D.sx, sy: D.sy, ts: D.ts, z0: D.z0 }, P0.ax === 'r' ? { W: +D.W, H: +D.H } : { L: +D.L, d: +D.d || P0.d || cadK().d },
-    D.part === 'door' ? { n: D.n, hinge: D.hinge, pattern: D.pattern, hp: D.hp, ho: D.ho, gE: D.gE, gM: D.gM, gV: D.gV, inset: D.inset } : D.part === 'drawer' ? { n: D.n, gap: D.gE !== '' ? 2 * D.gE : '', inset: D.inset } : D.part === 'back' ? { bmat: D.bm } : {}); }
+    D.part === 'door' ? { n: D.n, hinge: D.hinge, pattern: D.pattern, hp: D.hp, ho: D.ho, gE: D.gE, gM: D.gM, gV: D.gV, inset: D.inset } : D.part === 'drawer' ? { n: D.n, gap: D.inset ? S.doorGap : D.gE !== '' ? 2 * D.gE : '', gE: D.gE, inset: D.inset } : D.part === 'back' ? { bmat: D.bm } : {}); }
 // yerləşdirmə planı (avtomatik rejim)
 function cadPlanD(D) {
   const K = cadK(), L0 = K.last || {};
@@ -3959,7 +3959,7 @@ function cadJRender() {
 }
 // qapı / siyirmə / arxalıq seçimləri: fasad üstdən / içəri, qapı sayı, menteşə, aralar; arxalığın materialı, bərkidilməsi, kiçikliyi
 function cadExtraGrp(D, ico) {
-  const P = D.plan, cs = S.cad || {}, gIn = (id, lab, v, ph) => `<label class="cadf cadzg"><span>${lab}</span><input class="inp num cadnum${v === '' ? ' av' : ''}" id="${id}" type="text" inputmode="decimal" value="${v === '' ? fmtN(ph) : v}"></label>`, g = [];
+  const P = D.plan, x2 = D.inset ? 2 : 1, cs = Object.assign({}, S.cad, { doorE: x2 * ((S.cad || {}).doorE ?? 1.5), doorV: x2 * ((S.cad || {}).doorV ?? 1.5) }), gIn = (id, lab, v, ph) => `<label class="cadf cadzg"><span>${lab}</span><input class="inp num cadnum${v === '' ? ' av' : ''}" id="${id}" type="text" inputmode="decimal" value="${v === '' ? fmtN(ph) : v}"></label>`, g = [];
   if (D.part === 'door' || D.part === 'drawer') {
     g.push(`<div class="cadgrp"><div class="cadgl">Fasad</div><div class="cadicos">${ico('cadIn', '0', cadInsetSVG(false), 'Üstdən', !D.inset)}${ico('cadIn', '1', cadInsetSVG(true), 'İçəri', D.inset)}</div></div>`);
     if (D.part === 'door') { const n = E.clamp(+D.n || 1, 1, 6), hg = D.hinge || (P && P.add && P.add.x + (P.add.W || 0) / 2 > ((E.build(C(), S) || {}).W || 0) / 2 + ((E.build(C(), S).origin || {}).x || 0) ? 'R' : 'L');
@@ -4963,12 +4963,12 @@ function edgeEdHTML(p, m, ax) {
   const opts = [0].concat(E.EDGE_TH);
   const meter = e.reduce((a, v, i) => a + (v ? (lens[i] + S.edge.extra) * (1 + S.edge.waste / 100) : 0), 0) / 1000;
   const cost = e.reduce((a, v, i) => a + (v ? (lens[i] + S.edge.extra) * (1 + S.edge.waste / 100) / 1000 * E.edgePrice(S, v) : 0), 0);
-  const subM = S.edge.sub, sub = v => subM === 'all' ? v : subM === 'thick' && v >= 1 ? v : 0;
+  const subM = S.edge.sub, sub = v => E.edgeSub(S, v, E.isFrontPart(p));
   const cL = Math.round((p.L - sub(e[2]) - sub(e[3])) * 2) / 2, cW = Math.round((p.Wd - sub(e[0]) - sub(e[1])) * 2) / 2;
   return `<h4 class="ph4" data-tl="Kromka">PVC kromka${own ? ' <span class="info" style="font-weight:400">· bu detal üçün</span>' : ''}</h4>
     ${names.map((nm, i) => `<div class="fld"><span>${esc(nm)} <span class="info">${fmt(lens[i])} mm</span></span><div class="seg" role="group" aria-label="${esc(nm)}">${opts.map(v => `<button type="button" data-act="pEdge" data-i="${i}" data-v="${v}" aria-pressed="${+e[i] === v}">${ethL(v)}</button>`).join('')}</div></div>`).join('')}
     <div class="row"><button type="button" class="btn ghost" data-act="pEdgeAll" data-v="2">Hamısı 2 mm</button><button type="button" class="btn ghost" data-act="pEdgeAll" data-v="1">Hamısı 1 mm</button><button type="button" class="btn ghost" data-act="pEdgeAll" data-v="0.4">Hamısı 0,4</button>${own ? '<button type="button" class="btn ghost" data-act="pEdgeReset">Standarta qaytar</button>' : ''}</div>
-    <p class="info" style="margin:0">Sərfiyyat: <b>${dec(meter, 2)} m</b> · ${dec(cost, 2)} ₼ (hər kənara ${fmt(S.edge.extra)} mm ehtiyat${S.edge.waste ? ', +' + fmt(S.edge.waste) + '% itki' : ''}). Kəsim ölçüsü: <b>${fmt(cL)} × ${fmt(cW)}</b> mm${subM === 'none' ? ' (kromka çıxılmır)' : subM === 'thick' ? ' (1 mm və qalın kromka çıxılır)' : ' (bütün kromka çıxılır)'}.${p.noPvc ? ' <b>Bu materialın kənarına PVC vurulmur</b> (boyalı / membran) — hazır ölçü ilə kəsilir.' : ''}</p>`;
+    <p class="info" style="margin:0">Sərfiyyat: <b>${dec(meter, 2)} m</b> · ${dec(cost, 2)} ₼ (hər kənara ${fmt(S.edge.extra)} mm ehtiyat${S.edge.waste ? ', +' + fmt(S.edge.waste) + '% itki' : ''}). Kəsim ölçüsü: <b>${fmt(cL)} × ${fmt(cW)}</b> mm${subM === 'none' ? ' (kromka çıxılmır)' : subM === 'thick' ? (E.isFrontPart(p) && S.edge.fsub !== false && S.edge.fsub !== 0 ? ' (qapı: kromkanın qalınlığı çıxılır)' : ' (1 mm və qalın kromka çıxılır)') : ' (bütün kromka çıxılır)'}.${p.noPvc ? ' <b>Bu materialın kənarına PVC vurulmur</b> (boyalı / membran) — hazır ölçü ilə kəsilir.' : ''}</p>`;
 }
 function genericOps(m, ax) {
   const holes = m.holes || [];
@@ -5238,7 +5238,7 @@ function renderCons0() {
       ${hasHandles(c) ? fkCabHTML(c) : ''}
       ${c.gen ? '' : tacGenHTML(c)}
       ${E.hasThickBack(c, S) ? `<div class="fld"><span>Laminat arxa necə vurulsun?<br><span class="info">içəridən: yanların, altın və üstün arasına oturur, rəf və arakəsmələr arxa qalınlığı qədər qısa kəsilir; arxadan üstə: bütün qutunu arxadan örtür</span></span><div class="seg" role="group"><button type="button" data-set="c.backIn" data-vt="int" data-v="1" aria-pressed="${c.backIn !== false}">İçəridən</button><button type="button" data-set="c.backIn" data-vt="int" data-v="0" aria-pressed="${c.backIn === false}">Arxadan üstə</button></div></div>` : ''}
-      ${c.panels.some(p => p.hw && p.orient === 'front') ? `<div class="fld"><span>Qapı və siyirmə fasadları necə oturur?<br><span class="info">arasına — fasad lövhələrin arasında (vkladnoy); üstünə — fasad lövhəni örtür (nakladnoy, ortaq arakəsmədə yarım). Fasadın yeri dəyişmir, fasadın və lövhələrin kəsim ölçüsü buna görə hesablanır. Ayrı fasad üçün — fasadın öz panelində</span></span></div>${Object.keys(E.FFIT_K).map(k => `<div class="fld"><span>${E.FFIT_K[k]}</span><div class="seg" role="group" style="flex-wrap:wrap">${['', 'in', 'over'].map(m => `<button type="button" data-set="c.ffit.${k}" data-v="${m}" aria-pressed="${((c.ffit || {})[k] || '') === m}">${E.FFIT_M[m || 'auto']}</button>`).join('')}</div></div>`).join('')}` : ''}
+      ${c.panels.some(p => p.hw && p.orient === 'front') ? `<div class="fld"><span>Qapı və siyirmə fasadları necə oturur?<br><span class="info">arasına — fasad lövhələrin arasında (vkladnoy); üstünə — fasad lövhəni örtür (nakladnoy, ortaq arakəsmədə yarım). Fasadın yeri dəyişmir, fasadın və lövhələrin kəsim ölçüsü buna görə hesablanır. Ayrı fasad üçün — fasadın öz panelində</span></span></div>${Object.keys(E.FFIT_K).map(k => `<div class="fld"><span>${E.FFIT_K[k]}</span><div class="seg" role="group" style="flex-wrap:wrap">${['', 'in', 'over'].map(m => `<button type="button" data-set="c.ffit.${k}" data-v="${m}" aria-pressed="${((c.ffit || {})[k] || '') === m}">${E.FFIT_M[m || 'auto']}</button>`).join('')}</div></div>`).join('')}${zgHTML(c)}` : ''}
       <div class="fld"><span>Yığım üsulu</span><div class="seg" role="group" style="flex-wrap:wrap"><button type="button" data-set="c.join" data-v="" aria-pressed="${!c.join}">Ümumi (${E.JOINS[S.join].short})</button>${Object.keys(E.JOINS).map(j => `<button type="button" data-set="c.join" data-v="${j}" aria-pressed="${c.join === j}">${E.JOINS[j].name}</button>`).join('')}</div></div>
       <div class="row"><button type="button" class="btn" data-act="dupCab">${ICO.copy} Kopyala</button>${c.kis && c.pw >= 0 && !E.isCornerKind(c.kind) && P().plan && P().plan.on ? '<button type="button" class="btn" data-act="repCab">Əvəz et</button>' : ''}<button type="button" class="btn danger" data-act="delCab">${ICO.trash} Sil</button></div>`;
     $('#consTag').textContent = E.matById(S, c.body).name;
@@ -5422,6 +5422,7 @@ function fitHTML(c) {
     ${sideRow('l')}${sideRow('r')}
     <div class="seg fitseg" role="group">${['t', 'b'].concat(n > 1 ? ['m'] : []).map(f => `<button type="button" data-act="fitT" data-v="${f}" aria-pressed="${on(f)}">${FIT_N[f]}: ${on(f) ? 'içində' : 'üstündə'}</button>`).join('')}</div>
     <div class="row"><button type="button" class="btn ghost" data-act="fitAll" data-v="over">Hamısı üstündə</button><button type="button" class="btn ghost" data-act="fitAll" data-v="in">Hamısı içində</button></div>
+    ${Object.values(F).includes('in') ? zgHTML(c) : ''}
     <p class="info" style="margin:0">Petlə: ${[['full', 'nakladnoy'], ['half', 'yarım-nakladnoy (ümumi arakəsmə)'], ['inset', 'vkladnoy']].filter(([k2]) => hk[k2]).map(([k2, l]) => l + ' ×' + hk[k2]).join(', ') || '—'}. ${on('m') ? 'Arakəsmələr irəli çıxır, qapılar aralarında.' : n > 1 ? 'Qonşu qapılar ümumi arakəsmənin üstünə yarı-yarı oturur.' : ''}</p></div>`;
 }
 const fitKeyOf = k0 => { const k = String(k0 || '').replace(/:s\d+$/, ''); return /^a?side:L$/.test(k || '') ? 'l' : /^a?side:R$/.test(k || '') ? 'r' : k === 'top' || k === 'rail:f' ? 't' : k === 'bottom' || k === 'botrail:f' ? 'b' : /^a?part:/.test(k || '') ? 'm' : null; };
@@ -5625,6 +5626,12 @@ function facOptsHTML(c) {
 // sütun silinəndə / yerini dəyişəndə qapı seçimləri (güzgü, şüşə …) sütunla birlikdə köçür
 function hallDrMap(dr, f) { const o = {}; Object.keys(dr || {}).forEach(k => { const m = /^c(\d+)([a-z]\d+)$/.exec(k); if (!m) return; const n = f(+m[1]); if (n >= 0) o['c' + n + m[2]] = dr[k]; }); return o; }
 // bərabər bölgü seçimi: qapıların eni (çöldən) və ya gözlərin təmiz eni (içdən); seçim yoxdursa — köhnə layihə, içdən bölünüb
+// qapı yanların arasındadırsa boşluq: 2 yan arasında n qapı → (n + 1) boşluq, hər biri tam zazor
+const zgSum = (g, n) => `${n} qapı: ${n + 1} × ${fmtN(g).replace('.', ',')} = <b>${fmtN((n + 1) * g).replace('.', ',')} mm</b>`;
+function zgHTML(c) {
+  const free = E.isFreeKind(c.kind), cur = c.zg || (free ? 'half' : 'all'), g = E.facGapOf(S, E.facKind(E.matById(S, c.facade))), other = P().cabinets.filter(q => q !== c && E.isFreeKind(q.kind) && (q.zg || 'half') !== cur).length;
+  return `<div class="fld zgbox"><span>Qapı yanların arasındadırsa boşluq<br><span class="info">hər boşluqda tam zazor qalır — 2 yan arasında ${zgSum(g, 1)}, ${zgSum(g, 2)}. Üstdən oturan qapıya aid deyil. Zazorun özü: Ayarlar → Qapı, siyirmə, rəf</span></span><div class="seg" role="group" style="flex-wrap:wrap">${Object.entries(E.ZG_M).map(([v, l]) => `<button type="button" data-set="c.zg" data-v="${v}" aria-pressed="${cur === v}">${l}</button>`).join('')}</div>${other ? `<button type="button" class="btn ghost" data-act="zgAll" data-v="${cur}">Layihənin bütün mebellərinə (${other})</button>` : ''}</div>`;
+}
 function eqHTML(k, cur, front, sec) {   // sec — qapı sayı bölmələrdə fərqli ola bilir: «bölmələr eyni» seçimi də görünür
   return `<div class="fld eqbox"><span>Bərabər bölgü<br><span class="info">arakəsmə 18 mm yer tutur, ona görə ya qapılar, ya da içdəki gözlər millimetrinə eyni olur. Avto: ${front ? 'burada qapı / siyirmə var — <b>çöldən</b> bərabər, orta göz 9 mm fərqlənə bilər' + (sec ? '; bir bölmədə 1, o birində 2 qapı olsa da bütün qapılar eyni enli olur' : '') : 'burada qapı yoxdur — <b>içdən</b> bərabər'}</span></span><div class="seg" role="group" style="flex-wrap:wrap">${Object.entries(E.EQ_M).filter(([v]) => v !== 'sec' || sec).map(([v, l]) => `<button type="button" data-set="${k}" data-v="${v}" aria-pressed="${cur === v}">${l}</button>`).join('')}</div></div>`;
 }
@@ -6037,8 +6044,9 @@ function keepLook(old, nw) {
 // panelləri şablonun yeni ayarı ilə yenidən qur. base — panellərin əvvəlki ayarı: varsa əl düzəlişləri (yer, ölçü, rəng, çəkilmiş / silinmiş detal) qalır
 function genRebuild(c, base) {
   if (c.gen.dr && Object.values(c.gen.dr).filter(q => q && E.FAC_MAT[q.s] && E.ensureDecor(S, E.FAC_MAT[q.s])).length) touchS();   // yuvada seçilən fasad növünün materialı siyahıda olsun
+  if (c.zg === undefined) c.zg = 'all';
   if (c.gen.eq === undefined) c.gen.eq = 'auto';   // köhnə layihə: ilk yenidən qurmada bərabər bölgü qaydasına keçir (əl düzəlişləri qalır)
-  if (c.gen.v === 'lamHut') { const f = c.ffit || {}; delete c.gen.fs; delete c.gen.fm; if (f.s === 'in') c.gen.fs = 'in'; if (f.m === 'in') c.gen.fm = 'in'; }
+  if (c.gen.v === 'lamHut') { const f = c.ffit || {}; delete c.gen.fs; delete c.gen.fm; delete c.gen.zg; if (c.zg === 'all') c.gen.zg = 1; if (f.s === 'in') c.gen.fs = 'in'; if (f.m === 'in') c.gen.fm = 'in'; }
   const r = base ? E.regenKeep(c.panels, base, c.gen, S) : null;
   c.panels = r ? r.panels : keepLook(c.panels, E.genPanels(c.gen));
   c.genBase = E.genStamp(c.gen); c.gen.edited = !!(r && r.edits);
@@ -6180,7 +6188,7 @@ function fpEdHTML(c, b, p) {
     ${sh === 'soft' ? '<div hidden>' : `<h4 class="ph4" data-tl="Material">Material və kromka</h4>
     ${matPickHTML('fp.mat', fp.mat === 'body' ? c.body : fp.mat === 'facade' ? c.facade : fp.mat === 'back' ? c.back : fp.mat, [['body', 'Korpus rəngi', fp.mat === 'body'], ['facade', 'Fasad rəngi', fp.mat === 'facade']].concat(fp.mat === 'back' || /arxa/i.test(fp.name) ? [['back', 'Arxa (DVP)', fp.mat === 'back']] : []), `<select class="inp" data-k="fp.mat" aria-label="Material">${mats}</select>`)}`}
     ${fp.orient === 'front' && (fp.mat === 'back' || /arxası/i.test(fp.name)) ? E.hasThickBack(c, S, fp.id) ? `<div class="fld"><span>Laminat arxa necə vurulsun?<br><span class="info">içəridən: yanların, altın və üstün arasına oturur, rəf və arakəsmələr arxa qalınlığı qədər qısa kəsilir; arxadan üstə: bütün qutunu arxadan örtür</span></span><div class="seg" role="group"><button type="button" data-set="c.backIn" data-vt="int" data-v="1" aria-pressed="${c.backIn !== false}">İçəridən</button><button type="button" data-set="c.backIn" data-vt="int" data-v="0" aria-pressed="${c.backIn === false}">Arxadan üstə</button></div></div>` : '' : ''}
-    <div class="fld"><span>Kontur kromkası</span><div class="seg" role="group" style="flex-wrap:wrap"><button type="button" data-act="fpSet" data-f="edge" data-v="-1" aria-pressed="${fp.edge === -1}">Ümumi (${ethL(S.edge.front)})</button>${[0].concat(E.EDGE_TH).map(v => `<button type="button" data-act="fpSet" data-f="edge" data-v="${v}" aria-pressed="${fp.edge === v}">${ethL(v)}</button>`).join('')}</div></div>
+    <div class="fld"><span>Kontur kromkası</span><div class="seg" role="group" style="flex-wrap:wrap"><button type="button" data-act="fpSet" data-f="edge" data-v="-1" aria-pressed="${fp.edge === -1}">Ümumi (${ethL(c.zg && fp.hw && fp.orient === 'front' ? S.edge.facade : S.edge.front)})</button>${[0].concat(E.EDGE_TH).map(v => `<button type="button" data-act="fpSet" data-f="edge" data-v="${v}" aria-pressed="${fp.edge === v}">${ethL(v)}</button>`).join('')}</div></div>
     ${sh === 'soft' ? '</div>' : ''}
     ${sh === 'rect' && fp.orient === 'flat' ? `<div class="fld"><span>Qalınlaşdırma (2 × qalınlıq)<br><span class="info">masa üstü, rəf: altdan ${fmt(S.thickW || 80)} mm zolaq yapışdırılır</span></span><div class="seg" role="group" style="flex-wrap:wrap">${[['none', 'Yox'], ['front', 'Ön kənar'], ['perim', 'Bütün kənarlar']].map(([k, l]) => `<button type="button" data-act="fpSet" data-f="tk" data-v="${k}" aria-pressed="${fp.tk === k}">${l}</button>`).join('')}</div></div>` : ''}
     <div class="row"><button type="button" class="btn" data-act="fpDup" data-v="${fp.id}">${ICO.copy} Kopyala</button><button type="button" class="btn danger" data-act="fpDel" data-v="${fp.id}">${ICO.trash} Sil</button></div>`;
@@ -6810,7 +6818,7 @@ function renderKesim() {
       <button type="button" class="btn" data-act="dxf" data-v="parts" title="Hər detalın konturu, deşiklər, petlə kasaları, kanal və CNC frez — laylara bölünüb">${ICO.down} DXF — detallar (CNC)</button>
       <button type="button" class="btn" data-act="dxf" data-v="sheets" title="List xəritəsi: detallar listin üstündə yerləşdirilib">${ICO.down} DXF — list xəritəsi (CNC)</button></div></details>
     </div>
-    <div class="row" style="justify-content:space-between"><div class="seg wrap" role="group" aria-label="Siyahının görünüşü">${[['mod', 'Modullar, qapılar sonda (standart)'], ['cab', 'Modullar, qapılar içində'], ['all', 'Birləşdirilmiş']].map(([v, l]) => `<button type="button" data-act="cutView" data-v="${v}" aria-pressed="${(ui.cutView || 'mod') === v}">${l}</button>`).join('')}</div><span class="info">Uzunluq × en, mm${S.edge.sub === 'all' ? ' · bütün kromka çıxılıb' : S.edge.sub === 'thick' ? ' · 1 mm+ kromka çıxılıb' : ' · hazır ölçü'}</span></div>
+    <div class="row" style="justify-content:space-between"><div class="seg wrap" role="group" aria-label="Siyahının görünüşü">${[['mod', 'Modullar, qapılar sonda (standart)'], ['cab', 'Modullar, qapılar içində'], ['all', 'Birləşdirilmiş']].map(([v, l]) => `<button type="button" data-act="cutView" data-v="${v}" aria-pressed="${(ui.cutView || 'mod') === v}">${l}</button>`).join('')}</div><span class="info">Uzunluq × en, mm${S.edge.sub === 'all' ? ' · bütün kromka çıxılıb' : S.edge.sub === 'thick' ? (S.edge.fsub !== false && S.edge.fsub !== 0 ? ' · 1 mm+ (qapıda hamısı) kromka çıxılıb' : ' · 1 mm+ kromka çıxılıb') : ' · hazır ölçü'}</span></div>
     <p class="cuthint">👆 Detalın üstünə toxunun — 3D-də harada olduğu narıncı görünəcək.</p>
     ${tables}
     ${metalTableHTML(A.cut)}
@@ -7547,7 +7555,8 @@ function renderSettings() {
     ${[['front', 'Korpusun ön kənarları', 'yan, rəf, arakəsmə'], ['facade', 'Qapı və fasadlar', 'dörd tərəfi'], ['thin', 'Görünən yan kənarlar', 'üst/alt panelin yan ucları'], ['drawer', 'Siyirmə qutusu', 'yan və ön/arxa'], ['plinth', 'Sokol', 'üst kənar']].map(([k, l, d]) =>
       `<div class="fld"><span>${l}<br><span class="info">${d}</span></span>${segS('set.edge.' + k, S.edge[k], (k === 'front' || k === 'facade' ? [] : [[0, 'Yox']]).concat(E.EDGE_TH.map(v => [v, ethL(v) + ' mm'])))}</div>`).join('')}
     <div class="fld"><span>Kəsim ölçüsündən kromkanı çıx</span><div class="seg" role="group" style="flex-wrap:wrap">${[['none', 'Çıxma'], ['thick', '1 mm və 2 mm (standart)'], ['all', 'Hamısını (0,4 və 0,6 da)']].map(([v, l]) => `<button type="button" data-set="set.edge.sub" data-v="${v}" aria-pressed="${S.edge.sub === v}">${l}</button>`).join('')}</div></div>
-    <p class="info" style="margin:0">${S.edge.sub === 'none' ? 'Kəsim siyahısında hazır ölçü yazılır — sex kromkanı özü nəzərə alır.' : 'Məsələn hazır eni 667 mm olan qapı, 4 tərəfi 1 mm: kəsim 665 mm olur; 2 mm kromkada 663 mm. ' + (S.edge.sub === 'thick' ? '0,4 / 0,6 / 0,8 mm kromka çıxılmır.' : '')} Boyalı və membran fasadlar, alüminium profilli şüşə qapılar tam ölçüdə qalır (PVC vurulmur).</p>
+    ${S.edge.sub === 'thick' ? `<div class="fld"><span>LDSP qapı və fasadda 0,4 / 0,6 / 0,8 mm də çıxılsın?<br><span class="info">çıxılanda qapılar arası zazor hansı PVC vurulsa da ${dec(S.doorGap, 1)} mm qalır</span></span><div class="seg" role="group">${[[true, 'Bəli (standart)'], [false, 'Yox']].map(([v, l]) => `<button type="button" data-set="set.edge.fsub" data-vt="int" data-v="${v ? 1 : 0}" aria-pressed="${(S.edge.fsub !== false && S.edge.fsub !== 0) === v}">${l}</button>`).join('')}</div></div>` : ''}
+    <p class="info" style="margin:0">${S.edge.sub === 'none' ? 'Kəsim siyahısında hazır ölçü yazılır — sex kromkanı özü nəzərə alır.' : 'Məsələn hazır eni 667 mm olan qapı, 4 tərəfi 1 mm: kəsim 665 mm olur; 2 mm kromkada 663 mm. ' + (S.edge.sub === 'thick' ? '0,4 / 0,6 / 0,8 mm kromka ' + (S.edge.fsub !== false && S.edge.fsub !== 0 ? 'yalnız qapı və fasadda çıxılır, korpus detallarında çıxılmır.' : 'çıxılmır.') : '')} Boyalı və membran fasadlar, alüminium profilli şüşə qapılar tam ölçüdə qalır (PVC vurulmur).</p>
     <div class="grid2">${setNum('set.edge.extra', 'Hər kənara ehtiyat', S.edge.extra, 'mm', 0, 200)}${setNum('set.edge.waste', 'Əlavə itki', S.edge.waste, '%', 0, 50)}</div>
     <div class="grid2">${E.EDGE_TH.map(v => setNum('set.edge.prices.' + E.ePK(v), 'Kromka ' + ethL(v) + ' mm, 1 m', S.edge.prices[E.ePK(v)], '₼', 0, 100)).join('')}</div>
     <h4 class="ph4 tabmark" data-tl="Standartlar">Standartlar</h4>
@@ -7556,8 +7565,9 @@ function renderSettings() {
     ${tplFixListHTML()}
     <h4 class="ph4 tabmark" data-tl="Qapı və siyirmə">Qapı və siyirmə</h4>
     <h3>Qapı, siyirmə, rəf</h3>
+    <p class="info">Zazor — <b>bir boşluqda</b> qalan ara. Qapı yanların arasındadırsa: ${zgSum(S.doorGap, 1)}, ${zgSum(S.doorGap, 2)}. LDSP qapının kəsimindən PVC-nin qalınlığı ayrıca çıxılır; membran, boya, şpon, masiv və şüşədə çıxılmır.</p>
     <div class="grid2">
-      ${setNum('set.doorGap', 'Qapılar arası boşluq (LDSP)', S.doorGap, 'mm', 0, 10)}${E.FAC_KINDS.slice(1).map(([k, l]) => setNum('set.facGap.' + k, 'Zazor: ' + l, S.facGap[k], 'mm', 0, 12)).join('')}${setNum('set.pushD', 'Basac (bas-aç): korpus neçə mm dayaz', S.pushD, 'mm', 0, 20)}${setNum('set.hingeEdge', 'Petlə kasası kənardan', S.hingeEdge, 'mm', 10, 50)}${setNum('set.hingeOffset', 'Petlə altdan/üstdən', S.hingeOffset, 'mm', 40, 300)}${setNum('set.frameW', 'CNC naxışı kənardan', S.frameW, 'mm', 10, 200)}${setNum('set.cncStep', 'CNC xətləri arası addım', S.cncStep, 'mm', 30, 500)}${setNum('set.aluDeduct', 'Profil: şüşə qapıdan kiçik', S.aluDeduct, 'mm', 0, 120)}${setNum('set.shelfSetback', 'Rəf öndən geri', S.shelfSetback, 'mm', 0, 100)}
+      ${setNum('set.doorGap', 'Zazor: LDSP', S.doorGap, 'mm', 0, 10)}${E.FAC_KINDS.slice(1).map(([k, l]) => setNum('set.facGap.' + k, 'Zazor: ' + l, S.facGap[k], 'mm', 0, 12)).join('')}${setNum('set.pushD', 'Basac (bas-aç): korpus neçə mm dayaz', S.pushD, 'mm', 0, 20)}${setNum('set.hingeEdge', 'Petlə kasası kənardan', S.hingeEdge, 'mm', 10, 50)}${setNum('set.hingeOffset', 'Petlə altdan/üstdən', S.hingeOffset, 'mm', 40, 300)}${setNum('set.frameW', 'CNC naxışı kənardan', S.frameW, 'mm', 10, 200)}${setNum('set.cncStep', 'CNC xətləri arası addım', S.cncStep, 'mm', 30, 500)}${setNum('set.aluDeduct', 'Profil: şüşə qapıdan kiçik', S.aluDeduct, 'mm', 0, 120)}${setNum('set.shelfSetback', 'Rəf öndən geri', S.shelfSetback, 'mm', 0, 100)}
       ${setNum('set.kupeZone', 'Kupe qapı zonası', S.kupeZone, 'mm', 40, 200)}${setNum('set.kupeOverlap', 'Kupe qapı üst-üstə', S.kupeOverlap, 'mm', 0, 100)}
       ${setNum('set.kupeDeduct', 'Kupe hündürlükdən çıx', S.kupeDeduct, 'mm', 0, 150)}${setNum('set.slideGap', 'Yandan rels boşluğu, hər tərəf', S.slideGap, 'mm', 0, 40)}${setNum('set.underGap', 'Gizli rels boşluğu, hər tərəf', S.underGap, 'mm', 0, 40)}${setNum('set.underGroove', 'Dib kanalının dərinliyi', S.underGroove, 'mm', 0, 15)}
       ${setNum('set.drawerH', 'Siyirmə hündürlüyü', S.drawerH, 'mm', 80, 600)}${setNum('set.backGap', 'DVP kənardan içəri', S.backGap, 'mm', 0, 20)}
@@ -10627,7 +10637,7 @@ async function buildShopPdf() {
     pH2(doc, 'Kupe qapıları — profil sifarişi üçün');
     pTable(doc, [{ h: 'Şkaf', w: 0.4 }, { h: 'Say', w: 0.12, a: 'r' }, { h: 'En × hündürlük', w: 0.26, a: 'r' }, { h: 'Rels, hərəsi', w: 0.22, a: 'r' }], hw.kupe.map(k => [k.name, k.n + ' əd.', fmt(k.w) + ' × ' + fmt(k.h), dec(k.rail / 1000, 2) + ' m']));
   }
-  pText(doc, 'U — uzun tərəf, Q — qısa tərəf. Ölçülər: uzunluq × en, mm; uzunluq tekstura boyunca. ' + (S.edge.sub === 'all' ? 'Kəsim ölçülərindən bütün kromka çıxılıb.' : S.edge.sub === 'thick' ? 'Kəsim ölçülərindən 1 mm və qalın kromka çıxılıb.' : 'Ölçülər hazır detalındır (kromka daxil).') + ' Kromka metrajına hər kənara ' + fmt(S.edge.extra) + ' mm ehtiyat əlavə olunub. ' + joinNote(A.cut), { size: 21, color: '#66686d' });
+  pText(doc, 'U — uzun tərəf, Q — qısa tərəf. Ölçülər: uzunluq × en, mm; uzunluq tekstura boyunca. ' + (S.edge.sub === 'all' ? 'Kəsim ölçülərindən bütün kromka çıxılıb.' : S.edge.sub === 'thick' ? 'Kəsim ölçülərindən 1 mm və qalın kromka' + (S.edge.fsub !== false && S.edge.fsub !== 0 ? ', qapı və fasadda isə bütün kromka' : '') + ' çıxılıb.' : 'Ölçülər hazır detalındır (kromka daxil).') + ' Kromka metrajına hər kənara ' + fmt(S.edge.extra) + ' mm ehtiyat əlavə olunub. ' + joinNote(A.cut), { size: 21, color: '#66686d' });
   A.nests.forEach((n, ni) => {
     const M = n.mat;
     const avail = PG.h - PG.m - 30 - (PG.m + 128) - 70;
@@ -12046,6 +12056,7 @@ function parseVal(t, final) {
   return n;
 }
 function levelOf(k) {
+  if (k === 'c.zg') return 'cab';
   if (k === 'secs' || /^c\.(corner|doors\.type|antMode|antJoint)/.test(k)) return 'cab';
   if (/^c\.(ltop|abot|antresol)/.test(k)) return 'cons';
   if (/^c\.(doors|drawerType|slide|plinth|top|bottom|backType|backMount|backFit|backIn|back$|trim\.|join|fit|ffit|sideOff|obst|worktop)/.test(k)) return 'cons';
@@ -12074,13 +12085,14 @@ function afterEdit(k, src) {
     { const c0 = C(); if (c0 && c0.gen && !/^fp\.(add|dup|del)$/.test(k)) c0.gen.edited = true;
       // rəng / fasad / tutacaq kimi seçimlər yadda saxlanılır: ölçü dəyişib panellər yenidən qurulanda eyni adlı panelə qaytarılır
       const f = k.slice(3), fp0 = c0 && c0.gen && ui.part && ui.part.startsWith('fp:') ? (c0.panels || []).find(q => 'fp:' + q.id === ui.part) : null;
+      if (/^[whxyz]$/.test(f)) { const fm = c0 && ui.part && ui.part.startsWith('fp:') ? (c0.panels || []).find(q => 'fp:' + q.id === ui.part) : null; if (fm && fm.hw) fm.man = 1; }   // fasadın ölçüsü əl ilə yazılıb: zazor hesabı ona toxunmur
       if (fp0 && !FP_GEO.test(f)) { fp0.usr = fp0.usr || {}; fp0.usr[f] = 1; } }
     const pj = P(); pj.cabinets[ui.cab] = E.normCabinet(pj.cabinets[ui.cab], S); touchP(); mark3D(); render3DTools();
     safeAll([freeDims, drawFront, renderWarn, () => renderMini(true)]);
     if (src !== 'input') { safeAll([renderPart, renderSecEd, renderTop]); } else { const pi = partInfo(); const o = $('#fpOut'); if (o && pi) o.innerHTML = fpOutHTML(pi.p); drawFpSketch(pi && pi.p); }
     return;
   }
-  if (k === 'set.join' || k === 'set.edge.sub' || k === 'set.backMount') { touchS(); const sb = $('#shSettings .sbody') || $('#setBody').parentElement, st = sb ? sb.scrollTop : 0; renderSettings(); if (sb) sb.scrollTop = st; return; }
+  if (k === 'set.join' || k === 'set.edge.sub' || k === 'set.edge.fsub' || k === 'set.backMount') { touchS(); const sb = $('#shSettings .sbody') || $('#setBody').parentElement, st = sb ? sb.scrollTop : 0; renderSettings(); if (sb) sb.scrollTop = st; return; }
   if (src !== 'input' && (/^s\.items\.\d+\.(at|h|count)$/.test(k) || k === 'pi.at' || k === 'pi.from')) {
     const c = C(), sc = c && c.sections[k[0] === 'p' ? partSecIndex() : ui.sec];
     if (sc && sc.mode === 'manual' && sortItems(E.build(c, S), sc.items)) { afterEdit('s.items', 'btn'); return; }
@@ -12600,6 +12612,7 @@ async function act(a, t) {
       else if (a === 'wicDel') { if (L.length < 2) break; L.splice(i, 1); }
       else { const j = i + +t.dataset.v; if (j < 0 || j >= L.length) break; [L[i], L[j]] = [L[j], L[i]]; }
       c.gen[wk] = L; regenFree(); break; }
+    case 'zgAll': { let n = 0; P().cabinets.forEach(c => { if (E.isFreeKind(c.kind) && (c.zg || 'half') !== t.dataset.v) { c.zg = t.dataset.v; n++; } }); touchP(); mark3D(); renderAll(); toast(n + ' mebelə tətbiq olundu'); break; }
     case 'hallEven': { const c = C(); if (c && c.gen && hallEvenDo(c.gen)) regenFree(); break; }
     case 'hallAdd': { const c = C(); if (c && c.gen && c.gen.cols && c.gen.cols.length < 8) { c.gen.cols.push(Object.assign({ k: t.dataset.v }, E.HALL_COL[t.dataset.v])); regenFree(); } break; }
     case 'hallDel': { const c = C(); if (c && c.gen && c.gen.cols && c.gen.cols.length > 1) { const i = +t.dataset.i; c.gen.cols.splice(i, 1); c.gen.dr = hallDrMap(c.gen.dr, k => k === i ? -1 : k > i ? k - 1 : k); regenFree(); } break; }

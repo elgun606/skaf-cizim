@@ -394,8 +394,8 @@ const EQ_M = { auto: 'Avto (standart)', out: 'Çöldən — qapılar eyni', sec:
 /* Qapı sayı bölmələrdə fərqlidirsə (2 + 1, 2 + 1 + 2 …): en bölməyə yox, qapıya görə bölünür — bütün qapılar eyni enli olur (900 mm, 2 + 1 qapı: 297 + 297 + 297).
    Qapısız, yalnız siyirməli, kombi bölmələr öz payında qalır. Qapı sayı «Avto» olan bölmənin sayı enindən asılıdır: hesab özü ilə uyğun gəlməsə, köhnə bərabər bölgü qalır. */
 function doorZones(cab, zone, cv, hinged) {
-  const L = cab.sections; if (!hinged || L.length < 2 || L.some(s => Array.isArray(s.dz) && s.dz.some(z => z.x0 !== undefined || z.x1 !== undefined))) return null;
-  const kOf = (s, w) => s.w > 0 || (s.kombi && s.kombi.on) || (s.drawers > 0 && s.fill) ? 0 : Array.isArray(s.dz) ? Math.max(0, ...s.dz.filter(z => !z.p).map(z => z.k || 0)) : s.doors > 0 ? s.doors : s.doors === 0 ? (cab.antresol > 0 && s.adoors > 0 ? s.adoors : 0) : w <= 600 ? 1 : 2;
+  const L = cab.sections; if (!hinged || L.length < 2 || L.some(s => Array.isArray(s.dz) && s.dz.length)) return null;   // eskizdə əl ilə çəkilən qapılar öz yerində qalır
+  const kOf = (s, w) => s.w > 0 || (s.kombi && s.kombi.on) || (s.drawers > 0 && s.fill) ? 0 : Array.isArray(s.dz) ? 0 : s.doors > 0 ? s.doors : s.doors === 0 ? (cab.antresol > 0 && s.adoors > 0 ? s.adoors : 0) : w <= 600 ? 1 : 2;
   let Z = L.map(() => zone), K = L.map((s, i) => kOf(s, zone - cv[i]));
   for (let it = 0; it < 4; it++) {
     const P = K.filter(k => k > 0), sum = P.reduce((a, k) => a + k, 0); if (P.length < 2 || P.every(k => k === P[0])) return null;

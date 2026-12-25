@@ -10544,7 +10544,7 @@ const isGlz = m => !!m && ['glass', 'alu'].includes(m.style);
 function kitManyOne(p, S, q) { const c = p.cabinets[q.i], I = kitQuickInfo(p, S, q.i, true), D = kitHalfDoors(c, S, q.ant), gl = D.length > 0 && D.every(d => { const m = (c.mods || {})[d.key]; return m && m.style ? isGlz(m) : !!c.kglass; });
   if (q.ant) { const up = c.aop ? c.aop === 'up' : !!c.klift; return { I, door: !D.length ? 'open' : up ? 'lift' : D.length === 1 ? 1 : 2, drN: null, glass: D.length ? gl : null, shelves: null, up: true }; }
   const zz = I.doorEdit ? [] : kitDoorZones(c, S).filter(z => z.id !== 'ant' && !z.front), zk = [...new Set(zz.map(z => z.k))];
-  return { I, zz, door: I.doorEdit ? I.door : zk.length ? (zk.length === 1 ? zk[0] : '') : null, drN: I.doorEdit && I.door === 'drw' ? I.drN : null, glass: I.doorEdit && D.length ? gl : null, shelves: I.shelvesEdit ? I.shelves : null, up: I.up }; }
+  return { I, zz, door: I.doorEdit ? I.door : zk.length ? (zk.length === 1 ? zk[0] : '') : null, drN: I.doorEdit && I.door === 'drw' ? I.drN : null, glass: I.doorEdit && D.length ? gl : null, shelves: I.shelvesEdit ? I.shelves : null, hinge: I.hinge, up: I.up }; }
 function kitManyState(p, S, gs) {
   const L = kitManyList(p, gs), Q = L.map(q => kitManyOne(p, S, q)), u = f => { const a = [...new Set(Q.map(q => q[f]).filter(v => v !== null).map(String))]; return a.length === 1 ? a[0] : a.length ? '' : null; }, acc = {};
   L.forEach((q, k) => { if (!q.ant) Q[k].I.accKeys.forEach(a => { acc[a] = acc[a] || { n: 0, on: 0 }; acc[a].n++; if (Q[k].I.acc[a] > 0) acc[a].on++; }); });

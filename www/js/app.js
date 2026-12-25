@@ -1246,10 +1246,32 @@ function kqScHTML(c) { const G = kqGrps(), D = kqDoors(c), cur = kqScOf(c), L = 
 // bir qapı: açılış, fasad, petlə tərəfi — qalanı qapının öz pəncərəsində
 function kqDoorHTML(c) { const D = kqDoors(c), d = kqDoorCur(c); if (!d) return '<span class="info">Bu modulda qapı yoxdur.</span>'; const m = (c.mods || {})[d.key] || {}, st = m.style || c.kglass || 'flat', op = d.lift ? 'up' : d.flap ? 'down' : 'side', nA = D.filter(q => q.name === 'Antresol qapısı').length; let i = 0, j = 0;
   const nm = q => q.name === 'Antresol qapısı' ? 'Antresol' + (nA > 1 ? ' ' + (++j) : '') : 'Qapı ' + (++i), b = (k, v, l, on) => `<button type="button" data-act="kqD" data-k="${k}" data-v="${v}" aria-pressed="${!!on}">${l}</button>`;
+  const gD = d.name === 'Antresol qapısı' ? 'ant' : E.kitGrpOf(c), glD = ['glass', 'alu'].includes(st);
   return `<div class="fld"><span>Hansı qapı <span class="info">(soldan sağa)</span></span>${modChips(D.map(q => ({ id: q.key, l: nm(q), s: fmt(q.box.sx) + '×' + fmt(q.box.sy), on: q.key === d.key, v: 1 })), 'kqDoor')}</div>
-    <div class="fld"><span>Fasad</span><div class="seg" role="group">${b('style', '', 'Adi', !['glass', 'alu'].includes(st))}${b('style', 'alu', 'Şüşəli (alüminium çərçivə)', ['glass', 'alu'].includes(st))}</div></div>
-    ${E.isCornerKind(c.kind) ? '' : `<div class="fld"><span>Qapı hara açılır</span><div class="seg" role="group">${OPN_L.map(([v, l]) => b('op', v, l, op === v)).join('')}</div></div>`}
+    <div class="fld ka"><span>Fasad</span>${kqToBtn('glass', glD ? 1 : 0, gD)}<div class="seg" role="group">${b('style', '', 'Adi', !['glass', 'alu'].includes(st))}${b('style', 'alu', 'Şüşəli (alüminium çərçivə)', ['glass', 'alu'].includes(st))}</div></div>
+    ${E.isCornerKind(c.kind) ? '' : `<div class="fld ka"><span>Qapı hara açılır</span>${kqToBtn('opn', op, gD)}<div class="seg" role="group">${OPN_L.map(([v, l]) => b('op', v, l, op === v)).join('')}</div></div>`}
     <div class="row"><button type="button" class="btn ghost" data-act="kqDoorAll">Qapının bütün ayarları (petlə, tutacaq, ölçü)</button></div>`; }
+// ── hər seçimin sağında: modulda edilən seçim bir basmaqla bütün qrupa (▾ — başqa qrupa və ya hamısına) keçir ──
+const KQ_TO_T = { base: 'Bütün alt modullara', wall: 'Bütün üst modullara', ant: 'Bütün antresollara', tall: 'Bütün penallara', all: 'Hamısına' };
+function kqToBtn(k, v, g, only) { const p = P(), n = x => E.kitManyList(p, [x]).length, G = kqGrps().filter(x => !only || only.includes(x)), d = `data-k="${k}" data-v="${esc(String(v))}"`;
+  const main = G.includes(g) && n(g) > 1 ? g : '', L = G.filter(x => x !== g).concat(G.length > 1 ? ['all'] : []); if (!main && !L.length) return '';
+  return `<span class="kab">${main ? `<button type="button" data-act="kqTo" ${d} data-g="${g}" title="Bu seçimi ${KQ_TO_T[g].toLowerCase()} tətbiq et">⇉ ${KQ_TO_T[g]}</button>` : ''}${L.length ? `<select data-kqto ${d} aria-label="Bu seçimi başqa yerə tətbiq et"><option value="">${main ? '▾' : '⇉ Tətbiq et ▾'}</option>${L.map(x => `<option value="${x}">${KQ_TO_T[x]}</option>`).join('')}</select>` : ''}</span>`; }
+const kqAll1 = (k, v) => `<span class="kab"><button type="button" data-act="kqTo" data-k="${k}" data-v="${esc(String(v))}" data-g="all">⇉ Hamısına</button></span>`;
+// sətrin başlığından dərhal sonra düymə
+const kqRow = (html, btn) => { if (!btn) return html; const i = html.indexOf('<div class="fld"'), j = html.indexOf('<div class="', i + 5); return i < 0 || j < 0 ? html : html.slice(0, i) + '<div class="fld ka"' + html.slice(i + 16, j) + btn + html.slice(j); };
+function kqTo(k, v, g) { const c = C(); if (!c || !g) return; const p = P(), gs = kqGs(g), T = KQ_TO_T[g];
+  if (k === 'antJ') { antJoinAct(v, ''); return; } if (k === 'hidM') { hidAct(+v, ''); return; } if (/^tray_/.test(k)) { trayAct(v, '', k.slice(5)); return; }
+  let q = Object.assign({}, p, { cabinets: JSON.parse(JSON.stringify(p.cabinets)) }), n = 0, wide = 0, skip = 0, tall = 0, msg = '';
+  const many = (G, kk, vv) => { const r = E.kitMany(q, S, G, kk, vv); if (r.ok) { q = r.project; n += r.n; wide += r.wide || 0; skip += r.skip || 0; } else msg = r.msg; return r.ok; };
+  const open = (G, vv) => { let m = 0; G.forEach(x => { const r = E.kitGrpOpen(q, S, x, vv, undefined, q.kit || undefined); m += r.n; tall += r.tall; }); return m; };
+  if (k === 'opn') n = open(gs, v);
+  else if (k === 'clad') n = E.kitGrpClad(q, S, v);
+  else if (k === 'door') { const [d, op] = String(v).split('|');   // bir qapılı üstə / aşağı açılan: sayı açılışı ilə birgə keçir (enli modulda da olur)
+    if (d === '1' && (op === 'up' || op === 'down')) gs.forEach(x => { if (many([x], 'door', ['wall', 'ant'].includes(x) ? 'lift' : '1')) open([x], op); }); else many(gs, 'door', d); }
+  else if (k === 'acc') { const seen = new Set(); String(v).split(',').forEach(a => { const n0 = n; if (many(gs, 'acc', a)) seen.add(n - n0); n = n0; }); n = Math.max(0, ...seen); skip = 0; }
+  else many(gs, k, v);
+  if (!n) { toast(msg || (tall ? 'Qapılar hündürdür — yana qaldı' : 'Bu seçim həmin modullarda yoxdur')); return; }
+  p.kit = q.kit; kqApply({ ok: true, project: q }, T + ' tətbiq olundu: ' + n + ' yerdə' + (wide ? ' · ' + wide + ' modulun eni uyğun deyil, qaldı' : '') + (tall ? ' · ' + tall + ' yerdə qapı hündürdür — yana qaldı' : '') + (skip ? ' · ' + skip + ' modulda bu seçim yoxdur' : '')); }
 function kqGrpHTML(sc) { const p = P(), gs = kqGs(sc), Q = E.kitManyState(p, S, gs), b = (k, v, l, on) => `<button type="button" data-act="kq" data-k="${k}" data-v="${v}" aria-pressed="${!!on}">${l}</button>`, seg = (lbl, items, cur) => `<div class="fld"><span>${lbl}${cur === '' ? ' <span class="info">· modullarda fərqlidir</span>' : ''}</span><div class="seg" role="group" aria-label="${esc(lbl)}" style="flex-wrap:wrap">${items.join('')}</div></div>`; let h = '';
   if (Q.door !== null) h += seg('Qapılar', [['open', 'Açıq (qapısız)'], ['1', '1 qapı'], ['2', '2 qapı']].concat(Q.up ? [['lift', 'Yuxarı açılan (lift)']] : [], Q.low && gs.includes('base') ? [['drw', 'Siyirmələr']] : []).map(([v, l]) => b('door', v, l, Q.door === v)), Q.door);
   if (Q.drN !== null) h += seg('Siyirmə sayı', [2, 3, 4, 5].map(n => b('drN', n, n, Q.drN === String(n))), Q.drN);
@@ -1274,23 +1296,25 @@ function kitQuickHTML(c) {
   const seg = (lbl, items) => `<div class="fld"><span>${lbl}</span><div class="seg" role="group" aria-label="${esc(lbl)}" style="flex-wrap:wrap">${items.join('')}</div></div>`;
   let h = kqScHTML(c); const kqS = kqScOf(c), kqWrap = h => `<details class="box kmod" id="kqBox" data-edb="kq"${edOp('kq')} style="margin-bottom:12px"><summary>Modulun qurulması<span class="tag">mətbəx</span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div style="display:flex;flex-direction:column;gap:10px;padding:0 12px 12px">${h}</div></details>`;
   if (kqS !== 'mod') return kqWrap(h + (kqS === 'door' ? kqDoorHTML(c) : kqGrpHTML(kqS)));
+  const G0 = E.kitGrpOf(c), opOf = g => { const q = E.kitGrpState(Object.assign({}, P(), { cabinets: [c] }), S, g); return q.doors ? q.open : ''; };
   if (I.doorEdit) {
     const opts = [['open', 'Açıq (qapısız)'], [1, '1 qapı'], [2, '2 qapı']].concat(I.up ? [['lift', 'Yuxarı açılan (lift)']] : [['drw', 'Siyirmələr']]);
-    h += seg('Qapılar', opts.map(([v, l]) => b('door', v, l, String(I.door) === String(v))));
-    if (I.door === 'drw') h += seg('Siyirmə sayı', [2, 3, 4, 5].map(n => b('drN', n, n, I.drN === n)));
-    if (I.door === 1 || I.door === 2) h += seg('Fasad', [b('glass', 0, 'Adi', !I.glass), b('glass', 1, 'Şüşəli (alüminium çərçivə)', I.glass)]);
+    h += kqRow(seg('Qapılar', opts.map(([v, l]) => b('door', v, l, String(I.door) === String(v)))), kqToBtn('door', I.door === 1 ? '1|' + opOf(G0) : I.door, G0, I.door === 'drw' ? ['base'] : I.door === 'lift' ? ['wall', 'ant'] : null));
+    if (I.door === 'drw') h += kqRow(seg('Siyirmə sayı', [2, 3, 4, 5].map(n => b('drN', n, n, I.drN === n))), kqToBtn('drN', I.drN, G0, ['base']));
+    if (I.door === 1 || I.door === 2) h += kqRow(seg('Fasad', [b('glass', 0, 'Adi', !I.glass), b('glass', 1, 'Şüşəli (alüminium çərçivə)', I.glass)]), kqToBtn('glass', I.glass ? 1 : 0, G0));
   }
   E.kitDoorZones(c, S).forEach(z => { const one = Math.round(z.w), two = Math.round((z.w - 3) / 2);
-    h += `<div class="fld"><span>${esc(z.id === 'ant' ? 'Antresol qapıları' : z.name === 'Qapı' ? 'Qapılar' : z.name + ' — qapılar')}</span><div class="seg" role="group" style="flex-wrap:wrap">${(z.open ? [[0, 'Açıq (qapısız)']] : []).concat([[1, '1 qapı <span class="info">' + fmt(one) + ' mm</span>'], [2, '2 qapı <span class="info">' + fmt(two) + ' mm</span>']]).map(([v, l]) => `<button type="button" data-act="kqZ" data-k="${z.id}" data-v="${v}" aria-pressed="${z.k === v}">${l}</button>`).join('')}</div>${z.front && z.k === 2 ? '<span class="info">Quraşdırılan soyuducunun bir qapısı varsa, qarşısında 1 fasad olmalıdır.</span>' : ''}</div>`; });
-  if (I.hinge) h += seg('Açılış və dəstək', [b('hinge', 'L', 'Petlə solda · dəstək sağda', I.hinge === 'L'), b('hinge', 'R', 'Petlə sağda · dəstək solda', I.hinge === 'R')]);
+    const gz = z.id === 'ant' ? 'ant' : G0;
+    h += `<div class="fld ka"><span>${esc(z.id === 'ant' ? 'Antresol qapıları' : z.name === 'Qapı' ? 'Qapılar' : z.name + ' — qapılar')}</span>${z.front ? '' : kqToBtn('door', z.k === 1 ? '1|' + opOf(gz) : z.k || 'open', gz)}<div class="seg" role="group" style="flex-wrap:wrap">${(z.open ? [[0, 'Açıq (qapısız)']] : []).concat([[1, '1 qapı <span class="info">' + fmt(one) + ' mm</span>'], [2, '2 qapı <span class="info">' + fmt(two) + ' mm</span>']]).map(([v, l]) => `<button type="button" data-act="kqZ" data-k="${z.id}" data-v="${v}" aria-pressed="${z.k === v}">${l}</button>`).join('')}</div>${z.front && z.k === 2 ? '<span class="info">Quraşdırılan soyuducunun bir qapısı varsa, qarşısında 1 fasad olmalıdır.</span>' : ''}</div>`; });
+  if (I.hinge) h += kqRow(seg('Açılış və dəstək', [b('hinge', 'L', 'Petlə solda · dəstək sağda', I.hinge === 'L'), b('hinge', 'R', 'Petlə sağda · dəstək solda', I.hinge === 'R')]), kqToBtn('hinge', I.hinge, G0, ['base', 'wall', 'tall']));
   else if (I.door === 'lift') h += '<span class="info">Qapı yuxarı qalxır — dəstək ortada, altda.</span>';
-  if (!I.corner && !c.appl) { const row = (g, lab) => { const q = E.kitGrpState(Object.assign({}, P(), { cabinets: [c] }), S, g); if (q.doors) h += `<div class="fld"><span>${lab}</span><div class="seg" role="group" aria-label="${lab}">${OPN_L.map(([v, l]) => `<button type="button" data-act="gOpen" data-g="${g}" data-i="${esc(c.id)}" data-v="${v}" aria-pressed="${q.open === v}">${l}</button>`).join('')}</div></div>`; };
+  if (!I.corner && !c.appl) { const row = (g, lab) => { const q = E.kitGrpState(Object.assign({}, P(), { cabinets: [c] }), S, g); if (q.doors) h += `<div class="fld ka"><span>${lab}</span>${q.open ? kqToBtn('opn', q.open, g) : ''}<div class="seg" role="group" aria-label="${lab}">${OPN_L.map(([v, l]) => `<button type="button" data-act="gOpen" data-g="${g}" data-i="${esc(c.id)}" data-v="${v}" aria-pressed="${q.open === v}">${l}</button>`).join('')}</div></div>`; };
     const g0 = E.kitGrpOf(c); if (g0) row(g0, 'Qapı hara açılır'); if (c.kantJ && c.antresol > 0) row('ant', 'Antresol qapısı hara açılır'); }
-  if (cladOK(c)) h += `<div class="fld"><span>Üst modulun altı — qapı rəngində</span><div class="seg" role="group" style="flex-wrap:wrap">${CLAD_L.map(([v, l]) => `<button type="button" data-act="gClad" data-i="${esc(c.id)}" data-v="${v}" aria-pressed="${cladOf(c) === v}">${l}</button>`).join('')}</div></div>`;
-  if (I.shelvesEdit && I.door !== 'drw') h += `<div class="fld"><span>Rəf sayı</span><div class="row" style="gap:6px;align-items:center"><button type="button" class="btn ghost" data-act="kq" data-k="shelves" data-v="${Math.max(0, I.shelves - 1)}" aria-label="Rəf azalt"${I.shelves <= 0 ? ' disabled' : ''}>−</button><b style="min-width:28px;text-align:center" data-out="kqSh">${I.shelves}</b><button type="button" class="btn ghost" data-act="kq" data-k="shelves" data-v="${I.shelves + 1}" aria-label="Rəf artır"${I.shelves >= 10 ? ' disabled' : ''}>+</button></div></div>`;
-  { const aj = antJoinState(c); if (aj) h += `<div class="fld"><span>Antresol ilə yan panellər (bakavin)</span><div class="seg" role="group" style="flex-wrap:wrap">${ANTJ_L.map(([v, l]) => `<button type="button" data-act="antJ" data-i="${esc(c.id)}" data-v="${v}" aria-pressed="${aj === v}">${l}</button>`).join('')}</div></div>`; }
-  { const q = E.hidList({ cabinets: [c] }, S)[0]; if (q && q.max >= E.HID_H[0]) h += `<div class="fld"><span>Üst siyirmənin içində gizli qaşıq siyirməsi</span><div class="seg" role="group">${[0, 70, 90, 110].filter(v => v <= q.max).map(v => `<button type="button" data-act="hidM" data-i="${esc(c.id)}" data-v="${v}" aria-pressed="${q.hid === v}">${v ? v + ' mm' : 'Yox (standart)'}</button>`).join('')}</div></div>`; }
-  if (I.accKeys.length) h += seg('Aksesuar (qiymətə düşür)', I.accKeys.map(k => b('acc', k, (I.acc[k] > 0 ? '✓ ' : '+ ') + (KQ_ACC_T[k] || k), I.acc[k] > 0)));
+  if (cladOK(c)) h += `<div class="fld ka"><span>Üst modulun altı — qapı rəngində</span>${kqToBtn('clad', cladOf(c), 'wall', ['wall'])}<div class="seg" role="group" style="flex-wrap:wrap">${CLAD_L.map(([v, l]) => `<button type="button" data-act="gClad" data-i="${esc(c.id)}" data-v="${v}" aria-pressed="${cladOf(c) === v}">${l}</button>`).join('')}</div></div>`;
+  if (I.shelvesEdit && I.door !== 'drw') h += `<div class="fld ka"><span>Rəf sayı</span>${kqToBtn('shelves', I.shelves, G0, ['base', 'wall', 'tall'])}<div class="row" style="gap:6px;align-items:center"><button type="button" class="btn ghost" data-act="kq" data-k="shelves" data-v="${Math.max(0, I.shelves - 1)}" aria-label="Rəf azalt"${I.shelves <= 0 ? ' disabled' : ''}>−</button><b style="min-width:28px;text-align:center" data-out="kqSh">${I.shelves}</b><button type="button" class="btn ghost" data-act="kq" data-k="shelves" data-v="${I.shelves + 1}" aria-label="Rəf artır"${I.shelves >= 10 ? ' disabled' : ''}>+</button></div></div>`;
+  { const aj = antJoinState(c); if (aj) h += `<div class="fld ka"><span>Antresol ilə yan panellər (bakavin)</span>${kqAll1('antJ', aj)}<div class="seg" role="group" style="flex-wrap:wrap">${ANTJ_L.map(([v, l]) => `<button type="button" data-act="antJ" data-i="${esc(c.id)}" data-v="${v}" aria-pressed="${aj === v}">${l}</button>`).join('')}</div></div>`; }
+  { const q = E.hidList({ cabinets: [c] }, S)[0]; if (q && q.max >= E.HID_H[0]) h += `<div class="fld ka"><span>Üst siyirmənin içində gizli qaşıq siyirməsi</span>${kqAll1('hidM', q.hid || 0)}<div class="seg" role="group">${[0, 70, 90, 110].filter(v => v <= q.max).map(v => `<button type="button" data-act="hidM" data-i="${esc(c.id)}" data-v="${v}" aria-pressed="${q.hid === v}">${v ? v + ' mm' : 'Yox (standart)'}</button>`).join('')}</div></div>`; }
+  if (I.accKeys.length) h += kqRow(seg('Aksesuar (qiymətə düşür)', I.accKeys.map(k => b('acc', k, (I.acc[k] > 0 ? '✓ ' : '+ ') + (KQ_ACC_T[k] || k), I.acc[k] > 0))), kqToBtn('acc', I.accKeys.map(k => k + ':' + (I.acc[k] > 0 ? 1 : 0)).join(), G0, ['base', 'wall', 'tall']));
   if (I.canGrow) {
     const to = w => w === 'wall' ? 'divara qədər (' + fmt(P().kit ? (P().kit.wallGap ?? 20) : 0) + ' mm montaj boşluğu qalır)' : 'qonşu modula qədər';
     h += `<div class="fld"><span>Boş yerə uzat</span><div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn" data-act="kqGrow" data-v="L"${I.gapL < 1 ? ' disabled' : ''}>◀ Sola uzat${I.gapL >= 1 ? ' +' + fmt(I.gapL) + ' mm' : ''}</button><button type="button" class="btn" data-act="kqGrow" data-v="R"${I.gapR < 1 ? ' disabled' : ''}>Sağa uzat${I.gapR >= 1 ? ' +' + fmt(I.gapR) + ' mm' : ''} ▶</button></div>
@@ -1374,6 +1398,7 @@ function kqGrow(side) {
   kqApply(r, r.ok ? '«' + r.project.cabinets[ui.cab].name + '» ' + (side === 'L' ? 'sola' : 'sağa') + ' uzandı · en ' + fmt(W0) + ' → ' + fmt(r.W) + ' mm' + (r.capped ? ' (ən böyük en) — ' + fmt(r.left) + ' mm boş qaldı, ora ayrıca modul qoyun' : '') : '');
 }
 function kitModBind() {
+  document.addEventListener('change', e => { const t = e.target; if (t && t.dataset && t.dataset.kqto !== undefined && t.value) { const g = t.value; t.value = ''; kqTo(t.dataset.k, t.dataset.v, g); } });
   document.addEventListener('click', e => { const t = e.target;
     if (t.closest && t.closest('[data-all-on]')) { allOn(); return; }
     const b = t.closest && t.closest('button[data-all][data-v]'); if (b && b.getAttribute('aria-pressed') !== 'true') { allSet(b.dataset.all, b.dataset.v); return; }
@@ -11847,6 +11872,7 @@ async function act(a, t) {
     case 'kqD': kqDoorSet(t.dataset.k, t.dataset.v); break;
     case 'kqOpn': kqOpnSet(t.dataset.v); break;
     case 'kq': kqSet(t.dataset.k, t.dataset.v); break;
+    case 'kqTo': kqTo(t.dataset.k, t.dataset.v, t.dataset.g); break;
     case 'kregT': case 'kregN': case 'kregM': case 'kregGo': case 'kregWGo': kregAct(a, t.dataset.v); break;
     case 'kqGrow': kqGrow(t.dataset.v); break;
     case 'colFix': colFix(+t.dataset.k, t.dataset.v); if (!$('#shDoors').hidden) renderDoors(); break;

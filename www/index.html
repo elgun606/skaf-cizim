@@ -535,6 +535,11 @@ body.chipdrag,body.chipdrag *{cursor:grabbing!important}
 .seg.pic button[aria-pressed=true]{background:var(--sel);color:var(--ink);border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}.seg.pic button[aria-pressed=true] .info{color:inherit}
 .eop{width:40px;height:36px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}.eop .hl{fill:var(--acc);fill-opacity:.55;stroke:none}
 .seg.edmini button{min-height:34px;padding:0 10px;font-size:13.5px}
+.fld.ka{position:relative}.fld.ka:has(>.kab)>span:first-child{padding-right:190px;min-height:30px}
+.kab{position:absolute;right:0;top:-1px;display:flex;gap:4px;max-width:186px}
+.kab button,.kab select{height:30px;min-height:0;border:1px solid var(--rule);border-radius:9px;background:var(--surf);color:var(--ink);font-family:inherit;font-size:12.5px;font-weight:600;padding:0 8px;cursor:pointer;white-space:nowrap}
+.kab select{appearance:none;-webkit-appearance:none;text-align:center;max-width:110px}.kab button+select{width:32px;padding:0;text-align-last:center}
+.kab button:hover,.kab select:hover{background:#fdf0bf;border-color:#1c1917}
 .kpin .line>span>svg{display:inline-block;vertical-align:-3px;margin-right:4px}#cabChips .chipm{color:var(--mut);font-size:13.5px;font-weight:600}
 #cabChips.cmp{gap:6px}#cabChips.cmp .allchip,#cabChips.cmp .chipm{order:-1}#cabChips.cmp .chip{min-height:42px}#cabChips.cmp .chipw:not(.sel) .chip{padding:0 7px;min-width:40px;align-items:center}#cabChips.cmp .chipw:not(.sel) .chip b{font-size:0;overflow:visible}#cabChips.cmp .chipw:not(.sel) .chip span,#cabChips.cmp .chipw:not(.sel) .chipx,#cabChips.cmp .chipw:not(.sel) .chip svg{display:none}#cabChips.cmp .chipw:not(.sel) .klet{margin:0;min-width:24px;font-size:13.5px;line-height:24px;padding:0 4px}.chipghost.cmpg .chip{padding:0 7px;min-width:40px;align-items:center}.chipghost.cmpg .chip b{font-size:0;overflow:visible}.chipghost.cmpg .chip span,.chipghost.cmpg .chipx,.chipghost.cmpg .chip svg{display:none}.chipghost.cmpg .klet{margin:0;min-width:24px;font-size:13.5px;line-height:24px;padding:0 4px}
 .edw{margin-bottom:4px}.edb{margin-top:12px}

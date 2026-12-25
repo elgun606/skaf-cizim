@@ -28,7 +28,7 @@ all.forEach(k => {
     ok(a.hinges === b.hinges && (a.hingesFold || 0) === (b.hingesFold || 0) && a.handles === b.handles && sl(a) === sl(b), k + ': klassik furnitura ' + [a.hinges, a.hingesFold, a.handles, sl(a)] + ' → ' + [b.hinges, b.hingesFold, b.handles, sl(b)]); }
   ok(r.cab.subs.length === 1 && r.cab.panels.every(q => q.sub === r.id && /^#1 /.test(q.name)), k + ': blok işarəsi / adı');
   // qabarit yazılan yerdən başlayır
-  const o = bb.origin || { x: 0, y: 0, z: 0 }, P = bb.parts.filter(p => p.box && !p.hidden);
+  const o = bb.origin || { x: 0, y: 0, z: 0 }, P = bb.parts.filter(p => p.box && !p.hidden && p.group !== 'trim');   // bəzəkli tac yanlara çıxır
   ok(Math.abs(Math.min(...P.map(p => p.box.x + o.x)) - 100) < 1 && Math.abs(Math.min(...P.map(p => p.box.y + o.y)) - 50) < 1, k + ': blok yazılan nöqtədə deyil');
 });
 

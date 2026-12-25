@@ -4541,6 +4541,7 @@ function renderPartInner() {
   if (!el) return;
   if (!info) { closeSheets(); return; }
   const { c, b, p } = info, isDr = ui.part.startsWith('dr:');
+  if (p.free && /^trim/.test(p.key)) { $('#partTitle').textContent = p.name; el.innerHTML = `<p><b>${fmt(p.L)} × ${fmt(p.Wd)} mm</b></p><p class="info">Tacın hissəsidir. Növü, hündürlüyü, sol və sağ yanı buradan dəyişir.</p>${tacGenHTML(c)}`; return; }
   if (p.free) { $('#partTitle').textContent = p.name; el.innerHTML = fpEdHTML(c, b, p); drawFpSketch(p); return; }
   if (p.metal) { $('#partTitle').textContent = p.name; el.innerHTML = `<p><b>${esc(E.metalName(p.metal.prof, p.metal.ws))}</b> · ${fmt(p.metal.len)} mm · ${esc((E.LEG_FIN[p.metal.fin] || {}).name || '')}</p><p class="info">Metal karkasın hissəsidir. Hündürlük, profil, rəng və çərçivə «Konstruksiya → Sokol və ayaqlar» bölməsində dəyişir.</p>`; return; }
   const M = p.matId ? E.matById(S, p.matId) : p.mat === 'facade' ? b.mats.facade : p.mat === 'back' ? b.mats.back : b.mats.body;
@@ -4604,7 +4605,7 @@ function renderPartInner() {
       <button type="button" class="iconbtn" data-act="pmHoleDel" data-i="${i}" aria-label="Deşiyi sil">${ICO.trash}</button></div>`).join('')}
     <button type="button" class="btn" data-act="pmHoleAdd">${ICO.plus} Deşik əlavə et</button>
     <label class="fld"><span>Usta üçün qeyd</span><input class="inp" id="in-pm-note" data-k="pm.note" value="${esc(m.note || '')}" placeholder="məs. kənarı frezlə"></label>
-    <div class="row"><button type="button" class="btn" data-act="pmReset">Dəyişiklikləri sıfırla</button>${p.name === 'Rəf' ? `<button type="button" class="btn danger" data-act="partDel">${ICO.trash} Rəfi sil</button>` : ''}${p.xp ? `<button type="button" class="btn danger" data-act="xpDel">${ICO.trash} Paneli sil</button>` : ''}</div>`;
+    <div class="row"><button type="button" class="btn" data-act="pmReset">Dəyişiklikləri sıfırla</button>${p.name === 'Rəf' ? `<button type="button" class="btn danger" data-act="partDel">${ICO.trash} Rəfi sil</button>` : ''}${p.xp ? `<button type="button" class="btn danger" data-act="xpDel">${ICO.trash} Paneli sil</button>` : ''}${/^trim:[lr](:2)?$/.test(p.key || '') ? `<button type="button" class="btn danger" data-act="pkDel" data-s="${p.key[5].toUpperCase()}">${ICO.trash} Plankanı sil</button>` : ''}</div><div data-pk="part">${pkHTML('part')}</div>`;
   drawSketch();
 }
 // detalın materialı: rəng kartı (kataloq + axtarış) + son seçilənlər + tez düymələr (korpus / fasad / arxa); tam siyahı açılan bölmədə
@@ -5067,6 +5068,7 @@ function renderCons0() {
       <p class="info" style="margin:0">Hər panelin materialını ayrıca seçmək olar. «Korpus» və «Fasad» seçilmiş panellər buradakı materialla kəsilir.</p>
       <div class="fld"><span>Korpus materialı</span>${decPick('matSet', c.body, 'c.body')}</div>
       <div class="fld"><span>Fasad materialı (görünən panellər)</span>${decPick('matSet', c.facade, 'c.facade')}</div>
+      ${c.gen ? '' : tacGenHTML(c)}
       ${E.hasThickBack(c, S) ? `<div class="fld"><span>Laminat arxa necə vurulsun?<br><span class="info">içəridən: yanların, altın və üstün arasına oturur, rəf və arakəsmələr arxa qalınlığı qədər qısa kəsilir; arxadan üstə: bütün qutunu arxadan örtür</span></span><div class="seg" role="group"><button type="button" data-set="c.backIn" data-vt="int" data-v="1" aria-pressed="${c.backIn !== false}">İçəridən</button><button type="button" data-set="c.backIn" data-vt="int" data-v="0" aria-pressed="${c.backIn === false}">Arxadan üstə</button></div></div>` : ''}
       ${c.panels.some(p => p.hw && p.orient === 'front') ? `<div class="fld"><span>Qapı və siyirmə fasadları necə oturur?<br><span class="info">arasına — fasad lövhələrin arasında (vkladnoy); üstünə — fasad lövhəni örtür (nakladnoy, ortaq arakəsmədə yarım). Fasadın yeri dəyişmir, fasadın və lövhələrin kəsim ölçüsü buna görə hesablanır. Ayrı fasad üçün — fasadın öz panelində</span></span></div>${Object.keys(E.FFIT_K).map(k => `<div class="fld"><span>${E.FFIT_K[k]}</span><div class="seg" role="group" style="flex-wrap:wrap">${['', 'in', 'over'].map(m => `<button type="button" data-set="c.ffit.${k}" data-v="${m}" aria-pressed="${((c.ffit || {})[k] || '') === m}">${E.FFIT_M[m || 'auto']}</button>`).join('')}</div></div>`).join('')}` : ''}
       <div class="fld"><span>Yığım üsulu</span><div class="seg" role="group" style="flex-wrap:wrap"><button type="button" data-set="c.join" data-v="" aria-pressed="${!c.join}">Ümumi (${E.JOINS[S.join].short})</button>${Object.keys(E.JOINS).map(j => `<button type="button" data-set="c.join" data-v="${j}" aria-pressed="${c.join === j}">${E.JOINS[j].name}</button>`).join('')}</div></div>
@@ -5129,7 +5131,7 @@ function renderCons0() {
     ${obstHTML(c)}
     <div class="line"><span>Montaj hündürlüyü<br><span class="info">üst modullar üçün, yerdən</span></span>${mmIn('c.elev', c.elev, 0, 3000, 'in-c-elev', 'mm', 'Montaj hündürlüyü')}</div>
     <div class="fld"><span>Dekor planka (nalıçnik, tac)<br><span class="info">şkafın yanına və üstünə; əyri divarda yerində kəsilir</span></span>
-      <div class="grid3"><label class="fld"><span>Sol</span>${mmIn('c.trim.l', c.trim.l, 0, 600, 'in-c-tl', 'mm', 'Sol planka')}</label><label class="fld"><span>Sağ</span>${mmIn('c.trim.r', c.trim.r, 0, 600, 'in-c-tr', 'mm', 'Sağ planka')}</label><label class="fld"><span>Üst (tac)</span>${mmIn('c.trim.top', c.trim.top, 0, 400, 'in-c-tt', 'mm', 'Üst tac planka')}</label></div></div>
+      <div class="grid3"><label class="fld"><span>Sol</span>${mmIn('c.trim.l', c.trim.l, 0, 600, 'in-c-tl', 'mm', 'Sol planka')}</label><label class="fld"><span>Sağ</span>${mmIn('c.trim.r', c.trim.r, 0, 600, 'in-c-tr', 'mm', 'Sağ planka')}</label><label class="fld"><span>Üst (tac)</span>${mmIn('c.trim.top', c.trim.top, 0, 400, 'in-c-tt', 'mm', 'Üst tac planka')}</label></div><div data-pk="trim">${pkHTML('trim')}</div></div>
     ${(c.trim.l || c.trim.r || c.trim.top) ? `<div class="line sub"><span>Planka materialı</span>${seg('c.trim.mat', c.trim.mat, [['facade', 'Fasad kimi'], ['body', 'Korpus kimi']])}</div>
     <div class="line sub"><span>Arxasına bərkitmə planka</span><button type="button" class="sw" role="switch" aria-checked="${c.trim.back}" data-toggle="c.trim.back" aria-label="Bərkitmə planka"></button></div>
     <div class="info sub" data-out="trimtot">${trimTot(c)}</div>` : ''}
@@ -5306,7 +5308,7 @@ function deskOptsHTML(c) {
   const sg = (k, items, cur, vt) => `<div class="seg" role="group" style="flex-wrap:wrap">${items.map(([x, l]) => `<button type="button" data-set="c.gen.${k}"${vt ? ` data-vt="${vt}"` : ''} data-v="${x}" aria-pressed="${String(cur) === String(x)}">${l}</button>`).join('')}</div>`;
   const box = (title, info, body) => `<div class="fld"><span>${title}${info ? `<br><span class="info">${info}</span>` : ''}</span>${body}</div>`;
   const cnt = (k, label, val, mn, mx) => stepFld('c.gen.' + k, label, val, 1, mn, mx).replace('>mm<', '>əd.<');
-  const isL = v === 'lamL' || v === 'mL', hasPed = ['lamPed', 'lamPed2', 'mPed', 'mHyb', 'mHyb2'].includes(v), hasTw = hasPed || v === 'lamTower' || v === 'mShelf', hasHt = ['lamTop', 'lamTower', 'mTop'].includes(v), hasN = ['lamTop', 'lamTower', 'mShelf', 'mTop'].includes(v);
+  const isL = v === 'lamL' || v === 'mL', hasPed = ['lamPed', 'lamPed2', 'lamHut', 'mPed', 'mHyb', 'mHyb2'].includes(v), hut = v === 'lamHut', hasTw = hasPed || v === 'lamTower' || v === 'mShelf', hasHt = ['lamTop', 'lamHut', 'lamTower', 'mTop'].includes(v), hasN = ['lamTop', 'lamTower', 'mShelf', 'mTop'].includes(v);
   const knee = Math.round(E.deskKnee(g));
   let h = `<p class="info" style="margin:0">Standart: hündürlük 750 mm, dərinlik 600 mm, diz üçün boşluq ən azı 600 mm (indi <b${knee < 600 ? ' style="color:#c0392b"' : ''}>${fmt(knee)} mm</b>).</p>`;
   if (E.DESK_SIDED.includes(v)) h += box(isL ? 'Yan qanad hansı tərəfdədir' : v === 'lamTower' ? 'Qüllə hansı tərəfdədir' : v === 'mShelf' ? 'Rəf hansı tərəfdədir' : 'Tumba hansı tərəfdədir', '', sg('side', [['L', 'Solda'], ['R', 'Sağda']], g.side));
@@ -5314,9 +5316,14 @@ function deskOptsHTML(c) {
   if (isL) d.push(stepFld('c.gen.L2', 'Qanadın uzunluğu', g.L2, 10, 600, 3000));
   if (hasTw) d.push(stepFld('c.gen.tw', v === 'lamTower' ? 'Qüllənin eni' : v === 'mShelf' ? 'Rəfin eni' : 'Tumbanın eni', g.tw, 10, 300, 700));
   if (hasPed) d.push(cnt('nd', 'Siyirmə sayı (tumbada)', g.nd, 1, 5));
-  if (hasHt) d.push(stepFld('c.gen.ht', 'Ümumi hündürlük', g.ht, 10, 900, 2600));
+  if (hasHt) d.push(stepFld('c.gen.ht', hut ? 'Ümumi hündürlük (tacsız)' : 'Ümumi hündürlük', g.ht, 10, 900, 2600));
+  if (hut) d.push(stepFld('c.gen.ch', 'Üst dolabın hündürlüyü', g.ch, 10, 200, 1200), stepFld('c.gen.hd', 'Üst hissənin dərinliyi', g.hd, 10, 200, 600), cnt('dn', 'Üst qapı sayı (0 — açıq)', g.dn, 0, 6), cnt('us', 'Üst dolabda rəf', g.us, 0, 3));
   if (hasN) d.push(cnt('n', v === 'lamTop' ? 'Rəf sayı (hər bölmədə)' : 'Rəf sayı', g.n, 1, 6));
   if (d.length) h += `<div class="dims">${d.join('')}</div>`;
+  if (hut) { const G = E.deskHutGeo(g); h += `<p class="info" style="margin:0">Niş: <b>${fmt(G.niche)} mm</b> hündür (masanın üstündən dolabın altına qədər).</p>`
+    + (g.dn > 0 ? box('Üst qapıların açılması', '', sg('uop', [['side', 'Yana (standart)'], ['up', 'Yuxarı']], g.uop)) : '')
+    + box('Üstün altındakı ön hissə', 'diz yerinin üstündə', sg('apr', Object.entries(E.DESK_APR), g.apr)) + (g.apr !== 'none' ? `<div class="dims">${stepFld('c.gen.ah', 'Ön hissənin hündürlüyü', g.ah, 10, 60, 200)}</div>` : '')
+    + box('Nişdə LED işıq', 'dolabın altında, lentlə', sg('led', [[1, 'Var (standart)'], [0, 'Yox']], g.led ? 1 : 0, 'int')) + box('Nişin və üst dolabın arxası', '', sg('nb', [['ldsp', 'LDSP (standart)'], ['hdf', 'HDF'], ['none', 'Açıq']], g.nb)); }
   if (!metal) h += box('Arxa panel (diz qabağı)', 'ayaqları örtür və masanı bərkidir', sg('mod', [[1, 'Var'], [0, 'Yox']], g.mod ? 1 : 0, 'int'));
   h += box('Üstün qalınlığı', 'qalınlaşdırma: altdan eyni materialdan zolaq yapışdırılır, kromka enli olur', sg('tk', [['none', '18 mm'], ['front', 'Ön kənar 36 mm'], ['perim', 'Bütün kənarlar 36 mm']], g.tk));
   if (metal) { const profs = E.METAL.filter(m => !m.strip && !m.rod).map(m => [m.id, m.id]);
@@ -5790,6 +5797,7 @@ function genHTML(c) {
   return `<div class="genbox"><b>${G.label}: nümunə seçin</b><div class="gens" role="group">${Object.keys(G.v).map(v => `<button type="button" class="gen" data-act="genV" data-v="${v}" aria-pressed="${g.v === v}">${genThumb(g, v)}<span>${esc(G.v[v])}</span></button>`).join('')}</div>
     ${g.t === 'van' ? vanHTML(c) : g.t === 'tru' ? truHTML(c) : g.t === 'lau' ? lauHTML(c) : g.t === 'bed' ? bedHTML(c) : g.t === 'wic' ? wicHTML(c) : g.t === 'shop' ? shopHTML(c) : g.t === 'hall' ? hallHTML(c) : g.t === 'slat' ? slatHTML(c) : g.t === 'tv' && g.v === 'sym' ? tvSymHTML(c) : g.t === 'tv' && g.v === 'media' ? tvMediaHTML(c) : `<div class="dims">${stepFld('c.gen.W', g.t === 'desk' && (g.v === 'lamL' || g.v === 'mL') ? 'En (divar boyu)' : 'En', g.W, 10, 300, 6000)}${stepFld('c.gen.H', (g.t === 'tv' || g.t === 'loft') && g.v === 'wall' ? 'Rəflərin hündürlüyü' : g.t === 'desk' ? 'Masanın hündürlüyü' : 'Hündürlük', g.H, 10, g.t === 'desk' ? 450 : 150, 2600)}${stepFld('c.gen.D', 'Dərinlik', g.D, 10, 150, 2000)}</div>`}
     ${g.t === 'desk' ? deskOptsHTML(c) : ''}
+    ${tacGenHTML(c)}
     ${g.t === 'loft' ? `${['hall', 'tetris', 'honey', 'stepcab', 'slatstep'].includes(g.v) ? '' : `<div class="dims">${stepFld('c.gen.n', g.v === 'hanger' ? 'Rəf sayı (asılqanlı: 2)' : 'Rəf sayı (üst səth daxil)', g.n, 1, 2, 10).replace('>mm<', '>əd.<')}</div>`}${loftGapsHTML(c)}
       ${(() => { const sg = (k, items, cur) => `<div class="seg" role="group" style="flex-wrap:wrap">${items.map(([v, l]) => `<button type="button" data-set="c.gen.${k}" data-v="${v}" aria-pressed="${String(cur) === String(v)}">${l}</button>`).join('')}</div>`;
         const box = (title, info, body) => `<div class="fld"><span>${title}${info ? `<br><span class="info">${info}</span>` : ''}</span>${body}</div>`;
@@ -6365,7 +6373,7 @@ function gapFormHTML(GP) {
     <div class="grid3">${nm('gpW', 'En', pk ? pk.w + mm : mm >= 1 ? Math.min(600, mm) : 50)}${nm('gpH', 'Hündürlük', pk ? pk.h : 0, '0 — modulun boyu')}${nm('gpY', 'Aşağıdan', T.y || 0, 'modulun altından')}</div>
     <label class="fld"><span>Material və qalınlıq</span><select class="inp" id="gpM"><option value=""${T.m ? '' : ' selected'}>Fasad ilə eyni — ${esc(facT.name)} · ${fmt(facT.t)} mm (standart)</option>${S.materials.map(m => `<option value="${esc(m.id)}"${m.id === T.m ? ' selected' : ''}>${esc(m.name)} · ${fmt(m.t)} mm</option>`).join('')}</select></label>
     <div class="fld"><span>Qat</span><div class="seg" role="group"><button type="button" data-act="gpN" data-v="1" aria-pressed="${t2 === 1}">1 qat (standart)</button><button type="button" data-act="gpN" data-v="2" aria-pressed="${t2 === 2}">2 qat — ikiqat qalın</button></div></div>
-    <div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn pri" data-act="gpSet">${pk ? 'Dəyiş' : 'Planka qoy'}</button>${pk ? '<button type="button" class="btn ghost" data-act="gpDel">Plankanı sil</button>' : ''}<button type="button" class="btn ghost" data-act="gpX">Bağla</button></div></div>`;
+    <div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn pri" data-act="gpSet">${pk ? 'Dəyiş' : 'Planka qoy'}</button>${pk ? '<button type="button" class="btn ghost" data-act="gpDel">Plankanı sil</button>' : ''}<button type="button" class="btn ghost" data-act="gpX">Bağla</button></div><div data-pk="gap">${pkHTML('gap')}</div></div>`;
 }
 // ===== Görünən yanda birləşmə xətti: sistem tapır, məsləhət verir; bir parça panel / ortaq yan / ayrı =====
 function seamList() { try { return E.sideSeams(P(), S); } catch (e) { logErr(e, 'seams'); return []; } }
@@ -6457,6 +6465,31 @@ function obstActs(a, d) {
 }
 function obInput(t) { const p = P(), o = p.plan && p.plan.objs.find(z => z.id === t.dataset.ob), v = parseFloat(String(t.value).replace(',', '.')), k = t.dataset.obk; if (!o || !isFinite(v)) { renderObst(); return; } const L = p.plan.walls[o.w].L;
   if (k === 'xr') o.x = Math.max(0, L - v - o.W); else o[k] = Math.max(0, v); if (o.t === 'beam' && k === 'y') o.H = Math.max(0, p.plan.H - o.y); p.plan = E.normPlan(p.plan); obDone(null); }
+// ===== Planka silinəndə / daralanda: yer hansı modula verilsin? (en dəyişəndəki panellə eyni sistem) =====
+const pkOn = at => { const k = ui.pk, c = k && P().cabinets.find(q => q.id === k.id); return !!(c && k.at === at && Math.abs(((c.trim || {})[k.side === 'L' ? 'l' : 'r'] || 0) - k.from) < 0.3 && (at === 'gap' ? ui.gp && ui.gp.id === k.id && ui.gp.side === k.side : C() && C().id === k.id)); };
+const pkDraw = () => { document.querySelectorAll('[data-pk]').forEach(b => { b.innerHTML = pkHTML(b.dataset.pk); }); };
+function pkAsk(id, side, q, at) {
+  const p = P(), c = p.cabinets.find(x => x.id === id); if (!c || !c.kis || !p.plan || !p.plan.on) return false; let I = null, pick = []; try { I = E.kitPlankInfo(p, S, id, side, q); pick = I ? E.kitPlankSuggest(I) : []; } catch (e) { logErr(e, 'pk'); return false; }
+  if (!I || !I.rows.some(r => I.row[r].some(z => z.cut))) { if (ui.pk) { ui.pk = null; pkDraw(); } return false; }
+  ui.pk = { id, side, q, at, from: c.trim[side === 'L' ? 'l' : 'r'], pick }; pkDraw(); setTimeout(() => { const b = document.querySelector('.pk'); if (!b) return; const z = b.getBoundingClientRect(); if (z.top < 70 || z.bottom > innerHeight - 20) b.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60); return true;
+}
+function pkHTML(at) {
+  if (!pkOn(at)) return ''; const p = P(), k = ui.pk; let r, LT; try { r = E.kitPlankGive(p, S, k.id, k.side, k.q, k.pick); LT = E.kitLetters(p, S); } catch (e) { logErr(e, 'pk'); return ''; } const I = r.I; if (!I) return '';
+  const rows = I.rows.map(x => `<div class="fld"><span>${KW_ROW[x]}</span><div class="row kwr">${I.row[x].filter(z => z.cut).map(z => { const on = k.pick.includes(z.id); return `<button type="button" class="btn ghost" data-act="pkPick" data-i="${esc(z.id)}" aria-pressed="${on}" title="${esc(z.name)}"><b>${esc(LT[z.id] || '')}</b> <span class="info">${on && r.nw[z.id] ? fmt(z.W) + ' → ' + fmt(r.nw[z.id]) : fmt(z.W)}${z.me ? ' · öz modulu' : ''}</span></button>`; }).join('') || '<span class="info">bu sırada enlənən modul yoxdur</span>'}</div></div>`).join('');
+  return `<div class="stdbox kw pk"><b>${k.q.w >= 1 ? 'Planka ' + fmt(k.from) + ' → ' + fmt(k.q.w) : 'Planka silinir'}: ${fmt(I.mm)} mm hansı modula verilsin?</b><span>Hərfə toxunun — həmin modul enlənir. Bir neçəsini seçsəniz, bərabər bölünür.</span>${rows}
+    <div class="row"><button type="button" class="btn ghost" data-act="pkPick" data-i="" aria-pressed="${!k.pick.length}">Yeri boş qalsın</button></div>
+    ${r.ok ? ((r.note || []).length || (r.warn || []).length ? `<span class="info">Nəticə: ${esc((r.note || []).concat((r.warn || []).slice(0, 2)).join(' · '))}</span>` : '') : `<span class="info kwbad">${esc(r.msg)}</span>`}
+    <div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn pri" data-act="pkGo"${r.ok ? '' : ' disabled'}>Tətbiq et</button><button type="button" class="btn ghost" data-act="pkNo">Ləğv et</button></div></div>`;
+}
+function pkAct(a, d) {
+  const k = ui.pk, p = P(), cid = (C() || {}).id; if (a === 'pkDel') { const c = C(), sd = d.s, t = sd === 'L' ? 'l' : 'r'; if (!pkAsk(c.id, sd, { w: 0 }, 'part')) { c.trim[t] = 0; p.cabinets[ui.cab] = E.normCabinet(c, S); ui.part = null; ui.hl = null; touchP(); mark3D(); renderTop(); renderOlcu(); toast('Planka silindi'); } return; }
+  if (!k || !pkOn(k.at)) { ui.pk = null; pkDraw(); return; }
+  if (a === 'pkPick') { k.pick = !d.i ? [] : k.pick.includes(d.i) ? k.pick.filter(x => x !== d.i) : k.pick.concat(d.i); pkDraw(); return; }
+  if (a === 'pkNo') { ui.pk = null; if (k.at === 'trim') renderOlcu(); else pkDraw(); return; }
+  const r = E.kitPlankGive(p, S, k.id, k.side, k.q, k.pick); if (!r.ok) { toast(r.msg); return; } const LT = E.kitLetters(p, S), got = Object.keys(r.nw).map(i => (LT[i] || '') + ' ' + fmt(r.nw[i]) + ' mm');
+  p.cabinets = r.project.cabinets; if (r.project.kit) p.kit = r.project.kit; ui.pk = null; ui.kw = null; ui.gpM = []; if (!(k.q.w >= 1)) ui.gp = null; ui.cab = Math.max(0, p.cabinets.findIndex(c => c.id === cid)); ui.sec = 0; ui.part = null; ui.hl = null;
+  touchP(); mark3D(); renderTop(); gapRender(); toast((k.q.w >= 1 ? 'Planka ' + fmt(k.q.w) + ' mm' : 'Planka silindi') + (got.length ? ' · ' + got.join(', ') : ' — yeri boş qaldı'));
+}
 function gapAct(a, d) {
   const p = P(), val = id => { const e = $(id), v = e ? parseFloat(String(e.value).replace(',', '.')) : NaN; return isFinite(v) ? v : 0; };
   const done = (r, msg) => { if (!r.ok) { toast(r.msg); return false; } p.cabinets = r.project.cabinets; if (r.project.kit) p.kit = r.project.kit; ui.part = null; ui.hl = null; touchP(); mark3D(); renderTop(); gapRender(); toast(msg + (r.warn && r.warn.length ? ' · ' + r.warn[0] : '')); return true; };
@@ -6473,12 +6506,14 @@ function gapAct(a, d) {
   if (!ui.gp) return; const { id, side } = ui.gp, tr = (p.cabinets.find(c => c.id === id).trim || {}), T = tr[side === 'L' ? 'sl' : 'sr'] || {};
   if (a === 'gpFree') { const g = gapList().find(q => q.id === id && q.side === side), cur = g ? g.mm : 0, mm = d.v !== undefined ? parseFloat(String(d.v).replace(',', '.')) : cur + +d.d; if (!isFinite(mm)) return;
     const r = E.kitGapSet(p, S, id, side, mm); done(r, 'Boş yer: ' + fmt(r.mm || 0) + ' mm' + (r.ok && r.changed ? ' · ' + cabTg(p.cabinets.findIndex(q => q.id === r.changed.id)).sh + ' modulu ' + fmt(r.changed.W) + ' mm oldu' : '')); if (!r.ok) gapRender(); return; }
-  if (a === 'gpDel') { if (done(E.kitPlank(p, S, id, side, { w: 0 }), 'Planka silindi — yeri boş qaldı')) { ui.gpM = []; } return; }
+  if (a === 'gpDel') { if (pkAsk(id, side, { w: 0 }, 'gap')) return; if (done(E.kitPlank(p, S, id, side, { w: 0 }), 'Planka silindi — yeri boş qaldı')) { ui.gpM = []; } return; }
   if (a === 'gpSet') {
     const w = val('#gpW'), y = val('#gpY'), c = p.cabinets.find(q => q.id === id), g = gapList().find(q => q.id === id && q.side === side), auto = g && g.plank ? g.plank.h : 0; let h = val('#gpH');
     if (w < 3) { toast('Plankanın enini yazın (ən azı 3 mm)'); return; }
     if (!T.h && auto && Math.abs(h - auto) < 0.6) h = 0;   // dəyişməyib — modulun boyu ilə qalır
-    const r = E.kitPlank(p, S, id, side, { w, h, y: y || (T.y !== undefined ? 0 : null), n: ui.gpN || T.n || 1, m: ($('#gpM') || {}).value || '' });
+    const q = { w, h, y: y || (T.y !== undefined ? 0 : null), n: ui.gpN || T.n || 1, m: ($('#gpM') || {}).value || '' };
+    if ((tr[side === 'L' ? 'l' : 'r'] || 0) - w >= 1 && pkAsk(id, side, q, 'gap')) return;
+    const r = E.kitPlank(p, S, id, side, q);
     done(r, 'Planka: ' + fmt(w) + ' mm' + (r.ok && r.narrowed ? ' · «' + p.cabinets.find(q => q.id === r.narrowed.id).name + '» ' + fmt(r.narrowed.W) + ' mm oldu' : ''));
   }
 }
@@ -8814,7 +8849,7 @@ function vanDeco3D(g, b) {
     if (sh === 'arch') { s.moveTo(-W2, -H2); s.lineTo(W2, -H2); s.lineTo(W2, H2 - W2); s.absarc(0, H2 - W2, W2, 0, Math.PI, false); s.lineTo(-W2, -H2); return s; }
     if (sh === 'pill') { s.moveTo(-W2, -H2 + W2); s.absarc(0, -H2 + W2, W2, Math.PI, Math.PI * 2, false); s.lineTo(W2, H2 - W2); s.absarc(0, H2 - W2, W2, 0, Math.PI, false); s.lineTo(-W2, -H2 + W2); return s; }
     const R = 20 + a; s.moveTo(-W2 + R, -H2); s.lineTo(W2 - R, -H2); s.absarc(W2 - R, -H2 + R, R, -Math.PI / 2, 0); s.lineTo(W2, H2 - R); s.absarc(W2 - R, H2 - R, R, 0, Math.PI / 2); s.lineTo(-W2 + R, H2); s.absarc(-W2 + R, H2 - R, R, Math.PI / 2, Math.PI); s.lineTo(-W2, -H2 + R); s.absarc(-W2 + R, -H2 + R, R, Math.PI, Math.PI * 1.5); return s; };
-  (gi => gi.t === 'tru' ? E.truDeco(gi) : gi.t === 'lau' ? E.lauDeco(gi) : gi.t === 'bed' ? E.bedDeco(gi) : E.vanDeco(gi))(E.genIn(b.cab.gen)).forEach(d => {
+  (gi => gi.t === 'desk' ? E.deskDeco(gi) : gi.t === 'tru' ? E.truDeco(gi) : gi.t === 'lau' ? E.lauDeco(gi) : gi.t === 'bed' ? E.bedDeco(gi) : E.vanDeco(gi))(E.genIn(b.cab.gen)).forEach(d => {
     if (d.t === 'appl') { lauAppl3D(T, add, grpAt, d); return; }
     if (d.t === 'bed') { bed3D(T, add, grpAt, d); return; }
     if (d.t === 'sink') { const q = grpAt(d.x, d.y, d.z), st = metalMat('chrome'), dk = new T.MeshStandardMaterial({ color: 0x6f747a, metalness: 0.8, roughness: 0.35 }); dk.userData.own = true;
@@ -9091,13 +9126,13 @@ function cabGroup(b, withDims) {
   }
   Object.values(drawers).forEach(dg => { const d = V.dyn.find(x => x.o === dg); if (d) d.depth = dg.userData.depth || 300; });
   if (b.isFree && b.cab && b.cab.gen && b.cab.gen.t === 'hall') { try { hallDeco3D(g, b); } catch (e) { console.warn(e); } }
-  if (b.isFree && b.cab && b.cab.gen && (b.cab.gen.t === 'van' || b.cab.gen.t === 'tru' || b.cab.gen.t === 'lau' || b.cab.gen.t === 'bed')) { try { vanDeco3D(g, b); } catch (e) { console.warn(e); } }
+  if (b.isFree && b.cab && b.cab.gen && (b.cab.gen.t === 'van' || b.cab.gen.t === 'tru' || b.cab.gen.t === 'lau' || b.cab.gen.t === 'bed' || b.cab.gen.t === 'desk')) { try { vanDeco3D(g, b); } catch (e) { console.warn(e); } }
   if (b.isFree && b.cab && b.cab.gen && b.cab.gen.t === 'wic') { try { wicDeco3D(g, b); } catch (e) { console.warn(e); } }
   if (b.isFree && b.cab && b.cab.gen && b.cab.gen.t === 'shop') { try { shopDeco3D(g, b); } catch (e) { console.warn(e); } }
   // Çertyoj lövhəsinə qoyulmuş şablon blokları: bəzəyi şablonun öz parametrləri ilə, blokun yerinə sürüşdürülmüş
   if (b.isFree && b.cab && Array.isArray(b.cab.subs)) b.cab.subs.forEach(sb => { const sg = sb.gen; if (!sg) return; const o = b.origin || { x: 0, y: 0, z: 0 }, d = E.cadTplShift(sb);
     const b2 = Object.assign({}, b, { cab: Object.assign({}, b.cab, { gen: sg }), origin: { x: o.x - d.x, y: o.y - d.y, z: (o.z || 0) - d.z } });
-    try { if (sg.t === 'hall') hallDeco3D(g, b2); else if (['van', 'tru', 'lau', 'bed'].includes(sg.t)) vanDeco3D(g, b2); else if (sg.t === 'wic') wicDeco3D(g, b2); else if (sg.t === 'shop') shopDeco3D(g, b2); } catch (e) { console.warn(e); } });
+    try { if (sg.t === 'hall') hallDeco3D(g, b2); else if (['van', 'tru', 'lau', 'bed', 'desk'].includes(sg.t)) vanDeco3D(g, b2); else if (sg.t === 'wic') wicDeco3D(g, b2); else if (sg.t === 'shop') shopDeco3D(g, b2); } catch (e) { console.warn(e); } });
   if (withDims) { dims3D(g, b, withDims); if (!EMB_Q) { try { baseDim3(g, b, withDims); if (ui.gaps3 !== false) gapDims3(g, b); } catch (e) { console.warn(e); } } }
   if (ui.cbPick && b.cab && b.cab.id === ui.cbPick.cab) {
     const A = ui.cbPick.A, geo = new T.SphereGeometry(16, 14, 10), nm = new T.MeshBasicMaterial({ color: '#2f6bff', depthTest: false, transparent: true, opacity: 0.8 });
@@ -9119,7 +9154,7 @@ function dimLine3(g, a, b, off, text, small, pri) {
 function dims3D(g, b, mode) {
   if (b.isFree) {
     dimLine3(g, [0, 0, b.D], [b.W, 0, b.D], [0, 0, 150], fmt(Math.round(b.W)), false, 1);
-    dimLine3(g, [b.W, 0, b.D], [b.W, b.H, b.D], [130, 0, 0], fmt(Math.round(b.H)), false, 2);
+    dimLine3(g, [b.W, 0, b.D], [b.W, b.Htot, b.D], [130, 0, 0], fmt(Math.round(b.Htot)), false, 2);
     if (mode === 'full') dimLine3(g, [b.W, 0, 0], [b.W, 0, b.D], [150, 0, 0], fmt(Math.round(b.D)), true, 3);
     return;
   }
@@ -10877,6 +10912,8 @@ function tacCabHTML(c) {
   const nm = (k, v, a, b, l) => `<div class="line"><span>${l}</span><div class="inpmm" data-u="mm"><input class="inp" inputmode="decimal" data-tk="${k}" data-min="${a}" data-max="${b}" value="${fin(v)}" aria-label="${esc(l)}"></div></div>`, sw = (k, on, l, sub) => `<div class="line"><span>${l}<br><span class="info">${sub}</span></span><button type="button" class="sw" role="switch" aria-checked="${!!on}" ${at(k, on ? 0 : 1)} aria-label="${esc(l)}"></button></div>`;
   return `<div class="card" id="tacCab" style="display:flex;flex-direction:column;gap:10px;padding:12px"><b>👑 Tac</b>${tacFormHTML(N, 'tac', sg, nm, sw, null, false)}<div class="row" style="gap:6px;flex-wrap:wrap">${P().cabinets.length > 1 ? `<button type="button" class="btn" ${at('tac.all', 1)}>Bu tacı bütün şkaflara ver</button>` : ''}<button type="button" class="btn ghost" ${at('tac.off', 1)}>Tacı götür</button></div></div>`;
 }
+// şablon / sərbəst mebel: üstü düz və hündürdürsə (1200 mm-dən) tac qoymaq olar
+function tacGenHTML(c) { let ok = false; try { ok = E.build(c, S).tacOk; } catch (e) { /* yox */ } return ok ? `<div data-tl="Tac">${tacCabHTML(c)}</div>` : ''; }
 function tacCabSet(k, v) {
   const p = P(), c = C(); if (!c) return; const f = k.split('.')[1];
   if (f === 'all') { let n = 0; const t = c.trim; p.cabinets = p.cabinets.map((q, i) => { if (i === ui.cab || E.isCornerKind(q.kind) || (q.gen && !q.sections)) return q; q.trim = Object.assign({}, q.trim, { top: t.top, mat: t.mat, tac: JSON.parse(JSON.stringify(t.tac || E.normKtac({ h: t.top, sl: false, sr: false }))) }); n++; return E.normCabinet(q, S); }); toast('Tac ' + n + ' şkafa verildi'); }
@@ -11696,7 +11733,7 @@ function fpMoveFill() {
 const hasBgap = c => !!c && c.kis && c.pw >= 0 && E.kitchenOf(c) === 'base';
 function setPath(k, v) {
   if ((k === 'c.bgap' || (k === 'c.D' && C() && C().bgap !== undefined)) && hasBgap(C())) { E.kitGapDepth(C(), k === 'c.bgap' ? { gap: v } : { D: v }); const p = P(); if (p.plan && p.plan.on) { p.cabinets[ui.cab] = E.normCabinet(C(), S); E.kitReObst(p, S, C().pw); } return; }
-  if (k === 'c.W' && !pinOK()) { setTimeout(renderCabArea, 0); return; } if (k === 'c.W' && kwAsk(v)) return; if (k.startsWith('c.gen.') && C() && C().gen && !ui.genPrev) ui.genPrev = E.clone(C().gen);   // «Ləğv et» basılsa köhnə dəyər qayıtsın
+  if (k === 'c.W' && !pinOK()) { setTimeout(renderCabArea, 0); return; } if (k === 'c.W' && kwAsk(v)) return; if (k === 'c.trim.l' || k === 'c.trim.r') { const c = C(), t = k.slice(-1); if (c && c.trim && c.trim[t] - v >= 1 && pkAsk(c.id, t === 'l' ? 'L' : 'R', { w: v }, 'trim')) return; if (ui.pk) { ui.pk = null; pkDraw(); } } if (k.startsWith('c.gen.') && C() && C().gen && !ui.genPrev) ui.genPrev = E.clone(C().gen);   // «Ləğv et» basılsa köhnə dəyər qayıtsın
   const a = k.split('.'); let o = target(a[0]); if (!o) return; for (let i = 1; i < a.length - 1; i++) { if (o[a[i]] == null) o[a[i]] = {}; o = o[a[i]]; } o[a[a.length - 1]] = v; }
 function parseVal(t, final) {
   const ty = t.dataset.type || 'text';
@@ -11906,6 +11943,7 @@ async function act(a, t) {
     case 'kqD': kqDoorSet(t.dataset.k, t.dataset.v); break;
     case 'kqOpn': kqOpnSet(t.dataset.v); break;
     case 'kq': kqSet(t.dataset.k, t.dataset.v); break;
+    case 'pkDel': case 'pkPick': case 'pkNo': case 'pkGo': pkAct(a, t.dataset); break;
     case 'kwSlim': case 'kwPick': case 'kwFree': case 'kwSide': case 'kwNo': case 'kwRaw': case 'kwGo': kwAct(a, t); break;
     case 'kqTo': kqTo(t.dataset.k, t.dataset.v, t.dataset.g); break;
     case 'kregT': case 'kregN': case 'kregM': case 'kregGo': case 'kregWGo': kregAct(a, t.dataset.v); break;
@@ -12244,7 +12282,7 @@ async function act(a, t) {
     case 'liveOpen': case 'liveClose': case 'liveSetup': case 'liveSetupX': case 'liveSave': case 'liveStart': case 'liveEnd': case 'liveMute': case 'liveCopy': case 'liveWa': case 'liveShare': case 'liveHPlay': case 'lgJoin': case 'lgJoinMute': case 'lgMic': case 'lgFollow': case 'lgPlay': liveAct(a); break;
     case 'deskBody': { const c = C(); if (c) { if (E.ensureDecor(S, t.dataset.v)) touchS(); c.body = t.dataset.v; const pj = P(); pj.cabinets[ui.cab] = E.normCabinet(c, S); touchP(); mark3D(); renderCabArea(); renderTop(); } break; }
     case 'tvEq': { const c = C(); if (c && c.gen && c.gen.v === 'media') { const s2 = c.gen.vw + c.gen.cw, a = Math.round(s2 / 2); c.gen.vw = a; c.gen.cw = s2 - a; regenFree(); } break; }
-    case 'genV': { const c = C(); if (c && c.gen) { const G = E.GEN[c.gen.t], was = c.gen.v; c.gen.v = t.dataset.v; if (c.gen.t === 'tv' && (was === 'media' || was === 'sym') && c.gen.v !== 'media' && c.gen.v !== 'sym') Object.assign(c.gen, G.def); Object.assign(c.gen, E.clone((G.vdef || {})[t.dataset.v] || {}));
+    case 'genV': { const c = C(); if (c && c.gen) { const G = E.GEN[c.gen.t], was = c.gen.v; c.gen.v = t.dataset.v; if (c.gen.v === 'lamHut' && was !== 'lamHut') { const L = E.deskHutLook(); if (!(c.trim.top >= 1)) c.trim = L.trim; if (!c.ffit) c.ffit = L.ffit; } if (c.gen.t === 'tv' && (was === 'media' || was === 'sym') && c.gen.v !== 'media' && c.gen.v !== 'sym') Object.assign(c.gen, G.def); Object.assign(c.gen, E.clone((G.vdef || {})[t.dataset.v] || {}));
       if (c.gen.t === 'van' || c.gen.t === 'tru' || c.gen.t === 'lau' || c.gen.t === 'bed' || c.gen.t === 'wic' || c.gen.t === 'shop') { const T = c.gen.t === 'bed' ? E.BED_TPL[c.gen.v] || E.BED_TPL.classic : c.gen.t === 'shop' ? E.SHOP_TPL[c.gen.v] || E.SHOP_TPL.clothes : c.gen.t === 'wic' ? E.WIC_TPL[c.gen.v] || E.WIC_TPL.uClassic : c.gen.t === 'lau' ? E.LAU_TPL[c.gen.v] || E.LAU_TPL.sideL : c.gen.t === 'tru' ? E.TRU_TPL[c.gen.v] || E.TRU_TPL.classic : E.VAN_TPL[c.gen.v] || E.VAN_TPL.float; ['facade', 'body'].forEach((k, i) => { if (E.ensureDecor(S, T[i])) touchS(); c[k] = T[i]; }); c.handle = E.clone(T[2]); }
       if (c.gen.t === 'hall') { const T = E.HALL_TPL[c.gen.v] || {}; ['facade', 'body'].forEach(k => { if (T[k]) { E.ensureDecor(S, T[k]); c[k] = T[k]; } }); if (T.handle) c.handle = E.clone(T.handle); delete c.gen.cw; }
       if (c.gen.v === 'media' || c.gen.t === 'hall') { let ch = false; [c.gen.wmat, c.gen.vmat, c.gen.bmat, c.gen.smat].forEach(id => { if (id && E.ensureDecor(S, id)) ch = true; }); if (ch) touchS(); } regenFree(); } break; }

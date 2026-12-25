@@ -101,7 +101,7 @@ function histGo(dir) {
   finally { HIST.lock = false; }
   HIST.st[n].j = histKey(P()); histBtns(); toast(dir < 0 ? '↶ Geri qaytarıldı' : '↷ İrəli qaytarıldı');
 }
-function touchP(p) { p = p || P(); try { E.obstSync(p, S); E.seamSync(p, S); } catch (e) { console.warn(e); } p.updated = Date.now(); if (p.sample) p.sample = false; Cloud.dirty.add(p.id); REV++; mapNests = null; mapLay = null; saveLocal(); scheduleFlush(); histSoon(); }
+function touchP(p) { p = p || P(); try { E.obstSync(p, S); E.seamSync(p, S); } catch (e) { console.warn(e); } p.updated = Date.now(); if (p.sample) p.sample = false; kitSeenChk(p); Cloud.dirty.add(p.id); REV++; mapNests = null; mapLay = null; saveLocal(); scheduleFlush(); histSoon(); }
 function touchS() { S.updated = Date.now(); Cloud.sDirty = true; REV++; mapNests = null; mapLay = null; saveLocal(); scheduleFlush(); }
 
 /* ================= Bulud (db) ================= */
@@ -505,7 +505,7 @@ function layoutSheet(sp, Wpx, pen, opt) {
 
 /* ================= Ümumi render ================= */
 function renderAll() {
-  ensureCur();
+  ensureCur(); kitSeen(P());
   if (P() && HIST.pid !== P().id) histCommit(); histBtns();
   renderTop();
   renderView();
@@ -7388,9 +7388,31 @@ function openTpl() {
 const KIT_OBJ = { column: 'Kolon', beam: 'Riger', pipe: 'Boru (stoyak)', water: 'Su / kanalizasiya', drain: 'Kanalizasiya', socket: 'Rozetka (plitə)', gasp: 'Qaz çıxışı (kran)', vent: 'Ventilyasiya (aspirator)', window: 'Pəncərə', door: 'Qapı', gas: 'Qaz sayğacı' };
 const KIT_PT = ['water', 'drain', 'gasp', 'vent', 'socket'];
 const PT_STY = { water: { c: '#2563eb', l: 'Su' }, drain: { c: '#1e3a8a', l: 'Kan' }, gasp: { c: '#d97706', l: 'Qaz' }, vent: { c: '#475569', l: 'Ven' }, socket: { c: '#dc2626', l: 'Roz' } };
+// Qurulmuş mətbəx öz ayarları ilə açılır (KO — həmin layihənin qaralaması); yeni mətbəx — ən son işlənən mətbəxin ayarları ilə (ui.kit)
+const KO = { id: '', sig: '', k: null }, KSEEN = { id: '', sig: '' };
+const kitOwn = () => { const p = P(); return !!(p && p.kit && p.cabinets.some(c => c.kis)); };
+function kitOwnState() {
+  const p = P(), sig = JSON.stringify(p.kit);
+  if (!KO.k || KO.id !== p.id || KO.sig !== sig) Object.assign(KO, { id: p.id, sig, k: { room: { A: 3600, B: 3000, H: 2700 }, objs: [], o: Object.assign({}, E.KIT_DEF, JSON.parse(sig), { replace: true }) } });
+  const k = KO.k; k.o = E.normKitchen(k.o); k.o.acc.liftV = 2; kitWallsN(k.o); return k;
+}
+function kitWallsN(o) { const p = P(), m = o.shape === 'U' ? 3 : o.shape === 'L' ? 2 : 1, n = p.plan && p.plan.on ? p.plan.walls.length : 4, w0 = (o.walls[0] || 0) % n; o.walls = Array.from({ length: m }, (_, i) => (w0 + i) % n); }
+function kitSeen(p) { if (p) { KSEEN.id = p.id; KSEEN.sig = p.kit ? JSON.stringify(p.kit) : ''; } }
+function kitSeenChk(p) { if (!p.kit || KSEEN.id !== p.id) return; const sig = JSON.stringify(p.kit); if (sig === KSEEN.sig) return; KSEEN.sig = sig; kitRemember(p.kit); }
+// son işlənən: otağa aid olanlar (divar boyu, sabit yerlər, variant) yeni mətbəxə keçmir
+function kitRemember(kit) {
+  const o = JSON.parse(JSON.stringify(kit)); o.runs = []; o.variant = 0; o.replace = true; delete o.dwPin; ['sink', 'hob', 'fridge', 'oven', 'mw'].forEach(x => { if (o[x]) delete o[x].pin; });
+  if (!(o.wtDep > 0)) ['wtDep', 'baseD', 'baseDu', 'baseDx', 'baseM'].forEach(x => { delete o[x]; });   // köhnə mətbəx (dəzgah dərinliyi yazılmayıb): yeni mətbəxdə standart 600 / 520 qalır
+  ui.kit = Object.assign({ room: { A: 3600, B: 3000, H: 2700 }, objs: [] }, isObjU(ui.kit) ? ui.kit : {}, { o });
+  // yadda saxlanan standart ölçülər də son mətbəxdəki kimi olur (yoxsa yeni mətbəxdə köhnəsi üstünlük alardı)
+  const ks = S.kitStd; if (!isObjU(ks)) return; const j0 = JSON.stringify(ks), src = Object.assign({}, o, o.baseDu !== undefined ? { baseD: o.baseDu } : {});
+  E.KIT_STD_KEYS.forEach(([key]) => { const [a, b] = key.split('.'); if (b ? isObjU(ks[a]) && ks[a][b] !== undefined && isObjU(src[a]) && src[a][b] !== undefined : ks[a] !== undefined && src[a] !== undefined) { if (b) ks[a][b] = src[a][b]; else ks[a] = src[a]; } });
+  if (JSON.stringify(ks) !== j0) { S = E.normSettings(S); touchS(); }
+}
 function kitState() {
   if (kitLiveOn()) { if (!KL.k) { const p = P(), o = E.normKitchen(Object.assign({}, E.KIT_DEF, JSON.parse(JSON.stringify(p.kit)), { replace: true })), n = p.plan.walls.length; o.walls = o.walls.map(w => w % n); KL.k = { room: { A: 3600, B: 3000, H: 2700 }, objs: [], o }; }
     const o = KL.k.o, m = o.shape === 'U' ? 3 : o.shape === 'L' ? 2 : 1, n = P().plan.walls.length; if (o.walls.length !== m) { const w0 = o.walls[0] || 0; o.walls = Array.from({ length: m }, (_, i) => (w0 + i) % n); } KL.k.o = E.normKitchen(o); return KL.k; }
+  if (kitOwn()) return kitOwnState();
   const k = ui.kit = Object.assign({ room: { A: 3600, B: 3000, H: 2700 }, objs: [] }, isObjU(ui.kit) ? ui.kit : {});
   k.room = Object.assign({ A: 3600, B: 3000, H: 2700 }, k.room || {});
   { const f0 = k.o && k.o.fridge; if (f0 && +f0.gL === 3 && +f0.gR === 3 && +f0.gT === 10) Object.assign(f0, { gL: 30, gR: 30, gT: 50 }, +f0.W === 560 ? { W: 600 } : {}); }   // köhnə ilkin boşluqlar (3/3/10) — yeni qayda: xalis ölçü + 30 / 30 / 50
@@ -7403,9 +7425,7 @@ function kitState() {
   if (k.o.wallGapL === undefined && +k.o.wallGap === 20) delete k.o.wallGap;
   k.o = E.normKitchen(Object.assign({}, E.KIT_DEF, k.o || {}));
   k.o.acc.liftV = 2;
-  const p = P(), m = k.o.shape === 'U' ? 3 : k.o.shape === 'L' ? 2 : 1, n = p.plan && p.plan.on ? p.plan.walls.length : 4;
-  const w0 = (k.o.walls[0] || 0) % n; k.o.walls = Array.from({ length: m }, (_, i) => (w0 + i) % n);
-  return k;
+  kitWallsN(k.o); return k;
 }
 function isObjU(v) { return v && typeof v === 'object' && !Array.isArray(v); }
 const kitHasPlan = () => { const p = P(); return !!(p.plan && p.plan.on); };
@@ -7502,7 +7522,7 @@ function renderKit() {
   const sumLight = [o.acc.led && o.upper.on ? 'altda' : '', o.light.inside && o.upper.on ? 'içində' : '', o.light.top && o.upper.on ? 'üstdə' : '', o.light.plinth ? 'sokolda' : ''].filter(Boolean).join(' · ') || 'yoxdur';
   const sumLook = E.WT_TYPES[o.wtType].name.replace(/ \(.*\)| \d+ mm/g, '') + ' · ' + (o.gola.on ? 'gola · ' : '') + [o.extra && o.extra.sokl === false ? '' : 'sokol', o.extra && o.extra.panel === false ? '' : 'panel', o.extra && o.extra.fill === false ? '' : 'planka'].filter(Boolean).join(' · ');
   el.innerHTML = `
-  <p class="info" style="margin:0">${live ? 'Hər dəyişiklik dərhal mətbəxə keçir. Əl ilə etdiyiniz düzəlişlər qalır; modul əlavə olunanda / çıxanda düzülüş yenilənir. ↶ geri qaytarır.' : 'Addım-addım doldurun — modullar standart qaydalarla özü düzülür. Nəticə və «Mətbəxi qur» ən aşağıdadır.'}</p>
+  <p class="info" style="margin:0">${live ? 'Hər dəyişiklik dərhal mətbəxə keçir. Əl ilə etdiyiniz düzəlişlər qalır; modul əlavə olunanda / çıxanda düzülüş yenilənir. ↶ geri qaytarır.' : 'Addım-addım doldurun — modullar standart qaydalarla özü düzülür. Nəticə və «Mətbəxi qur» ən aşağıdadır.'}</p>${live ? '' : `<p class="info" data-ksrc style="margin:0"><b>${kitOwn() ? 'Bu mətbəxin öz ayarları' : 'Yeni mətbəx'}</b>${kitOwn() ? '' : ' — ən son işlənən mətbəxin ayarları ilə'}</p>`}
   <details class="box kstep" data-ks="room"${kOpen('room') ? ' open' : ''}><summary><span class="kno">1</span><span class="kst">Otaq və forma</span><span class="tag">${esc(sumRoom)}</span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="kbody">
   <div class="fld"><span>Forma</span>${seg('o.shape', o.shape, [['line', 'Düz'], ['L', 'L-forma'], ['U', 'U-forma']])}</div>
   ${o.shape !== 'line' ? `<div class="fld"><span>Alt künc modulu</span>${seg('o.cornerT', o.cornerT, [['L', 'L-forma (qapılı)'], ['diag', 'Diaqonal']])}</div>

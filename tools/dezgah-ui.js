@@ -14,8 +14,9 @@ const OUT = process.env.OUT || '', bad = [], ok = (c, m) => { if (!c) { bad.push
     // köhnə mətbəx: qurucu açılmadan dəyişmir
     await ev(`(() => { const p0 = E.normProject({ cabinets: [], plan: E.kitchenRoom(3900, 3000, 2700) }, S), r = E.kitchenApply(p0, S, { shape: 'L', walls: [0, 1], penal: { n: 1, W: 450 } }); const p = E.normProject(Object.assign({}, r.project, { id: 'k1' }), S); projects.clear(); projects.set('k1', p); ui.cur = 'k1'; ui.cab = 0; ui.all = true; ui.kit = undefined; renderAll(); setTab('olcu'); })()`); await wait(400);
     ok(await ev(`P().cabinets.every(c => c.bgap === undefined)`), nm + ' köhnə mətbəx dəyişib');
-    // yeni mətbəx: standart 600 / 520 / 60
-    ok(await ev(`(() => { const o = kitState().o; return [o.wtDep, o.baseD, E.kitDepth(o, S).gap].join(); })()`) === '600,520,60', nm + ' standart ' + await ev(`JSON.stringify([kitState().o.wtDep, kitState().o.baseD])`));
+    // qurulmuş köhnə mətbəx öz ayarında açılır; ona toxunandan sonra da yeni mətbəx: standart 600 / 520 / 60
+    ok(await ev(`kitState().o.wtDep`) === 0, nm + ' köhnə öz ayarı');
+    ok(await ev(`(() => { kitRemember(P().kit); const c = P().cabinets; P().cabinets = []; try { const o = kitState().o; return [o.wtDep, o.baseD, E.kitDepth(o, S).gap].join(); } finally { P().cabinets = c; } })()`) === '600,520,60', nm + ' standart ' + await ev(`JSON.stringify([kitState().o.wtDep, kitState().o.baseD])`));
     // qurulmuş mətbəxdə canlı
     await pg.evaluate(() => { const d = document.querySelector('#klBox'); d.open = true; }); await wait(500); await pg.evaluate(() => { const d = document.querySelector('#kitLive [data-ks="size"]'); d.open = true; }); await wait(200);
     ok(await pg.locator('#kitLive #kitDep').count() === 1, nm + ' bölmə yoxdur');

@@ -1,0 +1,27 @@
+// «Nə dəyişdi» izahı və boş yeri modulla doldurmaq (yalnız lokal)
+const { chromium } = require('playwright'), path = require('path'), fs = require('fs'), APP = path.resolve(__dirname, '../www/js/app.js');
+const OUT = process.env.OUT || '', bad = [], ok = (c, m) => { if (!c) { bad.push(m); console.log('■', m); } };
+(async () => {
+  const br = await chromium.launch({ args: ['--allow-file-access-from-files', '--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] });
+  await Promise.all([['desk', { width: 1366, height: 900 }], ['tel', { width: 390, height: 844 }]].map(async ([nm, vp]) => {
+    const ctx = await br.newContext({ viewport: vp, deviceScaleFactor: OUT ? 2 : 1 }), pg = await ctx.newPage(); pg.setDefaultTimeout(8000);
+    pg.on('pageerror', e => bad.push(nm + ' JS: ' + e.message)); pg.on('dialog', d => d.accept());
+    await pg.route('**/js/app.js*', r => r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(APP, 'utf8').replace('const E = window.Engine;', 'const E = window.Engine; window.__ev = s => eval(s);') })); await pg.route('**/fonts.g*/**', r => r.abort());
+    await pg.goto('file://' + path.resolve(__dirname, '../www/index.html')); await pg.waitForTimeout(1000);
+    const ev = s => pg.evaluate(x => __ev(x), s), wait = t => pg.waitForTimeout(t), click = sel => pg.evaluate(q => { const e = document.querySelector(q); if (!e) throw new Error('yoxdur: ' + q); e.click(); }, sel);
+    const setv = (sel, v) => pg.evaluate(([q, x]) => { const e = document.querySelector(q); if (!e) throw new Error('yoxdur: ' + q); e.value = x; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }, [sel, String(v)]);
+    const shot = async (n, sel) => { if (!OUT) return; await wait(600); await ev(`$('#toast') && ($('#toast').style.visibility = 'hidden')`); const f = { path: OUT + '/' + nm + '-' + n + '.png' }; if (sel) await pg.locator(sel).first().screenshot(f); else await pg.screenshot(f); };
+    const setP = win => ev(`(() => { closeSheets(); const pl = E.kitchenRoom(5200, 3300, 2700); if (${!!win}) pl.objs.push({ id: 'w', t: 'window', w: 0, x: 3300, W: 900, H: 1200, y: 1000, D: 0 }); const r = E.kitchenApply(E.normProject({ cabinets: [], plan: pl }, S), S, { shape: 'line', walls: [0], fridge: { type: 'none' }, penal: { n: 1 }, ant: { on: true, H: 300, join: 'sep' } }), p = E.normProject(Object.assign({}, r.project, { id: 'k1' }), S); projects.clear(); projects.set('k1', p); ui.cur = 'k1'; ui.all = false; ui.kw = ui.kwRes = null; ui.cab = p.cabinets.findIndex(c => E.kitRoleOf(c) === 'penal'); ui.edC = {}; renderAll(); setTab('olcu'); return r.ok; })()`);
+    const R = '.kwres ', txt = q => pg.locator(q).first().innerText(), J = () => ev('JSON.stringify(P().cabinets)');
+    for (const win of [0, 1]) { const t = nm + (win ? ' pəncərə ' : ' '); ok(await setP(win), t + 'qurulmadı'); await wait(400); const w0 = await ev('C().W'), j0 = await J();
+      await setv('#in-c-W', w0 + 160); await wait(400); await click('#kwBox [data-act=kwGo]'); await wait(500); ok(await pg.locator(R).count() === 1, t + 'izah yoxdur'); const x = await txt(R); ok(new RegExp(w0 + ' → ' + (w0 + 160)).test(x) && /daraldı|çıxdı/.test(x), t + 'izah mətni ' + x); if (win) ok(/pəncərə yeridir/.test(x) && /əvvəl də belə idi/.test(x), t + 'pəncərə yazılmır ' + x); await shot('izah' + win, R);
+      await wait(500); await click(R + '[data-act=undo]'); await wait(600); ok(await J() === j0 && !await pg.locator(R).count(), t + 'geri qaytarma'); }
+    // boşluq olan yerdə modul seçiləndə doldurma təklif olunur
+    for (const h of ['L', 'R', 'LR', 'new']) { await setP(0); await ev(`(() => { const p = P(), L = E.computePlanLayout(p, S), U = L.items.filter(q => q.lv === 'up').sort((a, b) => a.s - b.s), i = U.findIndex((q, k) => k > 0 && k < U.length - 1 && [k - 1, k + 1].every(z => E.kitRoleOf(p.cabinets[U[z].i]) === 'wall') || false), m = i > 0 ? i : 1, u = U[m], want = new Map(L.items.map(z => [p.cabinets[z.i].id, z.s])), del = new Set(L.items.filter(z => ['up', 'ant'].includes(z.lv) && Math.abs(z.s - u.s) < 2 && Math.abs(z.W - u.W) < 2).map(z => p.cabinets[z.i].id)), id = p.cabinets[U[m - 1].i].id; p.cabinets = p.cabinets.filter(c => !del.has(c.id)); del.forEach(z => want.delete(z)); E.kitRelayTo(p, S, 0, want); ui.cab = p.cabinets.findIndex(c => c.id === id); touchP(); renderAll(); })()`); await wait(600);
+      ok(await pg.locator('.gfbox').count() === 1, nm + ' doldurma paneli yoxdur'); if (h === 'L') await shot('bosluq', '.gfbox'); const b = pg.locator(`.gfbox [data-h="${h}"]`); if (!await b.count()) { console.log(nm, h, 'bu mətbəxdə təklif olunmur'); continue; }
+      const g0 = await ev('E.kitGapList(P(), S, 0).reduce((t, g) => t + g.mm, 0)'); await b.first().click(); await wait(500); ok(await ev('E.kitGapList(P(), S, 0).reduce((t, g) => t + g.mm, 0)') < g0 - 50, nm + ' ' + h + ' dolmadı'); ok(await ev('E.kitClashes(P(), S).length') === 0, nm + ' ' + h + ' toqquşma'); ok(/Boş yer qalmadı/.test(await txt(R)), nm + ' ' + h + ' izah ' + await txt(R)); if (h === 'new') { await shot('doldu', R); await click(R + '[data-act=kwrX]'); await wait(200); ok(!await pg.locator(R).count(), nm + ' aydındır'); } }
+    ok(await pg.evaluate(() => document.documentElement.scrollWidth - innerWidth) <= 1, nm + ' üfüqi sürüşmə');
+    await ctx.close();
+  }));
+  await br.close(); console.log(bad.length ? bad.length + ' XƏTA\n' + bad.join('\n') : 'Boşluq doldurma UI: hamısı düzgün'); process.exit(bad.length ? 1 : 0);
+})();

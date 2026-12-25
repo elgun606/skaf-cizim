@@ -101,7 +101,7 @@ function histGo(dir) {
   finally { HIST.lock = false; }
   HIST.st[n].j = histKey(P()); histBtns(); toast(dir < 0 ? '↶ Geri qaytarıldı' : '↷ İrəli qaytarıldı');
 }
-function touchP(p) { p = p || P(); try { E.obstSync(p, S); E.seamSync(p, S); } catch (e) { console.warn(e); } p.updated = Date.now(); if (p.sample) p.sample = false; kitSeenChk(p); Cloud.dirty.add(p.id); REV++; mapNests = null; mapLay = null; saveLocal(); scheduleFlush(); histSoon(); }
+function touchP(p) { p = p || P(); try { E.obstSync(p, S); E.seamSync(p, S); E.hoodSync(p, S); } catch (e) { console.warn(e); } p.updated = Date.now(); if (p.sample) p.sample = false; kitSeenChk(p); Cloud.dirty.add(p.id); REV++; mapNests = null; mapLay = null; saveLocal(); scheduleFlush(); histSoon(); }
 function touchS() { S.updated = Date.now(); Cloud.sDirty = true; REV++; mapNests = null; mapLay = null; saveLocal(); scheduleFlush(); }
 
 /* ================= Bulud (db) ================= */
@@ -504,7 +504,7 @@ function layoutSheet(sp, Wpx, pen, opt) {
 }
 
 /* ================= Ümumi render ================= */
-function renderAll() {
+function renderAll() { try { if (P()) E.hoodSync(P(), S); } catch (e) { console.warn(e); }
   ensureCur(); kitSeen(P());
   if (P() && HIST.pid !== P().id) histCommit(); histBtns();
   renderTop();
@@ -1140,6 +1140,14 @@ function tallFrontHTML(x, sg, nm, top, cov) {
   return h + F('Fasad korpusa necə oturur', 'bütün mətbəx modullarına aiddir', sg('extra.ffit', x.ffit || 'over', [['over', 'Üstdən — hamısı bir üzdə (standart)'], ['in', 'Korpusun içində']]));
 }
 function kitModO(c) { return E.kitModOpts(P(), c, ui.kit && ui.kit.o); }
+const HOOD_POS = [['hob', 'Plitə ilə simmetrik (standart)'], ['mid', 'Modulun ortasında']];
+// aspirator modulun içində harada durur: plitənin düz üstündə, yoxsa modulun ortasında; nə qədər fərq qaldığı yazılır
+function hoodPosHTML(c, sg) {
+  let r = null; try { r = E.hoodInfo(P(), S).find(q => q.id === c.id); } catch (e) { logErr(e, 'hoodpos'); } let t = '', bad = false;
+  if (r) { const L = r.x, R = c.W - r.x - r.w, d = Math.abs(r.off || 0); bad = d > 5; t = `Aspirator modulun solundan ${fmt(Math.round(L))} mm, sağından ${fmt(Math.round(R))} mm məsafədədir. ` + (r.off === null ? 'Bu divarda plitə yoxdur.' : !bad ? 'Plitənin düz üstündədir.' : `Plitədən ${fmt(d)} mm ${r.off > 0 ? 'sağdadır' : 'soldadır'}` + ((P().kit && P().kit.hood || {}).pos === 'mid' ? '.' : ` — modul ora çatmır, onu ${r.off > 0 ? 'sola' : 'sağa'} enləndirin.`));
+    try { const b = E.build(c, S), K = b.parts.filter(z => z.box && z.box.sy > 100 && z.box.sx < 40 && z.box.x > r.x + 1 && z.box.x + z.box.sx < r.x + r.w - 1); if (K.length) { bad = true; t += ' Modulun arakəsməsi aspiratorun yerinə düşür — bölməni 1 edin.'; } } catch (e) { logErr(e, 'hoodpos'); } }
+  return `<div class="fld" data-hoodpos><span>Aspirator modulun içində</span>${sg}${t ? `<span class="${bad ? 'warn' : 'info'}">${t}</span>` : ''}</div>`;
+}
 function kitModHTML(c, idx) {
   const role = E.kitRoleOf(c); if (!E.KMOD_ROLES.includes(role)) return '';
   const ki = idx === undefined ? '' : ` data-kmi="${idx}"`;
@@ -1183,7 +1191,7 @@ function kitModHTML(c, idx) {
   if (role === 'sink') h += row(num('sink.W', o.sink.W, 'Moykanın eni', 300, 1200));
   if (role === 'dw') h += fld('Qabyuyanın eni', seg('dw', o.dw || 450, [[450, '450 mm'], [600, '600 mm']]));
   if (role === 'wm') h += fld('Növü', seg('wm.type', o.wm.type === 'none' ? (c.appl === 'wmf' ? 'free' : 'built') : o.wm.type, [['built', 'Quraşdırılan (fasadlı)'], ['free', 'Sərbəst (səthin altında)']])) + fld('Eni', seg('wm.W', o.wm.W, [[600, '600 mm'], [450, '450 mm']])) + row(num('wm.H', o.wm.H, 'Hündürlüyü', 600, 950));
-  if (role === 'hood') h += row(num('hood.W', o.hood.W, 'Aspiratorun eni', 400, 1200), num('hood.clr', o.hood.clr, 'Plitədən hündürlük', 400, 1000)) + fld('Modulun altı', seg('hood.align', o.hood.align, [['clr', 'Plitədən hündürlüyə görə'], ['line', 'Üst modullarla bir xətdə']]));
+  if (role === 'hood') h += row(num('hood.W', o.hood.W, 'Aspiratorun eni', 400, 1200), num('hood.clr', o.hood.clr, 'Plitədən hündürlük', 400, 1000)) + fld('Modulun altı', seg('hood.align', o.hood.align, [['clr', 'Plitədən hündürlüyə görə'], ['line', 'Üst modullarla bir xətdə']])) + hoodPosHTML(c, seg('hood.pos', o.hood.pos, HOOD_POS));
   return `<details class="box kmod"${idx === undefined ? ' id="kmodBox"' : ''} data-edb="km-${role}"${edOp('km-' + role)} style="margin-bottom:12px"><summary>${KMOD_T[role]} — xüsusiyyətlər<span class="tag">mətbəx</span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div style="display:flex;flex-direction:column;gap:10px;padding:0 12px 12px">${h}<span class="info">Dəyişəndə modul yenidən qurulur; divardakı yeri, materialı və yan paneli qalır.</span></div></details>`;
 }
 // Qurulmuş mətbəx: görünüşü dəyişdir — sabitlənmiş modullar yerində, qalanları başqa variantla
@@ -1213,6 +1221,7 @@ function kitModSet(k, v, idx) {
   if (k === 'penal.W' && (idx === undefined || idx === ui.cab) && !ui.all && P().cabinets.filter(c => E.kitRoleOf(c) === 'penal').length === 1 && $('#kwBox') && pinOK(ui.cab) && kwAsk(+v)) { const i = $('#in-c-W'); if (i && kwOn()) i.value = fin(ui.kw.W); return; }
   const p = P(), ci = idx === undefined || idx === null || isNaN(idx) ? ui.cab : idx, c = p.cabinets[ci]; if (!c) return;
   if (!pinOK(ci)) { renderCabArea(); return; }
+  if (k === 'hood.pos') { p.kit = p.kit || kitModO(c); p.kit.hood = Object.assign({}, p.kit.hood, { pos: v === 'mid' ? 'mid' : 'hob' }); touchP(); renderCabArea(); mark3D(); return; }   // modul yenidən qurulmur — yalnız cihaz və kəsik yerini dəyişir
   const o = JSON.parse(JSON.stringify(kitModO(c))), opt = { base: ui.kit && ui.kit.o };
   if (k === 'role') opt.role = v;
   else if (k === 'noOven') { opt.noOven = v === '0'; if (!opt.noOven) o.oven.place = 'hob'; }
@@ -8061,6 +8070,7 @@ function renderKit() {
   ${o.hood.type !== 'none' ? `<div class="fld"><span>Eni</span>${seg('o.hood.W', o.hood.W, [[500, '500'], [600, '600'], [900, '900']])}</div>
   <div class="grid3">${num('o.hood.clr', o.hood.clr, 'Plitədən hündürlük', 400, 1000)}</div>
   ${o.hood.type === 'built' ? `<div class="fld"><span>Aspirator modulunun altı</span>${seg('o.hood.align', o.hood.align, [['clr', 'Plitədən hündürlüyə görə (standart)'], ['line', 'Üst modulların altı ilə bir xətdə']])}</div>
+    <div class="fld"><span>Aspirator modulun içində<br><span class="info">modul plitədən enli olanda</span></span>${seg('o.hood.pos', o.hood.pos, HOOD_POS)}</div>
     <div class="fld"><span>Aspirator modulunun eni<br><span class="info">yanında 250 mm-dən dar yer qalanda</span></span>${seg('o.hood.fit', o.hood.fit, [['keep', 'Öz enində qalır — ' + fmt(o.hood.W) + ' (standart)'], ['widen', 'Dar yerə qədər enlənir']])}</div>${o.hood.fit !== 'widen' && o.upper.on ? `<div class="fld"><span>Aspiratorun yanında dar yer (150–250 mm)<br><span class="info">əvvəlcə plitə ilə aspirator sürüşdürülür ki, dar yer qalmasın; mümkün olmasa — bu</span></span>${seg('o.upper.slim', o.upper.slim, [['open', 'Açıq rəf, qapısız (standart)'], ['door', 'Dar şkaf, qapılı'], ['plank', 'Planka ilə bağlansın']])}</div>` : ''}` : ''}
   <p class="info" style="margin:0">Tövsiyə: qazda 650–750, elektrik / induksiyada 550–650 mm. ${o.hood.type === 'built' ? (o.hood.align === 'line' ? 'Aspirator modulunun altı üst modulların altı ilə bir xətdədir (səthdən ' + fmt(o.upper.gap) + ' mm), altı aspirator üçün kəsilir.' : 'Aspirator modulunun altı plitədən ' + fmt(o.hood.clr) + ' mm yuxarıdan başlayır (səthdən ' + fmt(o.hood.clr) + ', üst modulların altı isə ' + fmt(o.upper.gap) + ' mm) — ona görə aspirator modulu qısa görünür.') + ' Üstü həmişə üst modulların üstü ilə bir xətdədir — bu seçim yalnız altını dəyişir. Seçim yadda qalır.' : 'Plitənin üstündə modul qoyulmur — aspiratorun yeri boş saxlanılır.'}</p>` : ''}
   <h4 class="kitsub">Əlavə penal</h4>

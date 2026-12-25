@@ -5091,6 +5091,7 @@ function renderSecEd() {
       <div class="row" style="flex-wrap:nowrap;gap:4px"><button type="button" class="iconbtn" data-act="secPrev" aria-label="Əvvəlki bölmə"${ui.sec === 0 ? ' disabled' : ''}>${ICO.left}</button><button type="button" class="iconbtn" data-act="secNext" aria-label="Növbəti bölmə"${ui.sec >= n - 1 ? ' disabled' : ''}>${ICO.right}</button></div>
     </div>
     ${n > 1 ? `<div class="line"><span>En</span><div class="seg" role="group" aria-label="Bölmə eni"><button type="button" data-act="secAuto" aria-pressed="${!(s.w > 0)}">Avto</button><button type="button" data-act="secFix" aria-pressed="${s.w > 0}">Sabit</button></div></div>` : ''}
+    ${n > 2 && b.parts.some(p => p.group === 'door' || p.group === 'drawer' && p.mat === 'facade') ? eqHTML('c.eq', c.eq || 'in', true) : ''}
     ${n > 1 && s.w > 0 ? `<div class="line sub"><span>İç en</span>${mmIn('s.w', s.w, 100, 3000, 'in-s-w', 'mm', 'İç en')}</div>` : ''}
     ${kombiHTML(c, s)}
     ${s.kombi ? '' : secPresetHTML(c, b)}
@@ -5448,6 +5449,7 @@ function deskOptsHTML(c) {
   if (E.DESK_BASE.includes(v)) h += bazaHTML(c, { legs: true, std: 60, title: v === 'lamTower' ? 'Qüllənin sokolu / bazası' : 'Tumbanın sokolu / bazası', info: 'masanın hündürlüyü dəyişmir — ' + (v === 'lamTower' ? 'rəflər' : 'siyirmələr') + ' qalan yerə bölünür' });
   if (hut) { const G = E.deskHutGeo(g); h += `<p class="info" style="margin:0">Niş: <b>${fmt(G.niche)} mm</b> hündür (masanın üstündən dolabın altına qədər).</p>`
     + (g.dn > 0 ? box('Üst qapıların açılması', '', sg('uop', [['side', 'Yana (standart)'], ['up', 'Yuxarı']], g.uop)) : '')
+    + ((g.dn || 2) > 1 ? eqHTML('c.gen.eq', g.eq || 'out', g.dn > 0) : '')
     + box('Üstün altındakı ön hissə', 'diz yerinin üstündə', sg('apr', Object.entries(E.DESK_APR), g.apr)) + (g.apr !== 'none' ? `<div class="dims">${stepFld('c.gen.ah', 'Ön hissənin hündürlüyü', g.ah, 10, 60, 200)}</div>` : '')
     + box('Nişdə LED işıq', 'dolabın altında, lentlə', sg('led', [[1, 'Var (standart)'], [0, 'Yox']], g.led ? 1 : 0, 'int')) + box('Nişin arxası', 'masanın üstü ilə dolabın arasında', sg('nb', [['ldsp', 'LDSP (standart)'], ['hdf', 'HDF'], ['none', 'Açıq — divar görünür']], g.nb))
     + box('Üst dolabın arxası', 'qapıların arxasında', sg('cbk', [['ldsp', 'LDSP (standart)'], ['hdf', 'HDF'], ['none', 'Açıq']], g.cbk || g.nb)); }
@@ -5514,7 +5516,7 @@ function tvMediaHTML(c) {
     <div class="fld"><span>Vitrin və penal hansı tərəfdədir</span>${sg('side', [['R', 'Sağda'], ['L', 'Solda']], g.side)}</div>
     ${part('slat', 'Reyka panel', g.slat, `<div class="dims">${stepFld('c.gen.sw', 'Reyka zonasının eni', g.sw, 10, 200, 1500)}</div>${slatOptsHTML(g, Z.sw)}`)}
     ${part('panel', 'TV arxa paneli', g.panel, `<div class="dims">${stepFld('c.gen.ph', 'Panelin hündürlüyü', g.ph, 10, 300, 2400)}${stepFld('c.gen.py', 'Döşəmədən aşağı ucu', g.py, 10, 0, 2500)}</div>`)}
-    <div class="tvmp"><b>Asma tumba</b><div class="dims">${stepFld('c.gen.tl', 'Tumbanın eni', g.tl, 10, 600, 6000)}${stepFld('c.gen.th', 'Tumbanın hündürlüyü', g.th, 10, 200, 800)}${stepFld('c.gen.D', 'Tumbanın dərinliyi', g.D, 10, 250, 700)}${stepFld('c.gen.ty', 'Döşəmədən hündürlük', g.ty, 10, 0, 1200)}${cnt('nd', 'Bölmə (qapı) sayı', g.nd, 1, 6)}${stepFld('c.gen.bph', 'Arxada planka (0 — yoxdur)', g.bph, 10, 0, 300)}${g.bph ? stepFld('c.gen.bpy', 'Plankanın döşəmədən hündürlüyü', g.bpy || (g.ty + g.th), 10, 10, 3000) : ''}</div><p class="info" style="margin:0">Planka arxa kənar boyunca dik durur — reyka ilə vitrin / penal arasında (standart 80 mm). Standartda tumbanın üstündədir (${g.ty + g.th} mm); daha böyük rəqəm yazsanız yuxarı qalxır, kiçik yazsanız tumbanın arxasına düşür (tumba planka qalınlığı qədər irəli çəkilir).</p>${tvDoorsHTML(g, 't')}</div>
+    <div class="tvmp"><b>Asma tumba</b>${g.nd > 2 ? eqHTML('c.gen.eq', g.eq || 'out', Array.from({ length: g.nd }, (_, i) => (g.dr || {})['t' + i]).some(q => !q || q.s !== 'none')) : ''}<div class="dims">${stepFld('c.gen.tl', 'Tumbanın eni', g.tl, 10, 600, 6000)}${stepFld('c.gen.th', 'Tumbanın hündürlüyü', g.th, 10, 200, 800)}${stepFld('c.gen.D', 'Tumbanın dərinliyi', g.D, 10, 250, 700)}${stepFld('c.gen.ty', 'Döşəmədən hündürlük', g.ty, 10, 0, 1200)}${cnt('nd', 'Bölmə (qapı) sayı', g.nd, 1, 6)}${stepFld('c.gen.bph', 'Arxada planka (0 — yoxdur)', g.bph, 10, 0, 300)}${g.bph ? stepFld('c.gen.bpy', 'Plankanın döşəmədən hündürlüyü', g.bpy || (g.ty + g.th), 10, 10, 3000) : ''}</div><p class="info" style="margin:0">Planka arxa kənar boyunca dik durur — reyka ilə vitrin / penal arasında (standart 80 mm). Standartda tumbanın üstündədir (${g.ty + g.th} mm); daha böyük rəqəm yazsanız yuxarı qalxır, kiçik yazsanız tumbanın arxasına düşür (tumba planka qalınlığı qədər irəli çəkilir).</p>${tvDoorsHTML(g, 't')}</div>
     ${part('vit', 'Vitrin (işıqlı rəflər)', g.vit, `<div class="dims">${stepFld('c.gen.vw', 'Vitrinin eni', g.vw, 10, 200, 1200)}${cnt('ns', 'Rəf sayı', g.ns, 0, 10)}</div>${tvDoorsHTML(g, 'v')}<div class="fld"><span>Vitrinin karkası və rəfləri<br><span class="info">indi: ${esc(E.matById(S, g.vmat).name)}</span></span>${sw('vmat', g.vmat)}</div>`)}
     ${part('col', 'Penal', g.col, `<div class="dims">${stepFld('c.gen.cw', 'Penalın eni', g.cw, 10, 200, 1200)}${cnt('nc', 'İçində rəf sayı', g.nc, 0, 10)}</div>${penDrwHTML(g)}${tvDoorsHTML(g, 'p')}`)}
     ${g.vit || g.col ? `<div class="dims">${stepFld('c.gen.kd', 'Vitrin və penalın dərinliyi', g.kd, 10, 150, 700)}</div>${bazaHTML(c, { std: 0, title: 'Vitrin və penalın sokolu / bazası', info: 'ümumi hündürlük dəyişmir; tumba asmadır — onun yeri «Döşəmədən hündürlük» sahəsindədir' })}` : ''}
@@ -5579,6 +5581,10 @@ function facOptsHTML(c) {
 // Giriş dolabı: sütunlar (dolab / niş / komod / rəflər) — hər birinin eni və içi, antresol, qapılar, materiallar
 // sütun silinəndə / yerini dəyişəndə qapı seçimləri (güzgü, şüşə …) sütunla birlikdə köçür
 function hallDrMap(dr, f) { const o = {}; Object.keys(dr || {}).forEach(k => { const m = /^c(\d+)([a-z]\d+)$/.exec(k); if (!m) return; const n = f(+m[1]); if (n >= 0) o['c' + n + m[2]] = dr[k]; }); return o; }
+// bərabər bölgü seçimi: qapıların eni (çöldən) və ya gözlərin təmiz eni (içdən); seçim yoxdursa — köhnə layihə, içdən bölünüb
+function eqHTML(k, cur, front) {
+  return `<div class="fld eqbox"><span>Bərabər bölgü<br><span class="info">arakəsmə 18 mm yer tutur, ona görə ya qapılar, ya da içdəki gözlər millimetrinə eyni olur. Avto: ${front ? 'burada qapı / siyirmə var — <b>çöldən</b> bərabər, orta göz 9 mm fərqlənə bilər' : 'burada qapı yoxdur — <b>içdən</b> bərabər'}</span></span><div class="seg" role="group" style="flex-wrap:wrap">${Object.entries(E.EQ_M).map(([v, l]) => `<button type="button" data-set="${k}" data-v="${v}" aria-pressed="${cur === v}">${l}</button>`).join('')}</div></div>`;
+}
 function hallHTML(c) {
   const g = c.gen, cols = g.cols || [], I = E.hallInfo(g);
   const P0 = i => 'c.gen.cols.' + i + '.';
@@ -5623,6 +5629,7 @@ function hallHTML(c) {
     <div class="dims">${stepFld('c.gen.W', 'Ümumi en', g.W, 10, 600, 6000)}${stepFld('c.gen.H', 'Hündürlük (tavana qədər)', g.H, 10, 600, 3000)}${stepFld('c.gen.D', 'Dərinlik', g.D, 10, 300, 800)}${stepFld('c.gen.top', 'Antresol (0 — yoxdur)', g.top, 10, 0, 900)}</div>
     ${bazaHTML(c, { legs: true, info: 'ümumi hündürlük dəyişmir' })}
     ${cols.length > 1 ? `<div class="line"><span>Qonşu sütunlarda ortaq yan<br><span class="info">iki yan əvəzinə bir — lövhəyə qənaət, sütunlar sıx birləşir</span></span><button type="button" class="sw" role="switch" aria-checked="${!!g.share}" data-toggle="c.gen.share" aria-label="Ortaq yan"></button></div>` : ''}
+    ${(cols.length > 1 && g.share) || cols.some(q => q.k === 'bk' && q.cub) ? eqHTML('c.gen.eq', g.eq || 'out', E.hallFront(g)) : ''}
     <p class="info" style="margin:0">Ümumi eni dəyişəndə sütunlar mütənasib dəyişir; sütunun enini dəyişəndə ümumi en özü hesablanır.${I.hooks ? ' Qarmaq: ' + I.hooks + ' əd.' : ''}${I.led ? ' · LED: ' + String(I.led).replace('.', ',') + ' m' : ''}${I.soft ? ' · Yumşaq panel: ' + String(I.soft).replace('.', ',') + ' m²' : ''}</p>
     ${cols.map(card).join('')}
     <div class="fld"><span>Sütun əlavə et</span><div class="row" style="flex-wrap:wrap">${Object.entries(E.HALL_K).map(([k, l]) => `<button type="button" class="btn" data-act="hallAdd" data-v="${k}"${cols.length >= 8 ? ' disabled' : ''}>+ ${esc(l.replace(/ \(.*\)/, ''))}</button>`).join('')}</div></div>
@@ -5983,6 +5990,8 @@ function keepLook(old, nw) {
 }
 // panelləri şablonun yeni ayarı ilə yenidən qur. base — panellərin əvvəlki ayarı: varsa əl düzəlişləri (yer, ölçü, rəng, çəkilmiş / silinmiş detal) qalır
 function genRebuild(c, base) {
+  if (c.gen.eq === undefined) c.gen.eq = 'auto';   // köhnə layihə: ilk yenidən qurmada bərabər bölgü qaydasına keçir (əl düzəlişləri qalır)
+  if (c.gen.v === 'lamHut') { const f = c.ffit || {}; delete c.gen.fs; delete c.gen.fm; if (f.s === 'in') c.gen.fs = 'in'; if (f.m === 'in') c.gen.fm = 'in'; }
   const r = base ? E.regenKeep(c.panels, base, c.gen, S) : null;
   c.panels = r ? r.panels : keepLook(c.panels, E.genPanels(c.gen));
   c.genBase = E.genStamp(c.gen); c.gen.edited = !!(r && r.edits);
@@ -9425,11 +9434,17 @@ function baseDim3(g, b, mode) {
 // rəflər arasındakı təmiz məsafə: yalnız içi görünəndə (açıq / gizli qapı, iki toxunuşla açılmış qapı, qapısız bölmə)
 function gapDims3(g, b) {
   const T = window.THREE, L = E.shelfGaps(b); if (!L.length) return;
-  if (!V.gapMat) V.gapMat = new T.LineBasicMaterial({ color: 0x1b8fd6, depthTest: false, transparent: true });
+  if (!V.gapMat) { V.gapMat = new T.LineBasicMaterial({ color: 0x1b8fd6, depthTest: false, transparent: true }); V.gapMatW = new T.LineBasicMaterial({ color: 0xd9641e, depthTest: false, transparent: true }); }
   L.forEach(q => { const z = q.z - 4, tk = Math.min(45, (q.x1 - q.x0) * 0.16), P3 = (x, y) => new T.Vector3(x, y, z), pts = [P3(q.x, q.y0), P3(q.x, q.y1), P3(q.x - tk, q.y0 + 1), P3(q.x + tk, q.y0 + 1), P3(q.x - tk, q.y1 - 1), P3(q.x + tk, q.y1 - 1)];
     const ln = new T.LineSegments(new T.BufferGeometry().setFromPoints(pts), V.gapMat); ln.userData.own = true; ln.raycast = () => {}; ln.renderOrder = 900; ln.visible = false; g.add(ln);
     const el = document.createElement('div'); el.className = 'vlab s gap'; el.textContent = fmt(q.h); el.style.display = 'none'; $('#vlabels').appendChild(el);
     V.labels.push({ el, g, ln, cov: q.cov, p: P3(q.x, (q.y0 + q.y1) / 2), pri: 5 }); });
+  // arakəsmələr arasındakı təmiz en: hər sütunda bir dəfə, ən hündür gözdə; rəqəm hündürlük xəttindən kənarda durur
+  const cols = new Map(); L.filter(q => q.w >= 60).forEach(q => { const k = [q.ax, Math.round(q.w0 / 5), Math.round(q.w1 / 5), Math.round((q.ax === 'x' ? q.z : q.x) / 100), q.cov.join()].join('|'), o = cols.get(k); if (!o || q.h > o.h + 1) cols.set(k, q); });
+  cols.forEach(q => { const zx = q.ax === 'z', y = q.y0 + q.h * (q.h >= 300 ? 0.28 : 0.5), tk = Math.min(40, q.h * 0.16), P3 = (u, y1) => zx ? new T.Vector3(q.x, y1, u) : new T.Vector3(u, y1, q.z - 4), pts = [P3(q.w0, y), P3(q.w1, y), P3(q.w0 + 1, y - tk), P3(q.w0 + 1, y + tk), P3(q.w1 - 1, y - tk), P3(q.w1 - 1, y + tk)];
+    const ln = new T.LineSegments(new T.BufferGeometry().setFromPoints(pts), V.gapMatW); ln.userData.own = true; ln.raycast = () => {}; ln.renderOrder = 900; ln.visible = false; g.add(ln);
+    const el = document.createElement('div'); el.className = 'vlab s gap gapw'; el.textContent = '↔ ' + fmt(q.w); el.style.display = 'none'; $('#vlabels').appendChild(el);
+    const at = f => P3(q.w0 + q.w * f, y); V.labels.push({ el, g, ln, cov: q.cov, p: at(0.24), alts: [at(0.76), at(0.5)], pri: 4.5 }); });
 }
 const gapSeen = l => ui.door !== 'closed' || !l.cov.length || l.cov.some(k => V.dyn.some(d => (d.pkey === k || d.gk === k) && (d.k === 'kupe' ? d.tg < 0.9 : d.tg > 0.01) && d.o.parent && (d.o.parent === l.g || l.g === d.o.parent.parent)));
 // «Hamısı»: divarlar boyunca ümumi uzunluqlar
@@ -9643,6 +9658,7 @@ function updateLabels() {
     if (l.dx) x += l.dx * (l.sz[0] / 2 + 4);   // ayaq ölçüsü: xəttin yanında, üstündə yox
     let r = box();
     if (l.nudge && hits(r)) { const y0 = y; for (const d of [16, -16, 30, -30]) { y = y0 + d; r = box(); if (!hits(r)) break; } }
+    if (l.alts && hits(r)) for (const q of l.alts) { const u = q.clone().applyMatrix4(l.g.matrixWorld).project(V.cam); x = (u.x * 0.5 + 0.5) * w; y = (-u.y * 0.5 + 0.5) * h; r = box(); if (!hits(r)) break; }
     const hid = !l.warn && hits(r); if (l.ln && l.ln.visible === hid) { l.ln.visible = !hid; V.need = true; }
     if (hid) { l.el.style.display = 'none'; return; }
     placed.push(r);
@@ -11999,6 +12015,8 @@ function afterEdit(k, src) {
   // rəf sayı / aralıqlar əllə dəyişəndə eskizlə çəkilmiş rəf yerləri buraxılır (yoxsa bu sahələr təsirsiz qalar)
   if (/^c\.gen\.(n|gmode|gaps|y0)\b/.test(k) && C() && C().gen && src !== 'input') delete C().gen.ys;
   if (k.startsWith('c.gen.')) { if (src !== 'input') regenFree(); return; }
+  // taclı masa: fasad yanların arasına / üstünə keçəndə qapılar yenə eyni endə qalsın — arakəsmələr yerini dəyişir
+  if (/^c\.ffit\.[sm]$/.test(k) && C() && C().gen && C().gen.v === 'lamHut') genRebuild(C(), C().genBase);
   if (pre === 'fp') {
     if (src !== 'input' && /^fp\.(x|z)$/.test(k)) fpMoveFill();
     { const c0 = C(); if (c0 && c0.gen && !/^fp\.(add|dup|del)$/.test(k)) c0.gen.edited = true;
@@ -12048,6 +12066,7 @@ function setSecCount(n) {
   const p = P(), c = C();
   n = Math.max(1, Math.min(12, n));
   if (n === c.sections.length) return;
+  if (!c.eq) c.eq = 'auto';
   while (c.sections.length < n) c.sections.push(E.sec({ shelves: 3 }));
   while (c.sections.length > n) c.sections.pop();
   if (c.sections.every(s => s.w > 0)) c.sections[c.sections.length - 1].w = 0;
@@ -12685,7 +12704,7 @@ async function act(a, t) {
     case 'measClear': V.meas = []; V.measA = null; V.measLast = null; measBar(); measDraw(); break;
     case 'pan3d': ui.pan3d = !ui.pan3d; applyNav3D(); toast(ui.pan3d ? 'Sürüşdürmə: bir barmaqla mebeli istədiyiniz tərəfə çəkin. Fırlatmaq üçün düyməni yenidən basın' : 'Fırlatma rejimi'); break;
     case 'nav3d': { if (!V.ok) break; const v = t.dataset.v, el = V.r.domElement; if (v === 'in') zoomAt3D(0.8); else if (v === 'out') zoomAt3D(1.25); else pan3D((v === 'L' ? -1 : 1) * el.clientWidth * 0.15, 0); break; }
-    case 'toggle-gaps': ui.gaps3 = ui.gaps3 === false; saveLocal(); render3DTools(); if (V.ok) rebuild3D(true); if (ui.gaps3 && ui.door === 'closed') toast('Rəf araları qapı açılanda və ya «Gizli» rejimdə görünür'); break;
+    case 'toggle-gaps': ui.gaps3 = ui.gaps3 === false; saveLocal(); render3DTools(); if (V.ok) rebuild3D(true); if (ui.gaps3 && ui.door === 'closed') toast('Ara məsafələr qapı açılanda və ya «Gizli» rejimdə görünür'); break;
     case 'toggle-dims': ui.dims = !ui.dims; saveLocal(); render3DTools(); if (V.ok) rebuild3D(true); break;
   }
 }

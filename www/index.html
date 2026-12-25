@@ -612,6 +612,11 @@ body.chipdrag,body.chipdrag *{cursor:grabbing!important}
 .klet{display:inline-block;font-style:normal;background:#1c1917;color:#fff;border-radius:999px;min-width:20px;padding:0 5px;margin-right:6px;text-align:center;font-size:12px;line-height:20px}
 .vlab.vmeas{background:#e5157a;color:#fff;font-size:14px;padding:3px 8px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 .measbar{position:absolute;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);z-index:20;display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--bg);border:2px solid #e5157a;border-radius:12px;padding:6px 8px 6px 12px;box-shadow:0 6px 20px rgba(0,0,0,.15);font-size:13.5px}.measbar .btn{min-height:34px;padding:0 10px;white-space:nowrap}.measbar>.row{flex-wrap:nowrap!important;margin-left:auto}.measbar .mi{display:none}@media (max-width:560px){.measbar{width:calc(100% - 24px);gap:6px;padding:5px 6px 5px 10px}.measbar .ml{display:none}.measbar .mi{display:inline}.measbar .btn{padding:0 8px;min-height:34px;font-size:15px}.measbar .meask{display:block;font-size:11px}}.warnbtn{white-space:nowrap}.measbar .meask{color:var(--mut,#6b7280);font-weight:600}.measbar .measfree[aria-pressed=true]{background:#e5157a;color:#fff;border-color:#e5157a}.measbar .measv{color:#e5157a;font-size:16px}
+.modbar{position:absolute;left:50%;bottom:64px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 20px);box-sizing:border-box;z-index:12;display:flex;gap:8px 14px;align-items:center;background:var(--bg);border-radius:14px;padding:7px 8px 7px 14px;box-shadow:0 6px 24px rgba(0,0,0,.2);font-size:15px}
+.modbar .m3n{flex:0 0 auto;max-width:260px;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.modbar .m3n *,.partmod>span *{display:inline;white-space:nowrap}.modbar .m3n .klet,.partmod .klet{display:inline-block}.modbar .m3b{display:flex;gap:6px;flex:none}.modbar .m3b .btn{min-height:42px;padding:0 13px;white-space:nowrap}
+.modbar.ask{padding:0;width:min(560px,calc(100% - 20px));max-height:calc(100% - 180px);overflow:auto;display:block}.modbar.ask .rpq{margin:0;border-radius:14px}.viewer.planon .modbar{display:none}
+.partmod:empty{display:none}.partmod{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px 8px 16px;border-bottom:1px solid var(--rule);font-size:14px}.partmod>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.partmod .btn{min-height:40px;padding:0 12px;flex:none}
+@media (max-width:700px){.modbar{bottom:98px;padding:8px;flex-direction:column;align-items:stretch;gap:6px;width:max-content}.modbar .m3n{padding:0 4px}.modbar .m3b .btn{padding:0 11px}.modbar.ask{bottom:10px;max-height:calc(100% - 70px)}}
 .vwarn{position:absolute;left:0;top:0;pointer-events:auto;cursor:pointer;width:30px;height:30px;border-radius:50%;border:2.5px solid #fff;background:#f97316;color:#fff;font-weight:900;font-size:17px;line-height:1;display:grid;place-items:center;box-shadow:0 2px 10px rgba(0,0,0,.35);padding:0;z-index:2;animation:vwp 1.6s ease-in-out infinite}
 .vwarn.err{background:#dc2626}
 .vwarn small{position:absolute;right:-7px;top:-7px;background:#111;color:#fff;font-size:10px;font-weight:700;border-radius:9px;min-width:16px;height:16px;display:grid;place-items:center;padding:0 3px}
@@ -1009,6 +1014,7 @@ body.chipdrag,body.chipdrag *{cursor:grabbing!important}
 </aside>
 <aside class="sheet part" id="shPart" hidden aria-label="Detal">
   <div class="sh-h"><h2 id="partTitle">Detal</h2><button class="iconbtn" data-act="closeSheets" aria-label="Bağla"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="partmod" id="partMod"></div>
   <div class="sh-b" id="partBody"></div>
 </aside>
 <div class="dlg" id="dlg" hidden role="dialog" aria-modal="true"><div class="in" id="dlgIn"></div></div>

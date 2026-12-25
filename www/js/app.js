@@ -609,7 +609,7 @@ function shopTabHTML(p, c, q) {
 }
 const bindHTML = t => `<div class="erplink" id="erpLinkBox"><b>${t}</b><div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn pri" data-act="erpLinkPick">Mövcud sifarişə bağla</button><button type="button" class="btn" data-act="erpNew">ERP-də yeni sifariş yarat</button></div></div>`;
 function renderChips() {
-  const p = P(); let LT = {}; try { LT = E.kitLetters(p, S); } catch (e) { logErr(e, 'klet'); }
+  const p = P(); let LT = {}; try { LT = E.kitLetters(p, S); } catch (e) { logErr(e, 'klet'); } modBar();
   // çox modullu layihədə seçilməyənlər yalnız hərflə görünür — panel ekranın yuxarısında qalır; «Adları göstər» hamısını açır
   const many = p.cabinets.length > 10 && !ui.all, cmp = many && !ui.chipFull; $('#cabChips').classList.toggle('cmp', cmp);
   $('#cabChips').innerHTML = p.cabinets.map((c, i) => `<span class="chipw${i === ui.cab && !ui.all ? ' sel' : ''}"><button type="button" class="chip" data-act="cab" data-i="${i}" aria-pressed="${i === ui.cab && !ui.all}" title="${cmp ? esc(c.name) + ' ' + fmt(c.W) + ' mm · ' : ''}${c.pin ? 'Sabitlənib' : 'Sürüşdürüb yerini dəyişin (Alt + ← / →)'}"><b>${LT[c.id] || cmp ? `<i class="klet">${LT[c.id] || i + 1}</i>` : ''}${c.pin ? PIN_SVG : ''}${esc(c.name)}</b><span>${fmt(c.W)}×${fmt(c.H)}×${fmt(c.D)}</span></button>${i === ui.cab && !ui.all ? `<button type="button" class="chipx chipc" data-act="cabCopyI" data-i="${i}" aria-label="${esc(c.name)} — kopyala (variant)" title="Kopyala — variant kimi">${ICO.copy}</button>` : ''}<button type="button" class="chipx" data-act="delCabI" data-i="${i}" aria-label="${esc(c.name)} — sil" title="Sil">×</button></span>`).join('')
@@ -1378,7 +1378,24 @@ function kwAsk(W, mod) { const c = C(), p = P(); if (!c || !c.kis || !p.plan || 
   if (kwOn() && ui.kw.W === W && !mod) return true; ui.rp = null; let g = null, I = null; try { I = E.kitWInfo(p, S, c.id, W, 'R') || E.kitWInfo(p, S, c.id, W, 'L'); g = I && I.rows.length ? E.kitWSuggest(p, S, c.id, W) : null; } catch (e) { logErr(e, 'kw'); return false; }
   if (!I || !I.rows.length) return false; const any = ['R', 'L'].some(s => { const q = E.kitWInfo(p, S, c.id, W, s); return q && q.rows.some(k => q.row[k].seq.some(z => z.cut || z.del)); }); if (!any) return false;
   ui.kw = { id: c.id, from: c.W, W, side: g ? g.side : 'R', pick: g ? g.pick : {}, free: g ? g.free : {}, mod }; kwDraw(); setTimeout(() => { const b = $(kbOpen() ? '#shKit [data-kwb] .kw' : '#kwBox .kw'); if (!b) return; const q = b.getBoundingClientRect(); if (q.top < 70 || q.top > innerHeight - 200) b.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60); return true; }
-function kwDraw() { const h = kwHTML(), q = rpHTML(); document.querySelectorAll('#kwBox,[data-kwb]').forEach(b => { b.innerHTML = h; }); document.querySelectorAll('[data-rpb]').forEach(b => { b.innerHTML = q; }); kwrDraw(); }
+function kwDraw() { const h = kwHTML(), q = rpHTML(); modBar(); document.querySelectorAll('#kwBox,[data-kwb]').forEach(b => { b.innerHTML = h; }); document.querySelectorAll('[data-rpb]').forEach(b => { b.innerHTML = q; }); kwrDraw(); }
+// ── 3D-də seçilmiş modulun paneli: sil, əvəz et, kopyala — sol paneldə axtarmadan; sual da 3D-nin üstündə açılır ──
+const m3Name = c => { let l = ''; try { l = E.kitLetters(P(), S)[c.id] || ''; } catch (e) { logErr(e, 'm3'); } return `${l ? `<i class="klet">${esc(l)}</i>` : ''}<b>${esc(c.name)}</b> <span class="info">${fmt(c.W)} mm</span>`; };
+const m3Wall = c => !!(c.kis && c.pw >= 0 && !E.isCornerKind(c.kind) && P().plan && P().plan.on);
+function modBar() {
+  const v = $('#viewer'); if (!v || LIVE_Q || EMB_Q) return; const p = P(), c = C(), on = !!(c && !ui.all && p.cabinets.length > 1), pm = $('#partMod');
+  if (pm) { const h = on ? `<span>${m3Name(c)}</span><button type="button" class="btn danger" data-act="m3Del">${ICO.trash} Modulu sil</button>` : ''; if (pm.innerHTML !== h) pm.innerHTML = h; }
+  let bar = v.querySelector('.modbar'); if (!on || ui.meas || ui.cbPick) { if (bar) bar.remove(); return; }
+  if (!bar) { bar = document.createElement('div'); bar.className = 'modbar'; bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Seçilmiş modul'); v.appendChild(bar); }
+  const q = ui.rp && ui.rp.v3 ? rpHTML(true) : '', un = ui.kwRes && ui.kwRes.sig === kwSig(p) || (ui.m3u && ui.m3u === kwSig(p)); bar.classList.toggle('ask', !!q);
+  bar.innerHTML = q || `<span class="m3n">${m3Name(c)}</span><span class="m3b">${un ? '<button type="button" class="btn" data-act="undo">↶ Geri qaytar</button>' : ''}<button type="button" class="btn danger" data-act="m3Del">${ICO.trash} Sil</button>${m3Wall(c) ? '<button type="button" class="btn" data-act="m3Rep">Əvəz et</button>' : ''}<button type="button" class="btn" data-act="dupCab" aria-label="Kopyala" title="Kopyala">${ICO.copy}</button><button type="button" class="btn" data-act="m3X" aria-label="Seçimi götür" title="Seçimi götür">✕</button></span>`;
+}
+/** Modulu 3D-dən sil / əvəz et: mətbəxdə yerin kimə qalacağı soruşulur, qalan şkaflarda sadə təsdiq */
+function m3Do(how) {
+  const i = ui.cab; if (!C()) return; if (!$('#shPart').hidden) closeSheets(); const v = $('#viewer');
+  if (rpAsk(i, how, !v.hidden && v.offsetParent !== null)) return;
+  if (how === 'new') { toast('Bu modul üçün əvəzləmə yoxdur — silib yenisini əlavə edin'); return; } act('delCabI', { dataset: { i: String(i) } });
+}
 const KW_ROW = { low: 'Alt sıra', up: 'Üst sıra', ant: 'Antresol' };
 // azalanda açılan yer: boş, yeni modul və ya planka
 function kwRestHTML(k, c, d, rows) { const none = !Object.keys(k.pick).length, b = (v, role, l) => `<button type="button" class="btn ghost" data-act="kwRest" data-v="${v}" data-r="${role}" aria-pressed="${none && (k.rest || '') === v && (k.role || '') === role}">${l}</button>`, x = rows[0], L = [b('', '', 'Boş qalsın')];
@@ -1443,16 +1460,16 @@ function kwAct(a, t) { if (a === 'kwSlim') { const p = P(), p0 = E.clone(p), r =
 // ── Modul silinəndə / əvəz olunanda tətbiq soruşur: yeri kimə verilsin, nə qoyulsun ──
 const rpOn = () => { const c = C(); return !!(ui.rp && c && ui.rp.id === c.id && ui.rp.W === c.W); };
 const kbOpen = () => { const s = $('#shKit'); return !!(s && !s.hidden); };
-function rpAsk(i, how) {
+function rpAsk(i, how, v3) {
   const p = P(), c = p.cabinets[i]; if (!c || !c.kis || !p.plan || !p.plan.on) return false; let R, g; try { R = E.kitRepInfo(p, S, c.id); g = R && E.kitRepSuggest(p, S, c.id, R); } catch (e) { logErr(e, 'rp'); return false; } if (!g) return false;
-  ui.kw = null; ui.pk = null; ui.kwRes = null; ui.rp = { id: c.id, W: c.W, std: g, how: g.how, pick: g.pick || {}, role: g.role || (R.rep[0] || {}).r || '', n: g.n || 1 }; if (how === 'new' && R.rep.length) { ui.rp.how = 'new'; }
+  ui.kw = null; ui.pk = null; ui.kwRes = null; ui.rp = { id: c.id, W: c.W, std: g, how: g.how, pick: g.pick || {}, role: g.role || (R.rep[0] || {}).r || '', n: g.n || 1, v3: !!v3 && !kbOpen() }; if (how === 'new' && R.rep.length) { ui.rp.how = 'new'; }
   const same = ui.cab === i && !ui.all; ui.cab = i; ui.all = false; ui.sec = 0; ui.part = null; ui.hl = null;
-  if (kbOpen()) kbSync(); else { if (!same) { ensureCur(); renderOlcu(); mark3D(); renderTop(); } else kwDraw(); let b = $('#cabArea [data-rpb]'); if (!b) { ui.rp = null; return false; } if (!b.offsetParent) { setTab('olcu'); b = $('#cabArea [data-rpb]'); } }
+  if (kbOpen()) kbSync(); else { if (!same) { ensureCur(); renderOlcu(); mark3D(); renderTop(); } else kwDraw(); let b = $('#cabArea [data-rpb]'); if (!b) { ui.rp = null; return false; } if (ui.rp.v3) { modBar(); return true; } if (!b.offsetParent) { setTab('olcu'); b = $('#cabArea [data-rpb]'); } }
   setTimeout(() => { const b = $((kbOpen() ? '#shKit' : '#cabArea') + ' .rpq'); if (b) b.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60); return true;
 }
 const rpQ = k => k.how === 'give' ? { how: 'give', pick: k.pick } : k.how === 'new' ? { how: 'new', role: k.role, n: k.n } : { how: k.how };
-function rpHTML() {
-  if (!rpOn()) return ''; const p = P(), k = ui.rp, c = C(); let R, r, LT; try { R = E.kitRepInfo(p, S, k.id); if (!R) return ''; r = E.kitRep(p, S, k.id, rpQ(k)); LT = E.kitLetters(p, S); } catch (e) { logErr(e, 'rp'); return ''; }
+function rpHTML(v3) {
+  if (!rpOn()) return ''; if (ui.rp.v3 && $('#viewer').hidden) ui.rp.v3 = false; if (!!ui.rp.v3 !== !!v3) return ''; const p = P(), k = ui.rp, c = C(); let R, r, LT; try { R = E.kitRepInfo(p, S, k.id); if (!R) return ''; r = E.kitRep(p, S, k.id, rpQ(k)); LT = E.kitLetters(p, S); } catch (e) { logErr(e, 'rp'); return ''; }
   const std = v => k.std.how === v ? ' <span class="info">(standart)</span>' : '', b = (v, l) => `<button type="button" data-act="rpHow" data-v="${v}" aria-pressed="${k.how === v}">${l}${std(v)}</button>`, giv = R.rows.some(x => R.give[x].length), nw = id => { const q = r.ok && r.project.cabinets.find(z => z.id === id); return q ? q.W : 0; };
   let h = `<div class="stdbox kw rpq"><b>${esc(LT[c.id] ? LT[c.id] + ' — ' : '')}${esc(c.name)} (${fmt(c.W)} mm) çıxır: yeri nə olsun?</b>${c.pin ? `<span class="warn">Bu modul sabitlənib — ${esc(pinWhere(ui.cab))}.</span>` : ''}
     <div class="seg" role="group" style="flex-wrap:wrap">${giv ? b('give', 'Qonşu modula ver') : ''}${R.rep.length ? b('new', 'Başqa modul qoy') : ''}${R.plank ? b('plank', 'Planka qoy') : ''}${b('empty', 'Boş qalsın')}</div>`;
@@ -1690,7 +1707,8 @@ function chipDragBind() {
     if (e.key !== 'Delete' && e.key !== 'Backspace') return;
     if ($('#dlg') && !$('#dlg').hidden) return;
     const K = mselKeys(), one = !K.length && e.key === 'Delete' && ui.part && $('#shPart') && !$('#shPart').hidden ? [ui.part] : null;
-    if (!K.length && !one) return;
+    if (!K.length && !one) { // detal yox, modul seçilib: Delete onu silir (sual çıxır)
+      if (e.key === 'Delete' && $('#scrim').hidden && !kbOpen() && !$('#viewer').hidden && !ui.cbPick && !ui.meas && !(ui.cad && ui.cad.open) && !$('#cutEd') && !CV.k && $('#viewer .modbar')) { e.preventDefault(); m3Do(); } return; }
     e.preventDefault(); mselDelete(one || K); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#decModal')) { e.stopPropagation(); decClose(); } }, true);
   document.addEventListener('keydown', e => { const t = e.target; if (e.key === 'Enter' && t && t.matches && t.matches('tr.cr')) { e.preventDefault(); cvShow(t.dataset.v); cvSee(); return; }
@@ -2599,6 +2617,9 @@ function tap3D(e) {
   if (EMB_Q) { embTap(e); return; }
   if (ui.cbPick) { pickNode3D(e); return; }
   if (ui.meas) { measTap(e); return; }
+  // modulun hərfinə toxunmaq — detal paneli açılmadan modulun özü seçilir (qarşısında başqa modul olsa da)
+  if (!ui.msel && !mselMod(e)) { let L = null, d = 1e9; $$('#vlabels .klet3').forEach(q => { const r = q.getBoundingClientRect(); if (!r.width || e.clientX < r.left - 2 || e.clientX > r.right + 2 || e.clientY < r.top - 2 || e.clientY > r.bottom + 2) return; const w = Math.hypot(e.clientX - (r.left + r.right) / 2, e.clientY - (r.top + r.bottom) / 2); if (w < d) { d = w; L = q; } });
+    const i = L ? P().cabinets.findIndex(c => c.id === L.dataset.cab) : -1; if (i >= 0) { V.lastTap = null; if (ui.part) closeSheets(); ui.all = false; ui.cab = i; ui.sec = 0; ui.part = null; ensureCur(); renderChips(); renderCabArea(); mark3D(); return; } }
   const hit = pick3D(e);
   if (hit && (mselMod(e) || (ui.msel && ui.msel.on))) { V.lastTap = null; mselTap3D(hit); return; }
   // iki dəfə toxunmaq: qapı açılır / bağlanır (siyirmə çıxır / girir). Qapıya bir toxunuş 300 ms gözləyir — ikinci gəlsə redaktor açılmır
@@ -8813,7 +8834,7 @@ function render3DTools() {
   { const q = $('#gapsBtn'); if (q) { q.hidden = !ui.dims; q.setAttribute('aria-pressed', String(ui.gaps3 !== false)); } }
   { const w = $('#wtBtn'); if (w) { w.hidden = !hasWt(p); w.setAttribute('aria-pressed', String(!p.wtHide)); } }
   tpLater();
-  $('#roomBtn').setAttribute('aria-pressed', String(!!(p.room && p.room.on)));
+  $('#roomBtn').setAttribute('aria-pressed', String(!!(p.room && p.room.on))); modBar();
   $('#vinfo').innerHTML = c ? (ui.scope === 'all' && p.cabinets.length > 1 ? `${p.cabinets.length} şkaf ${p.plan && p.plan.on ? 'ölçülmüş otaqda' : E.computeLayout(p, S).isL ? 'L-forma düzülüb' : 'yan-yana'}` : `${esc(c.name)} · <b>${fmt(c.W)} × ${fmt(c.H)} × ${fmt(c.D)}</b> mm`) : '';
 }
 const matCache = new Map();
@@ -9659,7 +9680,7 @@ function rebuild3D(instant) {
   if (multi && ui.dims && LY && !LY.plan) runDims3D(V.root, LY);
   // mətbəx modullarının hərfləri (A, B, C …) — modulun önündə, ortada
   if (multi && planOn && !V.hq) { try { const LT = E.kitLetters(p, S); B3.forEach(({ c, b, g }) => { const t = LT[c.id]; if (!t) return;
-    const el = document.createElement('div'); el.className = 'vlab klet3'; el.textContent = t; $('#vlabels').appendChild(el);
+    const el = document.createElement('div'); el.className = 'vlab klet3'; el.textContent = t; el.dataset.cab = c.id; $('#vlabels').appendChild(el);
     V.labels.push({ el, g, p: new T.Vector3((b.foot ? Math.min(b.W, b.Wtot) : b.W) / 2, Math.max(80, b.H * (c.elev > 0 ? 0.5 : 0.62)), (b.D || 300) + 15), pri: 0.5 }); });
     // mərmərdən üst modulun altına və aspirator modulunun altına qədər məsafə (hər divarda bir dəfə)
     const wt = p.kit && p.kit.wt; if (ui.dims && wt > 0) { const seen = new Set();
@@ -12388,7 +12409,7 @@ async function act(a, t) {
       p.cabinets.splice(i, 1);
       if (ui.cab > i || ui.cab >= p.cabinets.length) ui.cab = Math.max(0, ui.cab - 1);
       ui.sec = 0; ui.part = null; closeSheets();
-      touchP(); ensureCur(); renderOlcu(); mark3D(); renderTop(); placeViewer(); toast('«' + cb.name + '» silindi');
+      touchP(); ensureCur(); ui.m3u = kwSig(p); renderOlcu(); mark3D(); renderTop(); placeViewer(); toast('«' + cb.name + '» silindi');
       break;
     }
     case 'custTab': ui.custTab = t.dataset.v; renderCust(); $('#custForm').parentElement.scrollTop = 0; break;
@@ -12398,6 +12419,9 @@ async function act(a, t) {
     case 'toDraft': { const q = projects.get(t.dataset.id); if (q && q.erp) { toDraft(q); renderPList(); renderTop(); toast('Qaralamalara keçdi'); } break; }
     case 'draftBind': { const q = projects.get(t.dataset.id); if (q) { goProject(q.id); erpLinkPick(); } break; }
     case 'custOpen': ui.custTab = 'cust'; renderCust(); erpStat(); openSheet('#shCust'); setTimeout(() => { const f = $('#f-cname'); if (f && !f.value) f.focus(); }, 60); break;
+    case 'm3Del': m3Do(); break;
+    case 'm3Rep': m3Do('new'); break;
+    case 'm3X': ui.rp = null; allOn(); break;
     case 'repCab': if (!rpAsk(ui.cab, 'new')) toast('Bu modul üçün əvəzləmə yoxdur — silib yenisini əlavə edin'); break;
     case 'rpHow': case 'rpPick': case 'rpRole': case 'rpN': case 'rpNo': case 'rpGo': rpAct(a, t); break;
     case 'kbPick': case 'kbW': case 'kbEd': kbAct(a, t); break;

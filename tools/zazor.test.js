@@ -13,7 +13,7 @@ function gaps(b) { const P = b.parts.filter(p => p.box && p.box.sx !== undefined
 // 1. bütün hazır mebellər, zazor 3 və 4
 const all = Object.keys(E.PRESETS);
 [3, 4].forEach(g => { const S = E.normSettings({ doorGap: g, facGap: Object.fromEntries(E.FAC_KINDS.slice(1).map(([k]) => [k, g])) });
-  (g === 3 ? all : all.filter((k, i) => i % 3 === 0)).forEach(k => { const c = mk(k, S), r = gaps(E.build(c, S)), w = r.filter(([d]) => !eqv(d, g)); ok(!w.length, k + ' zazor ' + g + ': ' + w.slice(0, 2).map(q => q[0].toFixed(2) + ' ' + q[1]).join('; ')); }); });
+  (g === 3 ? all : all.filter((k, i) => i % 3 === 0 || /^con/.test(k))).forEach(k => { const c = mk(k, S), r = gaps(E.build(c, S)), w = r.filter(([d]) => !eqv(d, g)); ok(!w.length, k + ' zazor ' + g + ': ' + w.slice(0, 2).map(q => q[0].toFixed(2) + ' ' + q[1]).join('; ')); }); });
 // 2. adi şkaf, qapı içəridə: n qapı → (n + 1) boşluq; fasadın növü, zazoru və PVC-si fərqli
 const inn = { l: 'in', r: 'in', t: 'in', b: 'in', m: 'in' }, KM = E.FAC_KINDS.map(([k]) => k);
 KM.forEach(k => [2, 3, 5].forEach(g => { const S = E.normSettings({ doorGap: 3, facGap: { [k]: g } }), G = k === 'ldsp' ? 3 : g;

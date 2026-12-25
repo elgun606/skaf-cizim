@@ -4603,6 +4603,19 @@ function setShelfHeight(v) {
   it.from = 'bottom'; it.at = v;
   afterEdit('pi.at', 'btn');
 }
+// siyirmə silinir (və ya üstündəki boş yer bağlanır): açılan yer nə olsun — tətbiq soruşur, standart cavab birinci düymədir
+async function drawerAsk(si, js, gap, how) {
+  const c = C(), id = c.id, O = E.drawerOpts(c, S, si, js, gap); let v = how || 'empty';
+  if (!how && O && O.opts.length > 1) { v = await dialog(`<p><b>${js.length > 1 ? js.length + ' siyirmə' : 'Siyirmə'} silinir. Boşalan ${fmt(O.size)} mm nə olsun?</b></p>`, O.opts.map(([k, l], i) => ({ label: l, v: k, cls: i ? '' : 'pri' })).concat([{ label: 'Ləğv et', v: '', cls: 'ghost' }])); if (!v) return; }
+  const i = P().cabinets.findIndex(q => q.id === id); if (i < 0 || i !== ui.cab) return;
+  const r = E.drawerDo(P().cabinets[i], S, si, js, gap, v); if (!r.ok) { toast(r.msg); return; }
+  P().cabinets[i] = r.cab; closeSheets(); afterEdit('s.items', 'btn'); toast(r.msg);
+}
+// siyirmənin üstündə, rəfə və ya o biri siyirməyə qədər boş yer varsa — paneldə bağlamaq təklif olunur
+function drawerGapHTML(c, p) {
+  const s = c.sections[p.sec]; if (!s || s.kombi || s.mode !== 'manual') return ''; const O = E.drawerOpts(c, S, p.sec, [p.dj], true), L = O ? O.opts.filter(q => q[0] !== 'empty') : []; if (!L.length) return '';
+  return `<div class="fld drgap"><span>Üstündə ${fmt(O.size)} mm açıq yer var<br><span class="info">lazım deyilsə, bağlayın:</span></span><div class="row" style="flex-wrap:wrap">${L.map(([k, l]) => `<button type="button" class="btn" data-act="drGap" data-v="${k}">${l.replace(' (standart)', '')}</button>`).join('')}</div></div>`;
+}
 async function partDelete() {
   const info = partInfo();
   if (!info) return;
@@ -4619,10 +4632,7 @@ async function partDelete() {
     const it = partItem();
     if (it) s.items.splice(s.items.indexOf(it), 1);
     if (c.mods) delete c.mods[ui.part];
-  } else if (s.mode === 'manual') {
-    const it = partItem();
-    if (it) { if (it.count > 1) it.count--; else s.items.splice(s.items.indexOf(it), 1); }
-  } else s.drawers = Math.max(0, s.drawers - 1);
+  } else { drawerAsk(p.sec, [p.dj]); return; }
   const key = 's.items';
   closeSheets();
   afterEdit(key, 'btn');
@@ -4724,6 +4734,7 @@ function renderPartInner() {
       ${!manual ? `<p class="info">Avto rejimdə bölmədəki siyirmələr eyni hündürlükdə olur. Hər birinə ayrı hündürlük və yer vermək üçün «Bölməni əl ilə et» basın.</p>` : ''}
       <div class="line"><span>Say</span>${manual && it ? stepHTML('pi.count', it.count, 1, 1, 12, 'in-pi-count', 'Siyirmə sayı') : stepHTML('ps.drawers', s.drawers, 1, 0, 12, 'in-ps-drawers', 'Siyirmə sayı')}</div>
       ${manual && it ? `<div class="line"><div class="seg" role="group"><button type="button" data-set="pi.from" data-v="bottom" aria-pressed="${it.from !== 'top'}">Aşağıdan</button><button type="button" data-set="pi.from" data-v="top" aria-pressed="${it.from === 'top'}">Yuxarıdan</button></div>${mmIn('pi.at', it.at, 0, 3500, 'in-pi-at', 'mm', 'Məsafə')}</div>` : ''}
+      ${drawerGapHTML(c, p)}
       <div class="fld"><span>Rels</span>${seg('c.slide', c.slide, [['side', 'Yandan (şarikli)'], ['under', 'Altdan (gizli)']])}</div>
       ${(() => { const mx = Math.floor(d.hd - E.HID_H[0] - 100 - (c.drawerType === 'facade' ? d.gtop !== undefined ? d.gtop : c.gola || 0 : 0)); return `<div class="fld"><span>İçində gizli qaşıq siyirməsi<br><span class="info">bu fasadın arxasında, yuxarıda alçaq siyirmə</span></span>${mx < 0 ? '<span class="info">Bu siyirmə alçaqdır — gizli siyirmə üçün hündürlük ən azı ' + fmt(170 + (c.gola || 0)) + ' mm olmalıdır.</span>' : `<div class="seg" role="group">${[0, 70, 90, 110].filter(v => v - E.HID_H[0] <= mx).map(v => `<button type="button" data-act="hidP" data-v="${v}" aria-pressed="${(d.hid || 0) === v}">${v ? v + ' mm' + (v === 90 ? ' (standart)' : '') : 'Yox'}</button>`).join('')}</div>`}</div>`; })()}
       ${trayPartHTML(b, p.dr)}
@@ -12396,6 +12407,7 @@ async function act(a, t) {
     case 'pmReset': { const c = C(); if (c.mods) delete c.mods[ui.part]; afterEdit('pm.reset', 'btn'); break; }
     case 'partManual': { const info = partInfo(); if (info) { convertToManual(info.p.sec); afterEdit('ps.mode', 'btn'); } break; }
     case 'partDel': partDelete(); break;
+    case 'drGap': { const i = partInfo(); if (i) drawerAsk(i.p.sec, [i.p.dj], true, t.dataset.v); break; }
     case 'pick': ui.pick = t.dataset.v; $$('[data-act=pick]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.v === ui.pick))); saveLocal(); drawFront(); if (ui.pick === 'door') toast('Qapıya toxunun'); break;
     case 'hType': {
       const c = C(), m = target('pm'); if (!c || !m) break; const v = t.dataset.v;
@@ -12654,7 +12666,8 @@ async function act(a, t) {
       afterEdit('pm.all', 'btn'); toast(keys.length + ' qapıya tətbiq edildi');
       break;
     }
-    case 'delItem': SC().items.splice(+t.dataset.i, 1); afterEdit('s.items', 'btn'); break;
+    case 'delItem': { const it0 = SC().items[+t.dataset.i], js = []; if (it0 && it0.type === 'drawer') E.build(C(), S).secs[ui.sec].drawers.forEach((d, j) => { if (d.item === it0.id) js.push(j); }); if (js.length) { drawerAsk(ui.sec, js); break; } }
+      SC().items.splice(+t.dataset.i, 1); afterEdit('s.items', 'btn'); break;
     case 'secFix': { const b = E.build(C(), S); SC().w = b.secs[ui.sec].w; afterEdit('s.w', 'btn'); break; }
     case 'inc': case 'dec': {
       const st = t.closest('.step'), k = st.dataset.k, step = +st.dataset.step, min = +st.dataset.min, max = +st.dataset.max;

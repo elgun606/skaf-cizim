@@ -18,7 +18,7 @@ const part = (c, nm) => E.build(c, S).parts.filter(p => p.name === nm), want = {
 const see = (c, nm, v, id) => { const L = part(c, nm), w = want[v]; ok(L.length === w[0], id + ' ' + nm + ' say ' + L.length); if (w[0] && L[0]) ok(L[0].mat === w[1] && L[0].box.sz <= w[2] + 1, id + ' ' + nm + ' ' + L[0].mat + ' ' + L[0].box.sz); };
 const Z = { ldsp: 18, hdf: 3, none: 0 }, V = ['ldsp', 'hdf', 'none'];
 for (const nb of V) for (const cbk of V) { const c = mk('deskLamHut', { nb, cbk }), id = nb + '/' + cbk; see(c, 'Nişin arxası', nb, id); see(c, 'Üst dolabın arxası', cbk, id);
-  const R = part(c, 'Üst dolabın rəfi'); ok(R.length === 3, id + ' rəf'); const z0 = Math.min(...E.build(c, S).parts.map(p => p.box.z)); R.forEach(p => ok(near(p.box.z - z0, Z[cbk]), id + ' rəf arxaya girir / aralıdır: ' + p.box.z)); chk(E.normProject({ id: 'x', cabinets: [c] }, S), id); }
+  const R = part(c, 'Üst dolabın rəfi'); ok(R.length === E.hutCnt(c.gen).length && R.length === 2, id + ' rəf ' + R.length); const z0 = Math.min(...E.build(c, S).parts.map(p => p.box.z)); R.forEach(p => ok(near(p.box.z - z0, Z[cbk]), id + ' rəf arxaya girir / aralıdır: ' + p.box.z)); chk(E.normProject({ id: 'x', cabinets: [c] }, S), id); }
 for (const nb of V) ok(mk('deskLamHut', { nb }).gen.cbk === nb, 'köhnə layihə: ' + nb);
 for (const [k, nm, rf] of [['deskLamTop', 'Üst hissənin arxası', 'Üst hissə rəfi'], ['deskLamTower', 'Qüllənin arxası', 'Qüllə rəfi']]) { see(E.newCabinet(k, S), nm, 'none', k);
   for (const v of V) { const c = mk(k, { cbk: v }); see(c, nm, v, k + ' ' + v); part(c, rf).forEach(p => ok(near(p.box.z, Z[v]), k + ' ' + v + ' rəf z ' + p.box.z)); } }

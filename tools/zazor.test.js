@@ -30,6 +30,8 @@ KM.forEach(k => [2, 3, 5].forEach(g => { const S = E.normSettings({ doorGap: 3, 
 { const c = mk('truDesk', S0), o = E.clone(c); delete o.zg; const b = E.build(E.normCabinet(o, S0), S0); ok(gaps(b).some(([d]) => eqv(d, 1.5, 0.1)), 'köhnə layihə dəyişib');
   b.parts.filter(p => p.fhw).forEach(p => { const fp = o.panels.find(q => q.id === p.fp); ok(eqv(p.box.sx, fp.w), 'köhnə: panel ölçüsü'); });
   const e = E.clone(c), f = e.panels.find(q => q.hw === 'door' || q.hw === 'drawer'); f.w -= 7; f.man = 1; e.gen.edited = true; const p = E.build(E.normCabinet(e, S0), S0).parts.find(q => q.fp === f.id); ok(eqv(p.box.sx, f.w), 'əl ölçüsü pozuldu ' + p.box.sx + ' ≠ ' + f.w); }
-// 6. çertyojda «İçəri» qapı: kənar 3, orta 3
+// 7. detalların kodu: təsadüfi ədəd eyni olsa belə təkrarlanmır
+{ const R = Math.random; Math.random = () => 0.5; try { ['shopElectronics', 'wrWhiteGold'].forEach(k => { const c = E.newCabinet(k, S0), I = c.panels.map(p => p.id); ok(new Set(I).size === I.length && I.every(x => /^[a-z0-9]{11}$/.test(x)), k + ' təkrar kod'); }); } finally { Math.random = R; } }
+// 6. yeni mebeldə standart
 { const c = mk('wrWhiteGold', S0); ok(c.zg === 'all', 'yeni mebeldə standart'); }
 if (bad.length) { console.log(bad.slice(0, 40).join('\n')); console.log('✗ ' + bad.length + ' / ' + N); process.exit(1); } console.log('✓ zazor OK — ' + N + ' yoxlama');

@@ -7510,9 +7510,9 @@ function renderKit() {
   <div class="fld"><span>Üst künc</span>${seg('o.cornerUp', o.cornerUp, [['L', 'L-forma modul'], ['diag', 'Diaqonal modul'], ['blind', 'Boş (kor künc)']])}<span class="info">Künc modulu olmasa, küncdə üst modulların qapıları bir-birinə dəyə bilər.</span></div>` : ''}
   <div class="line"><span>Ada / bar stolu</span><button type="button" class="sw" role="switch" aria-checked="${o.island.on}" data-kit="o.island.on" data-v="${!o.island.on}" aria-label="Ada"></button></div>
   ${o.island.on ? `<div class="grid3">${num('o.island.L', o.island.L, 'Ada uzunluğu', 600, 4000)}${num('o.island.D', o.island.D, 'Ada səthinin eni', 500, 1200)}${num('o.island.aisle', o.island.aisle, 'Keçid', 800, 2000)}</div>` : ''}
-  ${hasPl ? `<div class="fld"><span>Mətbəx ${m > 1 ? 'divarları (künc aralarında)' : 'divarı'}</span><div class="seg" role="group" style="flex-wrap:wrap">${plan.walls.map((w, i) => `<button type="button" data-kit="o.walls.0" data-v="${i}" aria-pressed="${o.walls[0] === i}">${PLAN_N(i)}${m > 1 ? '→' + Array.from({ length: m - 1 }, (_, j) => PLAN_N((i + j + 1) % nW)).join('→') : ''} · ${fmt(w.L)}</button>`).join('')}</div></div>`
-    : `<p class="info" style="margin:0">Otaq planı yoxdur — divar ölçülərini yazın, plan özü yaranacaq.${m > 1 ? ' Künc A divarının sonundadır.' : ''}</p><div class="grid3">${num('room.A', k.room.A, 'A divarı', 1000, 30000)}${num('room.B', k.room.B, 'B divarı', 1000, 30000)}</div>`}
-  <div class="grid3" style="align-items:end">${num(hasPl ? 'plan.H' : 'room.H', plan.H, 'Tavanın hündürlüyü', 2000, 6000)}${o.walls.map((wi, i) => num('o.runs.' + i, o.runs[i] || 0, PLAN_N(wi) + ' boyu mətbəx' + (o.runs[i] ? '' : ' (0 — bütün divar)'), 0, 30000)).join('')}</div>
+  <div class="fld"><span>Mətbəx ${m > 1 ? 'divarları (künc aralarında)' : 'divarı'}</span><div class="seg" role="group" style="flex-wrap:wrap">${plan.walls.map((w, i) => `<button type="button" data-kit="o.walls.0" data-v="${i}" aria-pressed="${o.walls[0] === i}">${PLAN_N(i)}${m > 1 ? '→' + Array.from({ length: m - 1 }, (_, j) => PLAN_N((i + j + 1) % nW)).join('→') : ''} · ${fmt(w.L)}</button>`).join('')}</div></div>
+  <div class="grid3" style="align-items:end">${kitWallFlds(plan).map(i => num(hasPl ? 'plan.L.' + i : 'room.' + 'AB'[i], plan.walls[i].L, PLAN_N(i) + ' divarı', hasPl && plan.walls.length !== 4 ? 100 : 1000, 30000)).join('')}${num(hasPl ? 'plan.H' : 'room.H', plan.H, 'Tavanın hündürlüyü', 2000, 6000)}</div>
+  <div class="grid3" style="align-items:end">${o.walls.map((wi, i) => num('o.runs.' + i, o.runs[i] || 0, PLAN_N(wi) + ' boyu mətbəx' + (o.runs[i] ? '' : ' (0 — bütün divar)'), 0, 30000)).join('')}</div>
   ${kitCeilInfo(o, plan.H)}
   </div></details>
   <details class="box kstep" data-ks="app"${kOpen('app') ? ' open' : ''}><summary><span class="kno">2</span><span class="kst">Cihazlar</span><span class="tag">${esc(sumApp)}</span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="kbody">
@@ -7839,11 +7839,19 @@ function kitCeilSet(k, v) {
   if (o.upper.on && o.upper.H === up0 && up0 !== 700 && up0 !== 900) o.upper.H = kitUpCeil(o, H);
   P().plan = E.normPlan(Object.assign({}, pl, { H })); touchP();
 }
+// düzbucaqlı otaqda iki ölçü (A, B) yazılır, qarşı divar özü bərabərləşir; başqa formada hər divar ayrıca
+const kitRectPl = pl => pl.walls.length === 4 && pl.rect !== false && pl.walls.every(w => w.ang === 90) && pl.walls[0].L === pl.walls[2].L && pl.walls[1].L === pl.walls[3].L;
+const kitWallFlds = pl => kitRectPl(pl) ? [0, 1] : pl.walls.map((_, i) => i);
+function kitWallSet(i, v) {
+  const pl = P().plan, w = pl.walls[i]; if (!w) return; const set = kitRectPl(pl) ? [i, (i + 2) % 4] : [i], L0 = w.L, L = Math.max(100, Math.min(30000, Math.round(v) || L0)); if (L === L0) return;
+  set.forEach(x => { pl.walls[x].L = L; }); pl.objs.forEach(q => { if (q.t === 'beam' && set.includes(q.w) && q.x === 0 && Math.abs(q.W - L0) < 1) q.W = L; });   // divar boyu riger divarla uzanır
+  P().plan = E.normPlan(pl); touchP();
+}
 function kitSet0(path, raw, isNum) {
   const k = kitState(), parts = path.split('.');
   let v = raw === 'true' ? true : raw === 'false' ? false : raw;
   if (isNum || (typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v))) v = parseFloat(String(v).replace(',', '.')) || 0;
-  if (path === 'plan.H') { kitCeilSet(k, v); if (!kitLiveOn()) { reRoom(); mark3D(); } saveLocal(); renderKit(); return; }
+  if (parts[0] === 'plan') { if (path === 'plan.H') kitCeilSet(k, v); else kitWallSet(+parts[2], v); if (!kitLiveOn()) { reRoom(); mark3D(); } saveLocal(); renderKit(); return; }
   if (path === 'o.extra.tacType' || path === 'o.extra.tacProf') { const x = k.o.extra || (k.o.extra = {}); if (path === 'o.extra.tacProf' || v === 'mold') x.tacH = (E.KMOLD_BY[path === 'o.extra.tacProf' ? v : x.tacProf || 'ogee'] || E.KMOLD[0]).h; else if (x.tacType === 'mold') x.tacH = 60; }
   if (parts[0] === 'obj') {
     const L = kitObjList(), q = L[+parts[1]]; if (!q) return;

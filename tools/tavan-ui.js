@@ -29,6 +29,14 @@ const OUT = process.env.OUT || '', bad = [], ok = (c, m) => { if (!c) { bad.push
     await ev(`(() => { const p = P(); p.cabinets = []; delete p.kit; ui.cab = 0; touchP(); renderAll(); openKit(); return 1; })()`); await wait(600); const K = '#shKit ';
     ok(await pg.locator(K + F).count() === 1 && await pg.locator(K + F).isVisible(), nm + ' qurucuda yoxdur'); await setv(K + F, '3000'); await wait(500); ok(await ev('P().plan.H') === 3000 && await pg.locator(K + F).inputValue() === '3000', nm + ' qurucu 3000'); await shot('qurucu');
     await ev(`(() => { P().plan.on = false; ui.kit = null; touchP(); renderKit(); return 1; })()`); await wait(300); ok(await pg.locator(K + HH).count() === 1, nm + ' plansız sahə'); await setv(K + HH, '2800'); await wait(300); ok(await ev('kitPlanObj().H') === 2800, nm + ' plansız 2800');
+    // 4) eskizdən sonra (plan var) və ilk açılış (plan yoxdur) — «Otaq və forma» eynidir, ölçülər işləyir
+    const labs = () => pg.evaluate(() => [...document.querySelectorAll('#shKit [data-ks="room"] .fld > span, #shKit [data-ks="room"] .line > span')].map(e => e.textContent.trim()).join('|'));
+    await setv(K + '[data-kit="room.A"]', '4100'); await setv(K + '[data-kit="room.B"]', '2900'); await wait(300); const l0 = await labs(); await shot('ilk');
+    await ev(`(() => { P().plan = E.kitchenRoom(4100, 2900, 2800); ui.kit = null; touchP(); renderKit(); return 1; })()`); await wait(300); const l1 = await labs(); ok(l0 === l1 && /A divarı.*B divarı.*Tavanın hündürlüyü/.test(l1), nm + ' fərqlidir: ' + l0 + ' ≠ ' + l1); await shot('eskizden');
+    await setv(K + '[data-kit="plan.L.0"]', '4300'); await setv(K + '[data-kit="plan.L.1"]', '3100'); await wait(300); ok(await ev('P().plan.walls.map(w => w.L).join()') === '4300,3100,4300,3100', nm + ' divarlar ' + await ev('P().plan.walls.map(w => w.L).join()'));
+    await ev(`(() => { const pl = E.kitchenRoom(4000, 3000, 2700); pl.walls = [[4000, 90], [3000, 90], [2000, 90], [1000, 90], [2000, 90], [2000, 90]].map(([L, ang], i) => ({ L, ang, s: i === 3 ? 'R' : 'L' })); pl.rect = false; P().plan = E.normPlan(pl); renderKit(); return 1; })()`); await wait(300); ok(await pg.locator(K + '[data-kit^="plan.L."]').count() === 6, nm + ' 6 divar');
+    // 5) qurulmuş mətbəxdə divar uzananda mətbəx də uzanır
+    await ev(`closeSheets()`); await setP({ shape: 'line', walls: [0] }, 2700, true); await openRoom(); await wait(300); const sm = `P().cabinets.filter(c => c.kis && E.kitchenOf(c) === 'base').reduce((a, c) => a + c.W, 0)`, s0 = await ev(sm); await setv(Q + '[data-kit="plan.L.0"]', '4500'); await wait(900); ok(await ev(sm) > s0 + 300 && await ev(`P().plan.objs.find(q => q.t === 'beam').W`) === 4500, nm + ' divar uzandı, mətbəx yox ' + s0 + ' → ' + await ev(sm));
     await ctx.close();
   }));
   await br.close(); console.log(bad.length ? bad.length + ' XƏTA\n' + bad.join('\n') : 'Tavan hündürlüyü UI: hamısı düzgün'); process.exit(bad.length ? 1 : 0);

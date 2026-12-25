@@ -5125,14 +5125,14 @@ function renderSecEd() {
   if (b.isCorner) { el.innerHTML = cornerEdHTML(c, b); return; }
   const autoDoors = sc.w <= 600 ? 1 : 2;
   ui.secK = { id: s.id, k: s.doors >= 0 ? s.doors : autoDoors, ant: b.antY !== null };
-  const n = c.sections.length;
+  const n = c.sections.length, dcN = c.sections.map((q, i) => { const y = {}; b.parts.forEach(p => { if (p.group === 'door' && p.sec === i) { const r = Math.round(p.box.y); y[r] = (y[r] || 0) + 1; } }); return Math.max(0, ...Object.values(y)); }).filter(Boolean), dcDiff = new Set(dcN).size > 1;
   el.innerHTML = `${cabCombosHTML(c, b)}
     <div class="row" style="justify-content:space-between;flex-wrap:nowrap">
       <h3>Bölmə ${ui.sec + 1}<span>iç en <b class="num" data-out="secw">${fmt(sc.w)}</b> mm</span></h3>
       <div class="row" style="flex-wrap:nowrap;gap:4px"><button type="button" class="iconbtn" data-act="secPrev" aria-label="Əvvəlki bölmə"${ui.sec === 0 ? ' disabled' : ''}>${ICO.left}</button><button type="button" class="iconbtn" data-act="secNext" aria-label="Növbəti bölmə"${ui.sec >= n - 1 ? ' disabled' : ''}>${ICO.right}</button></div>
     </div>
     ${n > 1 ? `<div class="line"><span>En</span><div class="seg" role="group" aria-label="Bölmə eni"><button type="button" data-act="secAuto" aria-pressed="${!(s.w > 0)}">Avto</button><button type="button" data-act="secFix" aria-pressed="${s.w > 0}">Sabit</button></div></div>` : ''}
-    ${n > 2 && b.parts.some(p => p.group === 'door' || p.group === 'drawer' && p.mat === 'facade') ? eqHTML('c.eq', c.eq || 'in', true) : ''}
+    ${(n > 2 || dcDiff) && b.parts.some(p => p.group === 'door' || p.group === 'drawer' && p.mat === 'facade') ? eqHTML('c.eq', c.eq || 'in', true, dcDiff) : ''}
     ${n > 1 && s.w > 0 ? `<div class="line sub"><span>İç en</span>${mmIn('s.w', s.w, 100, 3000, 'in-s-w', 'mm', 'İç en')}</div>` : ''}
     ${kombiHTML(c, s)}
     ${s.kombi ? '' : secPresetHTML(c, b)}
@@ -5625,9 +5625,11 @@ function facOptsHTML(c) {
 // sütun silinəndə / yerini dəyişəndə qapı seçimləri (güzgü, şüşə …) sütunla birlikdə köçür
 function hallDrMap(dr, f) { const o = {}; Object.keys(dr || {}).forEach(k => { const m = /^c(\d+)([a-z]\d+)$/.exec(k); if (!m) return; const n = f(+m[1]); if (n >= 0) o['c' + n + m[2]] = dr[k]; }); return o; }
 // bərabər bölgü seçimi: qapıların eni (çöldən) və ya gözlərin təmiz eni (içdən); seçim yoxdursa — köhnə layihə, içdən bölünüb
-function eqHTML(k, cur, front) {
-  return `<div class="fld eqbox"><span>Bərabər bölgü<br><span class="info">arakəsmə 18 mm yer tutur, ona görə ya qapılar, ya da içdəki gözlər millimetrinə eyni olur. Avto: ${front ? 'burada qapı / siyirmə var — <b>çöldən</b> bərabər, orta göz 9 mm fərqlənə bilər' : 'burada qapı yoxdur — <b>içdən</b> bərabər'}</span></span><div class="seg" role="group" style="flex-wrap:wrap">${Object.entries(E.EQ_M).map(([v, l]) => `<button type="button" data-set="${k}" data-v="${v}" aria-pressed="${cur === v}">${l}</button>`).join('')}</div></div>`;
+function eqHTML(k, cur, front, sec) {   // sec — qapı sayı bölmələrdə fərqli ola bilir: «bölmələr eyni» seçimi də görünür
+  return `<div class="fld eqbox"><span>Bərabər bölgü<br><span class="info">arakəsmə 18 mm yer tutur, ona görə ya qapılar, ya da içdəki gözlər millimetrinə eyni olur. Avto: ${front ? 'burada qapı / siyirmə var — <b>çöldən</b> bərabər, orta göz 9 mm fərqlənə bilər' + (sec ? '; bir bölmədə 1, o birində 2 qapı olsa da bütün qapılar eyni enli olur' : '') : 'burada qapı yoxdur — <b>içdən</b> bərabər'}</span></span><div class="seg" role="group" style="flex-wrap:wrap">${Object.entries(E.EQ_M).filter(([v]) => v !== 'sec' || sec).map(([v, l]) => `<button type="button" data-set="${k}" data-v="${v}" aria-pressed="${cur === v}">${l}</button>`).join('')}</div></div>`;
 }
+// dolab sütunlarının eni qapı sayına görə: bütün qapılar eyni enli
+function hallEvenDo(g) { const w = E.hallEven(g); if (!w) return false; g.cols.forEach((q, i) => { q.w = w[i]; }); return true; }
 function hallHTML(c) {
   const g = c.gen, cols = g.cols || [], I = E.hallInfo(g);
   const P0 = i => 'c.gen.cols.' + i + '.';
@@ -5672,7 +5674,8 @@ function hallHTML(c) {
     <div class="dims">${stepFld('c.gen.W', 'Ümumi en', g.W, 10, 600, 6000)}${stepFld('c.gen.H', 'Hündürlük (tavana qədər)', g.H, 10, 600, 3000)}${stepFld('c.gen.D', 'Dərinlik', g.D, 10, 300, 800)}${stepFld('c.gen.top', 'Antresol (0 — yoxdur)', g.top, 10, 0, 900)}</div>
     ${bazaHTML(c, { legs: true, info: 'ümumi hündürlük dəyişmir' })}
     ${cols.length > 1 ? `<div class="line"><span>Qonşu sütunlarda ortaq yan<br><span class="info">iki yan əvəzinə bir — lövhəyə qənaət, sütunlar sıx birləşir</span></span><button type="button" class="sw" role="switch" aria-checked="${!!g.share}" data-toggle="c.gen.share" aria-label="Ortaq yan"></button></div>` : ''}
-    ${(cols.length > 1 && g.share) || cols.some(q => q.k === 'bk' && q.cub) ? eqHTML('c.gen.eq', g.eq || 'out', E.hallFront(g)) : ''}
+    ${(cols.length > 1 && g.share) || cols.some(q => q.k === 'bk' && q.cub) || cols.filter(q => q.k === 'wd').length > 1 ? eqHTML('c.gen.eq', g.eq || 'out', E.hallFront(g), cols.filter(q => q.k === 'wd').length > 1) : ''}
+    ${E.hallEven(g) ? `<div class="line"><span>Dolab qapılarının eni fərqlidir<br><span class="info">${cols.filter(q => q.k === 'wd').map(q => q.n + ' × ' + fmt(Math.round(q.w / q.n) - 3)).join(' · ')} mm; ümumi en dəyişmir</span></span><button type="button" class="btn" data-act="hallEven">Qapıları bərabərlə</button></div>` : ''}
     <p class="info" style="margin:0">Ümumi eni dəyişəndə sütunlar mütənasib dəyişir; sütunun enini dəyişəndə ümumi en özü hesablanır.${I.hooks ? ' Qarmaq: ' + I.hooks + ' əd.' : ''}${I.led ? ' · LED: ' + String(I.led).replace('.', ',') + ' m' : ''}${I.soft ? ' · Yumşaq panel: ' + String(I.soft).replace('.', ',') + ' m²' : ''}</p>
     ${cols.map(card).join('')}
     <div class="fld"><span>Sütun əlavə et</span><div class="row" style="flex-wrap:wrap">${Object.entries(E.HALL_K).map(([k, l]) => `<button type="button" class="btn" data-act="hallAdd" data-v="${k}"${cols.length >= 8 ? ' disabled' : ''}>+ ${esc(l.replace(/ \(.*\)/, ''))}</button>`).join('')}</div></div>
@@ -12057,12 +12060,13 @@ function afterEdit(k, src) {
   if (k === 'pm.gzs' || k === 'pm.gz') { const m0 = target('pm'); if (m0) delete m0.gzm; }
   if ((k === 'c.gen.gzs' || k === 'c.gen.gz') && C() && C().gen) delete C().gen.gzm;   // güzgünün yeri dəyişəndə boşluq standarta qayıdır (içəridə — petlə kasası)
   if (k === 'pm.col' && src !== 'btn') { const m0 = target('pm'); if (m0) m0.colName = ''; }   // öz rəngi — RAL adı silinir
+  if ((k === 's.doors' || k === 's.adoors') && C() && C().sections.length > 1 && !C().eq) C().eq = 'auto';   // köhnə layihə: qapı sayı dəyişəndə en qapılara görə bölünür
   if (k === 's.doors' || k === 's.adoors') { const s0 = SC(); if (s0) delete s0.dz; }
   if (k === 's.doors' && ui.secK && SC() && SC().id === ui.secK.id && SC().doors === 0 && !(SC().adoors >= 0) && ui.secK.ant) SC().adoors = ui.secK.k;   // əsas qapı silinəndə antresol qapısı qalır   // köhnə «qapı sayı» seçimi eskizdəki qapı yerlərini əvəz edir
   if (pre === 'sf') { ui.shelfOpen = true; if (src !== 'input') reRoom(); else { const o = $('[data-out=shelfpv]'); if (o) { const b = document.createElement('div'); b.innerHTML = shelfFillHTML(Math.min(ui.pwall | 0, P().plan.walls.length - 1)); const n = b.querySelector('[data-out=shelfpv]'); if (n) o.innerHTML = n.innerHTML; } } return; }
   // rəf sayı / aralıqlar əllə dəyişəndə eskizlə çəkilmiş rəf yerləri buraxılır (yoxsa bu sahələr təsirsiz qalar)
   if (/^c\.gen\.(n|gmode|gaps|y0)\b/.test(k) && C() && C().gen && src !== 'input') delete C().gen.ys;
-  if (k.startsWith('c.gen.')) { if (src !== 'input') regenFree(); return; }
+  if (k.startsWith('c.gen.')) { if (src !== 'input') { const g = C() && C().gen; if (g && g.t === 'hall' && (/^c\.gen\.cols\.\d+\.n$/.test(k) || k === 'c.gen.eq') && !['sec', 'in'].includes(g.eq)) hallEvenDo(g); regenFree(); } return; }
   // taclı masa: fasad yanların arasına / üstünə keçəndə qapılar yenə eyni endə qalsın — arakəsmələr yerini dəyişir
   if (/^c\.ffit\.[sm]$/.test(k) && C() && C().gen && C().gen.v === 'lamHut') genRebuild(C(), C().genBase);
   if (pre === 'fp') {
@@ -12596,6 +12600,7 @@ async function act(a, t) {
       else if (a === 'wicDel') { if (L.length < 2) break; L.splice(i, 1); }
       else { const j = i + +t.dataset.v; if (j < 0 || j >= L.length) break; [L[i], L[j]] = [L[j], L[i]]; }
       c.gen[wk] = L; regenFree(); break; }
+    case 'hallEven': { const c = C(); if (c && c.gen && hallEvenDo(c.gen)) regenFree(); break; }
     case 'hallAdd': { const c = C(); if (c && c.gen && c.gen.cols && c.gen.cols.length < 8) { c.gen.cols.push(Object.assign({ k: t.dataset.v }, E.HALL_COL[t.dataset.v])); regenFree(); } break; }
     case 'hallDel': { const c = C(); if (c && c.gen && c.gen.cols && c.gen.cols.length > 1) { const i = +t.dataset.i; c.gen.cols.splice(i, 1); c.gen.dr = hallDrMap(c.gen.dr, k => k === i ? -1 : k > i ? k - 1 : k); regenFree(); } break; }
     case 'hallMv': { const c = C(), i = +t.dataset.i, j = i + +t.dataset.v; if (c && c.gen && c.gen.cols && j >= 0 && j < c.gen.cols.length) { const a = c.gen.cols; [a[i], a[j]] = [a[j], a[i]]; c.gen.dr = hallDrMap(c.gen.dr, k => k === i ? j : k === j ? i : k); regenFree(); } break; }

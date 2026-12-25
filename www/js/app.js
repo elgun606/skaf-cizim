@@ -7493,7 +7493,7 @@ function renderKit() {
   const kp = key => key === 'dwPin' || key === 'wmPin' ? 'o.' + key : 'o.' + key + '.pin';
   const kOpen = key => { const st = ui.kitOpen || (ui.kitOpen = { room: 1, app: 1 }); return !!st[key]; };
   const SH = { line: 'Düz', L: 'L-forma', U: 'U-forma' }, wl = o.walls.map(wi => PLAN_N(wi) + ' ' + fmt(plan.walls[wi] ? plan.walls[wi].L : 0)).join(', ');
-  const sumRoom = SH[o.shape] + ' · ' + wl + ' mm' + (o.island.on ? ' · ada' : '');
+  const sumRoom = SH[o.shape] + ' · ' + wl + ' mm · tavan ' + fmt(plan.H) + (o.island.on ? ' · ada' : '');
   const sumApp = [o.fridge.type === 'none' ? '' : 'soyuducu ' + fmt(o.fridge.W), o.hob.gas ? 'qaz plitə' : 'elektrik plitə', o.dw ? 'qabyuyan ' + o.dw : '', o.wm.type !== 'none' ? 'paltaryuyan' : '', o.oven.place === 'tall' ? 'duxovka penalda' : o.oven.place === 'hob' ? 'duxovka plitə altında' : '', o.mw.place !== 'none' ? 'mikrodalğalı' : '', o.penal.n ? o.penal.n + ' penal' : ''].filter(Boolean).join(' · ');
   const nPt = objs.filter(q => KIT_PT.includes(q.t)).length, nOb = objs.filter(q => KIT_OBJ[q.t] && !KIT_PT.includes(q.t)).length, nPin = ['sink', 'hob', 'fridge', 'oven', 'mw'].filter(x => o[x] && o[x].pin && o[x].pin.on).length + (o.dwPin && o.dwPin.on ? 1 : 0) + (o.wmPin && o.wmPin.on ? 1 : 0);
   const sumPts = (nPt ? nPt + ' çıxış' : 'çıxış yazılmayıb') + (nOb ? ' · ' + nOb + ' maneə' : '') + (nPin ? ' · ' + nPin + ' sabit' : '');
@@ -7511,8 +7511,9 @@ function renderKit() {
   <div class="line"><span>Ada / bar stolu</span><button type="button" class="sw" role="switch" aria-checked="${o.island.on}" data-kit="o.island.on" data-v="${!o.island.on}" aria-label="Ada"></button></div>
   ${o.island.on ? `<div class="grid3">${num('o.island.L', o.island.L, 'Ada uzunluğu', 600, 4000)}${num('o.island.D', o.island.D, 'Ada səthinin eni', 500, 1200)}${num('o.island.aisle', o.island.aisle, 'Keçid', 800, 2000)}</div>` : ''}
   ${hasPl ? `<div class="fld"><span>Mətbəx ${m > 1 ? 'divarları (künc aralarında)' : 'divarı'}</span><div class="seg" role="group" style="flex-wrap:wrap">${plan.walls.map((w, i) => `<button type="button" data-kit="o.walls.0" data-v="${i}" aria-pressed="${o.walls[0] === i}">${PLAN_N(i)}${m > 1 ? '→' + Array.from({ length: m - 1 }, (_, j) => PLAN_N((i + j + 1) % nW)).join('→') : ''} · ${fmt(w.L)}</button>`).join('')}</div></div>`
-    : `<p class="info" style="margin:0">Otaq planı yoxdur — divar ölçülərini yazın, plan özü yaranacaq.${m > 1 ? ' Künc A divarının sonundadır.' : ''}</p><div class="grid3">${num('room.A', k.room.A, 'A divarı', 1000, 30000)}${num('room.B', k.room.B, 'B divarı', 1000, 30000)}${num('room.H', k.room.H, 'Tavan', 2000, 6000)}</div>`}
-  <div class="grid3">${o.walls.map((wi, i) => num('o.runs.' + i, o.runs[i] || 0, PLAN_N(wi) + ' boyu mətbəx' + (o.runs[i] ? '' : ' (0 — bütün divar)'), 0, 30000)).join('')}</div>
+    : `<p class="info" style="margin:0">Otaq planı yoxdur — divar ölçülərini yazın, plan özü yaranacaq.${m > 1 ? ' Künc A divarının sonundadır.' : ''}</p><div class="grid3">${num('room.A', k.room.A, 'A divarı', 1000, 30000)}${num('room.B', k.room.B, 'B divarı', 1000, 30000)}</div>`}
+  <div class="grid3" style="align-items:end">${num(hasPl ? 'plan.H' : 'room.H', plan.H, 'Tavanın hündürlüyü', 2000, 6000)}${o.walls.map((wi, i) => num('o.runs.' + i, o.runs[i] || 0, PLAN_N(wi) + ' boyu mətbəx' + (o.runs[i] ? '' : ' (0 — bütün divar)'), 0, 30000)).join('')}</div>
+  ${kitCeilInfo(o, plan.H)}
   </div></details>
   <details class="box kstep" data-ks="app"${kOpen('app') ? ' open' : ''}><summary><span class="kno">2</span><span class="kst">Cihazlar</span><span class="tag">${esc(sumApp)}</span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="kbody">
   <h4 class="kitsub">Soyuducu</h4>
@@ -7598,7 +7599,7 @@ function renderKit() {
     <div class="fld"><span>Antresolun açılışı</span>${seg('o.ant.handle', o.ant.handle, [['same', 'Tutacaqlı (digərləri kimi)'], ['push', 'Bas-aç (tutacaqsız)']])}</div>${o.ant.handle === 'push' ? pushBox(o.pd === '' ? E.pushDef(S) : o.pd, x => `data-kit="o.pd" data-v="${x}"`, 'data-kit="o.pd"') : ''}
     <div class="fld"><span>Antresol üst panel</span>${seg('o.ant.top', o.ant.top, [['between', 'Yanların arasında (standart)'], ['over', 'Yanların üstündə']])}</div>
     <div class="fld"><span>Antresol alt panel</span>${seg('o.ant.bot', o.ant.bot, [['between', 'Bütöv, yanların arasında (standart)'], ['under', 'Bütöv, yanların altında'], ['rails', '2 planka (ön və arxa)']])}${o.ant.bot === 'rails' ? '<span class="info">Döşəmə altındakı modulun üstüdür; antresol altındakından dərindirsə, altı bütöv panel qalır.</span>' : ''}</div>`; })() : ''}
-  ${o.upper.on ? `<div class="fld"><span>Üst modulun hündürlüyü</span>${seg('o.upper.H', o.upper.H, [[700, '700 (standart)'], [900, '900'], [Math.max(300, Math.min(1000, plan.H - o.wt - o.upper.gap - 20)), 'Tavana qədər']])}</div><div class="grid3">${num('o.upper.H', o.upper.H, 'Üst modul hündürlüyü (əl ilə)', 300, 1000)}</div>
+  ${o.upper.on ? `<div class="fld"><span>Üst modulun hündürlüyü</span>${seg('o.upper.H', o.upper.H, [[700, '700 (standart)'], [900, '900'], [kitUpCeil(o, plan.H), 'Tavana qədər']])}</div><div class="grid3">${num('o.upper.H', o.upper.H, 'Üst modul hündürlüyü (əl ilə)', 300, 1000)}</div>
   <div class="fld"><span>Üst modul üst panel</span>${seg('o.upper.top', o.upper.top, [['between', 'Yanların arasında (standart)'], ['over', 'Yanların üstündə']])}</div>
   <div class="fld"><span>Üst modul alt panel</span>${seg('o.upper.bot', o.upper.bot, [['between', 'Yanların arasında (standart)'], ['under', 'Yanların altında']])}</div>
   <div class="fld"><span>Üst modulun altı — qapı rəngində</span>${seg('o.upper.clad', o.upper.clad, CLAD_L)}<span class="info">${cladInfo()}</span></div>` : ''}
@@ -7825,10 +7826,24 @@ function kitDepthHTML(o, num, seg) {
     <p class="info" style="margin:0">${fmt(D.wt)} = boşluq ${fmt(g0)} + alt modul ${fmt(D.base)} (qapı ilə) + dəzgahın çıxıntısı ${fmt(D.over)} mm. Penal və soyuducu yeri divara söykənir, dərinliyi ${fmt(D.tall)} mm.${D.want > D.max ? ' <b style="color:#b91c1c">Alt modul bu dəzgaha sığmır — ' + fmt(D.max) + ' mm-ə qədər götürüldü.</b>' : g0 < 50 ? ' <b style="color:#b45309">50 mm-lik kanalizasiya borusu bu boşluğa sığmır — ən azı 55–60 mm verin.</b>' : ''}</p>` : ''}</div>`;
 }
 function kitSet(path, raw, isNum) { if (kitLiveOn() && !KL.busy) kitLive(() => kitSet0(path, raw, isNum), path); else kitSet0(path, raw, isNum); }
+// «Tavana qədər» seçilən üst modulun hündürlüyü və tavana qalan yer
+const kitUpCeil = (o, H) => Math.max(300, Math.min(1000, H - o.wt - o.upper.gap - 20));
+function kitCeilInfo(o, H) {
+  const top = o.upper.on ? o.wt + o.upper.gap + o.upper.H : 0, r = Math.round(H - top); if (!top) return '';
+  return `<p class="info" data-kceil style="margin:0">${r < 0 ? '<b>Üst modullar tavandan ' + fmt(-r) + ' mm hündürdür</b> — 3-cü addımda üst modulu qısaldın.' : 'Üst modulların üstündən tavana ' + fmt(r) + ' mm qalır' + (o.ant.on ? ' (antresol buraya düşür)' : r >= 150 ? ' — antresol qoymaq olar' : '') + '.'}</p>`;
+}
+// tavan dəyişəndə: rigerlər tavana yapışıq qalır, «tavana qədər» üst modul yeni tavana uyğunlaşır
+function kitCeilSet(k, v) {
+  const pl = P().plan, H0 = pl.H, H = Math.max(2000, Math.min(6000, Math.round(v) || H0)), o = k.o, up0 = kitUpCeil(o, H0); if (H === H0) return;
+  pl.objs.forEach(q => { if (q.t === 'beam' && Math.abs(q.y + q.H - H0) < 1) q.y = Math.max(0, H - q.H); else if (q.y === 0 && Math.abs(q.H - H0) < 1) q.H = H; });
+  if (o.upper.on && o.upper.H === up0 && up0 !== 700 && up0 !== 900) o.upper.H = kitUpCeil(o, H);
+  P().plan = E.normPlan(Object.assign({}, pl, { H })); touchP();
+}
 function kitSet0(path, raw, isNum) {
   const k = kitState(), parts = path.split('.');
   let v = raw === 'true' ? true : raw === 'false' ? false : raw;
   if (isNum || (typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v))) v = parseFloat(String(v).replace(',', '.')) || 0;
+  if (path === 'plan.H') { kitCeilSet(k, v); if (!kitLiveOn()) { reRoom(); mark3D(); } saveLocal(); renderKit(); return; }
   if (path === 'o.extra.tacType' || path === 'o.extra.tacProf') { const x = k.o.extra || (k.o.extra = {}); if (path === 'o.extra.tacProf' || v === 'mold') x.tacH = (E.KMOLD_BY[path === 'o.extra.tacProf' ? v : x.tacProf || 'ogee'] || E.KMOLD[0]).h; else if (x.tacType === 'mold') x.tacH = 60; }
   if (parts[0] === 'obj') {
     const L = kitObjList(), q = L[+parts[1]]; if (!q) return;

@@ -5740,7 +5740,7 @@ function vanHTML(c) {
       ${g.W >= 1100 ? box('Çanaq sayı', '', sg('nb', [[1, '1'], [2, '2']], g.nb, 'int')) : ''}
       ${box('Kran', '', sg('fc', ent(E.VAN_FC), g.fc) + sg('ff', [['chrome', 'Xrom'], ['black', 'Qara'], ['gold', 'Qızılı'], ['brass', 'Latun'], ['graphite', 'Qrafit']], g.ff))}</div>
     <div class="tvmp"><b>Güzgü və işıq</b>
-      ${box('Güzgü', '', sg('mir', ent(E.VAN_MIR), g.mir))}
+      ${mirPickHTML(E.VAN_MIR, g.mir)}
       ${g.mir !== 'none' ? tg('mled', g.mled, 'Güzgünün arxasında LED (halo)') : ''}${hasBox ? tg('led', g.led, 'Tumbanın altında LED zolaq') : ''}</div>
     ${g.mt !== 'frame' ? `<div class="tvmp"><b>Yan şkaf</b>
       ${box('Növü', 'üstlüyün altında və ya yanında hündür penal', sg('sd', ent(E.VAN_SD), g.sd))}
@@ -5790,7 +5790,7 @@ function truHTML(c) {
       ${tg('tk', g.tk, 'Qalın üstlük (36 mm görünüş)')}${tg('rad', g.rad, 'Üstlüyün küncləri yumru')}
       ${tg('kback', g.kback !== false, 'Diz yerinin arxası bağlı<br><span class="info">tumbaları bağlayır, divar görünmür; söndürsən — açıq qalır, divar və soket görünür</span>')}</div>
     <div class="tvmp"><b>Güzgü və işıq</b>
-      ${box('Güzgü', '', sg('mir', ent(E.TRU_MIR), g.mir))}
+      ${mirPickHTML(E.TRU_MIR, g.mir)}
       ${g.mir !== 'none' ? (g.mir !== 'tri' ? box('Bərkidilməsi', 'lövhədə — arxasında fasad rəngində lövhə, çərçivə kimi görünür', sg('mm', ent(E.TRU_MM), g.mm)) : '') + `<div class="dims">${stepFld('c.gen.mw', 'Güzgünün eni (0 — avto)', g.mw, 10, 0, 2000)}${g.mir !== 'round' ? stepFld('c.gen.mh', 'Hündürlüyü (0 — avto)', g.mh, 10, 0, 1600) : ''}</div>`
         + tg('bulb', g.bulb, 'Hollywood lampaları (güzgünün kənarında)') + tg('mled', g.mled, 'Güzgünün arxasında LED (halo)') + box('Çərçivə, lampa və ayaq metalı', '', sg('ff', fins, g.ff)) : ''}
       ${tg('led', g.led, 'Üstlüyün altında LED zolaq')}</div>
@@ -5818,6 +5818,16 @@ function truHTML(c) {
     ${tplStdFooter(c, { bodyLabel: 'Korpus və üstlük rəngi (yan, rəf, üstlük)', extra: `<div class="fld"><span>Siyirmə rəngi<br><span class="info">${n.drmat ? 'indi: ' + esc(E.matById(S, n.drmat).name) : 'fasad rəngindədir'}</span></span>${decPick('genDrmat', n.drmat || c.facade)}</div>` })}`;
 }
 // Dresuar: karkas / dayaq, rəflər, siyirmə-qapı qutusu, güzgü, işıq, pufik
+// güzgü modelləri: hər düymədə formanın şəkli (trümo, dresuar, vanna)
+function mirPickHTML(M, cur, std) {
+  const one = q => { const P = E.mirPts(q.sh, q.w, q.h), X = q.x, Y = 48 - q.y - q.h / 2, r = q.sh === 'pill' ? q.w / 2 : 2;
+    return P ? `<polygon points="${P.map(([x, y]) => (X + x).toFixed(1) + ',' + (Y - y).toFixed(1)).join(' ')}"/>` : q.sh === 'arch' ? `<path d="M${X - q.w / 2} ${Y + q.h / 2}V${Y - q.h / 2 + q.w / 2}a${q.w / 2} ${q.w / 2} 0 0 1 ${q.w} 0V${Y + q.h / 2}Z"/>` : q.sh === 'blob' ? `<path d="M${X - 19} ${Y - 2}c0-13 11-17 20-16s19 6 18 17-9 20-20 19-18-8-18-20Z"/>` : `<rect x="${X - q.w / 2}" y="${Y - q.h / 2}" width="${q.w}" height="${q.h}" rx="${r}"/>`; };
+  const pic = k => { if (k === 'none') return '<path d="M12 12l24 24M36 12L12 36" stroke-width="2.5"/>'; if (k === 'tri') return '<rect x="16" y="6" width="16" height="36"/><path d="M14 9L4 13v24l10 3ZM34 9l10 4v24l-10 3Z"/>';
+    const R = (E.MIR_NEW[k] || [0, { rect: 0.75, round: 1, oval: 1.4, blob: 0.92, arch: 1.5, pill: 1.85 }[k] || 1])[1], w = R > 1 ? 42 / R : 42, h = w * R;
+    const sc = 1 / 20;
+    return E.mirParts({ sh: k, x: 480, y: 480 - h * 10, w: w * 20, h: h * 20, name: '' }).map(q => { const o = { sh: q.sh, x: q.x * sc, y: q.y * sc, w: q.w * sc, h: q.h * sc }, rays = q.rays ? Array.from({ length: 16 }, (_, i) => { const a = i * Math.PI / 8, r0 = o.w / 2, r1 = q.rays * sc; return `M${(24 + r0 * Math.cos(a)).toFixed(1)} ${(24 + r0 * Math.sin(a)).toFixed(1)}L${(24 + r1 * Math.cos(a)).toFixed(1)} ${(24 + r1 * Math.sin(a)).toFixed(1)}`; }).join('') : ''; return one(o) + (rays ? `<path d="${rays}"/>` : ''); }).join(''); };
+  return `<div class="fld"><span>Güzgü modeli<br><span class="info">${Object.keys(M).length - 1} forma — toxunub seçin</span></span><div class="mirs" role="group">${Object.entries(M).map(([k, l]) => `<button type="button" data-set="c.gen.mir" data-v="${k}" aria-pressed="${cur === k}"><svg viewBox="0 0 48 48" aria-hidden="true">${pic(k)}</svg><span>${l}${std === k ? ' (standart)' : ''}</span></button>`).join('')}</div></div>`;
+}
 function conHTML(c) {
   const g = c.gen, n = E.conNorm(g, S, g.v), G = E.conGeo(n), M = n.mt === 'metal', std = (E.GEN.con.vdef || {})[g.v] || {}, st = (k, v, l) => l + (std[k] === v ? ' (standart)' : '');
   const sg = (k, items, cur, vt) => `<div class="seg" role="group" style="flex-wrap:wrap">${items.map(([v, l]) => `<button type="button" data-set="c.gen.${k}" data-v="${v}"${vt ? ` data-vt="${vt}"` : ''} aria-pressed="${String(cur) === String(v)}">${l}</button>`).join('')}</div>`;
@@ -5858,9 +5868,9 @@ function conHTML(c) {
       ${G.box ? (pd ? '' : `<div class="dims">${stepFld('c.gen.bh', 'Qutunun hündürlüyü (ən çox ' + fmt(G.bmax) + ')', n.bh, 10, 110, 700)}</div>`) + box(n.bx === 'drw' ? 'Yan-yana neçə siyirmə' : 'Yan-yana neçə qapı', G.bn < n.bn ? 'bu enə ' + G.bn + ' ədəd sığır' : '', sg('bn', nums('bn', 1, 5), n.bn, 'int'))
         + (n.bx === 'drw' ? box('Üst-üstə neçə siyirmə', G.nd < n.nd ? 'bu hündürlüyə ' + G.nd + ' ədəd sığır' : '', sg('nd', nums('nd', 1, 4), n.nd, 'int')) : '') + (n.bx === 'ddr' && !G.dz ? '<p class="info" style="margin:0">Siyirmə üçün qutu ən azı 280 mm olmalıdır — indi yalnız qapı qoyulub.</p>' : '') : ''}</div>` : ''}
     <div class="tvmp"><b>Divar güzgüsü</b>
-      ${box('Güzgü', '', sg('mir', ent('mir', E.CON_MIR), n.mir))}
+      ${mirPickHTML(E.CON_MIR, n.mir, std.mir)}
       ${m0 ? `<div class="dims">${stepFld('c.gen.mw', n.mir === 'round' ? 'Diametri (0 — avto: ' + fmt(m0.w) + ')' : 'Eni (0 — avto: ' + fmt(m0.w) + ')', n.mw, 10, 0, 2400)}${n.mir === 'round' ? '' : stepFld('c.gen.mh', 'Hündürlüyü (0 — avto: ' + fmt(m0.h) + ')', n.mh, 10, 0, 1800)}${stepFld('c.gen.my', 'Üstlükdən məsafə', n.my, 10, 0, 900)}</div>
-        <p class="info" style="margin:0">Güzgünün altı döşəmədən ${fmt(m0.y)} mm, üstü ${fmt(m0.y + m0.h)} mm hündürlükdədir. Divara ayrıca bərkidilir, şüşə sifarişinə düşür${n.mfr ? '; metal çərçivənin qiyməti ayrıca hesablanır' : ''}.</p>`
+        <p class="info" style="margin:0">Güzgünün altı döşəmədən ${fmt(m0.y)} mm, üstü ${fmt(m0.y + m0.h)} mm hündürlükdədir. Divara ayrıca bərkidilir, şüşə sifarişinə düşür${n.mfr ? (n.mir === 'sun' ? '; metal çərçivənin və şüaların qiyməti ayrıca hesablanır' : '; metal çərçivənin qiyməti ayrıca hesablanır') : ''}.</p>`
         + box('Yeri', '', sg('mx', ent('mx', E.CON_MX), n.mx)) + tg('mfr', n.mfr, 'Nazik metal çərçivə') + (n.mfr ? box('Çərçivənin rəngi', '', `<div class="seg" role="group" style="flex-wrap:wrap">${METAL_FINS().map(k => finBtn('data-set="c.gen.ff"', k, n.ff === k)).join('')}</div>`) : '') + tg('mled', n.mled, 'Güzgünün arxasında LED (halo)') : ''}
       ${tg('led', n.led, 'Üstlüyün altında LED zolaq')}</div>
     <div class="tvmp"><b>Pufik</b>${box('Sayı', 'sığırsa dresuarın altında, sığmırsa önündə durur', sg('pf', nums('pf', 0, 3, 'Yoxdur'), n.pf, 'int'))}${n.pf ? fabHTML('hallFab', n.ft, n.fc) : ''}</div>
@@ -9204,7 +9214,8 @@ function vanDeco3D(g, b) {
   const T = window.THREE, o = b.origin || { x: 0, y: 0, z: 0 };
   const add = (geo, m, x, y, z, grp) => { const ms = new T.Mesh(geo, m); ms.position.set(x, y, z); ms.castShadow = true; ms.userData.own = true; ms.userData.deco = true; (grp || g).add(ms); return ms; };
   const grpAt = (x, y, z) => { const q = new T.Group(); q.position.set(x - o.x, y - o.y, z - o.z); q.userData.deco = true; g.add(q); return q; };
-  const shapeOf = (sh, w, h, inflate) => { const s = new T.Shape(), a = inflate || 0, W2 = w / 2 + a, H2 = h / 2 + a;
+  const shapeOf = (sh, w, h, inflate) => { const s = new T.Shape(), a = inflate || 0, W2 = w / 2 + a, H2 = h / 2 + a, mp = sh !== 'round' && sh !== 'oval' && E.mirPts(sh, 2 * W2, 2 * H2);
+    if (mp) { mp.forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y)); s.closePath(); return s; }
     if (sh === 'round') { s.absarc(0, 0, W2, 0, Math.PI * 2, false); return s; }
     if (sh === 'oval') { s.absellipse(0, 0, W2, H2, 0, Math.PI * 2, false, 0); return s; }
     if (sh === 'blob') { const N = 96, rr = q => 1 + 0.07 * Math.sin(2 * q + 0.6) + 0.045 * Math.sin(3 * q + 2.1) + 0.03 * Math.sin(5 * q + 0.4), P = [];
@@ -9239,6 +9250,7 @@ function vanDeco3D(g, b) {
     } else if (d.t === 'mirror') { const q = grpAt(d.x, d.y + d.h / 2, d.z); if (d.ry) q.rotation.y = d.ry;
       const mg = new T.ExtrudeGeometry(shapeOf(d.sh, d.w, d.h), { depth: 5, bevelEnabled: false, curveSegments: 40 }); { mg.computeBoundingBox(); const bb = mg.boundingBox, P2 = mg.attributes.position, uv = new Float32Array(P2.count * 2); for (let i = 0; i < P2.count; i++) { uv[i * 2] = (P2.getX(i) - bb.min.x) / (bb.max.x - bb.min.x); uv[i * 2 + 1] = (P2.getY(i) - bb.min.y) / (bb.max.y - bb.min.y); } mg.setAttribute('uv', new T.BufferAttribute(uv, 2)); }
       add(mg, vanMirrorMat(), 0, 0, 2, q);
+      if (d.rays) for (let i = 0; i < 32; i++) { const a = i / 32 * Math.PI * 2, r0 = d.w / 2 - 4, L = (d.rays - r0) * (i % 2 ? 0.62 : 1), m = add(new T.BoxGeometry(L, i % 2 ? 5 : 8, 5), metalMat(b.cab.gen.ff || 'black'), Math.cos(a) * (r0 + L / 2), Math.sin(a) * (r0 + L / 2), 1, q); m.rotation.z = a; }
       if (d.led) { const hm = new T.MeshBasicMaterial({ color: 0xfff3d6, transparent: true, opacity: 0.55 }); hm.userData.own = true; add(new T.ShapeGeometry(shapeOf(d.sh, d.w, d.h, 28), 40), hm, 0, 0, 0.6, q); }
       else if (d.frm === undefined ? d.sh !== 'rect' : d.frm) add(new T.ExtrudeGeometry(shapeOf(d.sh, d.w, d.h, 7), { depth: 4, bevelEnabled: false, curveSegments: 40 }), metalMat(b.cab.gen.ff || 'black'), 0, 0, 0, q);
     } else if (d.t === 'bar') { const q = grpAt((d.x0 + d.x1) / 2, d.y, d.z), L = d.x1 - d.x0;

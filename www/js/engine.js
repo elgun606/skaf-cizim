@@ -9097,7 +9097,7 @@ const MECH = {
   drw: { name: 'Künc siyirtməsi', L: 1, low: 1, hw: 'cornerDrw' }, bin: { name: 'Fırlanan zibil qabı', L: 1, diag: 1, low: 1, hw: 'cornerBin' }, dry: { name: 'Qabquruducu', L: 1, diag: 1, up: 1, hw: 'dryer' } };
 const mechHw = (k, up) => up && (k === 'car270' || k === 'car360') ? 'cornerUp' : MECH[k].hw;
 function cornerXN(k) { const r = {}; if (MECH[k.mech] && (k.type === 'diag' ? MECH[k.mech].diag : MECH[k.mech].L)) r.mech = k.mech; if (r.mech === 'drw') r.mn = int(k.mn) === 3 ? 3 : 2;
-  if (num(k.cham) >= 30) r.cham = r05(clamp(num(k.cham), 30, 300)); if (k.pm === 'body') r.pm = 'body'; if (k.led) r.led = 1; if (k.lift && k.type === 'diag') r.lift = 1; if (k.type === 'diag' && ['out', 'in'].includes(k.arc)) r.arc = k.arc; return r; }
+  if (num(k.cham) >= 30) r.cham = r05(clamp(num(k.cham), 30, 300)); if (k.pm === 'body') r.pm = 'body'; if (k.led) r.led = 1; if (k.nb) r.nb = 1; if (k.lift && k.type === 'diag') r.lift = 1; if (k.type === 'diag' && ['out', 'in'].includes(k.arc)) r.arc = k.arc; return r; }
 // mexanizm bu ölçüyə sığırmı: q — { W, W2, D, D2 (korpus), t, H (iç hündürlük), diag, split, sink, up, doors, cham }
 function cornerMech(k, q) {
   const M = MECH[k], no = msg => ({ ok: false, k, msg: M.name + ': ' + msg }), { W, W2, D, D2, t } = q; if (!M) return null;
@@ -9124,7 +9124,7 @@ function buildCorner(cab, S, pg) {
   // diaqonal qapı korpusa çəpinə baxır: qapıya düz pg mm ara qalsın deyə korpus bir az artıq (45°-də ×1,41) dayazlaşır
   const px = !diag || !pg ? pg : (() => { const d = Math.max(150, cab.D - tf - 1), a = Math.max(1, cab.W - d), b = Math.max(1, K.W2 - d); return r05(pg * Math.hypot(a, b) / Math.min(a, b)); })(), dg = 1 + px;   // dg — qapı ilə korpusun arası (1 mm + basac boşluğu)
   // dərinlik qapı və arxalıq daxil yazılır (digər modullar kimi) — korpusun öz dərinliyi ondan çıxılır
-  const dSub = (cab.doors.type === 'hinged' ? tf + dg : 0) + (cab.backType === 'dvp' ? tb : 0);
+  const dSub = (cab.doors.type === 'hinged' ? tf + dg : 0) + (cab.backType === 'dvp' || (cab.backType === 'none' && K.nb) ? tb : 0);   // nb — künc qaydasında arxalıqsız: arxalığın yeri boş qalır, qonşu ilə ara açılmır
   let W = cab.W, H = cab.H, D = Math.max(150, cab.D - dSub), W2 = K.W2, D2 = diag ? D : (K.D2 > 0 ? Math.max(150, K.D2 - dSub) : D);
   if (W < D2 + 150) { W = D2 + 150; W1('A divarı üzrə en B qanadının dərinliyindən ən azı 150 mm böyük olmalıdır — ' + fmt(W) + ' mm götürüldü'); }
   if (W2 < D + 150) { W2 = D + 150; W1('B divarı üzrə en A qanadının dərinliyindən ən azı 150 mm böyük olmalıdır — ' + fmt(W2) + ' mm götürüldü'); }
@@ -9363,7 +9363,7 @@ function buildCorner(cab, S, pg) {
   if (K.led && cab.elev > 0) { hw.acc = hw.acc || {}; hw.kacc = hw.kacc || {}; hw.acc.led = Math.round(((hw.acc.led || 0) + (diag ? Math.hypot(W - D, W2 - D) : W - D2 + W2 - D) / 1000) * 10) / 10; hw.kacc.psu = (hw.kacc.psu || 0) + 1; }
   parts.forEach(p => { p.L = r05(p.L); p.Wd = r05(p.Wd); });
   for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; if (!(p.L > 0 && p.Wd > 0 && p.box.sx > 0 && p.box.sy > 0 && p.box.sz > 0)) { parts.splice(i, 1); W1('Bəzi detallar bu ölçüyə sığmır — ölçüləri yoxlayın'); } }
-  const bT = cab.backType === 'dvp' ? tb : 0, Dt = D + (hasDoors ? tf + dg : 0) + bT, D2t = D2 + (hasDoors ? tf + dg : 0) + bT;
+  const bT = cab.backType === 'dvp' || (cab.backType === 'none' && K.nb) ? tb : 0, Dt = D + (hasDoors ? tf + dg : 0) + bT, D2t = D2 + (hasDoors ? tf + dg : 0) + bT;
   const DtF = Dt, D2tF = D2t; // plan: digər modullar kimi ümumi dərinliklə
   let foot = diag ? [[0, 0], [W, 0], [W, DtF], [D + (hasDoors ? tf + dg - 1 : 0), W2], [0, W2]] : [[0, 0], [W, 0], [W, DtF], [D2tF, DtF], [D2tF, W2], [0, W2]];
   if (K.side === 'right') foot = foot.map(([x, z]) => [W - x, z]);
@@ -11073,7 +11073,7 @@ function cxApply(c, x) {
   if (has('door')) { c.doors = Object.assign({}, c.doors, { type: x.door === 'none' ? 'none' : 'hinged' }); delete K.lift; if (L && ['fold', 'sep'].includes(x.door)) { K.fold = x.door === 'fold'; delete K.dmode; if (K.fold) delete K.fix; } if (!L && x.door === 'lift') K.lift = 1; }
   if (has('cpl')) K.cplank = x.cpl; if (has('fix') && L) { if (x.fix) { K.fix = x.fix; K.fold = false; delete K.dmode; } else delete K.fix; } if (has('top')) c.top = x.top; if (has('sh')) K.shelves = x.sh;
   if (has('mech')) { let m = x.mech; if (m === 'car270' && !L) m = 'car360'; if (m === 'car360' && L) m = 'car270'; if (m && (L ? MECH[m].L : MECH[m].diag)) { K.mech = m; K.split = 'none'; } else delete K.mech; if (c.kacc && c.kacc.corner) { c.kacc = Object.assign({}, c.kacc); delete c.kacc.corner; } }
-  if (has('mn')) K.mn = x.mn; if (has('back')) c.backType = x.back === 'none' ? 'none' : c.backType === 'none' ? 'dvp' : c.backType; if (has('cham')) { if (x.cham) K.cham = x.cham; else delete K.cham; } if (has('led')) { if (x.led) K.led = 1; else delete K.led; } if (has('pm')) { if (x.pm === 'body') K.pm = 'body'; else delete K.pm; }
+  if (has('mn')) K.mn = x.mn; if (has('back')) { if (x.back !== 'none') delete K.nb; else if (c.kis && c.backType === 'dvp') K.nb = 1; } if (has('back')) c.backType = x.back === 'none' ? 'none' : c.backType === 'none' ? 'dvp' : c.backType; if (has('cham')) { if (x.cham) K.cham = x.cham; else delete K.cham; } if (has('led')) { if (x.led) K.led = 1; else delete K.led; } if (has('pm')) { if (x.pm === 'body') K.pm = 'body'; else delete K.pm; }
   if (has('clad')) { if (x.clad) c.botClad = x.clad; else delete c.botClad; } if (has('gl')) { if (x.gl) c.kglass = x.gl; else delete c.kglass; } if (has('arc')) { if (x.arc && !L) { K.arc = x.arc; c.doors = Object.assign({}, c.doors, { type: 'none' }); } else delete K.arc; } return c;
 }
 // modulun indiki halı — qayda sahələri kimi

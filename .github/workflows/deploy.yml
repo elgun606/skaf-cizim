@@ -11,7 +11,23 @@ concurrency:
   group: deploy
   cancel-in-progress: false
 jobs:
+  # audit testləri 6 ayrı maşında eyni vaxtda; hamısı keçməsə yayım başlamır
+  yoxla:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        hisse: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Yoxlamalar (audit ${{ matrix.hisse }}/6)
+        run: node tools/audit-paralel.js ${{ matrix.hisse }}/6
   deploy:
+    needs: yoxla
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
@@ -19,8 +35,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Yoxlamalar (audit, paralel)
-        run: node tools/audit-paralel.js
       - name: Kiçildilmiş mühərrik (axca.az üçün engine.min.js)
         run: |
           npx -y esbuild@0.24.2 www/js/engine.js --minify --target=es2019 --charset=utf8 --log-level=warning --outfile=www/js/engine.min.js

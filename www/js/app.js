@@ -1187,7 +1187,7 @@ function kitModHTML(c, idx) {
     if (c.appl) { const t = E.wmHobTx(o); h += fld('Paltaryuyanın eni', seg('wm.W', o.wm.W, [[600, '600 mm'], [450, '450 mm']])) + row(num('wm.H', o.wm.H, 'Hündürlüyü', 600, 950)) + (t ? `<span class="warn">${esc(t)}</span>` : '') + `<span class="info">${esc(E.WMHOB_INFO)}.</span>`; }
     if (un === 'oven') h += dims('oven', o.oven, [450, 900, 350, 900, 300, 650]);
   }
-  if (['fridge', 'ovenTall', 'mwTall', 'mwUpper', 'penal'].includes(role) && !(role === 'fridge' && F.type === 'free' && F.box === 'open')) { const pan = role === 'fridge' && F.type === 'free' && F.box === 'frame', z = role !== 'penal'; h += tallFrontHTML(o.extra || {}, seg, num, z, z && !pan && !(role === 'fridge' && F.type === 'free' && F.box === 'top')); }
+  if (['fridge', 'ovenTall', 'mwTall', 'mwUpper', 'penal'].includes(role) && !(role === 'fridge' && F.type === 'free' && F.box === 'open')) { const pan = role === 'fridge' && F.type === 'free' && F.box === 'frame', z = role !== 'penal'; if (role !== 'fridge' && role !== 'mwUpper') h += kitTallDHTML(o, seg, num, 'tallDep'); h += tallFrontHTML(o.extra || {}, seg, num, z, z && !pan && !(role === 'fridge' && F.type === 'free' && F.box === 'top')); }
   if (E.KBASE_ROLES.includes(role)) h += fld('Növü', seg('role', role, [['base', 'Adi (qapılı)'], ['drawers', 'Siyirməli']].concat(c.W >= 150 && c.W <= 450 ? [['cargo', 'Kargo']] : [], c.W < 450 ? [['narrow', 'Dar, rəfli']] : [])));
   if (role === 'ant') { h += row(num('ant.H', o.ant.H || c.H, 'Hündürlük', 150, 900)) + fld('Hündürlük', seg('ant.H', o.ant.H, [[300, '300'], [350, '350'], [400, '400'], [0, 'Tavana qədər']])) + (c.kantT ? '<span class="info">Penalın üstündədir — dərinliyi həmişə penal kimidir.</span>' : fld('Dərinlik (üst modulların üstündəkilər)', seg('ant.depth', o.ant.depth, [['upper', 'Üst modullar kimi'], ['tall', 'Penal kimi']]))) + fld('Açılış', seg('ant.handle', o.ant.handle, [['same', 'Tutacaqlı'], ['push', 'Bas-aç']])) + '<span class="info">Dəyişiklik bütün antresollara tətbiq olunur.</span>'; }
   if (role === 'sink') h += row(num('sink.W', o.sink.W, 'Moykanın eni', 300, 1200));
@@ -1230,6 +1230,7 @@ function kitModSet(k, v, idx) {
   else if (k === 'hobU') { E.kitHobUnder(o, v); opt.noOven = v === 'dr'; }
   else if (k === 'dw') o.dw = parseInt(v, 10);
   else if (k === 'hob.gas') o.hob.gas = v === '1';
+  else if (k === 'tallDep') o.tallDep = v === 'own' ? Math.max(300, Math.min(900, Math.round(c.D))) : v === 'std' ? '' : v === 'fridge' ? v : Math.max(300, Math.min(900, Math.round(parseFloat(String(v).replace(',', '.')) || c.D)));
   else { const ks = k.split('.'); let t = o; for (let j = 0; j < ks.length - 1; j++) t = t[ks[j]]; const old = t[ks[ks.length - 1]]; t[ks[ks.length - 1]] = typeof old === 'number' ? (parseFloat(String(v).replace(',', '.')) || 0) : v; }
   if (k === 'fridge.type') { const d = v === 'built' ? { gL: 30, gR: 30, gT: 50, W: 600, H: 1780, D: 550 } : { gL: 30, gR: 30, gT: 50, W: 600, H: 1850, D: 650 }; Object.assign(o.fridge, d); }   // növə uyğun ilkin ölçülər
   if (k === 'ant.H') o.ant.H = Math.max(0, parseFloat(String(v).replace(',', '.')) || 0);
@@ -1238,6 +1239,8 @@ function kitModSet(k, v, idx) {
   if (!kmForce && !ui.all && ci === ui.cab && k !== 'role' && Math.abs(r.W - W0) > 0.5 && !['penal', 'ant'].includes(E.kitRoleOf(c)) && $('#kwBox') && kwAsk(r.W, { k, v })) return;   // yer haradan götürülsün / kimə verilsin
   // antresol: bütün antresollar birlikdə dəyişir
   if (E.kitRoleOf(c) === 'penal') { let pr = r.project; ids('penal').forEach(id => { const j = pr.cabinets.findIndex(q => q.id === id); if (j >= 0) { const r2 = E.kitchenModRebuild(Object.assign({}, pr, { kit: p.kit }), S, j, o, {}); if (r2.ok) pr = r2.project; } }); r = Object.assign({}, r, { project: pr, warn: (E.computePlanLayout(pr, S) || {}).warn || [] }); }
+  // penal dərinliyi: bütün penallar (duxovka, mikrodalğalı da) və üstlərindəki antresollar birlikdə
+  if (k === 'tallDep') { let pr = r.project; const L = pr.cabinets.filter(q => q.kis && q.id !== curId && (['penal', 'ovenTall', 'mwTall'].includes(E.kitRoleOf(q)) || q.kantT)).map(q => q.id); L.sort((a, b) => (pr.cabinets.find(q => q.id === a).kantT ? 1 : 0) - (pr.cabinets.find(q => q.id === b).kantT ? 1 : 0)).forEach(id => { const j = pr.cabinets.findIndex(q => q.id === id); if (j < 0) return; const r2 = E.kitchenModRebuild(Object.assign({}, pr, { kit: p.kit }), S, j, o, {}); if (r2.ok) pr = Object.assign(r2.project, { kit: r.project.kit }); }); r = Object.assign({}, r, { project: pr, warn: (E.computePlanLayout(pr, S) || {}).warn || [] }); }
   if (E.kitRoleOf(c) === 'ant') { let pr = r.project; ids('ant').forEach(id => { const j = pr.cabinets.findIndex(q => q.id === id); if (j >= 0) { const r2 = E.kitchenModRebuild(pr, S, j, o, {}); if (r2.ok) pr = r2.project; } }); r = Object.assign({}, r, { project: pr, warn: (E.computePlanLayout(pr, S) || {}).warn || [] }); }
   // fasad seçimləri bütün penallara / modullara birlikdə aiddir — yanaşı modullar fərqli qalmasın
   if (/^extra\.(tov|fcov|ffit)/.test(k)) { let pr = r.project; const id0 = c.id; pr.cabinets.filter(q => q.kis && q.id !== id0 && ['fridge', 'ovenTall', 'mwTall', 'mwUpper'].includes(E.kitRoleOf(q))).map(q => q.id).forEach(id => { const j = pr.cabinets.findIndex(q => q.id === id); if (j < 0) return; const r2 = E.kitchenModRebuild(pr, S, j, o, {}); if (r2.ok) pr = r2.project; });
@@ -1662,7 +1665,7 @@ function kqSet(k, v) {
   if (!pinOK(ui.cab)) { renderCabArea(); return; }
   const sc = kqScOf(C()); if (sc !== 'mod' && sc !== 'door') { const r = E.kitMany(P(), S, kqGs(sc), k, v); kqApply(r, r.ok ? KQ_SC_T[sc] + ': ' + r.n + ' yerdə tətbiq olundu' + (r.wide ? ' · ' + r.wide + ' modulun eni uyğun deyil, qaldı' : '') + (r.skip ? ' · ' + r.skip + ' modulda bu seçim yoxdur' : '') : ''); return; }
   if (k === 'fk') { fkDone(E.setFacKind(P(), S, 'all', v, { ids: [C().id] }), C().name); return; }
-  kqApply(E.kitQuick(P(), S, ui.cab, k, v));
+  { const p = P(), q = E.kitCornerAfter(p, S, E.kitQuick(p, S, ui.cab, k, v)); kqApply(q, q.cfit ? q.note[q.note.length - 1] : undefined); }
 }
 // L-künc modulu: iki qanadın arası açıq qalsın və ya bir qanad arakəsmə ilə bağlansın
 const SPLIT_T = [['none', 'Açıq — iki qanad birləşir (standart)'], ['A', 'A bağlansın — B küncə qədər uzun'], ['B', 'B bağlansın — A küncə qədər uzun']];
@@ -1678,7 +1681,7 @@ function growHTML(c, I) {
   return `<div class="fld gwbox"><span>Sola / sağa uzat, qısalt <span class="info">indi ${fmt(c.W)} mm</span></span>
     <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center"><span class="info">Addım</span><div class="seg" role="group" aria-label="Addım">${GROW_ST.map(v => `<button type="button" data-act="kqStep" data-v="${v}" aria-pressed="${d === v}">${v}</button>`).join('')}</div><div class="inpmm" data-u="mm" style="max-width:110px"><input class="inp gwin" inputmode="decimal" value="${fin(d)}" aria-label="Neçə mm"></div></div>
     <div class="gwrow">${side('L', 'Sol tərəf', I.gapL, I.gapLb)}${side('R', 'Sağ tərəf', I.gapR, I.gapRb)}</div>
-    <span class="info">Yer doludursa sual açılır: hansı modul kiçilsin və ya böyüsün.</span></div>`;
+    <span class="info">Yer doludursa sual açılır: hansı modul kiçilsin və ya böyüsün.</span>${kcsMini(c)}</div>`;
 }
 const growDraw = () => { const c = C(), h = growHTML(c); if (h) document.querySelectorAll('.gwbox').forEach(b => { b.outerHTML = h; }); };
 function kqGrow(side, how) {
@@ -6620,10 +6623,34 @@ function kitchenChips(c) {
 // Üst / alt panellər: antresol varsa antresol və əsas korpus ayrıca bloklarda
 // küncə gedən düz modul: qonşu divarın arxasında qalan hissə və kor panel
 function kblindHTML(c, seg) {
-  const B = c.kblind; if (!B) return ''; const vis = Math.max(0, c.W - B.d - B.g);
-  return `<div class="antparts"><b>Künc: modul küncə qədər gedir</b><p class="info" style="margin:0">${B.side === 'L' ? 'Sol' : 'Sağ'} tərəfdən ${fmt(B.d)} mm qonşu divarın modulunun arxasındadır, qapılar qalan ${fmt(vis)} mm-dədir. Enini dəyişəndə bu ${fmt(vis)} mm dəyişir.</p>
-    <div class="line"><span>Küncdə açıq məsafə<br><span class="info">qapı və siyirmə qonşu tutacağa dəyməsin · standart 50</span></span>${mmIn('c.kblind.g', B.g, 0, 200, 'in-c-kbg', 'mm', 'Küncdə açıq məsafə')}</div>
+  const B = c.kblind, box = kcsHTML(c); if (!B) return box ? `<div class="antparts" data-kcs>${box}</div>` : ''; const vis = Math.max(0, c.W - B.d - B.g);
+  return `<div class="antparts" data-kcs>${box || `<b>Künc: modul küncə qədər gedir</b>`}<p class="info" style="margin:0">${B.side === 'L' ? 'Sol' : 'Sağ'} tərəfdən ${fmt(B.d)} mm qonşu divarın modulunun arxasındadır, qapılar qalan ${fmt(vis)} mm-dədir. Enini dəyişəndə bu ${fmt(vis)} mm dəyişir.</p>
+    ${box ? '' : `<div class="line"><span>Küncdə açıq məsafə<br><span class="info">qapı və siyirmə qonşu tutacağa dəyməsin · standart 50</span></span>${mmIn('c.kblind.g', B.g, 0, 200, 'in-c-kbg', 'mm', 'Küncdə açıq məsafə')}</div>`}
+    ${B.ret ? `<div class="line"><span>Qonşu tərəfdəki künc plankası<br><span class="info">küncdən önə çıxan zolaq, 0 — olmasın</span></span>${mmIn('c.kblind.ret', B.ret, 0, 300, 'in-c-kbr', 'mm', 'Qonşu tərəfdəki künc plankası')}</div>` : ''}
     <div class="fld"><span>Kor panel</span>${seg('c.kblind.p', B.p === 'full' ? 'full' : 'split', [['split', 'Zolaq fasad, arxası korpus (standart)'], ['full', 'Bütöv fasad']])}</div></div>`;
+}
+// qısa sıra (3D «Eni» paneli və qurucu): künc plankası
+function kcsMini(c) {
+  let I = []; try { I = E.kitCornerAt(P(), S, c.id); } catch (e) { return ''; } const std = (P().kit && P().kit.cornerG) || 50;
+  return I.map(z => { const g = z.B ? z.B.g : z.trim, bad = z.mode === 'bad' || z.mode === 'tight'; return `<div class="fld kcsm"><span>Künc plankası (${z.side === 'L' ? 'sol' : 'sağ'}) ${bad ? '<b style="color:#b45309">qapı / siyirmə qonşuya dəyir</b>' : ''}</span><div class="seg" role="group" style="flex-wrap:wrap">${KCS_G.map(v => `<button type="button" data-act="kcs" data-s="${z.side}" data-a="g" data-v="${v}" aria-pressed="${!bad && Math.abs(g - v) < 0.6}">${v}${v === std ? ' (st.)' : ''}</button>`).join('')}</div></div>`; }).join('');
+}
+// Küncdə duran modul: planka nə qədər olsun, modul qonşunun önündə bitsin ya küncə qədər getsin, dəzgah küncü örtsün
+const KCS_G = [30, 50, 80, 100];
+function kcsHTML(c) {
+  const p = P(); if (!c || !c.kis || !p.plan || !p.plan.on) return ''; let I = []; try { I = E.kitCornerAt(p, S, c.id); } catch (e) { logErr(e, 'kcs'); } if (!I.length) return '';
+  const std = (p.kit && p.kit.cornerG) || 50, bt = (sd, a, v, l, on) => `<button type="button" data-act="kcs" data-s="${sd}" data-a="${a}" data-v="${v}" aria-pressed="${!!on}">${l}</button>`;
+  return I.map(z => { const bad = z.mode === 'bad' || z.mode === 'tight', g = z.B ? z.B.g : z.trim || Math.max(0, z.clear), sn = z.side === 'L' ? 'Sol' : 'Sağ';
+    return `<b>Künc tərəfi (${sn.toLowerCase()})</b>${bad ? `<p class="warn" style="margin:0">${z.mode === 'bad' ? 'Modul qonşu modulun arxasına girir — qapı və siyirmə açılmır.' : 'Qapı və ya siyirmə açılanda tutacaq qonşu modula dəyir (' + fmt(Math.max(0, z.clear)) + ' mm məsafə var).'}</p><button type="button" class="btn pri" data-act="kcs" data-s="${z.side}" data-a="fix">Düzəlt: ${fmt(std)} mm planka, modul qısalsın</button>` : ''}
+    <div class="fld"><span>Modul küncdə</span><div class="seg" role="group" style="flex-wrap:wrap">${bt(z.side, 'mode', 'short', 'Qısa — qonşunun önündə bitsin (standart)', z.mode === 'short' || z.mode === 'tight')}${bt(z.side, 'mode', 'long', 'Küncə qədər getsin (arxası kor)', z.mode === 'long')}</div></div>
+    <div class="fld"><span>Künc plankası<br><span class="info">qapı və siyirmə qonşu tutacağa dəyməsin; modul o qədər qısalır və ya enlənir</span></span><div class="seg" role="group" style="flex-wrap:wrap">${KCS_G.map(v => bt(z.side, 'g', v, v + (v === std ? ' (standart)' : ''), !bad && Math.abs(g - v) < 0.6)).join('')}</div></div>
+    <div class="line"><span>Planka (əl ilə)</span>${mmIn('kcs.' + z.side, bad ? 0 : g, 0, 300, 'in-kcs-' + z.side, 'mm', 'Künc plankası, ' + sn.toLowerCase())}</div>`; }).join('')
+    + (c.worktop && c.worktop.on && p.kit ? `<div class="fld"><span>Dəzgah küncdə</span><div class="seg" role="group" style="flex-wrap:wrap">${bt('', 'wt', 'full', 'Tindən tinə bütöv (standart)', p.kit.wtCorner !== 'cut')}${bt('', 'wt', 'cut', 'Yalnız modulların üstündə', p.kit.wtCorner === 'cut')}</div></div>` : '');
+}
+function kcsDo(a, side, v) {
+  const p = P(), c = C(); if (!c) return;
+  if (a === 'wt') { p.kit = Object.assign({}, p.kit, { wtCorner: v }); if (KO.k && KO.id === p.id) KO.k.o.wtCorner = v; touchP(); renderOlcu(); mark3D(); renderTop(); toast(v === 'cut' ? 'Dəzgah yalnız modulların üstündədir' : 'Dəzgah küncü də örtür'); return; }
+  const I = E.kitCornerAt(p, S, c.id).find(z => z.side === side); if (!I) return; const std = (p.kit && p.kit.cornerG) || 50, q = a === 'mode' ? { mode: v, g: I.B ? I.B.g : I.trim || std } : a === 'fix' ? { mode: 'short', g: std } : { mode: I.mode === 'long' ? 'long' : 'short', g: Math.max(0, Math.min(I.mode === 'long' ? 200 : 300, +v || 0)) };
+  const r = E.kitCornerSide(p, S, c.id, side, q); if (!r.ok) { toast(r.msg); setTimeout(renderCabArea, 0); return; } ui.kw = null; ui.pk = null; kqApply(r, r.note.join(' · ')); kbSync();
 }
 function topBottomHTML(c, seg) {
   const T3 = E.isCornerKind(c.kind) ? [['between', 'Bütöv panel'], ['rails', E.kitchenOf(c) === 'base' ? '2 planka (standart)' : '2 planka']] : [['between', 'Yanlar arasında'], ['over', 'Yanların üstündə'], ['rails', '2 planka']];
@@ -8261,7 +8288,7 @@ function renderKit() {
   <p class="info" style="margin:0">${live ? 'Hər dəyişiklik dərhal mətbəxə keçir. Əl ilə etdiyiniz düzəlişlər qalır; modul əlavə olunanda / çıxanda düzülüş yenilənir. ↶ geri qaytarır.' : 'Addım-addım doldurun — modullar standart qaydalarla özü düzülür. Nəticə və «Mətbəxi qur» ən aşağıdadır.'}</p>${live ? '' : `<p class="info" data-ksrc style="margin:0"><b>${kitOwn() ? 'Bu mətbəxin öz ayarları' : 'Yeni mətbəx'}</b>${kitOwn() ? '' : ' — ən son işlənən mətbəxin ayarları ilə'}</p>${kbHTML()}`}
   <details class="box kstep" data-ks="room"${kOpen('room') ? ' open' : ''}><summary><span class="kno">1</span><span class="kst">Otaq və forma</span><span class="tag">${esc(sumRoom)}</span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="kbody">
   <div class="fld"><span>Forma</span>${seg('o.shape', o.shape, [['line', 'Düz'], ['L', 'L-forma'], ['U', 'U-forma']])}</div>
-  ${o.shape !== 'line' ? `<div class="fld"><span>Alt künc modulu</span>${seg('o.cornerT', o.cornerT, [['L', 'L-forma (qapılı) (standart)'], ['diag', 'Diaqonal'], ['str', 'Düz şkaflar']])}</div>${o.cornerT === 'str' || o.cornerUp === 'str' ? kitStrHTML(o, num) : ''}
+  ${o.shape !== 'line' ? `<div class="fld"><span>Alt künc modulu</span>${seg('o.cornerT', o.cornerT, [['L', 'L-forma (qapılı) (standart)'], ['diag', 'Diaqonal'], ['str', 'Düz şkaflar']])}</div>${o.cornerT === 'str' || o.cornerUp === 'str' ? kitStrHTML(o, num) : ''}<div class="fld"><span>Dəzgah küncdə</span>${seg('o.wtCorner', o.wtCorner || 'full', [['full', 'Tindən tinə bütöv (standart)'], ['cut', 'Yalnız modulların üstündə']])}</div>
   ${o.cornerT === 'L' ? `<div class="fld"><span>Alt künc: iki qanadın arası</span>${seg('o.cornerSplit', o.cornerSplit || 'none', SPLIT_T)}</div>` : ''}
   <div class="line"><span>Moyka küncdə<br><span class="info">alt künc modulu künc moyka modulu olur (su çıxışına ən yaxın künc)</span></span><button type="button" class="sw" role="switch" aria-checked="${o.sinkCorner}" data-kit="o.sinkCorner" data-v="${!o.sinkCorner}" aria-label="Moyka küncdə"></button></div>
   <div class="fld"><span>Üst künc</span>${seg('o.cornerUp', o.cornerUp, [['L', 'L-forma modul'], ['diag', 'Diaqonal modul'], ['str', 'Düz şkaflar'], ['blind', 'Boş (kor künc)']])}<span class="info">Künc modulu olmasa, küncdə üst modulların qapıları bir-birinə dəyə bilər.</span></div>${o.cornerUp === 'L' ? `<div class="fld"><span>Üst künc: iki qanadın arası</span>${seg('o.cornerSplitUp', o.cornerSplitUp || 'none', SPLIT_T)}</div>` : ''}` : ''}
@@ -8283,8 +8310,8 @@ function renderKit() {
   ${o.fridge.type === 'free' && o.fridge.box === 'frame' ? fpanHTML(o.fridge, (k, v, it) => seg('o.' + k, v, it)) + `<div class="line"><span>Soyuducunun qapısının qalınlığı<br><span class="info">panellər qapıya qədər olur, qapı qabaqda qalır</span></span><div class="inpmm" data-u="mm"><input class="inp" inputmode="decimal" data-kit="o.fridge.dT" data-min="0" data-max="120" value="${fin(o.fridge.dT)}" aria-label="Soyuducunun qapısının qalınlığı"></div></div>` : ''}
   ${o.fridge.type === 'free' && ['side', 'frame'].includes(o.fridge.box) ? `<div class="line"><span>П-planka (soyuducunun kənarına)<br><span class="info">yan və üst boşluğu bağlayan ön zolaq + arxaya qatlanan dil; kəsim siyahısına fasad materialından düşür</span></span><button type="button" class="sw" role="switch" aria-checked="${!!o.fridge.ptrim}" data-kit="o.fridge.ptrim" data-v="${!o.fridge.ptrim}" aria-label="П-planka"></button></div>` : ''}
   ${o.wtDep > 0 ? `<p class="info" style="margin:0">Soyuducu yeri və penallar dəzgah dərinliyindədir: <b>${fmt(E.kitFridgeD(o, 18))} mm</b> («Dərinlik və boru boşluğu»).</p>` : ''}
-  ${o.fridge.type !== 'none' && !(o.wtDep > 0) ? `<div class="fld"><span>Penalların dərinliyi</span>${seg('o.fridge.tallD', o.fridge.tallD, [['std', 'Alt modullar kimi (standart)'], ['same', 'Soyuducu ilə bir səviyyədə']])}</div>` : ''}
-  ${o.fridge.type !== 'none' && !(o.wtDep > 0) && o.fridge.tallD === 'same' ? `<div class="fld"><span>İş səthi (mərmər)</span>${seg('o.fridge.wtD', o.fridge.wtD, [['back', 'Arxada qalsın — yalnız penal önə çıxır (standart)'], ['deep', 'Dərin olsun — alt modullar da penal dərinliyində']])}<span class="info">Penal dərinliyi: ${fmt(Math.round(E.kitFridgeD(o, kitTB())))} mm</span></div>` : ''}
+  ${kitTallDHTML(o, seg, num)}
+  ${o.fridge.type !== 'none' && !(o.wtDep > 0) && o.tallDep === 'fridge' ? `<div class="fld"><span>İş səthi (mərmər)</span>${seg('o.fridge.wtD', o.fridge.wtD, [['back', 'Arxada qalsın — yalnız penal önə çıxır (standart)'], ['deep', 'Dərin olsun — alt modullar da penal dərinliyində']])}<span class="info">Penal dərinliyi: ${fmt(Math.round(E.kitFridgeD(o, kitTB())))} mm</span></div>` : ''}
   ${o.fridge.type === 'built' || o.fridge.box !== 'open' ? `<div class="fld"><span>${o.fridge.type === 'built' ? 'Penal' : 'Üst qutu'} hara qədər</span>${seg('o.fridge.to', o.fridge.to, [['line', 'Üst modulların xəttinə'], ['ceil', 'Tavana qədər']])}</div>` : ''}
   ${o.fridge.type === 'built' ? `<div class="fld"><span>Soyuducu fasadı</span>${seg('o.fridge.doors', o.fridge.doors, [[1, '1 qapı'], [2, '2 qapı (dondurucu ayrı)']])}</div>` : ''}
   <div class="fld"><span>Harada</span>${seg('o.fridge.side', o.fridge.side, [['start', 'Xəttin başında'], ['end', 'Xəttin sonunda']])}</div>` : ''}
@@ -8563,13 +8590,18 @@ function renderKitVars(o, plan) {
   el.innerHTML = kitVarsHTML(V, plan, o.variant, 'data-kit="o.variant" data-v');
 }
 const kitStdU = w => [300, 400, 450, 500, 600, 800, 900, 1000, 1200].find(x => x >= w - 0.5) || Math.ceil(w / 50) * 50;
+// Penalların dərinliyi: modullarla bir / soyuducu ilə bir / əl ilə
+function kitTallDHTML(o, seg, num, key) {
+  key = key || 'o.tallDep'; const fr = o.fridge && o.fridge.type !== 'none', own = o.tallDep > 0, std = E.kitTallD(Object.assign({}, o, { tallDep: '' }), 18), now = E.kitTallD(o, 18), F = fr ? E.kitFridgeD(o, 18) : 0;
+  return `<div class="fld" data-ktd><span>Penalların dərinliyi<br><span class="info">qapı ilə birlikdə · indi ${fmt(now)} mm</span></span>${seg(key, own ? 'own' : o.tallDep || 'std', [['std', 'Modullar kimi — ' + fmt(std) + ' (standart)']].concat(fr ? [['fridge', 'Soyuducu ilə eyni — ' + fmt(F)]] : [], [['own', 'Əl ilə']]))}</div>${own ? `<div class="grid3">${num(key, o.tallDep, 'Penal (əl ilə)', 300, 900)}</div>${o.tallDep < 560 && ((o.oven || {}).place === 'tall') ? '<span class="warn">Duxovka penalı üçün ən azı 560 mm lazımdır.</span>' : ''}` : ''}`;
+}
 // Dəzgahın ümumi dərinliyi, alt modulun dərinliyi və arxada boru boşluğu — yandan kəsik şəkli ilə
 function kitDepthHTML(o, num, seg) {
-  const D = E.kitDepth(o, S), on = D.on, W = 330, k = 0.27, x0 = 26, X = v => f1(x0 + v * k), wy = 46, my = 58, by = 176, t = (x, y, s, a, c, w) => `<text x="${x}" y="${y}" text-anchor="${a || 'middle'}" font-size="11" font-weight="${w || 650}" fill="${c || 'var(--ink)'}">${s}</text>`;
+  const D = E.kitDepth(o, S), TD = E.kitTallD(o, 18), on = D.on, W = 330, k = 0.27, x0 = 26, X = v => f1(x0 + v * k), wy = 46, my = 58, by = 176, t = (x, y, s, a, c, w) => `<text x="${x}" y="${y}" text-anchor="${a || 'middle'}" font-size="11" font-weight="${w || 650}" fill="${c || 'var(--ink)'}">${s}</text>`;
   const dim = (a, b, y, s, c) => `<path d="M${X(a)} ${y - 4}V${y + 4}M${X(b)} ${y - 4}V${y + 4}M${X(a)} ${y}H${X(b)}" stroke="${c || 'var(--mut)'}" fill="none"/>` + t((+X(a) + +X(b)) / 2, y - 5, s, 'middle', c);
   const g0 = D.gap, svg = `<svg viewBox="0 0 ${W} 214" width="100%" style="max-width:420px;display:block;margin:0 auto" role="img" aria-label="Alt modulun yandan kəsiyi: boşluq ${fmt(g0)}, modul ${fmt(D.base)}, dəzgah ${fmt(D.wt)} mm">
     <rect x="${x0 - 12}" y="10" width="12" height="186" fill="#a8a29e"/><path d="M${x0 - 12} 196H${W - 10}" stroke="var(--ink)" stroke-width="2"/>
-    <path d="M${X(D.tall)} 24V196" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="6 4"/>${t(+X(D.tall) + 6, 34, 'penal, soyuducu', 'start', '#7c3aed')}${t(+X(D.tall) + 6, 48, fmt(D.tall) + ' mm', 'start', '#7c3aed')}
+    <path d="M${X(TD)} 24V196" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="6 4"/>${t(+X(TD) + 6, 34, o.tallDep > 0 ? 'penal' : 'penal, soyuducu', 'start', '#7c3aed')}${t(+X(TD) + 6, 48, fmt(TD) + ' mm', 'start', '#7c3aed')}
     <rect x="${X(0)}" y="${wy}" width="${f1(D.wt * k)}" height="${my - wy}" fill="#d9d4cb" stroke="var(--ink)"/>
     ${g0 > 0 ? `<rect x="${X(0)}" y="${my}" width="${f1(g0 * k)}" height="${196 - my}" fill="#dbeafe"/><circle cx="${X(g0 / 2)}" cy="150" r="${f1(Math.min(6, g0 * k / 2 - 0.5))}" fill="#2563eb"/><circle cx="${X(g0 / 2)}" cy="120" r="${f1(Math.min(3.5, g0 * k / 2 - 0.5))}" fill="#2563eb"/>` : ''}
     <rect x="${X(g0)}" y="${my}" width="${f1((D.base - D.tf) * k)}" height="${by - my}" fill="var(--board)" stroke="var(--ink)"/><rect x="${X(g0 + D.base - D.tf)}" y="${my + 2}" width="${f1(D.tf * k)}" height="${by - my - 2}" fill="#c08457" stroke="var(--ink)"/>
@@ -8581,10 +8613,11 @@ function kitDepthHTML(o, num, seg) {
     ${svg}
     ${on ? `<div class="fld"><span>Dəzgahın ümumi dərinliyi</span>${seg('o.wtDep', o.wtDep, [[600, '600 (standart)'], [620, '620'], [650, '650'], [700, '700']])}</div>` : ''}
     <div class="fld"><span>Alt modulun dərinliyi</span>${seg('o.baseD', o.baseD, on ? [[500, '500'], [520, '520 (standart)'], [540, '540'], [560, '560']] : [[520, '520'], [550, '550 (standart)'], [580, '580'], [600, '600']])}</div>
+    ${kitTallDHTML(o, seg, num)}
     <div class="grid3" style="align-items:end">${on ? num('o.wtDep', o.wtDep, 'Dəzgah (əl ilə)', 500, 900) : ''}${num('o.baseD', o.baseD, 'Alt modul (əl ilə)', 450, 650)}${on ? num('o.depGap', g0, 'Boru boşluğu', 0, 250) : ''}</div>
     ${on ? `<div class="fld"><span>Alt modulun ölçüsü necə sayılır</span>${seg('o.baseM', o.baseM, [['total', 'Qapı ilə birlikdə (standart)'], ['body', 'Yalnız korpus, qapısız']])}</div>
     <div class="fld"><span>Penal və soyuducunun önü</span>${seg('o.tallF', o.tallF, [['wt', 'Dəzgahla bir (standart)'], ['front', 'Alt qapılarla bir xətdə']])}</div>
-    <p class="info" style="margin:0">${fmt(D.wt)} = boşluq ${fmt(g0)} + alt modul ${fmt(D.base)} (qapı ilə) + dəzgahın çıxıntısı ${fmt(D.over)} mm. Penal və soyuducu yeri divara söykənir, dərinliyi ${fmt(D.tall)} mm.${D.want > D.max ? ' <b style="color:#b91c1c">Alt modul bu dəzgaha sığmır — ' + fmt(D.max) + ' mm-ə qədər götürüldü.</b>' : g0 < 50 ? ' <b style="color:#b45309">50 mm-lik kanalizasiya borusu bu boşluğa sığmır — ən azı 55–60 mm verin.</b>' : ''}</p>` : ''}</div>`;
+    <p class="info" style="margin:0">${fmt(D.wt)} = boşluq ${fmt(g0)} + alt modul ${fmt(D.base)} (qapı ilə) + dəzgahın çıxıntısı ${fmt(D.over)} mm. Penal və soyuducu yeri divara söykənir, penalın dərinliyi ${fmt(TD)} mm.${D.want > D.max ? ' <b style="color:#b91c1c">Alt modul bu dəzgaha sığmır — ' + fmt(D.max) + ' mm-ə qədər götürüldü.</b>' : g0 < 50 ? ' <b style="color:#b45309">50 mm-lik kanalizasiya borusu bu boşluğa sığmır — ən azı 55–60 mm verin.</b>' : ''}</p>` : ''}</div>`;
 }
 function kitSet(path, raw, isNum) { if (kitLiveOn() && !KL.busy) kitLive(() => kitSet0(path, raw, isNum), path); else kitSet0(path, raw, isNum); }
 // «Tavana qədər» seçilən üst modulun hündürlüyü və tavana qalan yer
@@ -8623,6 +8656,7 @@ function kitSet0(path, raw, isNum) {
     if (kitHasPlan()) { P().plan = E.normPlan(P().plan); touchP(); } else k.objs = E.normPlan(Object.assign(E.kitchenRoom(k.room.A, k.room.B, k.room.H), { objs: k.objs })).objs;
     saveLocal(); renderKit(); return;
   }
+  if (path === 'o.tallDep') { const o = k.o; v = v === 'own' ? Math.max(300, Math.min(900, Math.round(E.kitTallD(o, 18)))) : v === 'std' ? '' : v; }
   if (path === 'o.depGap') { const D = E.kitDepth(k.o, S), n0 = Math.round(D.max - v - (k.o.baseM === 'body' ? D.tf + D.tb : 0)); path = 'o.baseD'; parts[1] = 'baseD'; v = Math.max(450, Math.min(650, n0)); if (v !== n0) toast('Alt modul 450–650 mm ola bilər — boşluq ' + fmt(D.max - v - (k.o.baseM === 'body' ? D.tf + D.tb : 0)) + ' mm'); }
   if (path === 'o.wtDep') { if (!v) k.o.baseD = 550; else if (!(k.o.wtDep > 0)) k.o.baseD = 520; }
   let t = k; for (let i = 0; i < parts.length - 1; i++) { if (!isObjU(t[parts[i]]) && !Array.isArray(t[parts[i]])) t[parts[i]] = /^\d+$/.test(parts[i + 1]) ? [] : {}; t = t[parts[i]]; }
@@ -8642,10 +8676,12 @@ function kitSet0(path, raw, isNum) {
 // «Düz şkaflar» küncü: hansı divar küncə qədər getsin, qapının eni, açıq məsafə, kor panel
 function kitStrHTML(o, num) {
   const nW = kitPlanObj().walls.length, m = o.shape === 'U' ? 3 : 2, w = Array.from({ length: m }, (_, j) => (o.walls[0] + j) % nW), sg = (k, v, L) => `<div class="seg" role="group" style="flex-wrap:wrap">${L.map(q => `<button type="button" data-kit="${k}" data-v="${q[0]}" aria-pressed="${String(v) === String(q[0])}">${q[1]}</button>`).join('')}</div>`;
-  return `<div class="stdbox kstr" style="min-width:0"><b>Düz şkaflar küncdə</b><span>Bir divarın modulu küncə qədər gedir, o biri divarınkı ona çatıb dayanır.</span>
-    ${w.slice(1).map((b, k) => `<div class="fld"><span>${m > 2 ? esc(PLAN_N(w[k])) + '–' + esc(PLAN_N(b)) + ' küncü: ' : ''}küncə qədər getsin</span>${sg('o.cornerE.' + k, o.cornerE[k], [['prev', esc(PLAN_N(w[k])) + ' divarı' + (k ? '' : ' (standart)')], ['next', esc(PLAN_N(b)) + ' divarı' + (k ? ' (standart)' : '')]])}</div>`).join('')}
+  return `<div class="stdbox kstr" style="min-width:0"><b>Düz şkaflar küncdə</b><span>Bir divarın modulu küncə qədər gedir, o biri divarınkı ona çatıb dayanır. «Heç biri» — ikisi də küncə çatmır, küncün içi boş qalır.</span>
+    ${w.slice(1).map((b, k) => `<div class="fld"><span>${m > 2 ? esc(PLAN_N(w[k])) + '–' + esc(PLAN_N(b)) + ' küncü: ' : ''}küncə qədər getsin</span>${sg('o.cornerE.' + k, o.cornerE[k], [['prev', esc(PLAN_N(w[k])) + ' divarı' + (k ? '' : ' (standart)')], ['next', esc(PLAN_N(b)) + ' divarı' + (k ? ' (standart)' : '')], ['none', 'Heç biri — ikisi də qısa']])}</div>`).join('')}
     <div class="fld"><span>Küncdəki modulun açılan qapı hissəsi</span>${sg('o.cornerO', o.cornerO, [400, 450, 500, 600].map(v => [v, v + (v === 450 ? ' (standart)' : '')]))}</div>
     <div class="fld"><span>Küncdə açıq məsafə (planka)</span>${sg('o.cornerG', o.cornerG, [30, 50, 80, 100].map(v => [v, v + (v === 50 ? ' (standart)' : '')]))}<span class="info">qapı və siyirmə açılanda qonşu tutacağa dəyməsin</span></div>
+    <div class="grid3">${num('o.cornerG', o.cornerG, 'Planka (əl ilə)', 30, 150)}</div>
+    <div class="fld"><span>Küncdə artıq dar yer qalanda</span>${sg('o.cornerPl', o.cornerPl || 'min', [['min', 'Planka kiçik qalsın, yanındakı modul enlənsin (standart)'], ['fill', 'Hamısı planka ilə bağlansın']])}</div>
     <div class="fld"><span>Kor panel</span>${sg('o.cornerB', o.cornerB, [['split', 'Zolaq fasad, arxası korpus (standart)'], ['full', 'Bütöv fasad']])}</div></div>`;
 }
 function kitObjAdd(t) {
@@ -9715,7 +9751,7 @@ function cabGroup(b, withDims) {
     }
   });
   const noWt = !!(P() || {}).wtHide;
-  if (b.worktop && !noWt) { const wt = b.worktop, m = new T.Mesh(new T.BoxGeometry(wt.W, wt.t, wt.D), matFor(wt.col || '#d9d4cb', 'body')); m.userData.own = true; m.castShadow = true; m.receiveShadow = true; m.position.set(wt.W / 2, b.H + wt.t / 2, wt.D / 2 - (b.extB || 0) - (wt.back || 0)); g.add(m); }
+  if (b.worktop && !noWt) { const wt = b.worktop, k0 = b.cab && b.cab.kis ? [b.xl || 0, b.xr || 0] : [0, 0], m = new T.Mesh(new T.BoxGeometry(wt.W + k0[0] + k0[1], wt.t, wt.D), matFor(wt.col || '#d9d4cb', 'body')); m.userData.own = true; m.castShadow = true; m.receiveShadow = true; m.position.set((wt.W + k0[1] - k0[0]) / 2, b.H + wt.t / 2, wt.D / 2 - (b.extB || 0) - (wt.back || 0)); g.add(m); }
   if (b.worktopL && !noWt) { const wt = b.worktopL; wt.boxes.forEach(q => { const m = new T.Mesh(new T.BoxGeometry(q.sx, wt.t, q.sz), matFor(wt.col || '#d9d4cb', 'body')); m.userData.own = true; m.castShadow = true; m.receiveShadow = true; m.position.set(q.x + q.sx / 2, b.H + wt.t / 2, q.z + q.sz / 2); g.add(m); }); }   // künc modulunun L-forma səthi
   (b.trays || []).forEach(q => { try { (drawers[q.dr] || (dOwner[q.pkey] ? getDG(dOwner[q.pkey]) : g)).add(trayMesh(q)); } catch (e) { logErr(e, 'trayMesh'); } });
   const obPl = P() && P().plan && P().plan.on ? P().plan : null;
@@ -9957,6 +9993,8 @@ function rebuild3D(instant) {
   // mətbəx sokolu: divar boyu bir parça (şkafların altında, qapılardan içəri)
   if (multi && planOn && p.kplinth) { try { const KP = E.kitchenPlinth(p, S); (KP ? KP.pieces : []).forEach(pc => { const c0 = p.cabinets[pc.ci], M = E.matById(S, KP.mat === 'body' ? c0.body : c0.facade);
       const m = new T.Mesh(new T.BoxGeometry(pc.len, pc.h, pc.t), matFor(M.color, 'body')); m.position.set((pc.a[0] + pc.b[0]) / 2, pc.h / 2, (pc.a[1] + pc.b[1]) / 2); m.rotation.y = pc.rot; m.castShadow = true; m.userData.own = true; V.root.add(m); }); } catch (e) { console.warn(e); } }
+  // dəzgah boş küncün üstündə də bütövdür
+  if (multi && planOn && !p.wtHide) { try { E.worktopFills(p, S).forEach(q => { const m = new T.Mesh(new T.BoxGeometry(q.L, q.t, q.D), matFor(q.col || '#d9d4cb', 'body')); m.position.set(q.x, q.y + q.t / 2, q.z); m.rotation.y = q.rot; m.castShadow = true; m.receiveShadow = true; m.userData.own = true; m.userData.wtFill = true; V.root.add(m); }); } catch (e) { console.warn(e); } }
   // mətbəx tacı və alt işıq plankası
   if (multi && planOn && (p.ktac || p.klight)) ['tac', 'light'].forEach(md => { try { const K = E.kitchenStrips(p, S, md); (K ? K.pieces : []).forEach(pc => { const c0 = p.cabinets[pc.ci], M = E.matById(S, K.mat === 'body' ? c0.body : c0.facade);
       if (pc.kind === 'mold') { const mm = moldMesh(pc, matFor(M.color, 'body')); mm.userData.kdecor = md; V.root.add(mm); return; }
@@ -12411,6 +12449,7 @@ function setPath(k, v) {
   if (k === 'c.Ht') { const c = C(); if (c) c.H = v - E.wtOf(c); return; }   // yerdən səthin üstünə qədər: korpus = hündürlük − səth
   { const z = LZ.exec(k); if (z) { const c = C(); if (!c || !c.gen) return; if (!ui.genPrev) ui.genPrev = E.clone(c.gen); const q = E.libEdit(c.gen, 'size', { ax: z[1], i: +z[2], v }); if (q.ok) Object.assign(c.gen, q.set); else toast(q.msg); return; } }
   if ((k === 'c.bgap' || (k === 'c.D' && C() && C().bgap !== undefined)) && hasBgap(C())) { E.kitGapDepth(C(), k === 'c.bgap' ? { gap: v } : { D: v }); const p = P(); if (p.plan && p.plan.on) { p.cabinets[ui.cab] = E.normCabinet(C(), S); E.kitReObst(p, S, C().pw); } return; }
+  if (/^kcs\.[LR]$/.test(k)) { kcsDo('g', k.slice(-1), v); return; }
   if (k === 'c.W' && !pinOK()) { setTimeout(renderCabArea, 0); return; } if (k === 'c.W' && kwAsk(v)) return; if (k === 'c.trim.l' || k === 'c.trim.r') { const c = C(), t = k.slice(-1); if (c && c.trim && c.trim[t] - v >= 1 && pkAsk(c.id, t === 'l' ? 'L' : 'R', { w: v }, 'trim')) return; if (ui.pk) { ui.pk = null; pkDraw(); } if (c && c.trim && v - (c.trim[t] || 0) >= 0.5 && c.kis && c.pw >= 0 && P().plan && P().plan.on && !E.isCornerKind(c.kind)) { const sd = t === 'l' ? 'L' : 'R'; if (pgAsk(c.id, sd, { w: v }, 'plank', 'trim')) return; const r = E.kitPlank(P(), S, c.id, sd, { w: v }); if (r.ok) P().cabinets = r.project.cabinets; else toast(r.msg); return; } } if (k.startsWith('c.gen.') && C() && C().gen && !ui.genPrev) ui.genPrev = E.clone(C().gen);   // «Ləğv et» basılsa köhnə dəyər qayıtsın
   const a = k.split('.'); let o = target(a[0]); if (!o) return; for (let i = 1; i < a.length - 1; i++) { if (o[a[i]] == null) o[a[i]] = {}; o = o[a[i]]; } o[a[a.length - 1]] = v; }
 function parseVal(t, final) {
@@ -12633,7 +12672,7 @@ async function act(a, t) {
     case 'kwSlim': case 'kwPick': case 'kwRest': case 'kwFree': case 'kwSide': case 'kwNo': case 'kwRaw': case 'kwGo': kwAct(a, t); break;
     case 'kqTo': kqTo(t.dataset.k, t.dataset.v, t.dataset.g); break;
     case 'kregT': case 'kregN': case 'kregM': case 'kregGo': case 'kregWGo': kregAct(a, t.dataset.v); break;
-    case 'kqGrow': kqGrow(t.dataset.v, t.dataset.d); break; case 'cSplit': { const c = C(); if (c && c.corner) { c.corner.split = t.dataset.v; const mx = t.dataset.v !== 'none' && c.kacc && c.kacc.corner > 0; if (mx) { delete c.kacc.corner; if (!Object.keys(c.kacc).length) delete c.kacc; } afterEdit('c.corner.split', 'btn'); if (mx) toast('Künc mexanizmi götürüldü — qanadların arası bağlı olanda işləmir'); kbSync(); } break; } case 'kqStep': ui.gwStep = +t.dataset.v; growDraw(); break;
+    case 'kcs': kcsDo(t.dataset.a, t.dataset.s, t.dataset.v); break; case 'kqGrow': kqGrow(t.dataset.v, t.dataset.d); break; case 'cSplit': { const c = C(); if (c && c.corner) { c.corner.split = t.dataset.v; const mx = t.dataset.v !== 'none' && c.kacc && c.kacc.corner > 0; if (mx) { delete c.kacc.corner; if (!Object.keys(c.kacc).length) delete c.kacc; } afterEdit('c.corner.split', 'btn'); if (mx) toast('Künc mexanizmi götürüldü — qanadların arası bağlı olanda işləmir'); kbSync(); } break; } case 'kqStep': ui.gwStep = +t.dataset.v; growDraw(); break;
     case 'm3Gw': ui.gw = ui.gw === (C() || {}).id ? null : (C() || {}).id; ui.kw = null; modBar(); break; case 'm3Gap': setTab('olcu'); setTimeout(() => { const b = $('#cabArea [data-kwr] .kw'); if (b) b.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 80); break;
     case 'colFix': colFix(+t.dataset.k, t.dataset.v); if (!$('#shDoors').hidden) renderDoors(); break;
     case 'skMetal': {

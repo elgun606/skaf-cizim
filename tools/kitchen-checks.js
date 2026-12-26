@@ -43,7 +43,7 @@ function kitchenChecks(r, o, tag, ok, S) {
     else if (/^Soyuducu üstü/.test(c.name)) ok(Math.abs(c.elev - (P.o.fridge.H + P.o.fridge.gT)) < 1, tag + ' soyuducu üstü qutu: ' + c.elev);
     else if (role === 'ant' || role === 'cornerAnt') {   // antresol: üst modulların / penalların üstündə, dərinliyi üst modul və ya penal kimi
       ok(Math.abs(c.elev - K.antElev) < 1 && Math.abs(c.H - K.antH) < 1, tag + ' antresolun yeri: ' + c.name + ' ' + c.elev + '+' + c.H + ' ≠ ' + K.antElev + '+' + K.antH);
-      ok(P.o.wtDep > 0 && (c.kantT || P.o.ant.depth === 'tall') || (c.kantT ? c.D >= P.o.upper.D : c.D === (P.o.ant.depth === 'tall' ? P.o.baseD : P.o.upper.D)), tag + ' antresol dərinliyi ' + c.D); }
+      ok(P.o.wtDep > 0 && (c.kantT || P.o.ant.depth === 'tall') || (c.kantT ? c.D >= P.o.upper.D : c.D === (P.o.ant.depth === 'tall' ? (P.o.tallDep > 0 ? P.o.tallDep : P.o.baseD) : P.o.upper.D)), tag + ' antresol dərinliyi ' + c.D); }
     else if (c.elev > 0) { ok(Math.abs(c.elev - gShort(c) - K.uElev) < 1, tag + ' üst modulun hündürlüyü: ' + c.name + ' ' + c.elev); ok(c.D === P.o.upper.D, tag + ' üst modul dərinliyi: ' + c.name + ' ' + c.D); }
     else if (/^Soyuducu yeri/.test(c.name)) ok(Math.abs(c.H - P.o.fridge.H) < 1, tag + ' sərbəst soyuducu yeri ' + c.H);
     else if (c.fpan) ok(c.H <= K.ceilH + 1 && c.H >= P.o.fridge.H + P.o.fridge.gT, tag + ' panel qutunun hündürlüyü ' + c.H);   // panel qutu soyuducunun üstündə bitə bilər
@@ -63,7 +63,7 @@ function kitchenChecks(r, o, tag, ok, S) {
       if (ba) { ok(c.bgap >= 0 && Math.abs(it.D - (KD.wt - 20)) < 1.1, tag + ' alt modulun önü dəzgahdan 20 mm içəridə deyil: ' + c.name + ' ' + it.D);
         ok(Math.abs(z0 - c.bgap - b.extB) < 0.6, tag + ' boşluq ' + c.name + ' ' + z0); const ns = b.parts.filter(x => !/^Dekor yan/.test(x.name)).map(x => x.box.z); if (ns.length) ok(z0 + Math.min(...ns) >= c.bgap - 0.6, tag + ' detal boru boşluğuna girir: ' + c.name);
         b.parts.filter(x => /^Dekor yan/.test(x.name)).forEach(x => ok((Math.abs(z0 + x.box.z) < 0.6 || (c.obst || []).some(q => q.d > 0 && q.x < x.box.x + x.box.sx && q.x + q.w > x.box.x && x.box.z >= q.d - 0.6 && x.box.z <= q.d + 6)) && Math.abs(x.box.z + x.box.sz - b.D - b.extF) < 0.6, tag + ' yan panel divara çatmır: ' + c.name)); }
-      else if (tl.includes(c.krole) || c.kantT) { const need = c.krole === 'fridge' || c.kantT ? Math.max(KD.tall, E.kitFridgeD(P.o, 18)) : KD.tall; ok(it.D >= KD.tall - 1.1 && it.D <= need + 1.1 && c.bgap === 0, tag + ' penal dəzgah dərinliyində deyil: ' + c.name + ' ' + it.D + ' ≠ ' + KD.tall); } }); }
+      else if (tl.includes(c.krole) || c.kantT) { const TD = E.kitTallD(P.o, 18), FD = Math.max(KD.tall, E.kitFridgeD(P.o, 18)), lo = c.krole === 'fridge' ? KD.tall : c.kantT ? Math.min(TD, KD.tall) : TD, need = c.krole === 'fridge' ? FD : c.kantT ? Math.max(TD, FD) : TD; ok(it.D >= lo - 1.1 && it.D <= need + 1.1 && c.bgap === 0, tag + ' penal dəzgah dərinliyində deyil: ' + c.name + ' ' + it.D + ' ≠ ' + TD); } }); }
   // 6) xüsusi modullar
   cabs.filter(c => c.appl === 'dw').forEach(c => { const b = E.build(c, S); ok(b.parts.length >= 1 && b.parts.every(q => q.group === 'door' || q.group === 'trim') && b.worktop, tag + ' qabyuyan yerində korpus kəsilir'); });
   cabs.filter(c => c.appl === 'fridge').forEach(c => ok(E.build(c, S).parts.length === 0, tag + ' sərbəst soyuducu yerində detal var'));

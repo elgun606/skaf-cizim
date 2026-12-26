@@ -7894,7 +7894,7 @@ function normFreePanel(p, S) {
   if (!FREE_SHAPES[o.shape]) o.shape = 'rect';
   if (!FREE_ORIENT[o.orient]) o.orient = 'flat';
   o.name = String(o.name || 'Panel').slice(0, 40);
-  o.w = clamp(num(o.w, 600), 20, 6000); o.h = clamp(num(o.h, 400), 20, 6000);
+  o.w = clamp(num(o.w, 600), 15, 6000); o.h = clamp(num(o.h, 400), 20, 6000);
   if (o.shape === 'circle') o.h = o.w;
   o.r = clamp(num(o.r), 0, Math.min(o.w, o.h) / 2);
   if (o.shape === 'rect' && o.r > 0 && typeof o.rc === 'string' && /^(tl|tr|bl|br)( (tl|tr|bl|br)){0,3}$/.test(o.rc)) { if (o.rc.split(' ').length > 3) delete o.rc; } else delete o.rc;   // yalnız seçilən künclər yumru
@@ -9282,7 +9282,7 @@ function buildCorner(cab, S, pg) {
       const CL0 = tf + 1 + 2, pk0 = K.cplank > 0 ? K.cplank : CL0, auto = !(K.cplank > 0);
       // standart: künc dirəyi — iki qapının arxasındakı 18×18 boşluğa oturan bir dar planka; öndən görünmür, qapılar ~3 mm aralı görüşür, hər biri ayrıca açılır
       const post = !fold && auto && K.cj !== 'strip';
-      if (post) { rot('Künc dirəyi (qapıların arxasında)', K.pm === 'body' ? 'body' : 'facade', tf, dh, tf, D2q + 1 + tf / 2, dy, Dq + 1 + tf / 2, 0, { group: 'trim', edges: [FA, FA, FA, FA], cplank: 'auto' }); hw.confirmat += 3; }
+      if (post) { rot('Künc dirəyi (dayaq reykası, qapıların arxasında)', K.pm === 'body' ? 'body' : 'facade', tf, dh, tf, D2q + 1 + tf / 2, dy, Dq + 1 + tf / 2, 0, { group: 'trim', edges: [FA, FA, 0, 0], cplank: 'auto' }); hw.confirmat += 3; }
       const pk = fold || post ? 0 : Math.min(pk0, Math.max(0, W - D2q - 150), Math.max(0, W2 - Dq - tf - 1 - 150));
       if (pk > 0) {
         const nm = auto ? 'Künc bağlayıcı planka' : 'Künc planka';
@@ -9290,9 +9290,9 @@ function buildCorner(cab, S, pg) {
         rot(nm + ' (B qanadı)', K.pm === 'body' ? 'body' : 'facade', pk - gap / 2, dh, tf, D2q + tf / 2 + 1, dy, Dq + tf + 1 + (pk - gap / 2) / 2, Math.PI / 2, { group: 'trim', edges: [FA, FA, FA, FA], cplank: auto ? 'auto' : 'user' });
         hw.confirmat += 4;
       }
-      const CL = fold || pk > 0 ? 0 : CL0;
+      const CL = fold || pk > 0 ? 0 : post ? tf + 1 + Math.max(3, gap) - gap / 2 : CL0;   // qapı ilə dirək / o biri qapının üzü arası zazor qədər (ən azı 3 mm)
       const sA = D2q + pk + CL, runA = W - sA, kA = fold ? 1 : K.dA >= 0 ? K.dA : Math.max(1, Math.round(runA / 450));
-      const sB = post ? Dq + CL0 : Dq + tf + 1 + pk + CL, runB = W2 - sB, kB = fold ? 1 : K.dB >= 0 ? K.dB : Math.max(1, Math.round(runB / 450));
+      const sB = post ? Dq + CL : Dq + tf + 1 + pk + CL, runB = W2 - sB, kB = fold ? 1 : K.dB >= 0 ? K.dB : Math.max(1, Math.round(runB / 450));
       // i — küncdən sayılan qapı; avtomatik: tək qapı kənardan, cüt qapılar ortadan açılır
       const side = (hs, k, i) => (hs[i] === 'c' || hs[i] === 'o') ? hs[i] : (k === 1 ? 'o' : i < k / 2 ? 'c' : 'o');
       const boards = [];   // petlə plankası: qapının petlə kənarı yan panelə düşmürsə, içəridə 100 mm planka (petlə ona vurulur)

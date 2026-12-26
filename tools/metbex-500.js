@@ -85,7 +85,7 @@ function gen(n) {
     upper: { on: yes(0.9), H: pick([700, 700, 720, 900, rin(500, 960, 10)]), gap: pick([600, 600, 550, rin(450, 750, 10)]), D: pick([350, 350, 320, rin(260, 390, 10)]) },
     ant: { on: yes(0.35), H: pick([0, 0, 350, rin(200, 600, 10)]), depth: pick(['upper', 'tall']), handle: pick(['same', 'push']), top: pick(['between', 'over']), bot: pick(['between', 'under', 'rails', 'rails']) },
     sink: { W: pick([500, 600, 780, 800, 900, rin(400, 1000, 10)]), pin: pin(A, 'c') }, sinkCorner: yes(0.2),
-    dw: pick([0, 450, 600, 600]), wm: { type: pick(['none', 'none', 'none', 'built', 'free']), W: pick([600, 450]), at: pick(['own', 'hob']) },
+    dw: pick([0, 450, 600, 600]), wm: { type: pick(['none', 'none', 'none', 'built', 'free']), W: pick([600, 450]), at: pick(['own', 'hob']) }, cornerSplit: pick(['none', 'none', 'A', 'B']), cornerSplitUp: pick(['none', 'none', 'A', 'B']),
     hob: { W: pick([300, 450, 600, 600, 750, 900]), gas: yes(0.6), pin: pin(A, 'c') },
     oven: { place: pick(['hob', 'hob', 'tall', 'none']), W: pick([595, 595, 450, 600]), H: pick([595, 595, 455]) },
     mw: { place: pick(['none', 'none', 'upper', 'tall']), W: pick([595, 500]), H: pick([380, 390]) },

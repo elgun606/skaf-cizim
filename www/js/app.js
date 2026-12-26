@@ -1375,21 +1375,17 @@ function kitQuickHTML(c) {
   { const aj = antJoinState(c); if (aj) h += `<div class="fld ka"><span>Antresol ilə yan panellər (bakavin)</span>${kqAll1('antJ', aj)}<div class="seg" role="group" style="flex-wrap:wrap">${ANTJ_L.map(([v, l]) => `<button type="button" data-act="antJ" data-i="${esc(c.id)}" data-v="${v}" aria-pressed="${aj === v}">${l}</button>`).join('')}</div></div>`; }
   { const q = E.hidList({ cabinets: [c] }, S)[0]; if (q && q.max >= E.HID_H[0]) h += `<div class="fld ka"><span>Üst siyirmənin içində gizli qaşıq siyirməsi</span>${kqAll1('hidM', q.hid || 0)}<div class="seg" role="group">${[0, 70, 90, 110].filter(v => v <= q.max).map(v => `<button type="button" data-act="hidM" data-i="${esc(c.id)}" data-v="${v}" aria-pressed="${q.hid === v}">${v ? v + ' mm' : 'Yox (standart)'}</button>`).join('')}</div></div>`; }
   if (I.accKeys.length) h += kqRow(seg('Aksesuar (qiymətə düşür)', I.accKeys.map(k => b('acc', k, (I.acc[k] > 0 ? '✓ ' : '+ ') + (KQ_ACC_T[k] || k), I.acc[k] > 0))), kqToBtn('acc', I.accKeys.map(k => k + ':' + (I.acc[k] > 0 ? 1 : 0)).join(), G0, ['base', 'wall', 'tall']));
-  if (I.canGrow) {
-    const to = w => w === 'wall' ? 'divara qədər (' + fmt(P().kit ? (P().kit.wallGap ?? 20) : 0) + ' mm montaj boşluğu qalır)' : 'qonşu modula qədər';
-    h += `<div class="fld"><span>Boş yerə uzat</span><div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn" data-act="kqGrow" data-v="L"${I.gapL < 1 ? ' disabled' : ''}>◀ Sola uzat${I.gapL >= 1 ? ' +' + fmt(I.gapL) + ' mm' : ''}</button><button type="button" class="btn" data-act="kqGrow" data-v="R"${I.gapR < 1 ? ' disabled' : ''}>Sağa uzat${I.gapR >= 1 ? ' +' + fmt(I.gapR) + ' mm' : ''} ▶</button></div>
-      <span class="info">${I.gapL < 1 && I.gapR < 1 ? 'Hər iki tərəf doludur.' : [I.gapL >= 1 ? 'Solda ' + fmt(I.gapL) + ' mm boş — ' + to(I.gapLb) : '', I.gapR >= 1 ? 'Sağda ' + fmt(I.gapR) + ' mm boş — ' + to(I.gapRb) : ''].filter(Boolean).join(' · ') + '. Qonşu modullar yerində qalır.'}</span></div>`;
-  }
+  h += growHTML(c, I);
   if (!h) return '';
   return kqWrap(h);
 }
 // ── En dəyişəndə tətbiq soruşur: yer hansı moduldan götürülsün (daralsın / çıxsın), daralanda — kimə verilsin ──
 const kwCalc = (p, k) => k.rest ? E.kitWRest(p, S, k.id, k.W, k.side, { how: k.rest, role: k.role }) : E.kitWSet(p, S, k.id, k.W, k.side, k.pick, k.free);
 const kwOn = () => { const c = C(); return !!(ui.kw && c && ui.kw.id === c.id && ui.kw.from === c.W); };
-function kwAsk(W, mod) { const c = C(), p = P(); if (!c || !c.kis || !p.plan || !p.plan.on || !(W > 0)) return false; if (Math.abs(W - c.W) < 0.5) { ui.kw = null; kwDraw(); return true; }
-  if (kwOn() && ui.kw.W === W && !mod) return true; ui.rp = null; ui.sw = null; let g = null, I = null; try { I = E.kitWInfo(p, S, c.id, W, 'R') || E.kitWInfo(p, S, c.id, W, 'L'); g = I && I.rows.length ? E.kitWSuggest(p, S, c.id, W) : null; } catch (e) { logErr(e, 'kw'); return false; }
-  if (!I || !I.rows.length) return false; const any = ['R', 'L'].some(s => { const q = E.kitWInfo(p, S, c.id, W, s); return q && q.rows.some(k => q.row[k].seq.some(z => z.cut || z.del)); }); if (!any) return false;
-  ui.kw = { id: c.id, from: c.W, W, side: g ? g.side : 'R', pick: g ? g.pick : {}, free: g ? g.free : {}, mod }; kwDraw(); setTimeout(() => { const b = $(kbOpen() ? '#shKit [data-kwb] .kw' : '#kwBox .kw'); if (!b) return; const q = b.getBoundingClientRect(); if (q.top < 70 || q.top > innerHeight - 200) b.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60); return true; }
+function kwAsk(W, mod, side, v3) { const c = C(), p = P(); if (!c || !c.kis || !p.plan || !p.plan.on || !(W > 0)) return false; if (Math.abs(W - c.W) < 0.5) { ui.kw = null; kwDraw(); return true; }
+  if (kwOn() && ui.kw.W === W && !mod && !side) return true; ui.rp = null; ui.sw = null; let g = null, I = null; try { I = E.kitWInfo(p, S, c.id, W, 'R') || E.kitWInfo(p, S, c.id, W, 'L'); g = I && I.rows.length ? (side && E.kitWSuggest(p, S, c.id, W, { sides: [side] })) || E.kitWSuggest(p, S, c.id, W) : null; } catch (e) { logErr(e, 'kw'); return false; }
+  if (!I || !I.rows.length) return false; const any = ['R', 'L'].some(s => { const q = E.kitWInfo(p, S, c.id, W, s); return q && q.rows.some(k => q.row[k].seq.some(z => z.cut || z.del)); }); if (!any && !(side && W < c.W)) return false;
+  ui.kw = { id: c.id, from: c.W, W, v3: !!v3, side: g ? g.side : side || 'R', pick: g ? g.pick : {}, free: g ? g.free : {}, mod }; kwDraw(); setTimeout(() => { const b = $(kbOpen() ? '#shKit [data-kwb] .kw' : '#kwBox .kw'); if (!b) return; const q = b.getBoundingClientRect(); if (q.top < 70 || q.top > innerHeight - 200) b.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60); return true; }
 function kwDraw() { const h = kwHTML(), q = rpHTML(); modBar(); document.querySelectorAll('#kwBox,[data-kwb]').forEach(b => { b.innerHTML = h; }); document.querySelectorAll('[data-rpb]').forEach(b => { b.innerHTML = q; }); kwrDraw(); }
 // ── 3D-də seçilmiş modulun paneli: sil, əvəz et, kopyala — sol paneldə axtarmadan; sual da 3D-nin üstündə açılır ──
 const m3Name = c => { let l = ''; try { l = E.kitLetters(P(), S)[c.id] || ''; } catch (e) { logErr(e, 'm3'); } return `${l ? `<i class="klet">${esc(l)}</i>` : ''}<b>${esc(c.name)}</b> <span class="info">${fmt(c.W)} mm</span>`; };
@@ -1398,8 +1394,8 @@ function modBar() {
   if (pm) { const h = on ? `<span>${m3Name(c)}</span><button type="button" class="btn danger" data-act="m3Del">${ICO.trash} Modulu sil</button>` : ''; if (pm.innerHTML !== h) pm.innerHTML = h; }
   let bar = v.querySelector('.modbar'); if (!on || ui.meas || ui.cbPick) { if (bar) bar.remove(); return; }
   if (!bar) { bar = document.createElement('div'); bar.className = 'modbar'; bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Seçilmiş modul'); v.appendChild(bar); }
-  const q = (ui.rp && ui.rp.v3) || (ui.sw && ui.sw.v3) ? rpHTML(true) : '', un = ui.kwRes && ui.kwRes.sig === kwSig(p) || (ui.m3u && ui.m3u === kwSig(p)); bar.classList.toggle('ask', !!q);
-  bar.innerHTML = q || `<span class="m3n">${m3Name(c)}</span><span class="m3b">${un ? '<button type="button" class="btn" data-act="undo">↶ Geri qaytar</button>' : ''}<button type="button" class="btn danger" data-act="m3Del">${ICO.trash} Sil</button>${modActs(c, 'm3Rep', 'm3Sw')}<button type="button" class="btn" data-act="dupCab" aria-label="Kopyala" title="Kopyala">${ICO.copy}</button><button type="button" class="btn" data-act="m3X" aria-label="Seçimi götür" title="Seçimi götür">✕</button></span>`;
+  const q = (ui.rp && ui.rp.v3) || (ui.sw && ui.sw.v3) ? rpHTML(true) : ui.gw === c.id && growHTML(c) ? kwHTML(true) || `<div class="stdbox kw rpq"><div>${m3Name(c)}</div>${growHTML(c)}<div class="row"><button type="button" class="btn ghost" data-act="m3Gw">Bağla</button></div></div>` : '', un = ui.kwRes && ui.kwRes.sig === kwSig(p) || (ui.m3u && ui.m3u === kwSig(p)); bar.classList.toggle('ask', !!q);
+  bar.innerHTML = q || `<span class="m3n">${m3Name(c)}</span><span class="m3b">${un ? '<button type="button" class="btn" data-act="undo">↶ Geri qaytar</button>' : ''}<button type="button" class="btn danger" data-act="m3Del">${ICO.trash} Sil</button>${modActs(c, 'm3Rep', 'm3Sw')}${growHTML(c) ? '<button type="button" class="btn" data-act="m3Gw">↔ Eni</button>' : ''}${un && ui.kwRes && (ui.kwRes.w || {}).gaps && ui.kwRes.w.gaps.some(g => g.fill.kinds) ? '<button type="button" class="btn" data-act="m3Gap">Boş yerə modul qoy</button>' : ''}<button type="button" class="btn" data-act="dupCab" aria-label="Kopyala" title="Kopyala">${ICO.copy}</button><button type="button" class="btn" data-act="m3X" aria-label="Seçimi götür" title="Seçimi götür">✕</button></span>`;
 }
 // hər mətbəx modulunda eyni düymələr; künc modulunun yeri sabitdir — növü dəyişir
 const modActs = (c, r, w) => { if (!c.kis || !(c.pw >= 0) || !P().plan || !P().plan.on) return ''; const cor = E.isCornerKind(c.kind); return (cor && !(P().kit && E.kitCornerReps(P(), c).length) ? '' : `<button type="button" class="btn" data-act="${r}">${cor ? 'Künc növünü dəyiş' : 'Əvəz et'}</button>`) + (cor ? '' : `<button type="button" class="btn" data-act="${w}">Yerini dəyiş</button>`); };
@@ -1468,7 +1464,7 @@ function swAct(a, t) {
   p.cabinets = r.project.cabinets; if (r.project.kit) p.kit = r.project.kit; ui.sw = null; ui.gp = null; ui.gpM = []; ui.kreg = null; ui.cab = Math.max(0, p.cabinets.findIndex(c => c.id === id)); ui.sec = 0; ui.part = null; ui.hl = null;
   kwNote(p0, wi, 'yer dəyişdi ' + nm, r.note); kbCarry(p0.kit); touchP(); ensureCur(); renderOlcu(); mark3D(); renderTop(); kbSync(); toast('Yer dəyişdi: ' + nm + (r.note.length ? ' · ' + r.note[0] : ''));
 }
-function kwHTML() { if (!kwOn()) return ''; const p = P(), k = ui.kw, c = C(), d = k.W - c.W, up = d > 0; let r, LT = {}; try { r = kwCalc(p, k); LT = E.kitLetters(p, S); if (!r.I) r.I = (E.kitWSet(p, S, k.id, k.W, k.side, k.pick, k.free) || {}).I, r.w = r.w || {}, r.short = r.short || {}; } catch (e) { logErr(e, 'kw'); return ''; } if (!r.I) return '';
+function kwHTML(v3) { if (!kwOn()) return ''; if (ui.kw.v3 && $('#viewer').hidden) ui.kw.v3 = false; if (!!ui.kw.v3 !== !!v3) return ''; const p = P(), k = ui.kw, c = C(), d = k.W - c.W, up = d > 0; let r, LT = {}; try { r = kwCalc(p, k); LT = E.kitLetters(p, S); if (!r.I) r.I = (E.kitWSet(p, S, k.id, k.W, k.side, k.pick, k.free) || {}).I, r.w = r.w || {}, r.short = r.short || {}; } catch (e) { logErr(e, 'kw'); return ''; } if (!r.I) return '';
   const has = s => { const q = E.kitWInfo(p, S, k.id, k.W, s); return !!q && q.rows.some(x => q.row[x].seq.some(z => z.cut || z.del) || (up && q.row[x].free > 1)); }, sides = ['L', 'R'].filter(has);
   const rows = r.I.rows.map(x => { const X = r.I.row[x], Q = kwShow(X); if (k.side === 'L') Q.reverse();
     const chips = Q.map(q => { if (q.fix || !(q.cut || (q.del && up))) return kwOff(q, LT); const m = k.pick[q.id], z = r.w[x] && r.w[x].res.get(q.id), nw = z ? Math.round((q.W + z.dW) * 2) / 2 : q.W, t = m === 'del' ? 'çıxır' : m === 'cut' ? fmt(q.W) + ' → ' + fmt(nw) : fmt(q.W);
@@ -1486,9 +1482,10 @@ const GF_SIDE = { low: 'Alt sırada', up: 'Üst sırada' };
 function gapFillBtns(g, lt) {
   const f = g.fill, b = (h, t) => `<button type="button" class="btn ghost" data-act="gfGo" data-h="${h}" data-w="${g.wi}" data-r="${g.k}" data-a="${esc(g.l)}" data-b="${esc(g.r)}">${t}</button>`, W0 = id => fmt((P().cabinets.find(c => c.id === id) || {}).W || 0);
   return (f.L ? b('L', `<b>${esc(lt[0])}</b> <span class="info">${W0(g.l)} → ${fmt(f.L)}</span>`) : '') + (f.R ? b('R', `<b>${esc(lt[1])}</b> <span class="info">${W0(g.r)} → ${fmt(f.R)}</span>`) : '')
-    + (f.LR ? b('LR', `<b>${esc(lt[0])} + ${esc(lt[1])}</b> <span class="info">bərabər</span>`) : '') + (f.new ? b('new', `+ Yeni modul <span class="info">${f.new[0] > 1 ? f.new[0] + ' × ' : ''}${fmt(f.new[1])}</span>`) : '');
+    + (f.LR ? b('LR', `<b>${esc(lt[0])} + ${esc(lt[1])}</b> <span class="info">bərabər</span>`) : '') + (f.new && !f.kinds ? b('new', `+ Yeni modul <span class="info">${f.new[0] > 1 ? f.new[0] + ' × ' : ''}${fmt(f.new[1])}</span>`) : '')
+    + (f.kinds || []).map(q => b('put:' + q.r, `+ ${esc(q.name)} <span class="info">${q.need ? fmt(q.need) + ' mm qonşudan' : fmt(Math.min(q.W, g.mm))}</span>`)).join('');
 }
-function gapFillRow(g, lt, tag) { const B = gapFillBtns(g, lt); return `<div class="fld gfr"><span>${GF_SIDE[g.k]} <b>${esc(lt[0])}</b> ilə <b>${esc(lt[1])}</b> arası: <b>${fmt(g.mm)} mm</b> ${g.obj ? esc(g.obj) + ' yeridir' : 'boşdur'}${tag || ''}</span>${B ? `<div class="row kwr">${B}</div>` : g.obj ? '' : '<span class="info">qonşular cihaz moduludur — «Boşluqlar» bölməsindən planka qoya bilərsiniz</span>'}</div>`; }
+function gapFillRow(g, lt, tag) { const B = gapFillBtns(g, lt); return `<div class="fld gfr"><span>${GF_SIDE[g.k]} <b>${esc(lt[0] || 'divar')}</b> ilə <b>${esc(lt[1] || 'divar')}</b> arası: <b>${fmt(g.mm)} mm</b> ${g.obj ? esc(g.obj) + ' yeridir' : 'boşdur'}${tag || ''}</span>${B ? `<div class="row kwr">${B}</div>` : g.obj ? '' : '<span class="info">qonşular cihaz moduludur — «Boşluqlar» bölməsindən planka qoya bilərsiniz</span>'}</div>`; }
 // «Boşluqlar» bölməsində seçilmiş boşluq: planka əvəzinə modulla doldurmaq
 function gpFillHTML() { const g = ui.gp, p = P(), c = g && p.cabinets.find(q => q.id === g.id); if (!c) return ''; let L, LT; try { L = E.kitGapList(p, S, c.pw).filter(q => g.side === 'R' ? q.l === c.id : q.r === c.id); LT = E.kitLetters(p, S); } catch (e) { return ''; }
   return L.map(q => { const lt = [LT[q.l] || '', LT[q.r] || ''], B = gapFillBtns(q, lt); return B ? `<div class="fld gfr"><span>Plankasız: ${GF_SIDE[q.k].toLowerCase()} yeri modula ver</span><div class="row kwr">${B}</div></div>` : ''; }).join(''); }
@@ -1500,13 +1497,13 @@ function kwResHTML() {
       <div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn ghost" data-act="kwrX">Aydındır</button><button type="button" class="btn ghost" data-act="undo">Geri qaytar</button></div></div>`; }
   // yanında boş yer olan modul seçiləndə
   if (ui.pk || ui.pg) return ''; let L = [], LT = {}; try { L = E.kitGapList(p, S, c.pw).filter(g => (g.l === c.id || g.r === c.id) && g.mm >= 60 && Object.keys(g.fill).length && !g.obj); LT = L.length ? E.kitLetters(p, S) : {}; } catch (e) { logErr(e, 'gfl'); return ''; }
-  return L.length ? `<div class="stdbox kw gfbox"><b>Yanında boş yer var — nə edək?</b>${L.map(g => gapFillRow(g, [LT[g.l] || '', LT[g.r] || ''])).join('')}<span class="info">Hərfə toxunun — həmin modul enlənib boşluğu tutur.</span></div>` : '';
+  return L.length ? `<div class="stdbox kw gfbox"><b>Yanında boş yer var — nə edək?</b>${L.map(g => gapFillRow(g, [LT[g.l] || '', LT[g.r] || ''])).join('')}<span class="info">Hərfə toxunun — həmin modul enlənib boşluğu tutur; «+» — ora həmin modul qoyulur.</span></div>` : '';
 }
 const kwrDraw = () => document.querySelectorAll('[data-kwr]').forEach(b => { b.innerHTML = kwResHTML(); });
 function gfAct(a, d) {
   if (a === 'kwrX') { ui.kwRes = null; kwrDraw(); return; }
   const p = P(), cid = (C() || {}).id, p0 = E.clone(p), r = E.kitGapFill(p, S, { wi: +d.w, k: d.r, l: d.a, r: d.b }, d.h); if (!r.ok) { toast(r.msg); return; }
-  p.cabinets = r.project.cabinets; ui.kw = null; ui.pk = null; ui.gp = null; ui.cab = Math.max(0, p.cabinets.findIndex(c => c.id === cid)); ui.sec = 0; ui.part = null; ui.hl = null; ui.kreg = null; kwNote(p0, +d.w, 'boşluq doldu'); touchP(); renderOlcu(); mark3D(); renderTop(); kbSync(); toast(fmt(r.mm) + ' mm boş yer doldu');
+  p.cabinets = r.project.cabinets; if (r.project.kit) p.kit = r.project.kit; ui.kw = null; ui.pk = null; ui.gp = null; ui.cab = Math.max(0, p.cabinets.findIndex(c => c.id === (r.id || cid))); ui.sec = 0; ui.part = null; ui.hl = null; ui.kreg = null; kwNote(p0, +d.w, 'boşluq doldu', r.note); kbCarry(p0.kit); touchP(); ensureCur(); renderOlcu(); mark3D(); renderTop(); kbSync(); toast(fmt(r.mm) + ' mm boş yer doldu');
 }
 // 250 mm-dən dar modul: bir toxunuşla yanındakına qatılır
 function slimHTML(c) { if (!c.kis || c.W >= 250) return ''; let L = [], LT = {}; try { L = E.kitSlim(P(), S, c.id); LT = E.kitLetters(P(), S); } catch (e) { logErr(e, 'slim'); } if (!L.length) return '';
@@ -1517,7 +1514,7 @@ function kwAct(a, t) { if (a === 'kwSlim') { const p = P(), p0 = E.clone(p), r =
   if (a === 'kwRest') { k.pick = {}; k.rest = v; k.role = t.dataset.r || ''; kwDraw(); return; }
   if (a === 'kwFree') { k.free = Object.assign({}, k.free, { [v]: !k.free[v] }); kwDraw(); return; }
   if (a === 'kwSide') { k.side = v; k.pick = {}; k.free = {}; kwDraw(); return; }
-  if (a === 'kwNo') { ui.kw = null; renderCabArea(); kbSync(); return; }
+  if (a === 'kwNo') { ui.kw = null; renderCabArea(); modBar(); kbSync(); return; }
   if (a === 'kwRaw' && k.mod) { ui.kw = null; kitModForce(k.mod); kbSync(); return; }
   if (a === 'kwRaw') { const W = k.W; ui.kw = null; C().W = W; p.cabinets[ui.cab] = E.normCabinet(C(), S); touchP(); renderOlcu(); mark3D(); renderTop(); kbSync(); toast('Yalnız bu modulun eni dəyişdi'); return; }
   const id = k.id, W0 = k.from, r = kwCalc(p, k); if (!r.ok) { toast(r.msg); return; }
@@ -1544,8 +1541,8 @@ function rpHTML(v3) {
     <div class="seg" role="group" style="flex-wrap:wrap">${giv ? b('give', 'Qonşu modula ver') : ''}${R.rep.length ? b('new', R.corner ? 'Başqa növ qoy' : 'Başqa modul qoy') : ''}${R.plank ? b('plank', 'Planka qoy') : ''}${R.corner ? '' : b('empty', 'Boş qalsın')}</div>`;
   if (k.how === 'give') h += `<span>Hərfə toxunun — yer həmin modula verilir. Bir neçəsini seçsəniz, bərabər bölünür.</span>` + R.rows.map(x => { const Q = R.give[x].slice(), L = Q.filter(q => q.side === 'L').reverse(), M = Q.filter(q => q.side === 'R'), ch = q => `<button type="button" class="btn ghost" data-act="rpPick" data-i="${esc(q.id)}" aria-pressed="${!!k.pick[q.id]}" title="${esc(q.name)}"><b>${esc(LT[q.id] || '')}</b> <span class="info">${fmt(q.W)}${k.pick[q.id] && nw(q.id) ? ' → ' + fmt(nw(q.id)) : ''}</span></button>`;
       return `<div class="fld"><span>${KW_ROW[x]}</span><div class="row kwr" style="align-items:center">${L.map(ch).join('')}<span class="rpx" aria-label="çıxan modul">✕ ${esc(LT[c.id] || '')}</span>${M.map(ch).join('')}${Q.length ? '' : ' <span class="info">bu sırada enlənən qonşu yoxdur — yer boş qalır</span>'}</div></div>`; }).join('');
-  if (k.how === 'new') { const o = R.rep.find(q => q.r === k.role) || R.rep[0]; h += `<div class="row kwr">${R.rep.map(q => `<button type="button" class="btn ghost" data-act="rpRole" data-v="${q.r}" aria-pressed="${q === o}">${esc(q.name)}${Math.abs(q.W - R.W) > 1 ? ` <span class="info">${fmt(q.W)}${q.need ? ' · +' + fmt(q.need) + ' yer' : ''}</span>` : ''}</button>`).join('')}</div>`;
-    if (o.need) { const g = k.w || o.sg, J = E.kitWInfo(p, S, k.id, o.W, g.side); if (J) h += `<div class="fld"><b>${fmt(o.need)} mm haradan götürülsün?</b><span>${fmt(R.W)} → ${fmt(o.W)}. Hərfə toxunun — həmin modul daralır, × — tam çıxır.</span></div>${waySide(g, 'rpWay', '')}${wayHTML(J, g, r.st || {}, LT, true, 'rpWay', '', [k.id])}`; }
+  if (k.how === 'new') { const o = R.rep.find(q => q.r === k.role) || R.rep[0]; h += `<div class="row kwr">${R.rep.map(q => `<button type="button" class="btn ghost" data-act="rpRole" data-v="${q.r}" aria-pressed="${q === o}">${esc(q.name)}${Math.abs(q.W - R.W) > 1 ? ` <span class="info">${fmt(q.W)}${q.hard ? ' · yer çatmır' : q.need ? ' · +' + fmt(q.need) + ' yer' : ''}</span>` : ''}</button>`).join('')}</div>${(R.have || []).length ? `<div class="fld"><span>Mətbəxdə artıq var — yerini bununla dəyiş</span><div class="row kwr">${R.have.map(q => `<button type="button" class="btn ghost" data-act="rpHave" data-v="${esc(q.id)}"><b>${esc(LT[q.id] || '')}</b> ${esc(q.name)}</button>`).join('')}</div></div>` : ''}`;
+    if (o.need) { const g = k.w || o.sg, J = g.side === 'B' ? null : E.kitWInfo(p, S, k.id, o.W, g.side); if (g.side === 'B') h += `<div class="fld"><b>${fmt(o.need)} mm haradan götürülsün?</b><span>Bir tərəfdə yer çatmır — hər iki tərəfdən bir az götürülür <span class="info">(standart)</span>. Tərəfi özünüz də seçə bilərsiniz.</span></div>${waySide(g, 'rpWay', '')}`; if (J) h += `<div class="fld"><b>${fmt(o.need)} mm haradan götürülsün?</b><span>${fmt(R.W)} → ${fmt(o.W)}. Hərfə toxunun — həmin modul daralır, × — tam çıxır.</span></div>${waySide(g, 'rpWay', '')}${wayHTML(J, g, r.st || {}, LT, true, 'rpWay', '', [k.id])}`; }
     if (o.max > 1) h += `<div class="fld"><span>Neçə modul</span><div class="seg" role="group">${Array.from({ length: o.max }, (_, j) => `<button type="button" data-act="rpN" data-v="${j + 1}" aria-pressed="${k.n === j + 1}">${j + 1} × ${fmt(Math.round(R.W / (j + 1)))}</button>`).join('')}</div></div>`; }
   const nt = r.ok ? r.note.concat(r.warn.slice(0, 2)) : [r.msg]; if (nt.length) h += `<span class="info">${r.ok ? 'Nəticə: ' : ''}${esc(nt.join(' · '))}</span>`;
   return h + `<div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn pri" data-act="rpGo"${r.ok ? '' : ' disabled'}>Tətbiq et</button><button type="button" class="btn ghost" data-act="rpNo">Ləğv et</button></div></div>`;
@@ -1556,6 +1553,7 @@ function rpAct(a, t) {
   if (a === 'rpHow') { k.how = v; if (v === 'give' && !Object.keys(k.pick).length) { const R = E.kitRepInfo(p, S, k.id); R.rows.forEach(x => { const q = R.give[x].find(z => z.near) || R.give[x][0]; if (q) k.pick[q.id] = 1; }); } kwDraw(); return; }
   if (a === 'rpPick') { const x = Object.assign({}, k.pick); if (x[t.dataset.i]) delete x[t.dataset.i]; else x[t.dataset.i] = 1; k.pick = x; kwDraw(); return; }
   if (a === 'rpWay') { const o = E.kitRepInfo(p, S, k.id).rep.find(q => q.r === k.role); k.w = wayPick(k.w || (o && o.sg) || { side: 'R', pick: {}, free: {} }, t.dataset.i, v); kwDraw(); return; }
+  if (a === 'rpHave') { const v3 = k.v3; ui.rp = null; if (swAsk(ui.cab, v3)) { ui.sw.to = v; kwDraw(); } else toast('Bu modulla yer dəyişmək olmur'); return; }
   if (a === 'rpRole') { k.role = v; k.w = null; const o = E.kitRepInfo(p, S, k.id).rep.find(q => q.r === v); k.n = Math.min(k.n, o ? o.max : 1); kwDraw(); return; }
   if (a === 'rpN') { k.n = +v; kwDraw(); return; }
   const c = C(), r = E.kitRep(p, S, k.id, rpQ(k)); if (!r.ok) { toast(r.msg); return; }
@@ -1580,7 +1578,7 @@ function kbHTML() {
   return `<details class="box kstep" data-ks="mods"${on ? ' open' : ''}><summary><span class="kst">Modulları dəyiş</span><span class="tag">böyüt, kiçilt, sil, əvəz et, yerini dəyiş</span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="kbody" id="kbMods">
     <p class="info" style="margin:0">Modula toxunun. Dəyişiklik dərhal mətbəxə keçir, qalan modullar yerində qalır. ↶ geri qaytarır.</p>
     ${W.map(wi => (W.length > 1 ? `<b class="small">${esc(PLAN_N(wi))}</b>` : '') + kbSvg(p, L, LT, wi)).join('')}
-    ${c ? `<div class="stdbox kbsel"><b>${esc(LT[c.id] ? LT[c.id] + ' — ' : '')}${esc(c.name)}</b><div class="row" style="gap:6px;flex-wrap:wrap;align-items:center">${cor || c.appl ? `<span class="info">${fmt(c.W)} mm${c.appl ? ' (cihazın enindədir)' : ''}</span>` : `<label class="row" style="gap:6px;align-items:center"><span>Eni</span><div class="inpmm" data-u="mm" style="max-width:120px"><input class="inp" inputmode="decimal" id="kbW" value="${fin(kwOn() ? ui.kw.W : c.W)}" aria-label="Modulun eni"></div></label><button type="button" class="btn" data-act="kbW">Dəyiş</button>`}${modActs(c, 'repCab', 'swCab')}<button type="button" class="btn danger" data-act="delCab">${ICO.trash} Sil</button><button type="button" class="btn ghost" data-act="kbEd">Tam redaktə</button></div></div>` : ''}
+    ${c ? `<div class="stdbox kbsel"><b>${esc(LT[c.id] ? LT[c.id] + ' — ' : '')}${esc(c.name)}</b><div class="row" style="gap:6px;flex-wrap:wrap;align-items:center">${cor || c.appl ? `<span class="info">${fmt(c.W)} mm${c.appl ? ' (cihazın enindədir — 45 / 60 sm üçün «Əvəz et»)' : ''}</span>` : `<label class="row" style="gap:6px;align-items:center"><span>Eni</span><div class="inpmm" data-u="mm" style="max-width:120px"><input class="inp" inputmode="decimal" id="kbW" value="${fin(kwOn() ? ui.kw.W : c.W)}" aria-label="Modulun eni"></div></label><button type="button" class="btn" data-act="kbW">Dəyiş</button>`}${modActs(c, 'repCab', 'swCab')}<button type="button" class="btn danger" data-act="delCab">${ICO.trash} Sil</button><button type="button" class="btn ghost" data-act="kbEd">Tam redaktə</button></div>${growHTML(c)}${splitHTML(c)}</div>` : ''}
     <div data-kwb>${kwHTML()}</div><div data-rpb>${rpHTML()}</div><div data-kwr>${kwResHTML()}</div></div></details>`;
 }
 function kbAct(a, t) {
@@ -1666,13 +1664,37 @@ function kqSet(k, v) {
   if (k === 'fk') { fkDone(E.setFacKind(P(), S, 'all', v, { ids: [C().id] }), C().name); return; }
   kqApply(E.kitQuick(P(), S, ui.cab, k, v));
 }
-function kqGrow(side) {
-  if (!pinOK(ui.cab)) { renderCabArea(); return; }
-  const W0 = C().W, r = E.kitModGrow(P(), S, ui.cab, side);
-  kqApply(r, r.ok ? '«' + r.project.cabinets[ui.cab].name + '» ' + (side === 'L' ? 'sola' : 'sağa') + ' uzandı · en ' + fmt(W0) + ' → ' + fmt(r.W) + ' mm' + (r.capped ? ' (ən böyük en) — ' + fmt(r.left) + ' mm boş qaldı, ora ayrıca modul qoyun' : '') : '');
+// L-künc modulu: iki qanadın arası açıq qalsın və ya bir qanad arakəsmə ilə bağlansın
+const SPLIT_T = [['none', 'Açıq — iki qanad birləşir (standart)'], ['A', 'A bağlansın — B küncə qədər uzun'], ['B', 'B bağlansın — A küncə qədər uzun']];
+function splitHTML(c) {
+  if (!c || ui.all || !c.corner || c.corner.type === 'diag') return ''; const K = c.corner, v = K.split || 'none', aS = K.side === 'right' ? 'sol tərəf' : 'sağ tərəf', bS = K.side === 'right' ? 'sağ tərəf' : 'sol tərəf'; if (c.ksink) return '<span class="info">Künc moykasında iki qanadın arası açıq qalır — çanaq və sifon oradadır.</span>';
+  return `<div class="fld spbox"><span>İki qanadın arası</span><div class="seg" role="group" style="flex-wrap:wrap">${SPLIT_T.map(([k, l]) => `<button type="button" data-act="cSplit" data-v="${k}" aria-pressed="${v === k}">${k === 'none' ? l : `${k} bağlansın (${k === 'A' ? aS : bS})`}</button>`).join('')}</div><span class="info">${v === 'A' ? 'A qanadı (' + aS + ') arakəsmə ilə ayrıca göz olur, künc B qanadına (' + bS + ') qalır — onun rəfləri küncə qədər uzanır.' : v === 'B' ? 'B qanadı (' + bS + ') arakəsmə ilə ayrıca göz olur, künc A qanadına (' + aS + ') qalır — onun rəfləri küncə qədər uzanır.' : K.rod && K.rod !== 'none' ? 'Asılqan olduğu üçün qanadlar onsuz da arakəsmə ilə ayrılır.' : 'Arakəsmə yoxdur — hər iki qapıdan bütün künc görünür.'}</span></div>`;
+}
+const GROW_ST = [10, 50, 100, 150], growStep = () => (ui.gwStep >= 1 ? ui.gwStep : 50);
+// Modulun hər iki yanı: uzat və qısalt. Boş yer varsa birbaşa, doludursa — «hansı modul kiçilsin / böyüsün» sualı açılır
+function growHTML(c, I) {
+  if (!c || ui.all || !c.kis || !(c.pw >= 0) || !P().plan || !P().plan.on || E.isCornerKind(c.kind)) return ''; try { I = I || E.kitQuickInfo(P(), S, ui.cab); } catch (e) { logErr(e, 'grow'); return ''; } if (!I || !I.canGrow) return '';
+  const d = growStep(), b = (v, k, l, x) => `<button type="button" class="btn${x || ''}" data-act="kqGrow" data-v="${v}" data-d="${k}">${l}</button>`, side = (v, nm, gap, w) => `<div class="gwside"><b>${nm}</b><span class="info">${gap >= 1 ? fmt(gap) + ' mm boş yer var' : w === 'wall' ? 'divardır' : 'doludur'}</span>${v === 'L' ? b(v, 'up', '◀ Uzat +' + fmt(d)) + b(v, 'down', '▶ Qısalt −' + fmt(d), ' ghost') : b(v, 'up', 'Uzat +' + fmt(d) + ' ▶') + b(v, 'down', 'Qısalt −' + fmt(d) + ' ◀', ' ghost')}${gap >= 1 && Math.abs(gap - d) > 0.5 ? b(v, 'full', 'Boş yeri tut +' + fmt(gap), ' ghost') : ''}</div>`;
+  return `<div class="fld gwbox"><span>Sola / sağa uzat, qısalt <span class="info">indi ${fmt(c.W)} mm</span></span>
+    <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center"><span class="info">Addım</span><div class="seg" role="group" aria-label="Addım">${GROW_ST.map(v => `<button type="button" data-act="kqStep" data-v="${v}" aria-pressed="${d === v}">${v}</button>`).join('')}</div><div class="inpmm" data-u="mm" style="max-width:110px"><input class="inp gwin" inputmode="decimal" value="${fin(d)}" aria-label="Neçə mm"></div></div>
+    <div class="gwrow">${side('L', 'Sol tərəf', I.gapL, I.gapLb)}${side('R', 'Sağ tərəf', I.gapR, I.gapRb)}</div>
+    <span class="info">Yer doludursa sual açılır: hansı modul kiçilsin və ya böyüsün.</span></div>`;
+}
+const growDraw = () => { const c = C(), h = growHTML(c); if (h) document.querySelectorAll('.gwbox').forEach(b => { b.outerHTML = h; }); };
+function kqGrow(side, how) {
+  const c = C(); if (!c) return; if (!pinOK(ui.cab)) { renderCabArea(); return; } const W0 = c.W, d = growStep(), sd = side === 'L' ? 'sola' : 'sağa', v3 = ui.gw === c.id; let I = null; try { I = E.kitQuickInfo(P(), S, ui.cab); } catch (e) { logErr(e, 'grow'); } if (!I) return;
+  ui.rp = null; ui.sw = null; ui.kwRes = null;
+  if (how !== 'down') { const gap = side === 'L' ? I.gapL : I.gapR;
+    if (how === 'full' || gap >= d - 0.5) { const r = E.kitModGrow(P(), S, ui.cab, side, how === 'full' ? undefined : d); ui.kw = null; kqApply(r, r.ok ? '«' + r.project.cabinets[ui.cab].name + '» ' + sd + ' uzandı · en ' + fmt(W0) + ' → ' + fmt(r.W) + ' mm' + (r.capped ? ' (ən böyük en) — ' + fmt(r.left) + ' mm boş qaldı, ora ayrıca modul qoyun' : '') : ''); kbSync(); return; }
+    if (W0 + d > 1200.5) { toast('Modul ən çox 1200 mm enində ola bilər — yanına ayrıca modul qoyun'); return; }
+    if (kwAsk(W0 + d, null, side, v3)) { if (ui.kw && ui.kw.side !== side) toast((side === 'L' ? 'Solda' : 'Sağda') + ' kiçilən modul yoxdur — yer o biri tərəfdən götürülür'); return; }
+    toast('Yanındakı modullar daralmır — cihaz və künc modulları öz enindədir'); return; }
+  if (W0 - d < 150) { toast('Modul 150 mm-dən dar olmur — addımı azaldın'); return; }
+  if (!kwAsk(W0 - d, null, side, v3)) toast('Bu modulu qısaltmaq olmur');
 }
 function kitModBind() {
   document.addEventListener('change', e => { const t = e.target; if (t && t.dataset && t.dataset.k === 'c.W' && ui.kw && C() && Math.abs(parseFloat(String(t.value).replace(',', '.')) - C().W) < 0.5) { ui.kw = null; kwDraw(); } }, true);
+  document.addEventListener('change', e => { const t = e.target; if (t && t.classList && t.classList.contains('gwin')) { const v = parseFloat(String(t.value).replace(',', '.')); if (v >= 1 && v <= 1000) ui.gwStep = Math.round(v * 2) / 2; else toast('1–1000 mm yazın'); growDraw(); } }, true);
   document.addEventListener('change', e => { const t = e.target; if (t && t.dataset && t.dataset.kqto !== undefined && t.value) { const g = t.value; t.value = ''; kqTo(t.dataset.k, t.dataset.v, g); } });
   document.addEventListener('click', e => { const t = e.target;
     if (t.closest && t.closest('[data-all-on]')) { allOn(); return; }
@@ -2550,6 +2572,7 @@ function cornerEdHTML(c, b) {
       ${K.rod !== 'none' ? '<p class="info" style="margin:0">Asılqanlı qanadda üstdə bir papaq rəfi olur, rəflər o biri qanaddadır. Qanadlar arakəsmə ilə ayrılır.</p>' : ''}` : ''}
     ${L ? `<div class="fld"><span>Alt, üst panel və rəflərin birləşməsi</span>${seg('c.corner.joint', K.joint || 'A', [['A', 'A qanadı uzun (' + aS + ')'], ['B', 'B qanadı uzun (' + bS + ')'], ['cnc', 'Bütöv L — CNC-də kəsilir']])}</div>
       <p class="info" style="margin:0">${K.joint === 'cnc' ? 'Hər panel bir parça L kimi kəsilir — birləşmə yeri yoxdur, iç küncdəki kəsik CNC-də açılır (qiymətə CNC işi düşür).' : K.joint === 'B' ? 'B qanadının (' + bS + ') detalları tam uzunluqdadır, A qanadınınkılar ona söykənir.' : 'A qanadının (' + aS + ') detalları tam uzunluqdadır, B qanadınınkılar ona söykənir.'}${K.rod !== 'none' ? ' Asılqan olduğu üçün rəflər qanadlara ayrıdır — seçim alt və üst panelə aiddir.' : ''}</p>` : ''}
+    ${L ? splitHTML(c) : ''}
     <div class="fld"><span>Qapılar</span>${seg('c.doors.type', c.doors.type, [['hinged', 'Petləli'], ['none', 'Qapısız']])}</div>
     ${hinged && L ? `<div class="fld"><span>Qapıların açılışı</span>${seg('c.corner.dmode', K.fold ? 'fold' : 'sep', [['fold', 'Qatlanan — 90° künc petləsi'], ['sep', 'Ayrı-ayrı qapılar']])}</div>
       ${K.fold ? '<p class="info" style="margin:0">Hər qanadda bir qapı: biri divar tərəfdən adi petlə ilə açılır, o biri ona küncdə 90° künc petləsi ilə bağlanır. Tutacaq bir dənədir — sərbəst ucda.</p>'
@@ -8239,8 +8262,9 @@ function renderKit() {
   <details class="box kstep" data-ks="room"${kOpen('room') ? ' open' : ''}><summary><span class="kno">1</span><span class="kst">Otaq və forma</span><span class="tag">${esc(sumRoom)}</span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="kbody">
   <div class="fld"><span>Forma</span>${seg('o.shape', o.shape, [['line', 'Düz'], ['L', 'L-forma'], ['U', 'U-forma']])}</div>
   ${o.shape !== 'line' ? `<div class="fld"><span>Alt künc modulu</span>${seg('o.cornerT', o.cornerT, [['L', 'L-forma (qapılı) (standart)'], ['diag', 'Diaqonal'], ['str', 'Düz şkaflar']])}</div>${o.cornerT === 'str' || o.cornerUp === 'str' ? kitStrHTML(o, num) : ''}
+  ${o.cornerT === 'L' ? `<div class="fld"><span>Alt künc: iki qanadın arası</span>${seg('o.cornerSplit', o.cornerSplit || 'none', SPLIT_T)}</div>` : ''}
   <div class="line"><span>Moyka küncdə<br><span class="info">alt künc modulu künc moyka modulu olur (su çıxışına ən yaxın künc)</span></span><button type="button" class="sw" role="switch" aria-checked="${o.sinkCorner}" data-kit="o.sinkCorner" data-v="${!o.sinkCorner}" aria-label="Moyka küncdə"></button></div>
-  <div class="fld"><span>Üst künc</span>${seg('o.cornerUp', o.cornerUp, [['L', 'L-forma modul'], ['diag', 'Diaqonal modul'], ['str', 'Düz şkaflar'], ['blind', 'Boş (kor künc)']])}<span class="info">Künc modulu olmasa, küncdə üst modulların qapıları bir-birinə dəyə bilər.</span></div>` : ''}
+  <div class="fld"><span>Üst künc</span>${seg('o.cornerUp', o.cornerUp, [['L', 'L-forma modul'], ['diag', 'Diaqonal modul'], ['str', 'Düz şkaflar'], ['blind', 'Boş (kor künc)']])}<span class="info">Künc modulu olmasa, küncdə üst modulların qapıları bir-birinə dəyə bilər.</span></div>${o.cornerUp === 'L' ? `<div class="fld"><span>Üst künc: iki qanadın arası</span>${seg('o.cornerSplitUp', o.cornerSplitUp || 'none', SPLIT_T)}</div>` : ''}` : ''}
   <div class="line"><span>Ada / bar stolu</span><button type="button" class="sw" role="switch" aria-checked="${o.island.on}" data-kit="o.island.on" data-v="${!o.island.on}" aria-label="Ada"></button></div>
   ${o.island.on ? `<div class="grid3">${num('o.island.L', o.island.L, 'Ada uzunluğu', 600, 4000)}${num('o.island.D', o.island.D, 'Ada səthinin eni', 500, 1200)}${num('o.island.aisle', o.island.aisle, 'Keçid', 800, 2000)}</div>` : ''}
   <div class="fld"><span>Mətbəx ${m > 1 ? 'divarları (künc aralarında)' : 'divarı'}</span><div class="seg" role="group" style="flex-wrap:wrap">${plan.walls.map((w, i) => `<button type="button" data-kit="o.walls.0" data-v="${i}" aria-pressed="${o.walls[0] === i}">${PLAN_N(i)}${m > 1 ? '→' + Array.from({ length: m - 1 }, (_, j) => PLAN_N((i + j + 1) % nW)).join('→') : ''} · ${fmt(w.L)}</button>`).join('')}</div></div>
@@ -12609,7 +12633,8 @@ async function act(a, t) {
     case 'kwSlim': case 'kwPick': case 'kwRest': case 'kwFree': case 'kwSide': case 'kwNo': case 'kwRaw': case 'kwGo': kwAct(a, t); break;
     case 'kqTo': kqTo(t.dataset.k, t.dataset.v, t.dataset.g); break;
     case 'kregT': case 'kregN': case 'kregM': case 'kregGo': case 'kregWGo': kregAct(a, t.dataset.v); break;
-    case 'kqGrow': kqGrow(t.dataset.v); break;
+    case 'kqGrow': kqGrow(t.dataset.v, t.dataset.d); break; case 'cSplit': { const c = C(); if (c && c.corner) { c.corner.split = t.dataset.v; const mx = t.dataset.v !== 'none' && c.kacc && c.kacc.corner > 0; if (mx) { delete c.kacc.corner; if (!Object.keys(c.kacc).length) delete c.kacc; } afterEdit('c.corner.split', 'btn'); if (mx) toast('Künc mexanizmi götürüldü — qanadların arası bağlı olanda işləmir'); kbSync(); } break; } case 'kqStep': ui.gwStep = +t.dataset.v; growDraw(); break;
+    case 'm3Gw': ui.gw = ui.gw === (C() || {}).id ? null : (C() || {}).id; ui.kw = null; modBar(); break; case 'm3Gap': setTab('olcu'); setTimeout(() => { const b = $('#cabArea [data-kwr] .kw'); if (b) b.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 80); break;
     case 'colFix': colFix(+t.dataset.k, t.dataset.v); if (!$('#shDoors').hidden) renderDoors(); break;
     case 'skMetal': {
       // ölçü sahələrindəki yazılanları saxla, işarəni çevir
@@ -12671,9 +12696,9 @@ async function act(a, t) {
     case 'swCab': if (!swAsk(ui.cab)) toast('Bu sırada yer dəyişə biləcək başqa modul yoxdur'); break;
     case 'swTo': case 'swHow': case 'swPick': case 'swRest': case 'swNo': case 'swGo': swAct(a, t); break;
     case 'pgOwn': case 'pgPick': case 'pgNo': case 'pgGo': pgAct(a, t.dataset); break;
-    case 'm3X': ui.rp = null; allOn(); break;
+    case 'm3X': ui.rp = null; ui.gw = null; ui.kw = null; allOn(); break;
     case 'repCab': if (!rpAsk(ui.cab, 'new')) toast('Bu modul üçün əvəzləmə yoxdur — silib yenisini əlavə edin'); break;
-    case 'rpHow': case 'rpWay': case 'rpPick': case 'rpRole': case 'rpN': case 'rpNo': case 'rpGo': rpAct(a, t); break;
+    case 'rpHave': case 'rpHow': case 'rpWay': case 'rpPick': case 'rpRole': case 'rpN': case 'rpNo': case 'rpGo': rpAct(a, t); break;
     case 'kbPick': case 'kbW': case 'kbEd': kbAct(a, t); break;
     case 'delCab': {
       if (rpAsk(ui.cab)) break;

@@ -505,7 +505,7 @@ function layoutSheet(sp, Wpx, pen, opt) {
 
 /* ================= Ümumi render ================= */
 function renderAll() { try { if (P()) E.hoodSync(P(), S); } catch (e) { console.warn(e); }
-  ensureCur(); kitSeen(P()); if (ui.co) { if (coOpen() && coGet()) coDraw(); else if (coOpen()) closeSheets(); }
+  ensureCur(); kitSeen(P()); if (ui.co) { if (coOpen() && coGet()) coDraw(); else if (coOpen()) closeSheets(); } if (ui.idea) idSync();
   if (P() && HIST.pid !== P().id) histCommit(); histBtns();
   spStale();
   renderTop();
@@ -1434,7 +1434,7 @@ function m3DoorHTML(c) { if (ui.m3d !== c.id) return ''; const L = m3Movers(); i
 // küncdə duran modul: künc modulu, küncə gedən düz şkaf və ya küncün yanındakı planka / kor hissəli modul
 const coHas = c => !!(c && c.kis && P().kit && ['L', 'U'].includes(P().kit.shape) && (E.isCornerKind(c.kind) || c.kblind || (() => { try { return E.kitCornerAt(P(), S, c.id).length > 0; } catch (e) { return false; } })()));
 // hər mətbəx modulunda eyni düymələr; künc modulunun yeri sabitdir — növü dəyişir
-const modActs = (c, r, w) => { if (!c.kis || !(c.pw >= 0) || !P().plan || !P().plan.on) return ''; const cor = E.isCornerKind(c.kind); return (cor && !(P().kit && E.kitCornerReps(P(), c).length) ? '' : `<button type="button" class="btn" data-act="${r}">${cor ? 'Künc növünü dəyiş' : 'Əvəz et'}</button>`) + (coHas(c) ? '<button type="button" class="btn" data-act="coOpen">Künc qaydaları</button>' : '') + (cor ? '' : `<button type="button" class="btn" data-act="${w}">Yerini dəyiş</button><button type="button" class="btn" data-act="${r === 'm3Rep' ? 'm3Mg' : 'mgCab'}">Birləşdir</button>${c.kjoin ? `<button type="button" class="btn" data-act="mgCut">Ayır</button>` : ''}`); };
+const modActs = (c, r, w) => { if (!c.kis || !(c.pw >= 0) || !P().plan || !P().plan.on) return ''; const cor = E.isCornerKind(c.kind); return (cor && !(P().kit && E.kitCornerReps(P(), c).length) ? '' : `<button type="button" class="btn" data-act="${r}">${cor ? 'Künc növünü dəyiş' : 'Əvəz et'}</button>`) + (coHas(c) ? '<button type="button" class="btn" data-act="coOpen">Künc qaydaları</button>' : '') + idBtn(c) + (cor ? '' : `<button type="button" class="btn" data-act="${w}">Yerini dəyiş</button><button type="button" class="btn" data-act="${r === 'm3Rep' ? 'm3Mg' : 'mgCab'}">Birləşdir</button>${c.kjoin ? `<button type="button" class="btn" data-act="mgCut">Ayır</button>` : ''}`); };
 /** Modulu 3D-dən sil / əvəz et: mətbəxdə yerin kimə qalacağı soruşulur, qalan şkaflarda sadə təsdiq */
 function m3Do(how) {
   const i = ui.cab; if (!C()) return; if (!$('#shPart').hidden) closeSheets(); const v = $('#viewer');
@@ -4847,7 +4847,7 @@ function openPart(key) {
   const info = partInfo();
   if (!info) { ui.part = null; return; }
   if (info.p.sec !== undefined && info.p.sec !== ui.sec) { ui.sec = info.p.sec; renderSecEd(); }
-  ['#shProjects', '#shSettings', '#shTpl', '#shSpot', '#shCor'].forEach(s => { $(s).hidden = true; }); if (ui.sp) { ui.sp = null; spGhost(); }
+  ['#shProjects', '#shSettings', '#shTpl', '#shSpot', '#shCor', '#shIdea'].forEach(s => { $(s).hidden = true; }); if (ui.sp) { ui.sp = null; spGhost(); }
   $('#scrim').hidden = true;
   $('#shPart').hidden = false;
   renderPart(); drawFront();
@@ -8460,6 +8460,7 @@ function renderKit() {
   <p class="info" style="margin:0">${live ? 'Hər dəyişiklik dərhal mətbəxə keçir. Əl ilə etdiyiniz düzəlişlər qalır; modul əlavə olunanda / çıxanda düzülüş yenilənir. ↶ geri qaytarır.' : 'Addım-addım doldurun — modullar standart qaydalarla özü düzülür. Nəticə və «Mətbəxi qur» ən aşağıdadır.'}</p>${live ? '' : `<p class="info" data-ksrc style="margin:0"><b>${kitOwn() ? 'Bu mətbəxin öz ayarları' : 'Yeni mətbəx'}</b>${kitOwn() ? '' : ' — ən son işlənən mətbəxin ayarları ilə'}</p>${kbHTML()}`}
   <details class="box kstep" data-ks="room"${kOpen('room') ? ' open' : ''}><summary><span class="kno">1</span><span class="kst">Otaq və forma</span><span class="tag">${esc(sumRoom)}</span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="kbody">
   <div class="fld"><span>Forma</span>${seg('o.shape', o.shape, [['line', 'Düz'], ['L', 'L-forma'], ['U', 'U-forma']])}</div>
+  ${idScanHTML()}
   ${o.shape !== 'line' ? `${coGet() ? '<button type="button" class="btn pri" data-act="coKit">Künc qaydaları — üstdən plan, hər künc ayrıca</button>' : ''}<div class="fld"><span>Alt künc modulu</span>${seg('o.cornerT', o.cornerT, [['L', 'L-forma (qapılı) (standart)'], ['diag', 'Diaqonal'], ['str', 'Düz şkaflar']])}</div>${o.cornerT === 'str' || o.cornerUp === 'str' ? kitStrHTML(o, num) : ''}<div class="fld"><span>Dəzgah küncdə</span>${seg('o.wtCorner', o.wtCorner || 'full', [['full', 'Tindən tinə bütöv (standart)'], ['cut', 'Yalnız modulların üstündə']])}</div>
   ${o.cornerT === 'L' ? `<div class="fld"><span>Alt künc: iki qanadın arası</span>${seg('o.cornerSplit', o.cornerSplit || 'none', SPLIT_T)}</div>` : ''}
   <div class="line"><span>Moyka küncdə<br><span class="info">alt künc modulu künc moyka modulu olur (su çıxışına ən yaxın künc)</span></span><button type="button" class="sw" role="switch" aria-checked="${o.sinkCorner}" data-kit="o.sinkCorner" data-v="${!o.sinkCorner}" aria-label="Moyka küncdə"></button></div>
@@ -8936,6 +8937,62 @@ function bindKit(el) {
 /* ================= Künc qaydaları: üstdən plan, hər künc və hər sıra ayrıca ================= */
 const CO_ROW = { one: 'Künc modulu', low: 'Alt', up: 'Üst', ant: 'Antresol' }, CO_ST = [10, 50, 100];
 const coP = () => { const x = ui.coP || (ui.coP = {}); return Object.assign(x, Object.assign({ st: 50, take: 'nb', give: 'nb', dsc: 'one', hd: 'up', both: false }, x)); };
+/* ---------- Səliqəli variantlar: dar / fərqli qapılı yan-yana modullar üçün 20-yə qədər hazır ideya; toxunan kimi 3D-də görünür ---------- */
+// modulun «Variantlar» düyməsi: qapılar dar və ya fərqlidirsə seçilən rəngdə
+function idBtn(c) { let R; try { const i = P().cabinets.indexOf(c); R = E.kitIdeaRow(P(), S, i); } catch (e) { return ''; } if (!R || !R.segs.some(g => !g.fix)) return ''; const m = E.kitIdeaMess(R.segs[R.me]); return `<button type="button" class="btn${m ? ' pri' : ''}" data-act="idOpen"${m ? ` title="${esc(m)}"` : ''}>${m ? '💡 Səliqəyə sal' : '💡 Variantlar'}</button>`; }
+// 3D: seçilən sıraya öndən baxış, pəncərənin tutmadığı yerdə
+function idLook() {
+  const k = ui.idea, v = $('#viewer'), sh = $('#shIdea'), T = window.THREE; if (!k || !k.I || !V.ok || !V.root || !V.ctl || !T || v.hidden || v.offsetParent === null) return; const ids = new Set([].concat(...k.I.now.map(z => z.ids))), B = new T.Box3(); let g0 = null; V.root.updateMatrixWorld(true);
+  V.root.traverse(o => { if (o.userData && ids.has(o.userData.cabId) && !(o.parent && o.parent.userData && o.parent.userData.cabId === o.userData.cabId)) { B.expandByObject(o); g0 = g0 || o; } }); if (!g0 || B.isEmpty()) return;
+  const n = new T.Vector3(0, 0, 1).applyQuaternion(g0.getWorldQuaternion(new T.Quaternion())).setY(0).normalize(), rt = new T.Vector3(n.z, 0, -n.x), c = B.getCenter(new T.Vector3()), z = B.getSize(new T.Vector3()), w = Math.abs(z.x * rt.x) + Math.abs(z.z * rt.z), a = v.getBoundingClientRect(), q = sh.getBoundingClientRect(), side = q.width < a.width * 0.8, fw = side ? Math.max(0.3, (a.right - Math.max(a.left, q.right)) / a.width) : 1, fh = side ? 1 : Math.max(0.25, (Math.min(a.bottom, q.top) - a.top) / a.height), t = Math.tan(V.cam.fov * Math.PI / 360), d = Math.max(w / (2 * t * V.cam.aspect * fw), z.y / (2 * t * fh * 0.6)) * 1.15;
+  const m = c.clone().addScaledVector(rt, -(1 - fw) * d * t * V.cam.aspect).setY(c.y - (1 - fh) * d * t * 0.85); V.ctl.target.copy(m); V.cam.position.copy(m).addScaledVector(n, d); V.ctl.update(); k.lk = true; kick();
+}
+function idHist(d) { const k = ui.idea; histGo(d); if (!P().cabinets.length) return; openSheet('#shIdea'); $('#scrim').hidden = true; ui.idea = k; k.now = ''; k.lk = false; idSync(); setTimeout(idLook, 350); modBar(); }
+const idCabs = () => JSON.stringify(P().cabinets), idBase = () => Object.assign({}, P(), { cabinets: JSON.parse(ui.idea.base) });
+function idShow(id) {
+  const i = P().cabinets.findIndex(c => c.id === id); if (i < 0) return; const r = E.kitIdeas(P(), S, i, {}); if (!r.ok) { toast(r.msg); return; }
+  ui.kw = null; ui.rp = null; ui.gw = null; ui.sw = ui.mg = null; ui.m3d = null; openSheet('#shIdea'); $('#scrim').hidden = true; ui.idea = { pid: P().id, id, base: idCabs(), scope: r.scope, ant: true, g: '', pick: 0, now: idCabs() }; if (ui.scope !== 'all') { ui.scope = 'all'; V.fitKey = ''; render3DTools(); mark3D(); } idDraw(); setTimeout(idLook, 350); const b = $('#shIdea .sh-b'); if (b) b.scrollTop = 0; modBar();
+}
+// başqa yerdə nəsə dəyişibsə (geri qaytar, en …) — variantlar indiki haldan yenidən hesablanır
+function idSync() { const k = ui.idea; if (!k || $('#shIdea').hidden) return; if (k.pid !== P().id) { closeSheets(); return; } const n = idCabs(); if (n === k.now) return; const c = P().cabinets.find(z => z.id === k.id) || C(); k.base = k.now = n; k.pick = 0; if (!c || !E.kitIdeas(P(), S, P().cabinets.indexOf(c), {}).ok) { closeSheets(); return; } k.id = c.id; idDraw(); }
+// öndən kiçik şəkil: v — parçaların bölgüsü, I — kitIdeas nəticəsi
+function idSvg(I, v) {
+  const s0 = Math.min(...I.segs.map(g => g.t >= 0 || I.scope === 'row' ? g.s : 1e9)), L = I.segs.filter(g => g.t >= 0 || I.scope === 'row'), s1 = Math.max(...L.map(g => g.s + g.W)), T = Math.max(300, s1 - s0), H = Math.min(Math.max(I.H, T * 0.2), T * 0.8), fs = T * 0.07, sw = T * 0.0028; let h = '';
+  const box = (x, w, f, e) => `<rect x="${x.toFixed(1)}" y="0" width="${w.toFixed(1)}" height="${H.toFixed(1)}" fill="${f}" stroke="#4b4a47" stroke-width="${sw.toFixed(2)}"${e || ''}/>`, ln = (a, b, c, d, w, col) => `<line x1="${a.toFixed(1)}" y1="${b.toFixed(1)}" x2="${c.toFixed(1)}" y2="${d.toFixed(1)}" stroke="${col || '#4b4a47'}" stroke-width="${(w || sw).toFixed(2)}" stroke-linecap="round"/>`, num = (x, w, n) => fs * 1.9 < w ? `<text x="${(x + w / 2).toFixed(1)}" y="${(H + fs * 1.15).toFixed(1)}" font-size="${fs.toFixed(1)}" text-anchor="middle" fill="#57534e">${Math.round(n)}</text>` : '';
+  const hd = (x, y, v0) => v0 ? ln(x, y - H * 0.07, x, y + H * 0.07, sw * 3, '#1c1917') : ln(x - T * 0.02, y, x + T * 0.02, y, sw * 3, '#1c1917'), pad = T * 0.014, hy = I.up ? H * 0.82 : H * 0.18;
+  L.forEach(g => { let x = g.s - s0; if (g.t < 0) { h += box(x, g.W, '#d6d3d1') + ln(x, 0, x + g.W, H, sw, '#a8a29e') + ln(x + g.W, 0, x, H, sw, '#a8a29e'); return; } const q = v[g.t];
+    q.ws.forEach((w, i) => { const k = q.ks[i], gl = /g$/.test(k), t = k.replace('g', ''), f = gl ? '#bfe0ee' : '#fbfaf7', gz = (a, b) => gl ? `<rect x="${(a + pad).toFixed(1)}" y="${pad.toFixed(1)}" width="${Math.max(1, b - 2 * pad).toFixed(1)}" height="${(H - 2 * pad).toFixed(1)}" fill="#dff1f8" stroke="#6b9db3" stroke-width="${sw.toFixed(2)}"/>` : '';
+      if (t === 'open') h += box(x, w, '#d9c7ac') + ln(x, H / 3, x + w, H / 3, sw * 2.4) + ln(x, H * 2 / 3, x + w, H * 2 / 3, sw * 2.4) + num(x, w, w);
+      else if (t === 'drw') h += box(x, w, f) + [1, 2].map(j => ln(x, H * j / 3, x + w, H * j / 3)).join('') + [0, 1, 2].map(j => hd(x + w / 2, H * (j + 0.28) / 3)).join('') + num(x, w, w);
+      else if (t === 'lift') h += box(x, w, f) + gz(x, w) + `<path d="M${(x + w * 0.12).toFixed(1)} ${(H * 0.86).toFixed(1)}L${(x + w / 2).toFixed(1)} ${(H * 0.12).toFixed(1)}L${(x + w * 0.88).toFixed(1)} ${(H * 0.86).toFixed(1)}" fill="none" stroke="#a8a29e" stroke-width="${sw.toFixed(2)}" stroke-dasharray="${(sw * 5).toFixed(1)}"/>` + hd(x + w / 2, H * 0.92) + num(x, w, w);
+      else { const n = +t, d = w / n; for (let j = 0; j < n; j++) h += box(x + d * j, d, f) + gz(x + d * j, d) + hd(n === 2 ? x + w / 2 + (j ? 1 : -1) * pad * 1.6 : x + d - pad * 1.6, hy, true) + num(x + d * j, d, d); }
+      x += w; if (i < q.ws.length - 1) h += ln(x, 0, x, H, sw * 2.2); }); });
+  return `<svg viewBox="${(-sw * 2).toFixed(1)} ${(-sw * 2).toFixed(1)} ${(T + sw * 4).toFixed(1)} ${(H + fs * 1.5).toFixed(1)}" aria-hidden="true">${h}</svg>`;
+}
+function idDraw() {
+  const k = ui.idea, el = $('#ideaBody'); if (!k || !el) return; const sb = $('#shIdea .sh-b'), y0 = sb ? sb.scrollTop : 0, b = idBase(), ck = k.id + k.scope + k.ant + k.base; if (!k.I || k.ck !== ck) { k.I = E.kitIdeas(b, S, b.cabinets.findIndex(c => c.id === k.id), { scope: k.scope, ant: k.ant, check: true }); k.ck = ck; } const I = k.I; if (!I.ok) { closeSheets(); return; }
+  let LT = {}; try { LT = E.kitLetters(b, S); } catch (e) { /* yox */ } const nm = I.now.map(z => z.ids.map(i => LT[i] || '').join(' + ')).join(' · '), gs = [...new Map(I.list.map(v => [v.g, v.gn]))]; if (k.g && !gs.some(z => z[0] === k.g)) k.g = '';
+  const seg = (a, v, L) => `<div class="seg" role="group" style="flex-wrap:wrap">${L.map(([q, l]) => `<button type="button" data-id="${a}" data-v="${q}" aria-pressed="${String(v) === String(q)}">${l}</button>`).join('')}</div>`;
+  const card = (n, t, s, v, x, hit) => `<button type="button" class="idc" data-id="pick" data-v="${n}" aria-pressed="${k.pick === n}">${idSvg(I, v)}<b>${n ? n + '. ' : ''}${esc(t)}</b><span class="info">${s}${x ? ` · <em>${x}</em>` : ''}${hit ? '<br><i>⚠ qapı qonşuya dəyir</i>' : ''}</span></button>`;
+  const dn = v => { const D = v.doors, lf = v.parts.reduce((n, z) => n + z.ks.filter(q => /^lift/.test(q)).length, 0); return (lf ? lf + ' yuxarı açılan' + (D.length ? ', ' : '') : '') + (D.length ? D.length + ' qapı' + (Math.max(...D) - Math.min(...D) < 3 ? ', hamısı ' + fmt(Math.round(D[0])) + ' mm' : ', ' + fmt(Math.round(Math.min(...D))) + '–' + fmt(Math.round(Math.max(...D))) + ' mm') : lf ? '' : 'qapı yoxdur'); };
+  let h = `<p style="margin:0"><b>${nm}</b> — ${fmt(Math.round(I.W))} mm${I.mess ? `<br><b style="color:#b45309">${esc(I.mess)}</b>` : ''}</p><span class="info">Şəklə toxunun — 3D-də dərhal görünür.</span>`;
+  let opt = ''; if (I.canRun && I.canRow) opt += `<div class="fld"><span>Hansı hissə</span>${seg('scope', I.scope, [['run', 'Yalnız bu hissə (standart)'], ['row', 'Bu divarın bütün sırası']])}</div>`;
+  if (I.ant) opt += `<div class="fld"><span>Üstündəki antresol</span>${seg('ant', k.ant ? 1 : 0, [[1, 'Eyni bölünsün (standart)'], [0, 'Olduğu kimi qalsın']])}</div>`;
+  h += `<div class="idc1" role="group" aria-label="Növ">${[['', 'Hamısı (' + I.list.length + ')']].concat(gs).map(([g, l]) => `<button type="button" data-id="g" data-v="${g}" aria-pressed="${k.g === g}">${l}</button>`).join('')}</div>`;
+  h += `<div class="idg">${card(0, 'İndiki hal', I.now.reduce((n, z) => n + z.ws.length, 0) + ' modul', I.now)}${I.list.filter(v => !k.g || v.g === k.g).map(v => card(v.n, v.nm, v.gn + ' · ' + dn(v), v.parts, v.best ? 'tövsiyə' : '', v.hit)).join('')}</div>`;
+  if (opt) h = h.replace('<div class="idc1"', () => `<details class="box ido"${k.o ? ' open' : ''}><summary>${I.scope === 'row' ? 'Bütün sıra' : 'Bu hissə'}${I.ant ? k.ant ? ' + antresol' : ', antresolsuz' : ''} — dəyiş<svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div style="display:flex;flex-direction:column;gap:10px;padding:0 12px 12px">${opt}</div></details><div class="idc1"`);
+  $('#ideaFoot').innerHTML = `<button type="button" class="btn pri" data-act="closeSheets">${k.pick ? 'Hazırdır — bu qalsın' : 'Bağla'}</button>${k.pick ? '<button type="button" class="btn ghost" data-id="pick" data-v="0">Əvvəlki halına qaytar</button>' : ''}`;
+  const c1 = el.querySelector('.idc1'), x0 = c1 ? c1.scrollLeft : 0; el.innerHTML = h; if (c1) el.querySelector('.idc1').scrollLeft = x0; if (sb) sb.scrollTop = y0;
+}
+function idPick(n) {
+  const k = ui.idea, b = idBase(); let cabs = b.cabinets, sel = k.id, msg = 'Əvvəlki halına qaytarıldı'; if (n) { const v = k.I.list.find(z => z.n === n), r = v && E.kitIdeaPut(b, S, v, { ant: k.ant }); if (!r || !r.ok) { toast(r ? r.msg : 'Alınmadı'); return; } cabs = r.project.cabinets; sel = r.ids[0]; const at = v.parts.findIndex(z => z.ids.includes(k.id)); if (at > 0) sel = r.ids[v.parts.slice(0, at).reduce((t, z) => t + z.ws.length, 0)]; msg = 'Variant ' + n + ': ' + v.nm + (r.warn.length ? ' · ⚠ ' + r.warn[0] : ''); }
+  const p = P(); p.cabinets = cabs; k.pick = n; k.now = idCabs(); ui.cab = Math.max(0, p.cabinets.findIndex(c => c.id === sel)); ui.sec = 0; ui.part = null; ui.hl = null; ui.kreg = null; ui.kw = null; ui.pk = null; touchP(); k.now = idCabs(); renderOlcu(); mark3D(); renderTop(); renderCabArea(); k.now = idCabs(); idDraw(); modBar(); toast(msg);
+}
+document.addEventListener('toggle', e => { if (ui.idea && e.target.classList && e.target.classList.contains('ido')) ui.idea.o = e.target.open; }, true);
+document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('#shIdea [data-id]'), k = ui.idea; if (!t || !k) return; const a = t.dataset.id, v = t.dataset.v; try { if (a === 'pick') idPick(+v); else { if (a === 'g') k.g = v; else if (a === 'ant') { k.ant = v === '1'; if (k.pick) { const v0 = k.I.list.find(z => z.n === k.pick), q0 = JSON.stringify(v0 && v0.parts); idDraw(); const v1 = k.I.list.find(z => JSON.stringify(z.parts) === q0); idPick(v1 ? v1.n : 0); return; } } else if (a === 'scope' && k.scope !== v) { if (k.pick) idPick(0); k.scope = v; } idDraw(); if (a === 'scope') idLook(); } } catch (x) { logErr(x, 'idea'); toast('Alınmadı — başqa variant seçin'); } });
+// qurucuda və düzəlişdə: mətbəxdəki səliqəsiz yerlərin siyahısı
+function idScanHTML() { let L = []; try { L = E.kitIdeaScan(P(), S); } catch (e) { return ''; } if (!L.length) return ''; let LT = {}; try { LT = E.kitLetters(P(), S); } catch (e) { /* yox */ } const R = { low: 'alt sıra', up: 'üst sıra', ant: 'antresol' };
+  return `<div class="stdbox idsc"><b>💡 Dar və ya fərqli qapılar: ${L.length} yer</b><span class="info">Toxunun — hər yer üçün 20-yə qədər səliqəli variant açılır.</span><div class="row" style="gap:6px;flex-wrap:wrap">${L.map(z => `<button type="button" class="btn" data-act="idOpen" data-v="${z.id}">${z.ids.map(i => LT[i] || '').join('+')} (${R[z.row] || ''}) — ${esc(z.why)}</button>`).join('')}</div></div>`; }
 const coOpen = () => { const e = $('#shCor'); return !!e && !e.hidden && !!ui.co; };
 function coGet() { const p = P(), c0 = C(); if (c0 && E.isCornerKind(c0.kind) && !c0.kis) { const K = c0.corner; return { p, one: c0, L: [{ n: 1, k: -1, wi: 0, wj: 1, ang: 90, rows: { one: { t: K.type === 'diag' ? 'diag' : 'L', id: c0.id, W: c0.W, W2: K.W2, D: c0.D, D2: K.type !== 'diag' && K.D2 > 0 ? K.D2 : c0.D, H: c0.H, elev: c0.elev || 0, a: null, b: null } } }] }; }
   if (!p || !p.plan || !p.plan.on || !p.kit) return null; const R = E.computePlanLayout(p, S), L = E.kitCorners(p, S, R).filter(z => z.k >= 0); return L.length ? { p, R, L } : null; }
@@ -9085,7 +9142,7 @@ document.addEventListener('change', e => { const t = e.target; if (!t || !t.data
   const end = e => { if (!D || e.pointerId !== D.id) return; const q = D; D = null; if (e.type === 'pointerup' && Math.abs(q.d) >= 10) coSize(q.k, q.d); else coDraw(); }; document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end); }
 
 function openSheet(id) {
-  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust', '#shErp', '#shDeal', '#shHes', '#shKit', '#shDoors', '#shDecor', '#shObst', '#shSpot', '#shCor'].forEach(s => { $(s).hidden = s !== id; });
+  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust', '#shErp', '#shDeal', '#shHes', '#shKit', '#shDoors', '#shDecor', '#shObst', '#shSpot', '#shCor', '#shIdea'].forEach(s => { $(s).hidden = s !== id; }); if (id !== '#shIdea') ui.idea = null;
   if (id === '#shKit') bindKit(); if (id !== '#shSpot' && ui.sp) { ui.sp = null; spGhost(); }
   if (ui.part) { ui.part = null; drawFront(); hl3D(); modBar(); }
   $('#scrim').hidden = false;
@@ -9140,7 +9197,7 @@ function mselTap3D(hit) {
 }
 function closeSheets() {
   const wasSettings = !$('#shSettings').hidden;
-  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust', '#shErp', '#shDeal', '#shHes', '#shKit', '#shDoors', '#shDecor', '#shObst', '#shSpot', '#shCor'].forEach(s => { $(s).hidden = true; }); ui.co = null; ui.spTpl = null; if (ui.sp) { ui.sp = null; spGhost(); modBar(); }
+  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust', '#shErp', '#shDeal', '#shHes', '#shKit', '#shDoors', '#shDecor', '#shObst', '#shSpot', '#shCor', '#shIdea'].forEach(s => { $(s).hidden = true; }); ui.co = null; ui.idea = null; ui.spTpl = null; if (ui.sp) { ui.sp = null; spGhost(); modBar(); }
   $('#scrim').hidden = true;
   if (ui.part) { ui.part = null; drawFront(); hl3D(); modBar(); }
   if (wasSettings) { S = E.normSettings(S); const p = P(); p.cabinets = p.cabinets.map(c => E.normCabinet(c, S)); REV++; saveLocal(); renderAll(); }
@@ -10375,7 +10432,7 @@ function rebuild3D(instant) {
   V.scene.add(V.floor);
   V.floor.visible = !roomOn && !planOn;
   const key = p.id + '|' + idx.join(',') + '|' + Math.round(size.x / 100) + '|' + Math.round(size.y / 100);
-  if (key !== V.fitKey) { V.fitKey = key; fitCam('iso'); }
+  if (key !== V.fitKey) { V.fitKey = key; if (!(ui.idea && ui.idea.lk)) fitCam('iso'); }
   applyMode(true);
   render3DTools();
   kick();
@@ -13085,6 +13142,7 @@ async function act(a, t) {
     case 'custOpen': ui.custTab = 'cust'; renderCust(); erpStat(); openSheet('#shCust'); setTimeout(() => { const f = $('#f-cname'); if (f && !f.value) f.focus(); }, 60); break;
     case 'm3Del': m3Do(); break;
     case 'm3Rep': m3Do('new'); break;
+    case 'idOpen': idShow(t.dataset.v || (C() || {}).id); break;
     case 'coOpen': coShow((C() || {}).id); break; case 'coKit': coShow('', 'low'); break;
     case 'm3Sw': { if (!$('#shPart').hidden) closeSheets(); const v = $('#viewer'); if (!swAsk(ui.cab, !v.hidden && v.offsetParent !== null)) toast('Bu sırada yer dəyişə biləcək başqa modul yoxdur'); break; }
     case 'swCab': if (!swAsk(ui.cab)) toast('Bu sırada yer dəyişə biləcək başqa modul yoxdur'); break;
@@ -13497,8 +13555,8 @@ async function act(a, t) {
       }
       break;
     }
-    case 'undo': { if (coOpen()) { coHist(-1); break; } const kb = kbOpen(); histGo(-1); if (kb) openKit(); break; }
-    case 'redo': if (coOpen()) coHist(1); else histGo(1); break;
+    case 'undo': { if (coOpen()) { coHist(-1); break; } if (ui.idea) { idHist(-1); break; } const kb = kbOpen(); histGo(-1); if (kb) openKit(); break; }
+    case 'redo': if (coOpen()) coHist(1); else if (ui.idea) idHist(1); else histGo(1); break;
     case 'decOpen': decOpenModal(t); break;
     case 'matSet': { const c = C(), f = (t.dataset.k || '').replace(/^c\./, ''); if (!c || (f !== 'body' && f !== 'facade')) break; if (E.ensureDecor(S, t.dataset.v)) touchS(); c[f] = t.dataset.v; const pj = P(); pj.cabinets[ui.cab] = E.normCabinet(c, S); touchP(); mark3D(); renderCabArea(); renderTop(); break; }
     case 'dcolGrp': DCG.g = t.dataset.v || 'all'; safeAll([renderCabArea]); if ($('#doorsBody') && $('#doorsBody').offsetParent) renderDoors(); break;

@@ -4,7 +4,7 @@ const { spawnSync } = require('child_process'), path = require('path'), ROOT = p
 const all = require('../package.json').scripts.audit.split('&&').map(s => s.trim()).filter(Boolean);
 if (all.length < 90) { console.error('Test siyahısı qısadır: ' + all.length); process.exit(1); }
 // təxmini çəki (nisbi vaxt); siyahıda olmayan test — 10
-const W = { 'coxlu-secim.test': 300, 'yer-deyis.test': 185, 'kitchen.test': 122, 'bos-toxun.test': 85, 'evez-et.test': 77, 'bos-yer-modul.test': 73, 'freedraw.test': 67, 'kunc-qayda.test': 56, 'grp.test': 48, 'fasadnov.test': 44, 'sabit-qapi.test': 43, 'baza.test': 42, 'fasad-yerlesme.test': 40, 'shop.test': 32, 'enyer.test': 32 };
+const W = { 'coxlu-secim.test': 300, 'yer-deyis.test': 185, 'kitchen.test': 122, 'bos-toxun.test': 85, 'evez-et.test': 77, 'bos-yer-modul.test': 73, 'freedraw.test': 67, 'kunc-qayda.test': 56, 'grp.test': 48, 'fasadnov.test': 44, 'sabit-qapi.test': 43, 'baza.test': 42, 'fasad-yerlesme.test': 40, 'shop.test': 32, 'enyer.test': 32, 'ideya.test': 60 };
 const w = c => { const k = Object.keys(W).find(x => c.includes('/' + x + '.')); return k ? W[k] : 10; };
 // ən ağırdan başlayıb hər testi ən yüngül hissəyə qoyur
 function parts(n) { const P = Array.from({ length: n }, () => ({ s: 0, L: [] })); all.map((c, i) => ({ c, i })).sort((a, b) => w(b.c) - w(a.c) || a.i - b.i).forEach(q => { const p = P.reduce((a, b) => b.s < a.s ? b : a); p.L.push(q); p.s += w(q.c); }); return P; }

@@ -22,7 +22,7 @@ kinds.forEach(kind => ['left', 'right'].forEach(side => ['A', 'B', 'cnc'].forEac
   for (let i = 0; i < body.length; i++) for (let j = i + 1; j < body.length; j++) { const A = boxesOf(body[i]), B = boxesOf(body[j]); if (A.some(a => B.some(q => inter(a, q))) && !cutFor(body[i], body[j]) && !cutFor(body[j], body[i])) ok(false, tag + ': ' + body[i].name + ' ilə ' + body[j].name + ' bir-birinə girir'); }
   // 2) alt / üst panel L sahəsini tam örtür, birləşmə qaydası düzgündür
   ['Alt panel', 'Üst panel', 'Rəf'].forEach(nm => {
-    const ps = body.filter(p => p.name.startsWith(nm)); if (!ps.length) { ok(nm === 'Rəf', tag + ': ' + nm + ' yoxdur'); return; }
+    if (nm === 'Üst panel' && c.top === 'rails') { ok(body.filter(p => p.name.startsWith('Üst planka')).reduce((n, p) => n + (p.qty || 1), 0) >= 4, tag + ': hər qanadda 2 üst planka yoxdur'); return; } const ps = body.filter(p => p.name.startsWith(nm)); if (!ps.length) { ok(nm === 'Rəf', tag + ': ' + nm + ' yoxdur'); return; }
     const ys = [...new Set(ps.map(p => Math.round(p.box.y)))];
     ys.forEach(y => { const lv = ps.filter(p => Math.round(p.box.y) === y), area = lv.reduce((a, p) => a + boxesOf(p).reduce((s, q) => s + q.sx * q.sz, 0), 0);
       const dA = nm === 'Rəf' ? b.D - S.shelfSetback : b.D, dB = nm === 'Rəf' ? (b.corner.D2 || b.D) - S.shelfSetback : (b.corner.D2 || b.D), want = (W - t) * dA + dB * (W2 - t - dA);

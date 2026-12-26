@@ -94,7 +94,7 @@ function gen(n) {
     penal: { n: yes(0.3) ? rin(1, 3) : 0, W: pick([400, 450, 500, 600]), at: pick(['next', 'other']) },
     gola: { on: yes(0.25), up: pick(['push', 'same', 'drop', 'short', 'gola']), col: pick(['steel', 'black', 'white', 'gold']) },
     acc: { brand: pick(['', '', 'std', 'blum', 'hettich', 'gtv', 'samet']), lift: pick(['HK', 'none']), soft: yes(0.8), bin: yes(0.7), dryer: yes(0.7) },
-    corner: pick([900, 900, 1000, rin(800, 1200, 10)]), cornerT: pick(['L', 'diag']), cornerUp: pick(['L', 'diag', 'blind']),
+    corner: pick([900, 900, 1000, rin(800, 1200, 10)]), cornerT: pick(['L', 'diag', 'str']), cornerUp: pick(['L', 'diag', 'blind', 'str']),
     wtType: pick(Object.keys(E.WT_TYPES)), apron: { on: yes(0.25) }, drN: pick([2, 3, 4]),
     vitr: { glass: pick(['none', 'none', 'ends', 'all']), open: pick(['none', 'ends']) },
     light: { inside: yes(0.2), top: yes(0.2), plinth: yes(0.2), sw: pick(['sensor', 'wall']) },
@@ -174,7 +174,7 @@ function layoutCheck(project, o, tag, ok, pinned) {
           const hoodGap = r !== 'low' && o.hood.type !== 'built', noUp = r !== 'low' && !o.upper.on;
           const openF = r !== 'low' && o.fridge.type === 'free' && o.fridge.box === 'open' && rows.low.some(q => q[2] === 'fridge' && q[0] < a[i][0] + 1 && q[1] > a[i - 1][1] - 1);
           // antresol yalnız üst modulların / penalların üstündədir: altında üst modul yoxdursa (maneə, pəncərə) — boşluq qəsdəndir
-          const antFree = r === 'ant' && !rows.up.some(q => q[0] < a[i][0] - 1 && q[1] > a[i - 1][1] + 1);
+          const antFree = r === 'ant' && (!o.ant.on || !rows.up.some(q => q[0] < a[i][0] - 1 && q[1] > a[i - 1][1] + 1));
           const noFill = !(o.extra && o.extra.fill !== false) && g < (r === 'low' ? 150 : 250);   // doldurucu söndürülüb — kiçik boşluq qəsdəndir
           const fAir = r === 'low' && o.fridge.type === 'free' && o.fridge.box !== 'side' && g < 150 && (a[i - 1][2] === 'fridge' || a[i][2] === 'fridge');
           // pəncərə / tikinti elementi qarşısı — qəsdən boş

@@ -51,7 +51,7 @@ function kitchenChecks(r, o, tag, ok, S) {
     else ok(Math.abs(c.H - K.baseH) < 1 && c.worktop && c.worktop.on, tag + ' alt modul hündürlüyü / səth: ' + c.name + ' ' + c.H);
     // qapı eni: adi alt / üst modulda qapı seçilən ən böyük endən enli olmur (qaldırıcılı üst qapı, siyirmə, açıq rəf, birləşmiş korpus — sayılmır)
     if (['base', 'wall'].includes(c.krole) && !c.klift && !c.kopen && !c.kjoin && c.sections.length === 1 && !(c.sections[0].drawers > 0) && c.sections[0].doors > 0 && P.o.mods && P.o.mods.split !== 'single') {
-      const dn = c.sections[0].doors, wD = c.W / dn; ok(wD <= P.o.mods.doorMax + 160 || c.W >= 500 && dn === 2, tag + ' qapı çox enlidir: ' + c.name + ' ' + c.W + ' / ' + dn + ' qapı'); }
+      const dn = c.sections[0].doors, wD = (c.W - (c.kblind ? c.kblind.d + c.kblind.g : 0)) / dn; ok(wD <= P.o.mods.doorMax + 160 || c.W >= 500 && dn === 2, tag + ' qapı çox enlidir: ' + c.name + ' ' + c.W + ' / ' + dn + ' qapı'); }
     if (c.worktop && c.worktop.on && !E.isCornerKind(c.kind)) ok(c.worktop.t === P.o.wtT, tag + ' səthin qalınlığı ' + c.worktop.t + ' ≠ ' + P.o.wtT);
     if (!(c.elev > 0) && c.plinth && !c.nicheFloor && !c.appl) ok(P.o.legH > 0 ? c.plinth.type === 'legs' && c.plinth.h === P.o.legH : c.plinth.type !== 'legs', tag + ' ayaqlar ' + JSON.stringify([c.plinth.type, c.plinth.h]) + ' ≠ ' + P.o.legH + ': ' + c.name);
   });
@@ -110,7 +110,7 @@ function kitchenChecks(r, o, tag, ok, S) {
       if (KP) { KP.pieces.forEach(pc => ok(pc.len > 0 && pc.len <= 2780 && pc.h >= Math.min(50, P.o.legH - 2), tag + ' sokol hissəsi ' + pc.len + '×' + pc.h));
         R0.items.forEach(it => { const c = p.cabinets[it.i], b0 = E.build(c, S); if (!c.kis || c.elev > 0 || it.wi < 0 || (c.appl && c.appl !== 'dw') || c.nicheFloor || b0.pt !== 'legs' || E.isCornerKind(c.kind)) return;
           const g = G0.walls[it.wi], [a, b] = wallS(it), cov = KP.pieces.filter(pc => pc.kind === 'front' && pc.wi === it.wi).reduce((s0, pc) => { const ta = (pc.a[0] - g.p0[0]) * g.d[0] + (pc.a[1] - g.p0[1]) * g.d[1], tb = (pc.b[0] - g.p0[0]) * g.d[0] + (pc.b[1] - g.p0[1]) * g.d[1]; return s0 + Math.max(0, Math.min(b, Math.max(ta, tb)) - Math.max(a, Math.min(ta, tb))); }, 0);
-          ok(cov >= b - a - 2 * 20 - 1 - (c.sidePanel ? 36 : 0) - P.o.baseD * 0, tag + ' ' + c.name + ' önündə sokol yoxdur: ' + Math.round(cov) + ' / ' + Math.round(b - a));
+          ok(cov >= b - a - 2 * 20 - 1 - (c.sidePanel ? 36 : 0) - (c.kblind ? c.kblind.d + 60 : 0), tag + ' ' + c.name + ' önündə sokol yoxdur: ' + Math.round(cov) + ' / ' + Math.round(b - a));
           const tt = q => (q[0] - g.p0[0]) * g.d[0] + (q[1] - g.p0[1]) * g.d[1], pn = KP.pieces.filter(pc => pc.kind === 'front' && pc.wi === it.wi && Math.min(b, Math.max(tt(pc.a), tt(pc.b))) - Math.max(a, Math.min(tt(pc.a), tt(pc.b))) > 50).map(pc => ((pc.a[0] + pc.b[0]) / 2 - g.p0[0]) * g.n[0] + ((pc.a[1] + pc.b[1]) / 2 - g.p0[1]) * g.n[1]);
           pn.forEach(d0 => ok(d0 < it.D - 20 && d0 > it.D - 200, tag + ' sokol qapılardan içəridə deyil: ' + Math.round(d0) + ' / ' + it.D)); });
         const cut0 = E.cutList(p, S, false), rowsK = cut0.groups.flatMap(g => g.rows.filter(x => /^Sokol \(mətbəx/.test(x.name))).reduce((s0, x) => s0 + x.qty, 0);

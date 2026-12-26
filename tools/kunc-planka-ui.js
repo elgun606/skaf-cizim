@@ -34,6 +34,9 @@ const OUT = process.env.OUT || '', bad = [], ok = (c, m) => { if (!c) { bad.push
     // 5) penal modulunun özündə
     await put(5200, 3000, { shape: 'line', walls: [0], fridge: { type: 'free', D: 700 }, penal: { n: 1 }, ant: { on: true, H: 300 } }); await ev(`(ui.cab = P().cabinets.findIndex(c => E.kitRoleOf(c) === 'penal'), renderOlcu())`); await wait(400);
     const T = '#kmodBox [data-ktd]'; ok(await cnt(T) === 1, nm + ' penalda dərinlik yoxdur'); if (await cnt(T)) { await shot('penal', T); await click(T + ' button[data-v=fridge]'); await wait(600); ok(Math.abs(await ev('C().D') - await ev('E.kitFridgeD(P().kit, 18)')) < 1.5, nm + ' soyuducu ilə eyni deyil ' + await ev('C().D')); await click(T + ' button[data-v=own]'); await wait(500); await ev(`kitModSet('tallDep', '610')`); await wait(500); ok(Math.abs(await ev('C().D') - 610) < 1.5, nm + ' 610 → ' + await ev('C().D')); await click(T + ' button[data-v=std]'); await wait(500); ok(await ev('P().kit.tallDep') === '', nm + ' penal standart'); }
+    { await ev("P().kit.wtDep = 600; kitModSet('tallF', 'wt')"); await wait(700); const F = t => pg.evaluate(x => { const b = [...document.querySelectorAll('#kmodBox button')].find(q => q.textContent.trim() === x); if (b) b.click(); return !!b; }, t), D = () => ev("JSON.stringify([C().D, P().cabinets.filter(q => E.kitRoleOf(q) === 'fridge').map(q => q.D)])"), d0 = await ev('C().D');
+      ok(await F('Alt qapılarla bir xətdə'), nm + ' penalda «önü» seçimi yoxdur'); await wait(600); ok(await ev('P().kit.tallF') === 'front' && Math.abs(d0 - await ev('C().D') - 20) < 1, nm + ' penal qapılarla bir xətdə deyil ' + await D());
+      await F('Dəzgahla bir (standart)'); await wait(600); ok(await ev('P().kit.tallF') === 'wt' && Math.abs(d0 - await ev('C().D')) < 1, nm + ' penal önü geri qayıtmadı'); }
     const w = await pg.evaluate(() => document.documentElement.scrollWidth - innerWidth); ok(w <= 1, nm + ' yana daşır ' + w);
     await ctx.close();
   }));

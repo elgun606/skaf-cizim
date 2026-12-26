@@ -1412,15 +1412,16 @@ function modBar() {
   if (pm) { const h = on ? `<span>${m3Name(c)}</span><button type="button" class="btn danger" data-act="m3Del">${ICO.trash} Modulu sil</button>${m3FixBtn(c)}` : ''; if (pm.innerHTML !== h) pm.innerHTML = h; }
   let bar = v.querySelector('.modbar'); if (!on || ui.meas || ui.cbPick || ui.sp) { if (bar) bar.remove(); return; }
   if (!bar) { bar = document.createElement('div'); bar.className = 'modbar'; bar.setAttribute('role', 'group'); bar.setAttribute('aria-label', 'Seçilmiş modul'); v.appendChild(bar); }
-  const q = (ui.rp && ui.rp.v3) || (ui.sw && ui.sw.v3) || (ui.mg && ui.mg.v3) ? rpHTML(true) : ui.gw === c.id && growHTML(c) ? kwHTML(true) || `<div class="stdbox kw rpq"><div>${m3Name(c)}</div>${growHTML(c)}<div class="row"><button type="button" class="btn ghost" data-act="m3Gw">Bağla</button></div></div>` : m3DoorHTML(c), un = ui.kwRes && ui.kwRes.sig === kwSig(p) || (ui.m3u && ui.m3u === kwSig(p)); bar.classList.toggle('ask', !!q);
-  bar.innerHTML = q || `<span class="m3n">${m3Name(c)}</span><span class="m3b">${un ? '<button type="button" class="btn" data-act="undo">↶ Geri qaytar</button>' : ''}<button type="button" class="btn danger" data-act="m3Del">${ICO.trash} Sil</button>${m3FixBtn(c)}${V.dyn && m3Movers().length ? `<button type="button" class="btn" data-act="m3Door">Qapını aç</button>` : ''}${modActs(c, 'm3Rep', 'm3Sw')}${growHTML(c) ? '<button type="button" class="btn" data-act="m3Gw">↔ Eni</button>' : ''}${un && ui.kwRes && (ui.kwRes.w || {}).gaps && ui.kwRes.w.gaps.some(g => g.fill.kinds) ? '<button type="button" class="btn" data-act="m3Gap">Boş yerə modul qoy</button>' : ''}<button type="button" class="btn" data-act="dupCab" aria-label="Kopyala" title="Kopyala">${ICO.copy}</button><button type="button" class="btn" data-act="m3X" aria-label="Seçimi götür" title="Seçimi götür">✕</button></span>`;
+  const q = (ui.rp && ui.rp.v3) || (ui.sw && ui.sw.v3) || (ui.mg && ui.mg.v3) ? rpHTML(true) : ui.gw === c.id && growHTML(c) ? kwHTML(true) || `<div class="stdbox kw rpq"><div>${m3Name(c)}</div>${growHTML(c)}<div class="row"><button type="button" class="btn ghost" data-act="m3Gw">Bağla</button></div></div>` : ui.hg === c.id && hgHTML(c) ? `<div class="stdbox kw rpq hgq"><div>${m3Name(c)}</div>${hgHTML(c)}<div class="row"><button type="button" class="btn ghost" data-act="m3Hg">Bağla</button></div></div>` : m3DoorHTML(c), un = ui.kwRes && ui.kwRes.sig === kwSig(p) || (ui.m3u && ui.m3u === kwSig(p)); bar.classList.toggle('ask', !!q);
+  bar.innerHTML = q || `<span class="m3n">${m3Name(c)}</span><span class="m3b">${un ? '<button type="button" class="btn" data-act="undo">↶ Geri qaytar</button>' : ''}<button type="button" class="btn danger" data-act="m3Del">${ICO.trash} Sil</button>${m3FixBtn(c)}${V.dyn && m3Movers().length ? `<button type="button" class="btn" data-act="m3Door">Qapını aç</button>` : ''}${hgHTML(c) ? '<button type="button" class="btn" data-act="m3Hg">⇄ Petlə sol / sağ</button>' : ''}${modActs(c, 'm3Rep', 'm3Sw')}${growHTML(c) ? '<button type="button" class="btn" data-act="m3Gw">↔ Eni</button>' : ''}${un && ui.kwRes && (ui.kwRes.w || {}).gaps && ui.kwRes.w.gaps.some(g => g.fill.kinds) ? '<button type="button" class="btn" data-act="m3Gap">Boş yerə modul qoy</button>' : ''}<button type="button" class="btn" data-act="dupCab" aria-label="Kopyala" title="Kopyala">${ICO.copy}</button><button type="button" class="btn" data-act="m3X" aria-label="Seçimi götür" title="Seçimi götür">✕</button></span>`;
 }
 // seçilmiş modulun açılan hissələri (qapı, siyirmə): soldan sağa, yuxarıdan aşağı; tək-tək və ya birlikdə açılır
 function m3Movers() {
   const c = C(); if (!c || !V.ok || !V.root || !window.THREE) return []; const T = window.THREE, own = q => { for (let x = q.o; x; x = x.parent) if (x.userData && x.userData.cabId !== undefined) return x.userData.cabId === c.id; return false; }, cor = E.isCornerKind(c.kind);
   V.root.updateMatrixWorld(true); const L = V.dyn.filter(q => (q.k === 'door' || q.k === 'drawer') && !q.fix && q.fold !== 'leaf' && own(q)).map(q => { const m = new T.Box3().setFromObject(q.o).getCenter(new T.Vector3()); let g = q.o; for (let x = q.o; x; x = x.parent) if (x.userData && x.userData.cabId !== undefined) g = x; const p = g.worldToLocal(m); return { q, x: p.x, y: p.y }; });
   const D = L.filter(z => z.q.k === 'door').sort((a, b) => Math.abs(a.y - b.y) > 150 ? b.y - a.y : a.x - b.x), W = L.filter(z => z.q.k === 'drawer').sort((a, b) => b.y - a.y), row = new Set(D.map(z => Math.round(z.y / 150))).size > 1;
-  D.forEach((z, i) => { z.n = z.q.fold ? 'Qatlanan qapı' : D.length === 1 ? 'Qapı' : D.length === 2 && !row ? (i ? 'Sağ qapı' : 'Sol qapı') : (i + 1) + '-ci qapı'; }); if (cor && D.length > 2) D.forEach((z, i) => { z.n = (z.q.wing === 'A' ? 'Sağ' : 'Sol') + ' qanad ' + (D.slice(0, i + 1).filter(y => y.q.wing === z.q.wing).length); }); W.forEach((z, i) => { z.n = W.length === 1 ? 'Siyirmə' : (i + 1) + '-ci siyirmə'; });
+  if (cor && D.every(z => z.q.wing)) { const rk = z => ((z.q.wing === 'A') !== (c.corner.side === 'right') ? 1 : 0) * 10 + (z.q.wx || 0); D.sort((a, b) => rk(a) - rk(b)); }   // künc: sıra qanada görədir — açıq qapının yeri adları dəyişməsin
+  D.forEach((z, i) => { z.n = z.q.fold ? 'Qatlanan qapı' : D.length === 1 ? 'Qapı' : D.length === 2 && !row ? (i ? 'Sağ qapı' : 'Sol qapı') : (i + 1) + '-ci qapı'; }); if (cor && D.length > 2) D.forEach((z, i) => { z.n = ((z.q.wing === 'A') !== (c.corner.side === 'right') ? 'Sağ' : 'Sol') + ' qanad ' + (D.slice(0, i + 1).filter(y => y.q.wing === z.q.wing).length); }); W.forEach((z, i) => { z.n = W.length === 1 ? 'Siyirmə' : (i + 1) + '-ci siyirmə'; });
   return D.concat(W);
 }
 const mvOpen = z => z.q.tg > (z.q.k === 'drawer' ? 1 : 0.01);
@@ -1428,7 +1429,7 @@ function mvDoor(v) {
   const L = m3Movers(); if (!L.length) { toast('Bu modulda açılan qapı və siyirmə yoxdur'); return; } if (v === undefined) { if (L.length === 1) { dynToggle(L[0].q.o); modBar(); return; } ui.m3d = ui.m3d === C().id ? null : C().id; ui.gw = null; modBar(); return; }
   if (v === 'x') { ui.m3d = null; modBar(); return; } if (v === 'all') { const on = !L.every(mvOpen), go = w => m3Movers().forEach(z => { if ((!w || z.q.wing === w) && mvOpen(z) !== on) dynToggle(z.q.o); });
     // künc: iki qanad eyni anda tərpənsə ucları kəsişər — əvvəl biri, sonra o biri (real həyatdakı kimi)
-    if (L.some(z => z.q.wing === 'A' && !z.q.fold) && L.some(z => z.q.wing === 'B')) { const id = C().id; go('A'); setTimeout(() => { if (C() && C().id === id) { go(); modBar(); } }, 450); } else go(); } else if (L[+v]) dynToggle(L[+v].q.o); modBar();
+    if (L.some(z => z.q.wing === 'A' && !z.q.fold) && L.some(z => z.q.wing === 'B')) { const id = C().id, inC = w => L.some(z => z.q.wing === w && z.q.wx === 0 && z.q.hs === 'c'), fst = on && inC('A') && !inC('B') ? 'B' : 'A'; if (on && inC('A') && inC('B')) { go('A'); toast('Hər iki qapı künc tərəfdən petlənib — eyni anda ancaq biri açılır'); modBar(); return; } go(fst); setTimeout(() => { if (C() && C().id === id) { go(); modBar(); } }, 450); } else go(); } else if (L[+v]) { const z = L[+v], bl = !mvOpen(z) && z.q.wing && !z.q.fold ? L.filter(y => y.q.wing && y.q.wing !== z.q.wing && y.q.wx === 0 && y.q.hs === 'c' && mvOpen(y)) : []; if (bl.length) { bl.forEach(y => dynToggle(y.q.o)); toast('Künc tərəfdən petlənən qapı bunun önünü kəsirdi — əvvəlcə o bağlandı'); } dynToggle(z.q.o); } modBar();
 }
 function m3DoorHTML(c) { if (ui.m3d !== c.id) return ''; const L = m3Movers(); if (L.length < 2) return ''; const all = L.every(mvOpen); return `<div class="stdbox kw rpq mvq"><b>${m3Name(c)} — nə açılsın?</b><div class="seg" role="group" style="flex-wrap:wrap">${L.map((z, i) => `<button type="button" data-act="m3Mv" data-v="${i}" aria-pressed="${mvOpen(z)}">${z.n}</button>`).join('')}</div><div class="row" style="gap:6px;flex-wrap:wrap"><button type="button" class="btn pri" data-act="m3Mv" data-v="all">${all ? 'Hamısını bağla' : L.length === 2 ? 'İkisini birlikdə aç' : 'Hamısını birlikdə aç'}</button><button type="button" class="btn ghost" data-act="m3Mv" data-v="x">Paneli yığ ✕</button></div><span class="info">Yalnız 3D baxış — ölçü dəyişmir. Qapıya 2 dəfə toxunmaq da onu açır.</span></div>`; }
 // küncdə duran modul: künc modulu, küncə gedən düz şkaf və ya küncün yanındakı planka / kor hissəli modul
@@ -1713,18 +1714,16 @@ function kqApply(r, msg) {
   touchP(); renderOlcu(); mark3D(); renderTop();
   if (msg) toast(msg + (r.warn && r.warn.length ? ' · ' + r.warn[0] : ''));
 }
-// künc modulunda hər qapının açılış tərəfi (küncdən sayılır): küncdən / kənardan
-function cHingeHTML(w, doors, sideName) {
-  if (!doors.length) return '';
-  const L = doors.slice().sort((a, b) => a.wingIdx - b.wingIdx);
-  return `<div class="fld"><span>${w} qanadı (${sideName}) — qapıların petlə tərəfi<br><span class="info">1 — küncə ən yaxın qapı</span></span>${L.map((d, i) => `<div class="line"><span>Qapı ${i + 1}</span><span class="seg" role="group" aria-label="${w} qanadı, qapı ${i + 1}">${[['c', 'Küncdən'], ['o', 'Kənardan']].map(([v, lb]) => `<button type="button" data-act="cHinge" data-w="${w}" data-i="${i}" data-n="${L.length}" data-v="${v}" aria-pressed="${d.hside === v}">${lb}</button>`).join('')}</span></div>`).join('')}</div>`;
+// künc qapılarının petləsi: hər qapı üçün sol / sağ — 3D paneldə, «Künc qaydaları»nda və modulun öz ayarlarında eyni siyahı
+function hgHTML(c, ttl) {
+  if (!c || !E.isCornerKind(c.kind)) return ''; let H; try { H = E.cornerHinges(c, S); } catch (e) { logErr(e, 'hg'); return ''; } if (!H.list.length) return H.why ? `<div class="fld hgbox"><span>${ttl || 'Petlə tərəfi'}</span><span class="info">${H.why}</span></div>` : '';
+  const b = (z, v) => `<button type="button" data-act="hgSet" data-id="${esc(c.id)}" data-k="${z.key}" data-v="${v}" aria-pressed="${z.side === v}">${v === 'L' ? '◧ Solda' : 'Sağda ◨'}${z.def === v ? ' (standart)' : ''}</button>`;
+  return `<div class="hgbox" style="display:grid;gap:10px">${H.list.map((z, i) => `<div class="fld"><span>${H.fold ? 'Qatlanan qapı hansı divardan açılsın' : z.name + ' — petlə tərəfi'}</span><div class="seg" role="group" aria-label="${z.name}, petlə tərəfi">${b(z, 'L')}${b(z, 'R')}</div></div>`).join('')}<span class="info">${H.fold ? 'Bir qapı divar tərəfdən adi petlə ilə, o biri ona küncdə 90° petlə ilə bağlanır. Tutacaq o biri ucda olur.' : 'Tutacaq petlənin əksinə keçir.' + (H.list.some(z => z.near) ? ' Petlə künc tərəfdədirsə, həmin qapı açıq qalanda o biri qapı açılmır; tam açılsın deyə iç küncə 70 mm planka qoyulur.' : '')}</span>${H.tight ? `<div class="row"><span class="info">⚠ Künc tərəfdən petlənən qapı var, planka yoxdur — tam açılmır.</span><button type="button" class="btn" data-act="hgSet" data-id="${esc(c.id)}" data-k="P" data-v="P">İç küncə 70 mm planka qoy</button></div>` : ''}</div>`;
 }
-function cHinge(t) {
-  const c = C(); if (!c || !c.corner) return;
-  const w = t.dataset.w === 'B' ? 'B' : 'A', n = +t.dataset.n, i = +t.dataset.i, b = E.build(c, S);
-  const cur = b.parts.filter(q => q.group === 'door' && q.wing === w).sort((a, q) => a.wingIdx - q.wingIdx).map(q => q.hside);
-  if (cur.length !== n) return; cur[i] = t.dataset.v === 'c' ? 'c' : 'o';
-  c.corner['h' + w] = cur.join(''); afterEdit('c.corner.h' + w, 'btn');
+function hgSet(t) {
+  const p = P(), i = p.cabinets.findIndex(c => c.id === t.dataset.id); if (i < 0 || !pinOK(i)) return; const sh = $('#shCor') && !$('#shCor').hidden && ui.co, r = E.kitCornerHinge(p, S, t.dataset.id, t.dataset.k, t.dataset.v); if (r.same) return;
+  if (sh) { coApply(r); return; } if (!r.ok) { toast(r.msg); return; }
+  p.cabinets = r.project.cabinets; if (r.project.kit) p.kit = r.project.kit; ui.cab = p.cabinets.findIndex(c => c.id === r.id); ui.part = null; ui.hl = null; touchP(); renderOlcu(); mark3D(); renderTop(); modBar(); toast(r.note[0]);
 }
 function kqSet(k, v) {
   if (!pinOK(ui.cab)) { renderCabArea(); return; }
@@ -2649,11 +2648,11 @@ function cornerEdHTML(c, b) {
         <div class="line"><span>Tutacaq küncdən<br><span class="info">iki tutacaq küncdə bir-birinə dirənməsin</span></span>${seg('c.corner.he', K.he === undefined ? 80 : K.he, [[0, 'Ümumi'], [60, '60'], [80, '80 (standart)'], [120, '120']])}</div>
         <div class="line"><span>Planka eni (öz ölçü)</span>${mmIn('c.corner.cplank', K.cplank || 0, 0, 200, 'in-c-cpk', 'mm', 'Künc plankasının eni')}</div>`}` : ''}
     ${hinged && L ? `<div class="fld"><span>Sabit (açılmayan) qanad<br><span class="info">petləsiz panel kimi bərkidilir — yanına modul gələndə</span></span>${seg('c.corner.fix', K.fix || '', [['', 'Yoxdur (standart)'], ['A', 'A qanadı'], ['B', 'B qanadı']])}</div>` : ''}
-    ${hinged ? (L ? (K.fold && !K.fix ? '' : `<div class="line"><span>A qanadı qapıları<br><span class="info">${dInfo(doorsA)}</span></span>${seg('c.corner.dA', K.dA, [[-1, 'Avto'], [1, '1'], [2, '2'], [3, '3']])}</div>
+    ${hinged ? (L ? (K.fold && !K.fix ? hgHTML(c) : `<div class="line"><span>A qanadı qapıları<br><span class="info">${dInfo(doorsA)}</span></span>${seg('c.corner.dA', K.dA, [[-1, 'Avto'], [1, '1'], [2, '2'], [3, '3']])}</div>
       <div class="line"><span>B qanadı qapıları<br><span class="info">${dInfo(doorsB)}</span></span>${seg('c.corner.dB', K.dB, [[-1, 'Avto'], [1, '1'], [2, '2'], [3, '3']])}</div>
-      ${K.fix === 'A' ? '' : cHingeHTML('A', doorsA, aS)}${K.fix === 'B' ? '' : cHingeHTML('B', doorsB, bS)}
+      ${hgHTML(c)}
       <p class="info" style="margin:0">Qapılar küncdə bir-birindən ~3 mm aralı durur — hansı açılsa da o birinə dəymir. Petlə yan panelə düşməyən qapı üçün içəridə 10 sm petlə plankası qoyulur, yeri açılış tərəfinə görə dəyişir.</p>`)
-      : `<div class="line"><span>Çəp qapı<br><span class="info">${dInfo(doorsD)}</span></span>${seg('c.corner.dD', K.dD, [[-1, 'Avto'], [1, '1'], [2, '2']])}</div>`) : ''}
+      : `<div class="line"><span>Çəp qapı<br><span class="info">${dInfo(doorsD)}</span></span>${seg('c.corner.dD', K.dD, [[-1, 'Avto'], [1, '1'], [2, '2']])}</div>${hgHTML(c)}`) : ''}
     <p class="info" style="margin:0">Tutacaq şkafın standart tutacağıdır — dəyişmək üçün düz şkafda seçib «bütün fasadlara» tətbiq edin və ya Konstruksiyada baxın.</p>`;
 }
 
@@ -9059,6 +9058,7 @@ function coDraw() {
       + (bl ? coFld('Kor hissənin üzü', coSeg('B', bl.B.p || 'split', [['split', 'Zolaq fasad (standart)'], ['full', 'Bütöv fasad'], ['body', 'Yalnız korpus'], ['open', 'Açıq']])) : ''); }
   if (!cor && k.row !== 'ant') { const g = bl ? bl.B.g : Math.max((Z.a || {}).trim || 0, (Z.b || {}).trim || 0); h += coFld('Planka (küncdə açıq məsafə)', `<span class="row" style="gap:8px"><button type="button" class="btn" data-co="sz" data-k="G" data-d="-1" aria-label="Planka azalt">−</button><b>${fmt(g)} mm</b><button type="button" class="btn" data-co="sz" data-k="G" data-d="1" aria-label="Planka artır">+</button></span>` + coSeg('G', g, [30, 50, 80, 100].map(v => [v, v + std(v)])), 'qapı və siyirmə qonşu tutacağa dəyməsin') + `<button type="button" class="btn ghost" data-co="gAuto">Avto: qapılar tam açılsın</button>`; if (Z.a && Z.b) { const ow = Z.b.B ? Z.b : Z.a.B ? Z.a : null, gO = ow ? ow.B.g : Z.b.trim, gN = ow ? (ow === Z.b ? Z.a.trim : Z.b.trim) : Z.a.trim; h += coFld('Planka hansı tərəfdə', coSeg('pl', gO > 0 && gN > 0 ? 'two' : gO > 0 ? 'own' : gN > 0 ? 'nb' : 'none', [['two', 'İki tərəfdə, L-planka (standart)'], ['own', ow ? 'Küncə gedən modulda' : 'Sol modulda'], ['nb', ow ? 'Qonşu modulda' : 'Sağ modulda'], ['none', 'Yoxdur']])); } }
   const xc = cor ? c : bl && G.p.cabinets.find(q => q.id === bl.id), X = xc && k.row !== 'ant' ? E.cxGet(xc) : null, L = Z.t === 'L', up = !!xc && xc.elev > 0, sx = (f, L0) => coSeg('x', X[f], L0, ` data-f="${f}"`), drw = xc && (xc.sections || []).some(q => q.drawers > 0) && !cor;
+  if (cor && !X) h += hgHTML(c);
   h += '</div>';
   if (X) {
     const dX = cor ? (G.one ? E.cxGet(E.newCabinet(c.kind, S)) : { door: L ? (up ? 'fold' : 'sep') : 'one', mech: !up && (o.acc || {}).corner ? (L ? 'car270' : 'car360') : '' }) : { door: 'one', mech: '' }, sd = (v, l) => l + (v === dX.door ? ' (standart)' : ''), ME = E.cxMechs(xc, S), mb = (v, l, ok, why, pr) => `<button type="button" class="btn ghost copre" data-co="x" data-f="mech" data-v="${v}" aria-pressed="${X.mech === v}"${ok ? '' : ' disabled'}>${l}<span class="info">${ok ? pr : esc(why)}</span></button>`;
@@ -9069,6 +9069,7 @@ function coDraw() {
     else if (dw) h += `<span class="info">${mir(dw === 'A' ? 'Siyirtmələr sağ tərəfdədir, sol tərəf qapı ilə açılır.' : 'Siyirtmələr sol tərəfdədir, sağ tərəf qapı ilə açılır.')} Küncdə planka qalır ki, siyirtmə tutacağa dəyməsin.</span>` + coFld('Küncdə planka', sx('cpl', [[0, '50 (standart)'], [70, '70'], [100, '100']]));
     else if (cor) h += coFld('Qapı', sx('door', L ? [['fold', sd('fold', 'Qatlanan')], ['sep', sd('sep', 'Ayrı qapılar')], ['none', sd('none', 'Qapısız')]] : [['one', sd('one', 'Çəp qapı')]].concat(up ? [['lift', 'Yuxarı açılan']] : [], [['none', 'Qapısız']]))); else if (!drw) h += coFld('Qapı', sx('door', [['one', 'Qapılı (standart)'], ['none', 'Qapısız']]));
     if (cor && L && !dw && X.door === 'sep') h += coFld('İç küncdə planka', sx('cpl', [[0, 'Plankasız (standart)'], [50, '50'], [70, '70'], [100, '100']])) + (X.cpl > 0 ? '' : coFld('Qapılar küncdə necə görüşsün', sx('cj', [['post', 'Qapı-qapıya, gizli dirək (standart)'], ['strip', 'Görünən dar planka']]))) + coFld('Tutacaq küncdən, mm', sx('he', [[0, 'Ümumi'], [60, '60'], [80, '80 (standart)'], [120, '120']])) + coFld('Açılmayan (sabit) qanad', sx('fix', [['', 'Yoxdur (standart)'], ['A', 'Sağ'], ['B', 'Sol']]));
+    if (cor && X.mech !== 'drw' && X.door !== 'none') h += hgHTML(c);
     if (cor && Z.t === 'diag' && X.door === 'none') h += coFld('Ön kənar', sx('arc', [['', 'Düz çəp (standart)'], ['out', 'Yumru'], ['in', 'İçəri oyuq']]));
     if (X.door !== 'none' && X.mech !== 'drw' && !drw) h += coFld('Qapının üzü', sx('gl', [['', 'Adi fasad (standart)'], ['alu', 'Şüşə, profil çərçivə'], ['glass', 'Şüşə, çərçivəsiz']]));
     if ((!cor || X.door === 'sep' || dw)) h += coFld('Plankanın rəngi', sx('pm', [['facade', 'Qapı rəngində (standart)'], ['body', 'Korpus rəngində']]));
@@ -10083,7 +10084,7 @@ function cabGroup(b, withDims) {
       const host = isDoor ? new T.Group() : grp; if (isDoor) { host.position.set(ox, 0, oz); grp.add(host); }
       const ms = isDoor && E.isGlassK(p.style) ? glassDoor(Object.assign({}, p, { box: { sx: p.dim.w, sy: p.dim.h, sz: p.style === 'glass' ? 6 : p.dim.d } })) : boxMesh(p.dim.w, p.dim.h, p.dim.d, rm, isDoor ? 'y' : undefined); if (isDoor) ms.traverse(o2 => { if (o2.isMesh) o2.userData.pkey = p.key; }); ms.position.set(-ox, 0, -oz); if (isDoor) ms.userData.pkey = p.key; host.add(ms);
       if (p.handle) addHandle3D({ handle: p.handle, box: { x: -p.dim.w / 2 - ox, y: -p.dim.h / 2, z: -p.dim.d / 2 - oz, sx: p.dim.w, sy: p.dim.h, sz: p.dim.d } }, host, 0, 0, 0);
-      if (isDoor) V.dyn.push({ k: 'door', fix: !!p.fixed, o: host, sign: left ? -1 : 1, cur: 0, tg: 0, fold: p.fold || '', gk: p.key, wing: p.wing });
+      if (isDoor) V.dyn.push({ k: 'door', fix: !!p.fixed, o: host, sign: left ? -1 : 1, cur: 0, tg: 0, fold: p.fold || '', gk: p.key, wing: p.wing, hs: p.hside, wx: p.wingIdx });
       g.add(grp);
       // qatlanan cüt: kiçik qanad əsas qapının petləsinə bağlanır — birlikdə açılır
       if (p.fold) { const F = g.userData.fold || (g.userData.fold = {}); F[p.fold] = p.fold === 'main' ? host : grp;
@@ -13001,7 +13002,7 @@ async function act(a, t) {
     case 'addCabSheet': openTpl(); break;
     case 'erpOpen': erpOpenSheet(); break;
     case 'shareOpen': shareOpen(); break;
-    case 'cHinge': cHinge(t); break;
+    case 'hgSet': hgSet(t); break; case 'm3Hg': ui.hg = ui.hg === (C() || {}).id ? null : (C() || {}).id; ui.m3d = null; ui.gw = null; modBar(); break;
     case 'doorCol': { const m = target('pm'); if (!m) break; const v = t.dataset.v; if (v) { m.col = v; m.colName = (E.FAC_COLORS.find(q => q[0] === v) || [])[1] || ''; } else { delete m.col; delete m.colName; } afterEdit('pm.col', 'btn'); break; }
     case 'erpLinkPick': erpLinkPick(); break;
     case 'erpNew': erpNew(); break;

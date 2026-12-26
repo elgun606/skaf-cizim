@@ -507,6 +507,7 @@ function layoutSheet(sp, Wpx, pen, opt) {
 function renderAll() { try { if (P()) E.hoodSync(P(), S); } catch (e) { console.warn(e); }
   ensureCur(); kitSeen(P());
   if (P() && HIST.pid !== P().id) histCommit(); histBtns();
+  spStale();
   renderTop();
   renderView();
   if (!$('#shProjects').hidden) renderProjects();
@@ -2762,13 +2763,16 @@ function spRay(e) {
     if (t0 < t1 && t0 < bt) { bt = t0; best = q; } }));
   return best;
 }
-function spCorner(k) { const q = spList().find(z => z.corner && z.k === k.k && (z.wi === k.w || z.wj === k.w)); if (q) { ui.all = true; ui.part = null; ui.hl = null; renderChips(); renderCabArea(); mark3D(); spOpen(q); } }
-function spOpen(q) {
+function spCorner(k) { const q = spList().find(z => z.corner && z.k === k.k && (z.wi === k.w || z.wj === k.w)); if (q) { ui.all = true; ui.part = null; ui.hl = null; renderChips(); renderCabArea(); mark3D(); spOpen(q, true); } }
+function spOpen(q, del) {
   if (ui.scope !== 'all') { ui.scope = 'all'; V.fitKey = ''; render3DTools(); mark3D(); }
   ui.kw = null; ui.rp = null; ui.gw = null; ui.sw = null; openSheet('#shSpot'); $('#scrim').hidden = true;
-  const st = q.corner && q.kinds.length ? E.kitCornerStd(P(), q) : {}; ui.sp = { q, tab: q.corner ? (q.kinds.length ? 'c' : q.side[0] ? 0 : 1) : 's', t: (P().kit || {})[q.k === 'low' ? 'cornerT' : 'cornerUp'] === 'diag' ? 'diag' : 'L', A: spNice(st.W || 0), B: spNice(st.W2 || 0) };
+  const st = q.corner && q.kinds.length ? E.kitCornerStd(P(), q) : {}; ui.sp = { q, del, sig: spSig(), tab: q.corner ? (q.kinds.length ? 'c' : q.side[0] ? 0 : 1) : 's', t: (P().kit || {})[q.k === 'low' ? 'cornerT' : 'cornerUp'] === 'diag' ? 'diag' : 'L', A: spNice(st.W || 0), B: spNice(st.W2 || 0) };
   spInit(); const b = $('#shSpot .sh-b'); if (b) b.scrollTop = 0; modBar();
 }
+const spSig = () => P().id + ':' + P().cabinets.map(c => c.id + '|' + c.W).join() + !!P().plan;
+// geri qaytarılanda, layihə və ya düzülüş dəyişəndə açıq seçim köhnəlir — bağlanır
+function spStale() { if (ui.sp && (!P() || ui.sp.sig !== spSig())) { closeSheets(); return true; } return false; }
 const spG = () => { const k = ui.sp; return k.q.corner ? (k.tab === 'c' ? null : k.q.side[k.tab]) : k.q; };
 function spInit() { const k = ui.sp, g = spG(); if (g) { const K = g.fill.kinds || []; k.role = (K.find(z => !z.need) || {}).r || ''; k.n = Math.max(1, Math.ceil(g.mm / 900)); k.W = Math.floor(g.mm * 2) / 2; k.at = g.l || !g.r ? 'L' : 'R'; k.rest = ''; } spRun(); }
 const spFix = r => /^(dw|wm)(:|$)|^(sink|hob|fridge|ovenTall)$/.test(r || '');
@@ -2790,11 +2794,12 @@ function spDraw() {
     if (P().kit && g.mm <= 300 && (g.l || g.r)) h += `<div class="fld"><span>və ya planka</span><div class="row kwr"><button type="button" class="btn ghost" data-act="spPlank">Planka ${fmt(spNice(g.mm))} mm</button></div></div>`;
     if (!K.length) h += `<div class="grid3">${num('W', 'Dəqiq en, mm', k.W, 'boş yer ' + fmt(spNice(g.mm)) + ' mm')}<div class="fld"><span>Harada dursun</span>${sg(B('spAt', 'L', k.at === 'L', 'Solda') + B('spAt', 'C', k.at === 'C', 'Ortada') + B('spAt', 'R', k.at === 'R', 'Sağda'))}</div></div>`; }
   if (r) h += r.ok ? `<p class="info" style="margin:0">✓ Alınır${(r.note || []).length ? ': ' + esc(r.note.join(' · ')) : ''}</p>` : `<p class="warn" style="margin:0">${esc(r.msg)}</p>`;
-  h += `<div class="row spbar" style="gap:8px;flex-wrap:wrap">${r ? `<button type="button" class="btn pri" data-act="spGo"${r.ok ? '' : ' disabled'}>${k.tab === 'c' ? 'Künc modulunu qoy' : 'Qoy'}</button>` : ''}${g ? `<button type="button" class="btn${r ? ' ghost' : ' pri'}" data-act="spTpl">${P().kit ? 'Başqa şablon…' : 'Şablon seç…'}</button>` : ''}<button type="button" class="btn ghost" data-act="closeSheets">Boş qalsın</button></div>`;
+  h += `<div class="row spbar" style="gap:8px;flex-wrap:wrap">${r ? `<button type="button" class="btn pri" data-act="spGo"${r.ok ? '' : ' disabled'}>${k.tab === 'c' ? 'Künc modulunu qoy' : 'Qoy'}</button>` : ''}${g ? `<button type="button" class="btn${r ? ' ghost' : ' pri'}" data-act="spTpl">${P().kit ? 'Başqa şablon…' : 'Şablon seç…'}</button>` : ''}<button type="button" class="btn ghost" data-act="closeSheets">Boş qalsın</button>${k.del ? '<button type="button" class="btn ghost" data-act="undo">↶ Geri qaytar</button>' : ''}</div>`;
   $('#spotBody').innerHTML = h;
 }
 // seçilən yer 3D-də yarımşəffaf qutu ilə görünür
 function spGhost() {
+  if (spStale()) return;
   if (!V.ok || !V.root) return; const T = window.THREE; if (V.spG) { if (V.spG.parent) V.spG.parent.remove(V.spG); V.spG.traverse(o => { if (o.geometry) o.geometry.dispose(); }); V.spG = null; }
   const k = ui.sp; if (k) { const g = E.planGeom(P().plan).walls, q = k.q, s = spG(), W = Math.min(s ? s.mm : 0, k.role && spFix(k.role) ? ((s.fill.kinds || []).find(z => z.r === k.role) || {}).W || s.mm : k.W || 0), L = k.tab === 'c' ? [[q.wi, g[q.wi].L - Math.min(k.B, q.B), g[q.wi].L], [q.wj, 0, Math.min(k.A, q.A)]] : s ? [[s.wi, k.at === 'R' ? s.b - W : k.at === 'C' ? s.a + (s.mm - W) / 2 : s.a, 0]].map(([w, a]) => [w, a, a + W]) : [];
     if (!V.spMat) { V.spMat = new T.MeshBasicMaterial({ color: 0xf5b400, transparent: true, opacity: 0.32, depthWrite: false }); V.spLn = new T.LineBasicMaterial({ color: 0xb45309, depthTest: false, transparent: true }); }

@@ -95,7 +95,7 @@ function gen(n) {
     gola: { on: yes(0.25), up: pick(['push', 'same', 'drop', 'short', 'gola']), col: pick(['steel', 'black', 'white', 'gold']) },
     acc: { brand: pick(['', '', 'std', 'blum', 'hettich', 'gtv', 'samet']), lift: pick(['HK', 'none']), soft: yes(0.8), bin: yes(0.7), dryer: yes(0.7) },
     corner: pick([900, 900, 1000, rin(800, 1200, 10)]), cornerT: pick(['L', 'diag', 'str']), cornerUp: pick(['L', 'diag', 'blind', 'str']),
-    wtType: pick(Object.keys(E.WT_TYPES)), apron: { on: yes(0.25) }, drN: pick([2, 3, 4]),
+    wtType: pick(Object.keys(E.WT_TYPES)), apron: { on: yes(0.25) }, drN: pick([2, 3, 4]), drEq: seed % 2 ? 'front' : 'box',
     vitr: { glass: pick(['none', 'none', 'ends', 'all']), open: pick(['none', 'ends']) },
     light: { inside: yes(0.2), top: yes(0.2), plinth: yes(0.2), sw: pick(['sensor', 'wall']) },
     col: yes(0.6) ? { fac: pick(DEC), facU: yes(0.4) ? pick(DEC) : '', body: yes(0.5) ? pick(DEC) : '', wt: pick(E.KIT_WT)[0], app: pick(Object.keys(E.KAPP_COL)) } : undefined,

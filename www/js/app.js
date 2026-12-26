@@ -1340,6 +1340,7 @@ function kqTo(k, v, g) { const c = C(); if (!c || !g) return; const p = P(), gs 
 function kqGrpHTML(sc) { const p = P(), gs = kqGs(sc), Q = E.kitManyState(p, S, gs), b = (k, v, l, on) => `<button type="button" data-act="kq" data-k="${k}" data-v="${v}" aria-pressed="${!!on}">${l}</button>`, seg = (lbl, items, cur) => `<div class="fld"><span>${lbl}${cur === '' ? ' <span class="info">· modullarda fərqlidir</span>' : ''}</span><div class="seg" role="group" aria-label="${esc(lbl)}" style="flex-wrap:wrap">${items.join('')}</div></div>`; let h = '';
   if (Q.door !== null) h += seg('Qapılar', [['open', 'Açıq (qapısız)'], ['1', '1 qapı'], ['2', '2 qapı']].concat(Q.up ? [['lift', 'Yuxarı açılan (lift)']] : [], Q.low && gs.includes('base') ? [['drw', 'Siyirmələr']] : []).map(([v, l]) => b('door', v, l, Q.door === v)), Q.door);
   if (Q.drN !== null) h += seg('Siyirmə sayı', [2, 3, 4, 5].map(n => b('drN', n, n, Q.drN === String(n))), Q.drN);
+  if (Q.drEq !== null) h += seg('Siyirmə önləri', DREQ_L.map(([v, l]) => b('drEq', v, l, Q.drEq === v)), Q.drEq);
   if (Q.fk !== null) h += `<div class="fld"><span>Fasad${Q.fk === '' ? ' <span class="info">· modullarda fərqlidir</span>' : ''}</span>${fkSeg('kq', Q.fk, { k: 'fk' })}</div>${fkGapHTML(Q.fk)}`;
   const O = gs.map(g => E.kitGrpState(p, S, g)).filter(q => q.doors), o = [...new Set(O.map(q => q.open))]; if (O.length) h += seg('Qapı hara açılır', OPN_L.map(([v, l]) => `<button type="button" data-act="kqOpn" data-v="${v}" aria-pressed="${o.length === 1 && o[0] === v}">${l}</button>`), o.length === 1 ? o[0] : '');
   if (gs.includes('wall')) { const L = [...new Set(p.cabinets.filter(cladOK).map(cladOf))]; if (L.length) h += seg('Üst modulun altı — qapı rəngində', CLAD_L.map(([v, l]) => `<button type="button" data-act="gClad" data-v="${v}" aria-pressed="${L.length === 1 && L[0] === v}">${l}</button>`), L.length === 1 ? L[0] : ''); }
@@ -1353,6 +1354,10 @@ function kqDoorSet(k, v) { const c = C(), d = kqDoorCur(c); if (!d) return; if (
   if (k === 'op') m.op = v; else if (k === 'fk') fkMod(m, c, v); else if (v) m.style = v; else if (c.kglass) m.style = 'flat'; else delete m.style; c.mods[d.key] = m; const p = P(); p.cabinets[ui.cab] = E.normCabinet(c, S); ui.kqSc = { id: c.id, v: 'door', d: d.key };
   touchP(); renderOlcu(); mark3D(); renderTop(); const e = kqDoorCur(p.cabinets[ui.cab]), got = e && opnOf(e); toast(k === 'op' && v === 'fix' ? 'Qapı sabit oldu — açılmır' : k === 'op' && got !== v ? 'Bu qapı hündürdür — yana açılan qaldı' : 'Yalnız bu qapı dəyişdi'); }
 function kqOpnSet(v) { const p = P(), sc = kqScOf(C()); let n = 0, t = 0; kqGs(sc).forEach(g => { const r = E.kitGrpOpen(p, S, g, v, undefined, p.kit || undefined); n += r.n; t += r.tall; }); touchP(); renderOlcu(); mark3D(); renderTop(); toast(KQ_SC_T[sc] + ' ' + (v === 'up' ? 'üstə' : v === 'down' ? 'aşağı' : 'yana') + ' açılır (' + n + ')' + (t ? ' · ' + t + ' yerdə qapı hündürdür — yana qaldı' : '')); }
+const DREQ_L = [['box', 'Qutular eyni (standart)'], ['front', 'Önlər eyni hündürlükdə']];
+function drEqInfo(c) { try { const F = E.build(c, S).parts.filter(p => p.name === 'Siyirmə fasadı' && p.sec === Math.min(...E.build(c, S).parts.filter(q => q.name === 'Siyirmə fasadı').map(q => q.sec))).sort((a, b) => b.box.y - a.box.y); return F.length > 1 ? `<span class="info" data-out="dreq">Ön panellər, yuxarıdan aşağı: <b>${F.map(p => fmt(Math.round(p.box.sy * 2) / 2)).join(' / ')}</b> mm</span>` : ''; } catch (e) { logErr(e, 'dreq'); return ''; } }
+// adi modul (komod, qarderob…) və siyirmənin öz pəncərəsi üçün eyni seçim
+const drEqHTML = c => E.drEqOK(c) ? `<div class="fld"><span>Siyirmə önləri</span><div class="seg" role="group" style="flex-wrap:wrap">${DREQ_L.map(([v, l]) => `<button type="button" data-set="c.dreq" data-v="${v}" aria-pressed="${(c.dreq || 'box') === v}">${l}</button>`).join('')}</div>${drEqInfo(c)}</div>` : '';
 function kitQuickHTML(c) {
   if (!c || !c.kis) return '';
   let I; try { I = E.kitQuickInfo(P(), S, ui.cab); } catch (e) { logErr(e, 'kq'); return ''; }
@@ -1368,6 +1373,7 @@ function kitQuickHTML(c) {
     if (I.door === 'drw') h += kqRow(seg('Siyirmə sayı', [2, 3, 4, 5].map(n => b('drN', n, n, I.drN === n))), kqToBtn('drN', I.drN, G0, ['base']));
     
   }
+  if (I.drEq) h += kqRow(seg('Siyirmə önləri', DREQ_L.map(([v, l]) => b('drEq', v, l, I.drEq === v))), kqToBtn('drEq', I.drEq, G0, ['base', 'tall'])) + drEqInfo(c);
   if (I.door !== 'open') { const k = E.cabFacKind(c, S); h += `<div class="fld ka"><span>Fasad${k ? '' : ' <span class="info">· qapılarda fərqlidir</span>'}</span>${k ? kqToBtn('fk', k, G0) : ''}${fkSeg('kq', k, { k: 'fk', mat: I.door === 'drw' })}</div>${fkGapHTML(k)}`; }
   E.kitDoorZones(c, S).forEach(z => { const one = Math.round(z.w), two = Math.round((z.w - 3) / 2);
     const gz = z.id === 'ant' ? 'ant' : G0;
@@ -4953,6 +4959,7 @@ function renderPartInner() {
       ${!manual ? `<p class="info">Avto rejimdə bölmədəki siyirmələr eyni hündürlükdə olur. Hər birinə ayrı hündürlük və yer vermək üçün «Bölməni əl ilə et» basın.</p>` : ''}
       <div class="line"><span>Say</span>${manual && it ? stepHTML('pi.count', it.count, 1, 1, 12, 'in-pi-count', 'Siyirmə sayı') : stepHTML('ps.drawers', s.drawers, 1, 0, 12, 'in-ps-drawers', 'Siyirmə sayı')}</div>
       ${manual && it ? `<div class="line"><div class="seg" role="group"><button type="button" data-set="pi.from" data-v="bottom" aria-pressed="${it.from !== 'top'}">Aşağıdan</button><button type="button" data-set="pi.from" data-v="top" aria-pressed="${it.from === 'top'}">Yuxarıdan</button></div>${mmIn('pi.at', it.at, 0, 3500, 'in-pi-at', 'mm', 'Məsafə')}</div>` : ''}
+      ${drEqHTML(c)}
       ${drawerGapHTML(c, p)}
       <div class="fld"><span>Rels</span>${seg('c.slide', c.slide, [['side', 'Yandan (şarikli)'], ['under', 'Altdan (gizli)']])}</div>
       ${(() => { const mx = Math.floor(d.hd - E.HID_H[0] - 100 - (c.drawerType === 'facade' ? d.gtop !== undefined ? d.gtop : c.gola || 0 : 0)); return `<div class="fld"><span>İçində gizli qaşıq siyirməsi<br><span class="info">bu fasadın arxasında, yuxarıda alçaq siyirmə</span></span>${mx < 0 ? '<span class="info">Bu siyirmə alçaqdır — gizli siyirmə üçün hündürlük ən azı ' + fmt(170 + (c.gola || 0)) + ' mm olmalıdır.</span>' : `<div class="seg" role="group">${[0, 70, 90, 110].filter(v => v - E.HID_H[0] <= mx).map(v => `<button type="button" data-act="hidP" data-v="${v}" aria-pressed="${(d.hid || 0) === v}">${v ? v + ' mm' + (v === 90 ? ' (standart)' : '') : 'Yox'}</button>`).join('')}</div>`}</div>`; })()}
@@ -5375,6 +5382,7 @@ function renderSecEd() {
     ${s.drawers > 0 ? `<div class="line sub"><span>Bütün bölməni doldursun${(s.rod || s.shelves > 0) ? '<br><span class="info">rəf və asılqan olmadıqda</span>' : ''}</span><button type="button" class="sw" role="switch" aria-checked="${s.fill}" data-toggle="s.fill" aria-label="Bütün bölməni doldursun"${(s.rod || s.shelves > 0) ? ' disabled' : ''}></button></div>
       ${!sc.fill ? `<div class="line sub"><span>Siyirmə hündürlüyü</span>${mmIn('s.dh', s.dh > 0 ? s.dh : S.drawerH, 80, 600, 'in-s-dh', 'mm', 'Siyirmə hündürlüyü')}</div>` : ''}` : ''}
     ${accAddHTML(b, sc)}`}`}
+    ${c.kis ? '' : drEqHTML(c)}
     ${c.doors.type === 'hinged' ? `<div class="line"><span>${b.antY !== null ? 'Əsas qapı' : 'Qapı sayı'}</span><div class="seg" role="group" aria-label="Qapı sayı">${[-1, 0, 1, 2].map(v => `<button type="button" data-set="s.doors" data-v="${v}" data-vt="int" aria-pressed="${s.doors === v}">${v < 0 ? 'Avto · ' + autoDoors : v}</button>`).join('')}</div></div>
       ${b.antY !== null && !Array.isArray(s.dz) ? `<div class="fld"><span>Antresol qapısı <span class="info">— əsas qapıdan ayrıca</span></span><div class="seg" role="group" aria-label="Antresol qapısı">${[-1, 0, 1, 2].map(v => `<button type="button" data-set="s.adoors" data-v="${v}" data-vt="int" aria-pressed="${(s.adoors ?? -1) === v}">${v < 0 ? 'Əsas kimi (standart)' : v === 0 ? 'Yoxdur' : v}</button>`).join('')}</div></div>` : ''}` : ''}
     <div class="info" data-out="secinfo">${secInfo(b, sc)}</div>`;
@@ -8500,6 +8508,7 @@ function renderKit() {
   <div class="line"><span>Fartuk paneli<br><span class="info">səth ilə üst modullar arası divar paneli — ölçü, hissələr və rozetka kəsikləri Kəsim bölməsində</span></span><button type="button" class="sw" role="switch" aria-checked="${o.apron.on}" data-kit="o.apron.on" data-v="${!o.apron.on}" aria-label="Fartuk paneli"></button></div>
   <div class="fld"><span>Siyirməli modul<br><span class="info">əsasən plitənin altına; duxovka plitənin altındadırsa — plitəyə ən yaxın modul; yer olmasa xəbərdarlıq çıxır</span></span>${seg('o.drMod', String(o.drMod), [['true', 'Hər mətbəxdə ən azı bir (standart)'], ['false', 'Lazım deyil']])}</div>
   <div class="fld"><span>Siyirməli modullarda siyirmə sayı</span>${seg('o.drN', o.drN, [[2, '2'], [3, '3'], [4, '4']])}<span class="info">Bütün siyirməli modullarda (plitə altı da) eyni — fasadların üfüqi xətləri mətbəx boyu bir səviyyədə olur.</span></div>
+  <div class="fld"><span>Siyirmə önləri<br><span class="info">«Qutular eyni» — ortadakı ön panel 15–20 mm alçaq çıxır; «Önlər eyni» — hamısı bir hündürlükdə</span></span>${seg('o.drEq', o.drEq, DREQ_L)}</div>
   <div class="fld"><span>Gizli qaşıq siyirməsi<br><span class="info">ən üst siyirmənin içində alçaq siyirmə: fasad açılandan sonra ayrıca çəkilir</span></span>${seg('o.hidDr', o.hidDr, [['none', 'Yoxdur (standart)'], ['one', 'Bir modulda (moykaya yaxın)'], ['all', 'Bütün siyirməli modullarda']])}${o.hidDr !== 'none' ? seg('o.hidH', o.hidH, [[70, '70 mm'], [90, '90 mm (standart)'], [110, '110 mm']]) + (o.drN > 3 ? '<span class="info">4 siyirmədə üst siyirmə alçaqdır — sığmasa xəbərdarlıq çıxır, 2 və ya 3 seçin.</span>' : '') : ''}</div>
   <div class="fld"><span>Qaşıq qabı üst siyirmədə<br><span class="info">bölməli hazır qab; siyirmənin iç ölçüsünə görə seçilir, kəsim ölçüsü yazılır</span></span>${seg('o.tray.top', o.tray.top, [['none', 'Yoxdur'], ['one', 'Bir modulda, moykaya yaxın (standart)'], ['all', 'Bütün siyirməli modullarda']])}</div>
   ${o.hidDr !== 'none' ? `<div class="fld"><span>Qaşıq qabı gizli siyirmədə</span>${seg('o.tray.hid', String(o.tray.hid), [['true', 'Var (standart)'], ['false', 'Yoxdur']])}</div>` : ''}
@@ -12637,6 +12646,7 @@ function afterEdit(k, src) {
   if (k.startsWith('p.room')) { renderRoomSheet(); render3DTools(); mark3D(); }
   if (pre === 'p') { renderCustSummary(); if (lvl === 'status') $$('[data-set="p.status"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === P().status))); return; }
   if (lvl === 'cab') { renderChips(); renderCabArea(); return; }
+  if (k === 'c.dreq') { drawFront(); renderWarn(); renderMini(); updateOuts(); renderSecEd(); return; }   // ön panellərin hündürlüyü yazısı da yenilənsin
   drawFront(); renderWarn(); renderMini(); updateOuts();
   if (lvl === 'cons') { renderCons(); renderSecEd(); }
   else if (lvl === 'sec') renderSecEd();

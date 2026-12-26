@@ -19,8 +19,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Yoxlamalar (audit)
-        run: npm run audit
+      - name: Yoxlamalar (audit, paralel)
+        run: node tools/audit-paralel.js
       - name: Kiçildilmiş mühərrik (axca.az üçün engine.min.js)
         run: |
           npx -y esbuild@0.24.2 www/js/engine.js --minify --target=es2019 --charset=utf8 --log-level=warning --outfile=www/js/engine.min.js

@@ -9099,6 +9099,7 @@ const MECH = {
   drw: { name: 'Künc siyirtməsi', L: 1, low: 1, hw: 'cornerDrw' }, bin: { name: 'Fırlanan zibil qabı', L: 1, diag: 1, low: 1, hw: 'cornerBin' }, dry: { name: 'Qabquruducu', L: 1, diag: 1, up: 1, hw: 'dryer' } };
 const mechHw = (k, up) => up && (k === 'car270' || k === 'car360') ? 'cornerUp' : MECH[k].hw;
 function cornerXN(k) { const r = {}; if (MECH[k.mech] && (k.type === 'diag' ? MECH[k.mech].diag : MECH[k.mech].L)) r.mech = k.mech; if (r.mech === 'drw') r.mn = int(k.mn) === 3 ? 3 : 2;
+  if (k.type !== 'diag') { if (k.cj === 'strip') r.cj = 'strip'; if (k.he !== undefined && k.he !== '' && isFinite(+k.he)) r.he = r05(clamp(+k.he, 0, 200)); }   // cj: ayrı qapıların küncdə görüşməsi, he: tutacağın küncdən məsafəsi
   if (num(k.cham) >= 30) r.cham = r05(clamp(num(k.cham), 30, 300)); if (k.pm === 'body') r.pm = 'body'; if (k.led) r.led = 1; if (k.nb) r.nb = 1; if (k.lift && k.type === 'diag') r.lift = 1; if (k.type === 'diag' && ['out', 'in'].includes(k.arc)) r.arc = k.arc; return r; }
 // mexanizm bu ölçüyə sığırmı: q — { W, W2, D, D2 (korpus), t, H (iç hündürlük), diag, split, sink, up, doors, cham }
 function cornerMech(k, q) {
@@ -9279,7 +9280,10 @@ function buildCorner(cab, S, pg) {
       // ayrı qapılar: hər qapının künc ucu o birinin üzündən ən azı CL0 qədər kənarda — hansı açılsa da dəyməsin.
       // planka seçilməyibsə həmin ~2 sm aralıq dar bağlayıcı planka ilə örtülür (yoxsa küncdə yarıq qalır, içərisi görünür)
       const CL0 = tf + 1 + 2, pk0 = K.cplank > 0 ? K.cplank : CL0, auto = !(K.cplank > 0);
-      const pk = fold ? 0 : Math.min(pk0, Math.max(0, W - D2q - 150), Math.max(0, W2 - Dq - tf - 1 - 150));
+      // standart: künc dirəyi — iki qapının arxasındakı 18×18 boşluğa oturan bir dar planka; öndən görünmür, qapılar ~3 mm aralı görüşür, hər biri ayrıca açılır
+      const post = !fold && auto && K.cj !== 'strip';
+      if (post) { rot('Künc dirəyi (qapıların arxasında)', K.pm === 'body' ? 'body' : 'facade', tf, dh, tf, D2q + 1 + tf / 2, dy, Dq + 1 + tf / 2, 0, { group: 'trim', edges: [FA, FA, FA, FA], cplank: 'auto' }); hw.confirmat += 3; }
+      const pk = fold || post ? 0 : Math.min(pk0, Math.max(0, W - D2q - 150), Math.max(0, W2 - Dq - tf - 1 - 150));
       if (pk > 0) {
         const nm = auto ? 'Künc bağlayıcı planka' : 'Künc planka';
         rot(nm + ' (A qanadı)', K.pm === 'body' ? 'body' : 'facade', pk - gap / 2, dh, tf, D2q + (pk - gap / 2) / 2, dy, Dq + tf / 2 + 1, 0, { group: 'trim', edges: [FA, FA, FA, FA], cplank: auto ? 'auto' : 'user' });
@@ -9288,7 +9292,7 @@ function buildCorner(cab, S, pg) {
       }
       const CL = fold || pk > 0 ? 0 : CL0;
       const sA = D2q + pk + CL, runA = W - sA, kA = fold ? 1 : K.dA >= 0 ? K.dA : Math.max(1, Math.round(runA / 450));
-      const sB = Dq + tf + 1 + pk + CL, runB = W2 - sB, kB = fold ? 1 : K.dB >= 0 ? K.dB : Math.max(1, Math.round(runB / 450));
+      const sB = post ? Dq + CL0 : Dq + tf + 1 + pk + CL, runB = W2 - sB, kB = fold ? 1 : K.dB >= 0 ? K.dB : Math.max(1, Math.round(runB / 450));
       // i — küncdən sayılan qapı; avtomatik: tək qapı kənardan, cüt qapılar ortadan açılır
       const side = (hs, k, i) => (hs[i] === 'c' || hs[i] === 'o') ? hs[i] : (k === 1 ? 'o' : i < k / 2 ? 'c' : 'o');
       const boards = [];   // petlə plankası: qapının petlə kənarı yan panelə düşmürsə, içəridə 100 mm planka (petlə ona vurulur)
@@ -9346,7 +9350,9 @@ function buildCorner(cab, S, pg) {
     const hd = normHandle(cab.handle);
     if (hd.none) return;
     if (cab.gola > 0 && !(cab.elev > 0) && (HANDLE_BY[hd.id] || {}).t === 'gola') { d.handle = { none: true, off: true }; return; }
-    const pl = placeHandle(hd, 'door', w, h, d.hinge === 'L' ? 'R' : 'L', (cab.elev || 0) + d.c.y - h / 2, cab);
+    // küncdə üz-üzə duran iki tutacaq bir-birinə dirənməsin: küncə yaxın tutacaq standart 80 mm aralı
+    const he = K.he === undefined ? 80 : K.he, hc = he > hd.edge && !fold && !diag && d.wingIdx === 0 && d.hside === 'o' ? Object.assign({}, hd, { edge: Math.max(hd.edge, Math.min(he, w / 2)) }) : hd;
+    const pl = placeHandle(hc, 'door', w, h, d.hinge === 'L' ? 'R' : 'L', (cab.elev || 0) + d.c.y - h / 2, cab);
     if (!pl) return;
     d.handle = pl; hw.handles++;
     if (pl.none) { hw.pushOpen++; d.ops.handle = { name: pl.m.name, none: true }; return; }
@@ -11064,8 +11070,8 @@ const CORNER_MIN = 28;
 // t — növ, E — düz şkafda küncə qədər gedən divar, G — açıq məsafə (planka), O — açılan qapı, B — kor panel, W / W2 — sağ / sol divar tərəfi, D / D2 — sağ / sol dərinlik, sp — qanadların arası
 const CR_ROWS = ['low', 'up', 'ant'];
 // künc modulunun içi və görünüşü (qayda ilə birgə saxlanır): x sahələri
-const CX_E = { door: ['fold', 'sep', 'one', 'none', 'lift'], fix: ['', 'A', 'B'], top: ['rails', 'between'], back: ['', 'none'], clad: ['', 'clad', 'mat'], gl: ['', 'glass', 'alu'], arc: ['', 'out', 'in'], pm: ['facade', 'body'] };
-function cxNorm(v, row) { if (!isObj(v)) return null; const r = {}; Object.keys(CX_E).forEach(f => { if (CX_E[f].includes(v[f])) r[f] = v[f]; }); if (v.mech === '' || MECH[v.mech]) r.mech = v.mech; [['cpl', 0, 200], ['sh', 0, 8], ['cham', 0, 300], ['mn', 2, 3]].forEach(([f, a, b]) => { if (v[f] !== undefined && isFinite(+v[f])) r[f] = clamp(int(v[f]), a, b); }); if (v.led !== undefined) r.led = v.led ? 1 : 0; if (row === 'low') { delete r.led; delete r.clad; } return Object.keys(r).length ? r : null; }
+const CX_E = { door: ['fold', 'sep', 'one', 'none', 'lift'], fix: ['', 'A', 'B'], cj: ['post', 'strip'], top: ['rails', 'between'], back: ['', 'none'], clad: ['', 'clad', 'mat'], gl: ['', 'glass', 'alu'], arc: ['', 'out', 'in'], pm: ['facade', 'body'] };
+function cxNorm(v, row) { if (!isObj(v)) return null; const r = {}; Object.keys(CX_E).forEach(f => { if (CX_E[f].includes(v[f])) r[f] = v[f]; }); if (v.mech === '' || MECH[v.mech]) r.mech = v.mech; [['cpl', 0, 200], ['he', 0, 200], ['sh', 0, 8], ['cham', 0, 300], ['mn', 2, 3]].forEach(([f, a, b]) => { if (v[f] !== undefined && isFinite(+v[f])) r[f] = clamp(int(v[f]), a, b); }); if (v.led !== undefined) r.led = v.led ? 1 : 0; if (row === 'low') { delete r.led; delete r.clad; } return Object.keys(r).length ? r : null; }
 function cxApply(c, x) {
   if (!x) return c; const has = f => x[f] !== undefined;
   if (c.kblind) { const B = c.kblind, s0 = c.sections[0]; if (has('pm')) { if (x.pm === 'body') B.pm = 'body'; else delete B.pm; if (c.trim) c.trim = Object.assign({}, c.trim, { mat: x.pm }); }
@@ -11073,7 +11079,7 @@ function cxApply(c, x) {
     if (has('sh') && !B.mech && !(s0.drawers > 0)) s0.shelves = x.sh; if (has('back')) c.backType = x.back === 'none' ? 'none' : c.backType === 'none' ? 'dvp' : c.backType; if (has('door') && !(s0.drawers > 0)) { if (x.door === 'none') s0.doors = 0; else if (!(s0.doors > 0)) s0.doors = 1; } if (has('clad')) { if (x.clad) c.botClad = x.clad; else delete c.botClad; } if (has('gl')) { if (x.gl) c.kglass = x.gl; else delete c.kglass; } return c; }
   if (!isCornerKind(c.kind)) return c; const K = c.corner, L = K.type !== 'diag';
   if (has('door')) { c.doors = Object.assign({}, c.doors, { type: x.door === 'none' ? 'none' : 'hinged' }); delete K.lift; if (L && ['fold', 'sep'].includes(x.door)) { K.fold = x.door === 'fold'; delete K.dmode; if (K.fold) delete K.fix; } if (!L && x.door === 'lift') K.lift = 1; }
-  if (has('cpl')) K.cplank = x.cpl; if (has('fix') && L) { if (x.fix) { K.fix = x.fix; K.fold = false; delete K.dmode; } else delete K.fix; } if (has('top')) c.top = x.top; if (has('sh')) K.shelves = x.sh;
+  if (has('cpl')) K.cplank = x.cpl; if (has('cj') && L) { if (x.cj === 'strip') K.cj = 'strip'; else delete K.cj; } if (has('he') && L) K.he = x.he; if (has('fix') && L) { if (x.fix) { K.fix = x.fix; K.fold = false; delete K.dmode; } else delete K.fix; } if (has('top')) c.top = x.top; if (has('sh')) K.shelves = x.sh;
   if (has('mech')) { let m = x.mech; if (m === 'car270' && !L) m = 'car360'; if (m === 'car360' && L) m = 'car270'; if (m && (L ? MECH[m].L : MECH[m].diag)) { K.mech = m; K.split = 'none'; } else delete K.mech; if (c.kacc && c.kacc.corner) { c.kacc = Object.assign({}, c.kacc); delete c.kacc.corner; } }
   if (has('mn')) K.mn = x.mn; if (has('back')) { if (x.back !== 'none') delete K.nb; else if (c.kis && c.backType === 'dvp') K.nb = 1; } if (has('back')) c.backType = x.back === 'none' ? 'none' : c.backType === 'none' ? 'dvp' : c.backType; if (has('cham')) { if (x.cham) K.cham = x.cham; else delete K.cham; } if (has('led')) { if (x.led) K.led = 1; else delete K.led; } if (has('pm')) { if (x.pm === 'body') K.pm = 'body'; else delete K.pm; }
   if (has('clad')) { if (x.clad) c.botClad = x.clad; else delete c.botClad; } if (has('gl')) { if (x.gl) c.kglass = x.gl; else delete c.kglass; } if (has('arc')) { if (x.arc && !L) { K.arc = x.arc; c.doors = Object.assign({}, c.doors, { type: 'none' }); } else delete K.arc; } return c;
@@ -11081,7 +11087,7 @@ function cxApply(c, x) {
 // modulun indiki halı — qayda sahələri kimi
 function cxGet(c) {
   const g = { back: c.backType === 'none' ? 'none' : '', clad: c.botClad || '', gl: c.kglass || '' }; if (c.kblind) { const s0 = c.sections[0]; return Object.assign(g, { mech: c.kblind.mech || '', sh: s0.shelves || 0, pm: c.kblind.pm || 'facade', door: s0.doors > 0 || s0.drawers > 0 ? 'one' : 'none' }); }
-  const K = c.corner || {}, L = K.type !== 'diag'; return Object.assign(g, { door: c.doors.type !== 'hinged' ? 'none' : L ? (K.fold ? 'fold' : 'sep') : K.lift ? 'lift' : 'one', cpl: K.cplank || 0, fix: K.fix || '', top: c.top === 'rails' ? 'rails' : 'between', sh: K.shelves, mech: K.mech || (c.kacc && c.kacc.corner > 0 ? (L ? 'car270' : 'car360') : ''), mn: K.mn || 2, cham: K.cham || 0, led: K.led || 0, pm: K.pm || 'facade', arc: K.arc || '' });
+  const K = c.corner || {}, L = K.type !== 'diag'; return Object.assign(g, { door: c.doors.type !== 'hinged' ? 'none' : L ? (K.fold ? 'fold' : 'sep') : K.lift ? 'lift' : 'one', cpl: K.cplank || 0, cj: K.cj || 'post', he: K.he === undefined ? 80 : K.he, fix: K.fix || '', top: c.top === 'rails' ? 'rails' : 'between', sh: K.shelves, mech: K.mech || (c.kacc && c.kacc.corner > 0 ? (L ? 'car270' : 'car360') : ''), mn: K.mn || 2, cham: K.cham || 0, led: K.led || 0, pm: K.pm || 'facade', arc: K.arc || '' });
 }
 // bu modula uyğun mexanizmlər: [{ k, name, ok, why, price }]
 function cxMechs(c, S) {

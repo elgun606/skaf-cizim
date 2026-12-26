@@ -39,7 +39,7 @@ const seg2 = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
 // künc modulu: ayrı qapılarda yarıq bağlanır (dar bağlayıcı planka), dəzgah qonşularla bir xəttdə
 { let p = E.normProject({ cabinets: [], plan: E.kitchenRoom(3600, 3000, 2700) }, S); p = E.kitchenApply(p, S, { shape: 'L', walls: [0, 1] }).project;
   const c = p.cabinets.find(q => q.kind === 'cornerBase'), b = E.build(c, S);
-  if (!c.corner.fold) ok(b.parts.filter(q => /Künc bağlayıcı planka/.test(q.name)).length === 2, 'künc yarığı bağlanmadı');
+  if (!c.corner.fold) ok(b.parts.filter(q => /Künc dirəyi/.test(q.name)).length === 1, 'künc yarığı bağlanmadı');
   const W = E.worktopPlan(p, S); ok(W && W.pieces.every(q => q.D === W.pieces[0].D), 'dəzgahın dərinliyi küncdə fərqlidir: ' + W.pieces.map(q => q.D));
   const nb = p.cabinets.find(q => q.kind === 'base'), bb = E.build(nb, S); ok(Math.abs(bb.worktop.D - (bb.Dtot + nb.worktop.over)) < 0.6, 'alt modulun səthi qapıdan ' + nb.worktop.over + ' mm çıxmır');
   const wl = b.worktopL; ok(wl && Math.abs(wl.boxes[0].sz - (c.D + c.worktop.over)) < 0.6, 'künc modulunun səthi qonşulardan fərqlidir'); }

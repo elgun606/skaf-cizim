@@ -505,7 +505,7 @@ function layoutSheet(sp, Wpx, pen, opt) {
 
 /* ================= Ümumi render ================= */
 function renderAll() { try { if (P()) E.hoodSync(P(), S); } catch (e) { console.warn(e); }
-  ensureCur(); kitSeen(P());
+  ensureCur(); kitSeen(P()); if (ui.co) { if (coOpen() && coGet()) coDraw(); else if (coOpen()) closeSheets(); }
   if (P() && HIST.pid !== P().id) histCommit(); histBtns();
   spStale();
   renderTop();
@@ -1415,8 +1415,10 @@ function modBar() {
   const q = (ui.rp && ui.rp.v3) || (ui.sw && ui.sw.v3) ? rpHTML(true) : ui.gw === c.id && growHTML(c) ? kwHTML(true) || `<div class="stdbox kw rpq"><div>${m3Name(c)}</div>${growHTML(c)}<div class="row"><button type="button" class="btn ghost" data-act="m3Gw">Bağla</button></div></div>` : '', un = ui.kwRes && ui.kwRes.sig === kwSig(p) || (ui.m3u && ui.m3u === kwSig(p)); bar.classList.toggle('ask', !!q);
   bar.innerHTML = q || `<span class="m3n">${m3Name(c)}</span><span class="m3b">${un ? '<button type="button" class="btn" data-act="undo">↶ Geri qaytar</button>' : ''}<button type="button" class="btn danger" data-act="m3Del">${ICO.trash} Sil</button>${m3FixBtn(c)}${modActs(c, 'm3Rep', 'm3Sw')}${growHTML(c) ? '<button type="button" class="btn" data-act="m3Gw">↔ Eni</button>' : ''}${un && ui.kwRes && (ui.kwRes.w || {}).gaps && ui.kwRes.w.gaps.some(g => g.fill.kinds) ? '<button type="button" class="btn" data-act="m3Gap">Boş yerə modul qoy</button>' : ''}<button type="button" class="btn" data-act="dupCab" aria-label="Kopyala" title="Kopyala">${ICO.copy}</button><button type="button" class="btn" data-act="m3X" aria-label="Seçimi götür" title="Seçimi götür">✕</button></span>`;
 }
+// küncdə duran modul: künc modulu, küncə gedən düz şkaf və ya küncün yanındakı planka / kor hissəli modul
+const coHas = c => !!(c && c.kis && P().kit && ['L', 'U'].includes(P().kit.shape) && (E.isCornerKind(c.kind) || c.kblind || (() => { try { return E.kitCornerAt(P(), S, c.id).length > 0; } catch (e) { return false; } })()));
 // hər mətbəx modulunda eyni düymələr; künc modulunun yeri sabitdir — növü dəyişir
-const modActs = (c, r, w) => { if (!c.kis || !(c.pw >= 0) || !P().plan || !P().plan.on) return ''; const cor = E.isCornerKind(c.kind); return (cor && !(P().kit && E.kitCornerReps(P(), c).length) ? '' : `<button type="button" class="btn" data-act="${r}">${cor ? 'Künc növünü dəyiş' : 'Əvəz et'}</button>`) + (cor ? '' : `<button type="button" class="btn" data-act="${w}">Yerini dəyiş</button>`); };
+const modActs = (c, r, w) => { if (!c.kis || !(c.pw >= 0) || !P().plan || !P().plan.on) return ''; const cor = E.isCornerKind(c.kind); return (cor && !(P().kit && E.kitCornerReps(P(), c).length) ? '' : `<button type="button" class="btn" data-act="${r}">${cor ? 'Künc növünü dəyiş' : 'Əvəz et'}</button>`) + (coHas(c) ? '<button type="button" class="btn" data-act="coOpen">Künc qaydaları</button>' : '') + (cor ? '' : `<button type="button" class="btn" data-act="${w}">Yerini dəyiş</button>`); };
 /** Modulu 3D-dən sil / əvəz et: mətbəxdə yerin kimə qalacağı soruşulur, qalan şkaflarda sadə təsdiq */
 function m3Do(how) {
   const i = ui.cab; if (!C()) return; if (!$('#shPart').hidden) closeSheets(); const v = $('#viewer');
@@ -2580,7 +2582,7 @@ function cornerEdHTML(c, b) {
   const doorsA = b.parts.filter(q => q.name === 'Qapı (A qanadı)'), doorsB = b.parts.filter(q => q.name === 'Qapı (B qanadı)'), doorsD = b.parts.filter(q => q.name === 'Qapı');
   const dInfo = ds => ds.length ? ds.length + ' × ' + fmt(ds[0].dim.w) + ' mm' : 'yoxdur';
   const aS = K.side === 'right' ? 'sol tərəf' : 'sağ tərəf', bS = K.side === 'right' ? 'sağ tərəf' : 'sol tərəf';   // A — arxa divar boyu, B — yan divar boyu
-  return `<h3>Künc şkafı</h3>
+  return `<h3>Künc şkafı</h3>${coHas(c) ? '<button type="button" class="btn pri" data-act="coOpen">Künc qaydaları — üstdən plan</button>' : ''}
     <div class="fld"><span>Forması</span>${seg('c.corner.type', K.type, [['L', 'L-forma'], ['diag', 'Diaqonal (çəp qapı)']])}</div>
     <div class="fld"><span>Hansı küncdə</span>${seg('', K.side, [['left', 'Sol künc'], ['right', 'Sağ künc']], 'cornerSide')}</div>
     <div class="line"><span>${L ? 'A qanadının dərinliyi' : 'Dərinlik'}</span>${mmIn('c.D', c.D, 100, 1200, 'in-c-D', 'mm', 'Dərinlik')}</div>
@@ -4784,7 +4786,7 @@ function openPart(key) {
   const info = partInfo();
   if (!info) { ui.part = null; return; }
   if (info.p.sec !== undefined && info.p.sec !== ui.sec) { ui.sec = info.p.sec; renderSecEd(); }
-  ['#shProjects', '#shSettings', '#shTpl', '#shSpot'].forEach(s => { $(s).hidden = true; }); if (ui.sp) { ui.sp = null; spGhost(); }
+  ['#shProjects', '#shSettings', '#shTpl', '#shSpot', '#shCor'].forEach(s => { $(s).hidden = true; }); if (ui.sp) { ui.sp = null; spGhost(); }
   $('#scrim').hidden = true;
   $('#shPart').hidden = false;
   renderPart(); drawFront();
@@ -6735,7 +6737,7 @@ function kblindHTML(c, seg) {
   return `<div class="antparts" data-kcs>${box || `<b>Künc: modul küncə qədər gedir</b>`}<p class="info" style="margin:0">${B.side === 'L' ? 'Sol' : 'Sağ'} tərəfdən ${fmt(B.d)} mm qonşu divarın modulunun arxasındadır, qapılar qalan ${fmt(vis)} mm-dədir. Enini dəyişəndə bu ${fmt(vis)} mm dəyişir.</p>
     ${box ? '' : `<div class="line"><span>Küncdə açıq məsafə<br><span class="info">qapı və siyirmə qonşu tutacağa dəyməsin · standart 50</span></span>${mmIn('c.kblind.g', B.g, 0, 200, 'in-c-kbg', 'mm', 'Küncdə açıq məsafə')}</div>`}
     ${B.ret ? `<div class="line"><span>Qonşu tərəfdəki künc plankası<br><span class="info">küncdən önə çıxan zolaq, 0 — olmasın</span></span>${mmIn('c.kblind.ret', B.ret, 0, 300, 'in-c-kbr', 'mm', 'Qonşu tərəfdəki künc plankası')}</div>` : ''}
-    <div class="fld"><span>Kor panel</span>${seg('c.kblind.p', B.p === 'full' ? 'full' : 'split', [['split', 'Zolaq fasad, arxası korpus (standart)'], ['full', 'Bütöv fasad']])}</div></div>`;
+    <div class="fld"><span>Kor panel</span>${seg('c.kblind.p', B.p || 'split', [['split', 'Zolaq fasad, arxası korpus (standart)'], ['full', 'Bütöv fasad'], ['body', 'Yalnız korpus'], ['open', 'Açıq']])}</div></div>`;
 }
 // qısa sıra (3D «Eni» paneli və qurucu): künc plankası
 function kcsMini(c) {
@@ -6746,8 +6748,8 @@ function kcsMini(c) {
 const KCS_G = [30, 50, 80, 100];
 function kcsHTML(c) {
   const p = P(); if (!c || !c.kis || !p.plan || !p.plan.on) return ''; let I = []; try { I = E.kitCornerAt(p, S, c.id); } catch (e) { logErr(e, 'kcs'); } if (!I.length) return '';
-  const std = (p.kit && p.kit.cornerG) || 50, bt = (sd, a, v, l, on) => `<button type="button" data-act="kcs" data-s="${sd}" data-a="${a}" data-v="${v}" aria-pressed="${!!on}">${l}</button>`;
-  return I.map(z => { const bad = z.mode === 'bad' || z.mode === 'tight', g = z.B ? z.B.g : z.trim || Math.max(0, z.clear), sn = z.side === 'L' ? 'Sol' : 'Sağ';
+  const cq = coHas(c) ? '<button type="button" class="btn" data-act="coOpen">Künc qaydaları — üstdən plan</button>' : '', std = (p.kit && p.kit.cornerG) || 50, bt = (sd, a, v, l, on) => `<button type="button" data-act="kcs" data-s="${sd}" data-a="${a}" data-v="${v}" aria-pressed="${!!on}">${l}</button>`;
+  return cq + I.map(z => { const bad = z.mode === 'bad' || z.mode === 'tight', g = z.B ? z.B.g : z.trim || Math.max(0, z.clear), sn = z.side === 'L' ? 'Sol' : 'Sağ';
     return `<b>Künc tərəfi (${sn.toLowerCase()})</b>${bad ? `<p class="warn" style="margin:0">${z.mode === 'bad' ? 'Modul qonşu modulun arxasına girir — qapı və siyirmə açılmır.' : 'Qapı və ya siyirmə açılanda tutacaq qonşu modula dəyir (' + fmt(Math.max(0, z.clear)) + ' mm məsafə var).'}</p><button type="button" class="btn pri" data-act="kcs" data-s="${z.side}" data-a="fix">Düzəlt: ${fmt(std)} mm planka, modul qısalsın</button>` : ''}
     <div class="fld"><span>Modul küncdə</span><div class="seg" role="group" style="flex-wrap:wrap">${bt(z.side, 'mode', 'short', 'Qısa — qonşunun önündə bitsin (standart)', z.mode === 'short' || z.mode === 'tight')}${bt(z.side, 'mode', 'long', 'Küncə qədər getsin (arxası kor)', z.mode === 'long')}</div></div>
     <div class="fld"><span>Künc plankası<br><span class="info">qapı və siyirmə qonşu tutacağa dəyməsin; modul o qədər qısalır və ya enlənir</span></span><div class="seg" role="group" style="flex-wrap:wrap">${KCS_G.map(v => bt(z.side, 'g', v, v + (v === std ? ' (standart)' : ''), !bad && Math.abs(g - v) < 0.6)).join('')}</div></div>
@@ -8270,7 +8272,8 @@ function kitSeen(p) { if (p) { KSEEN.id = p.id; KSEEN.sig = p.kit ? JSON.stringi
 function kitSeenChk(p) { if (!p.kit || KSEEN.id !== p.id) return; const sig = JSON.stringify(p.kit); if (sig === KSEEN.sig) return; KSEEN.sig = sig; kitRemember(p.kit); }
 // son işlənən: otağa aid olanlar (divar boyu, sabit yerlər, variant) yeni mətbəxə keçmir
 function kitRemember(kit) {
-  const o = JSON.parse(JSON.stringify(kit)); o.runs = []; o.variant = 0; o.replace = true; if (o.dgap && o.dgap.old) delete o.dgap; /* əvvəlki mətbəxin 1,5 mm-i yeniyə keçmir */ delete o.dwPin; ['sink', 'hob', 'fridge', 'oven', 'mw'].forEach(x => { if (o[x]) delete o[x].pin; });
+  const o = JSON.parse(JSON.stringify(kit)); o.runs = []; o.variant = 0; o.replace = true; if (S.kitStd && S.kitStd.cr) o.cr = JSON.parse(JSON.stringify(S.kitStd.cr)); else if (o.cr) { o.cr.forEach(q => Object.values(q || {}).forEach(r => ['W', 'W2', 'D', 'D2', 'R', 'sink'].forEach(f => delete r[f]))); }   // ölçülər həmin otağa aiddir
+  if (o.dgap && o.dgap.old) delete o.dgap; /* əvvəlki mətbəxin 1,5 mm-i yeniyə keçmir */ delete o.dwPin; ['sink', 'hob', 'fridge', 'oven', 'mw'].forEach(x => { if (o[x]) delete o[x].pin; });
   if (!(o.wtDep > 0)) ['wtDep', 'baseD', 'baseDu', 'baseDx', 'baseM'].forEach(x => { delete o[x]; });   // köhnə mətbəx (dəzgah dərinliyi yazılmayıb): yeni mətbəxdə standart 600 / 520 qalır
   ui.kit = Object.assign({ room: { A: 3600, B: 3000, H: 2700 }, objs: [] }, isObjU(ui.kit) ? ui.kit : {}, { o });
   // yadda saxlanan standart ölçülər də son mətbəxdəki kimi olur (yoxsa yeni mətbəxdə köhnəsi üstünlük alardı)
@@ -8286,7 +8289,7 @@ function kitState() {
   k.room = Object.assign({ A: 3600, B: 3000, H: 2700 }, k.room || {});
   { const f0 = k.o && k.o.fridge; if (f0 && +f0.gL === 3 && +f0.gR === 3 && +f0.gT === 10) Object.assign(f0, { gL: 30, gR: 30, gT: 50 }, +f0.W === 560 ? { W: 600 } : {}); }   // köhnə ilkin boşluqlar (3/3/10) — yeni qayda: xalis ölçü + 30 / 30 / 50
   // son seçilən ölçülər (bütün cihazlarda, bütün yeni mətbəxlərdə) — dəyişənə qədər standart
-  { const o0 = Object.assign({}, k.o || {}), ks = S.kitStd || {}; Object.keys(ks).forEach(key => { o0[key] = isObjU(ks[key]) ? Object.assign({}, isObjU(o0[key]) ? o0[key] : {}, ks[key]) : ks[key]; }); k.o = o0;
+  { const o0 = Object.assign({}, k.o || {}), ks = S.kitStd || {}; Object.keys(ks).forEach(key => { if (key === 'cr') return; o0[key] = isObjU(ks[key]) ? Object.assign({}, isObjU(o0[key]) ? o0[key] : {}, ks[key]) : ks[key]; }); k.o = o0;
     if (o0.wtDep === undefined) { o0.wtDep = 600; o0.baseD = 520; } }   // standart: dəzgah 600, alt modul 520, arxada boru boşluğu
   // köhnə yadda saxlanmış seçim: üst modullar qaldırıcı ilə idi (o zamankı standart) — yeni standart petlədir
   if (isObjU(k.o.acc) && !k.o.acc.liftV) { k.o.acc = Object.assign({}, k.o.acc, { lift: 'none', liftV: 2 }); }
@@ -8396,7 +8399,7 @@ function renderKit() {
   <p class="info" style="margin:0">${live ? 'Hər dəyişiklik dərhal mətbəxə keçir. Əl ilə etdiyiniz düzəlişlər qalır; modul əlavə olunanda / çıxanda düzülüş yenilənir. ↶ geri qaytarır.' : 'Addım-addım doldurun — modullar standart qaydalarla özü düzülür. Nəticə və «Mətbəxi qur» ən aşağıdadır.'}</p>${live ? '' : `<p class="info" data-ksrc style="margin:0"><b>${kitOwn() ? 'Bu mətbəxin öz ayarları' : 'Yeni mətbəx'}</b>${kitOwn() ? '' : ' — ən son işlənən mətbəxin ayarları ilə'}</p>${kbHTML()}`}
   <details class="box kstep" data-ks="room"${kOpen('room') ? ' open' : ''}><summary><span class="kno">1</span><span class="kst">Otaq və forma</span><span class="tag">${esc(sumRoom)}</span><svg class="ico chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></summary><div class="kbody">
   <div class="fld"><span>Forma</span>${seg('o.shape', o.shape, [['line', 'Düz'], ['L', 'L-forma'], ['U', 'U-forma']])}</div>
-  ${o.shape !== 'line' ? `<div class="fld"><span>Alt künc modulu</span>${seg('o.cornerT', o.cornerT, [['L', 'L-forma (qapılı) (standart)'], ['diag', 'Diaqonal'], ['str', 'Düz şkaflar']])}</div>${o.cornerT === 'str' || o.cornerUp === 'str' ? kitStrHTML(o, num) : ''}<div class="fld"><span>Dəzgah küncdə</span>${seg('o.wtCorner', o.wtCorner || 'full', [['full', 'Tindən tinə bütöv (standart)'], ['cut', 'Yalnız modulların üstündə']])}</div>
+  ${o.shape !== 'line' ? `${coGet() ? '<button type="button" class="btn pri" data-act="coKit">Künc qaydaları — üstdən plan, hər künc ayrıca</button>' : ''}<div class="fld"><span>Alt künc modulu</span>${seg('o.cornerT', o.cornerT, [['L', 'L-forma (qapılı) (standart)'], ['diag', 'Diaqonal'], ['str', 'Düz şkaflar']])}</div>${o.cornerT === 'str' || o.cornerUp === 'str' ? kitStrHTML(o, num) : ''}<div class="fld"><span>Dəzgah küncdə</span>${seg('o.wtCorner', o.wtCorner || 'full', [['full', 'Tindən tinə bütöv (standart)'], ['cut', 'Yalnız modulların üstündə']])}</div>
   ${o.cornerT === 'L' ? `<div class="fld"><span>Alt künc: iki qanadın arası</span>${seg('o.cornerSplit', o.cornerSplit || 'none', SPLIT_T)}</div>` : ''}
   <div class="line"><span>Moyka küncdə<br><span class="info">alt künc modulu künc moyka modulu olur (su çıxışına ən yaxın künc)</span></span><button type="button" class="sw" role="switch" aria-checked="${o.sinkCorner}" data-kit="o.sinkCorner" data-v="${!o.sinkCorner}" aria-label="Moyka küncdə"></button></div>
   <div class="fld"><span>Üst künc</span>${seg('o.cornerUp', o.cornerUp, [['L', 'L-forma modul'], ['diag', 'Diaqonal modul'], ['str', 'Düz şkaflar'], ['blind', 'Boş (kor künc)']])}<span class="info">Künc modulu olmasa, küncdə üst modulların qapıları bir-birinə dəyə bilər.</span></div>${o.cornerUp === 'L' ? `<div class="fld"><span>Üst künc: iki qanadın arası</span>${seg('o.cornerSplitUp', o.cornerSplitUp || 'none', SPLIT_T)}</div>` : ''}` : ''}
@@ -8780,6 +8783,7 @@ function kitSet0(path, raw, isNum) {
   if (path === 'o.hob.gas') { delete k.o.hood.clr; if (S.kitStd && S.kitStd.hood) { delete S.kitStd.hood.clr; touchS(); } }
   // standart kimi yadda saxlanan ölçü: növbəti mətbəxlər üçün də (dəyişənə qədər)
   { const sk = path.replace(/^o\./, ''); if (path.startsWith('o.') && E.KIT_STD_KEYS.some(q => q[0] === sk)) { const ks = S.kitStd = S.kitStd || {}, a = sk.split('.'); let t2 = ks; a.slice(0, -1).forEach(x => { t2 = t2[x] = isObjU(t2[x]) ? t2[x] : {}; }); t2[a[a.length - 1]] = v; if (['wtDep', 'baseD', 'baseM'].includes(sk)) { ks.wtDep = k.o.wtDep || 0; ks.baseD = k.o.baseD; ks.baseM = k.o.baseM || 'total'; } S = E.normSettings(S); touchS(); } }
+  { const m = /^o\.(corner\w*|baseD|upper\.D)(?:\.(\d))?$/.exec(path); if (m && k.o.cr) E.crClear(k.o, m[1], m[2] === undefined ? undefined : +m[2]); }   // ümumi seçim küncün öz qaydasından sonra dəyişibsə — o keçərlidir
   saveLocal(); renderKit();
 }
 // «Düz şkaflar» küncü: hansı divar küncə qədər getsin, qapının eni, açıq məsafə, kor panel
@@ -8791,7 +8795,7 @@ function kitStrHTML(o, num) {
     <div class="fld"><span>Küncdə açıq məsafə (planka)</span>${sg('o.cornerG', o.cornerG, [30, 50, 80, 100].map(v => [v, v + (v === 50 ? ' (standart)' : '')]))}<span class="info">qapı və siyirmə açılanda qonşu tutacağa dəyməsin</span></div>
     <div class="grid3">${num('o.cornerG', o.cornerG, 'Planka (əl ilə)', 30, 150)}</div>
     <div class="fld"><span>Küncdə artıq dar yer qalanda</span>${sg('o.cornerPl', o.cornerPl || 'min', [['min', 'Planka kiçik qalsın, yanındakı modul enlənsin (standart)'], ['fill', 'Hamısı planka ilə bağlansın']])}</div>
-    <div class="fld"><span>Kor panel</span>${sg('o.cornerB', o.cornerB, [['split', 'Zolaq fasad, arxası korpus (standart)'], ['full', 'Bütöv fasad']])}</div></div>`;
+    <div class="fld"><span>Kor panel</span>${sg('o.cornerB', o.cornerB, [['split', 'Zolaq fasad, arxası korpus (standart)'], ['full', 'Bütöv fasad'], ['body', 'Yalnız korpus'], ['open', 'Açıq']])}</div></div>`;
 }
 function kitObjAdd(t) {
   const k = kitState(), plan = kitPlanObj(), wi = k.o.walls[0] || 0, L = plan.walls[wi] ? plan.walls[wi].L : 3000, T0 = E.PLAN_OBJ[t];
@@ -8868,8 +8872,129 @@ function bindKit(el) {
   });
   el.addEventListener('change', e => { const t = e.target; if (!t.dataset || !t.dataset.kit) return; let v = t.value; if (t.tagName === 'INPUT') { const n = parseFloat(String(v).replace(',', '.')) || 0, mn = +t.dataset.min, mx = +t.dataset.max; v = String(Math.max(isFinite(mn) ? mn : -1e9, Math.min(isFinite(mx) ? mx : 1e9, n))); } kitSet(t.dataset.kit, v, t.tagName === 'INPUT'); });
 }
+/* ================= Künc qaydaları: üstdən plan, hər künc və hər sıra ayrıca ================= */
+const CO_ROW = { low: 'Alt', up: 'Üst', ant: 'Antresol' }, CO_ST = [10, 50, 100];
+const coP = () => { const x = ui.coP || (ui.coP = {}); return Object.assign(x, Object.assign({ st: 50, take: 'nb', give: 'nb', dsc: 'one', hd: 'up', both: false }, x)); };
+const coOpen = () => { const e = $('#shCor'); return !!e && !e.hidden && !!ui.co; };
+function coGet() { const p = P(); if (!p || !p.plan || !p.plan.on || !p.kit) return null; const R = E.computePlanLayout(p, S), L = E.kitCorners(p, S, R).filter(z => z.k >= 0); return L.length ? { p, R, L } : null; }
+function coShow(id, row) {
+  const G = coGet(); if (!G) { toast('Künc qaydaları L və U formalı qurulmuş mətbəxdə işləyir'); return; }
+  let n = G.L[0].n, r = row || ''; if (id) G.L.forEach(K => Object.keys(K.rows).forEach(q => { const Z = K.rows[q]; if (Z.id === id || (!Z.id && [(Z.a || {}).id, (Z.b || {}).id].includes(id) && !r)) { n = K.n; r = q; } }));
+  ui.kw = null; ui.rp = null; ui.gw = null; ui.sw = null; openSheet('#shCor'); $('#scrim').hidden = true; ui.co = { n, row: r || 'low', msg: null }; if (ui.scope !== 'all') { ui.scope = 'all'; V.fitKey = ''; render3DTools(); mark3D(); }
+  coDraw(); const b = $('#shCor .sh-b'); if (b) b.scrollTop = 0; modBar();
+}
+const coSeg = (a, v, L, x) => `<div class="seg" role="group" style="flex-wrap:wrap">${L.map(([k, l]) => `<button type="button" data-co="${a}" data-v="${esc(k)}"${x || ''} aria-pressed="${String(v) === String(k)}">${l}</button>`).join('')}</div>`;
+const coFld = (t, h, i) => `<div class="fld"><span>${t}${i ? `<br><span class="info">${i}</span>` : ''}</span>${h}</div>`;
+// üstdən plan: künc sol yuxarıda, sağ divar sağa, sol divar aşağıya gedir
+function coPlan(Z, K, dr) {
+  const LT = (() => { try { return E.kitLetters(P(), S); } catch (e) { return {}; } })(), cor = !!Z.id, q = Object.assign({}, Z), a = Z.a && Object.assign({}, Z.a), b = Z.b && Object.assign({}, Z.b);
+  if (dr) { if (cor) q[dr.k] += dr.d; else if (dr.k === 'W' && a) a.far += dr.d; else if (dr.k === 'W2' && b) b.far += dr.d; else if (dr.k === 'D') a.D += dr.d; else if (dr.k === 'D2') b.D += dr.d; if (cor && a && dr.k === 'W') a.near = Math.max(a.near, q.W); if (cor && b && dr.k === 'W2') b.near = Math.max(b.near, q.W2); }
+  const DA = cor ? q.D : a ? a.D : 0, DB = cor ? q.D2 : b ? b.D : 0, EA = cor ? q.W : a ? a.far : 600, EB = cor ? q.W2 : b ? b.far : 600, k = Math.min(0.2, 268 / Math.max(EA + 120, 900), 250 / Math.max(EB, 700)), X = 78, Y = 92, m = v => v * k, H = Math.max(Y + m(EB) + 70, Y + m(DA) + 190), t = (x, y, s, o) => `<text x="${x}" y="${y}" text-anchor="middle" ${o || 'font-size="12"'}>${s}</text>`;
+  const pm = (x, y, c, s, kk, d, nm) => `<g class="cob" data-co="sz" data-k="${kk}" data-d="${d}" role="button" tabindex="0" aria-label="${nm} ${d > 0 ? 'artır' : 'azalt'}"><circle cx="${x}" cy="${y}" r="22" fill="transparent"/><circle cx="${x}" cy="${y}" r="15" fill="${c}"/><text x="${x}" y="${y + 6}" font-size="19" font-weight="700" fill="#fff" text-anchor="middle">${s}</text></g>`;
+  const num = (x, y, v, kk) => `<g class="cob" data-co="num" data-k="${kk}"><rect x="${x - 26}" y="${y - 16}" width="52" height="23" rx="6" fill="#fff"/>${t(x, y + 1, fmt(v), 'font-size="16" font-weight="800" fill="#1c1917"')}</g>`;
+  let s = `<svg class="coplan" viewBox="0 0 390 ${Math.round(H)}" role="img" aria-label="Küncün üstdən planı"><defs><pattern id="coH" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V7" stroke="#a8a29e" stroke-width="2.5"/></pattern></defs><path d="M${X - 5} ${H - 8}V${Y - 5}H384" fill="none" stroke="#57534e" stroke-width="9"/>`;
+  const lab = z => LT[z.id] ? esc(LT[z.id]) : '', box = (z, A) => { const n0 = m(z.near), w = m(z.far) - n0, x = A ? X + n0 : X, y = A ? Y : Y + n0, W = A ? Math.min(w, 384 - x) : m(z.D), hh = A ? m(z.D) : Math.min(w, H - 10 - y); if (W < 3 || hh < 3) return ''; const own = !cor;
+    let o = `<rect x="${x}" y="${y}" width="${W}" height="${hh}" fill="${own ? '#fdeeb5' : '#f1f0ec'}" stroke="${own ? '#1c1917' : '#a8a29e'}" stroke-width="${own ? 1.6 : 1}"/>`; const bl = z.B ? m(z.B.d) : 0, g = m(z.B ? z.B.g : z.trim);
+    if (bl > 1) o += A ? `<rect x="${x}" y="${y}" width="${bl}" height="${hh}" fill="url(#coH)"/>` : `<rect x="${x}" y="${y}" width="${W}" height="${bl}" fill="url(#coH)"/>`;
+    if (g > 0.5) o += A ? `<rect x="${x + bl}" y="${y + hh - 7}" width="${g}" height="8" fill="#9a3412"/>` : `<rect x="${x + W - 7}" y="${y + bl}" width="8" height="${g}" fill="#9a3412"/>`;
+    if (!z.appl) o += A ? `<path d="M${x + bl + g + 1} ${y + hh}H${x + W}" stroke="#ea8c00" stroke-width="${own ? 5 : 3}"/>` : `<path d="M${x + W} ${y + bl + g + 1}V${y + hh}" stroke="#ea8c00" stroke-width="${own ? 5 : 3}"/>`;
+    const cx = A ? x + bl + (W - bl) / 2 : x + W / 2, cy = A ? y + hh / 2 : y + bl + (hh - bl) / 2; if ((A ? W - bl : hh - bl) > 26) o += t(cx, cy, lab(z) || '•', 'font-size="15" font-weight="800" fill="#1c1917"') + t(cx, cy + 16, fmt(z.W), 'font-size="12" fill="#57534e"'); return o; };
+  if (a) s += box(a, true); if (b) s += box(b, false);
+  if (cor) { const x1 = X + m(q.W), y1 = Y + m(q.W2), xi = X + m(q.D2), yi = Y + m(q.D); s += q.t === 'diag' ? `<path d="M${X} ${Y}H${x1}V${yi}L${xi} ${y1}H${X}Z" fill="#fdeeb5" stroke="#1c1917" stroke-width="2"/><path d="M${x1} ${yi}L${xi} ${y1}" stroke="#ea8c00" stroke-width="5"/>` : `<path d="M${X} ${Y}H${x1}V${yi}H${xi}V${y1}H${X}Z" fill="#fdeeb5" stroke="#1c1917" stroke-width="2"/><path d="M${xi} ${yi}H${x1}M${xi} ${yi}V${y1}" stroke="#ea8c00" stroke-width="5"/>`; s += t(X + m(Math.min(q.D2, q.W)) / 2, Y + m(q.D) / 2, lab(q) || '•', 'font-size="21" font-weight="800" fill="#1c1917"'); }
+  else s += t(X + m(Math.min(DA || 400, DB || 400)) / 2, Y + 14, '', '');
+  const xe = X + m(EA), ye = Y + m(EB), n0 = cor || !a ? 0 : m(a.near), n1 = cor || !b ? 0 : m(b.near), mx = X + Math.max(62, (n0 + m(EA)) / 2), my = Y + Math.max(56, (n1 + m(EB)) / 2);
+  if (cor || a) s += `<path d="M${X + n0} ${Y - 27}H${xe}" stroke="#2563eb" stroke-width="2"/><path d="M${xe} ${Y - 34}V${Y - 20}" stroke="#2563eb" stroke-width="2"/>${t(mx, Y - 60, cor ? 'Sağ divar tərəfi' : 'Sağ divardakı modul', 'font-size="12" fill="#2563eb" font-weight="700"')}${num(mx, Y - 22, cor ? q.W : r1(a.far - a.near), 'W')}${pm(mx - 46, Y - 27, '#2563eb', '−', 'W', -1, 'Sağ divar tərəfi')}${pm(mx + 46, Y - 27, '#2563eb', '+', 'W', 1, 'Sağ divar tərəfi')}<rect class="cod" data-cod="W" x="${xe - 13}" y="${Y}" width="26" height="${m(DA)}" fill="transparent"/><path d="M${xe} ${Y + m(DA) / 2 - 11}v22" stroke="#2563eb" stroke-width="6" stroke-linecap="round" pointer-events="none"/>`;
+  if (cor || b) s += `<path d="M${X - 27} ${Y + n1}V${ye}" stroke="#16a34a" stroke-width="2"/><path d="M${X - 34} ${ye}H${X - 20}" stroke="#16a34a" stroke-width="2"/><text transform="translate(${X - 60} ${my}) rotate(-90)" text-anchor="middle" font-size="12" fill="#15803d" font-weight="700">${cor ? 'Sol divar tərəfi' : 'Sol divardakı modul'}</text>${num(X - 30, my + 5, cor ? q.W2 : r1(b.far - b.near), 'W2')}${pm(X - 30, my - 36, '#15803d', '+', 'W2', 1, 'Sol divar tərəfi')}${pm(X - 30, my + 36, '#15803d', '−', 'W2', -1, 'Sol divar tərəfi')}<rect class="cod" data-cod="W2" x="${X}" y="${ye - 13}" width="${m(DB)}" height="26" fill="transparent"/><path d="M${X + m(DB) / 2 - 11} ${ye}h22" stroke="#15803d" stroke-width="6" stroke-linecap="round" pointer-events="none"/>`;
+  const dx = Math.min(330, Math.max(X + m(DB) + 96, 270)), dy = Y + m(DA) + 34, dg = cor && q.t === 'diag';
+  if (cor || a) s += `${t(dx, dy - 4, dg ? 'Dərinlik' : 'Sağ dərinlik', 'font-size="12" fill="#c2410c" font-weight="700"')}${num(dx, dy + 23, DA, 'D')}${pm(dx - 42, dy + 18, '#c2410c', '−', 'D', -1, 'Sağ dərinlik')}${pm(dx + 42, dy + 18, '#c2410c', '+', 'D', 1, 'Sağ dərinlik')}`;
+  if ((cor || b) && !dg) s += `${t(dx, dy + 64, 'Sol dərinlik', 'font-size="12" fill="#7c3aed" font-weight="700"')}${num(dx, dy + 91, DB, 'D2')}${pm(dx - 42, dy + 86, '#7c3aed', '−', 'D2', -1, 'Sol dərinlik')}${pm(dx + 42, dy + 86, '#7c3aed', '+', 'D2', 1, 'Sol dərinlik')}`;
+  ui.coK = k; return s + '</svg>';
+}
+const r1 = v => Math.round(v * 10) / 10;
+function coDraw() {
+  const el = $('#corBody'), G = coGet(), k = ui.co; if (!el || !k) return; if (!G) { closeSheets(); return; } const y0 = ($('#shCor .sh-b') || {}).scrollTop || 0;
+  const K = G.L.find(z => z.n === k.n) || G.L[0]; k.n = K.n; if (!K.rows[k.row]) k.row = Object.keys(K.rows)[0]; const Z = K.rows[k.row], x = coP(), o = E.normKitchen(G.p.kit), rl = E.kitCR(o, K.k, k.row), c = Z.id && G.p.cabinets.find(q => q.id === Z.id), cor = !!c, ch = E.kitCornerCheck(G.p, S, K.n, k.row, G.R), T = { L: 'L-forma', diag: 'Diaqonal', str: 'Düz şkaf', empty: 'Boş künc' }, bl = Z.b && Z.b.B ? Z.b : Z.a && Z.a.B ? Z.a : null, std = v => v === 50 ? ' (standart)' : '';
+  let h = '';
+  if (G.L.length > 1) h += coSeg('n', K.n, G.L.map(z => [z.n, 'Künc ' + z.n + ' <span class="info">' + PLAN_N(z.wi) + '–' + PLAN_N(z.wj) + '</span>']));
+  h += coSeg('row', k.row, Object.keys(K.rows).map(r => [r, CO_ROW[r]]));
+  h += coPlan(Z, K); if (k.msg) h += `<div class="comsg${k.msg.ok ? '' : ' bad'}" role="status">${k.msg.ok ? '✓ ' : ''}${esc(k.msg.t)}${k.msg.ok ? ' <button type="button" class="btn ghost" data-co="undo">↶ Geri</button>' : ''}</div>`;
+  h += ch.map((z, i) => `<div class="coch co-${z.lv}">${z.lv === 'ok' ? '✓' : '⚠'} ${esc(z.msg)}${z.fix && ['gap', 'armA', 'armB'].includes(z.fix.a) ? ` <button type="button" class="btn" data-co="fix" data-v="${i}">${z.fix.a === 'gap' ? 'Düzəlt: ' + fmt(z.fix.v) + ' mm planka' : 'Düzəlt: +' + fmt(z.fix.v) + ' mm'}</button>` : ''}</div>`).join('');
+  h += `<div class="cobox">${coFld('Bir basış', coSeg('st', x.st, CO_ST.map(v => [v, v + ' mm'])))}${coFld('Artıranda yer haradan alınsın', coSeg('take', x.take, [['nb', 'Yanındakı moduldan (standart)'], ['plank', 'Plankadan'], ['slide', 'Hamısı sürüşsün']]))}${coFld('Azaldanda yer kimə qalsın', coSeg('give', x.give, [['nb', 'Yanındakı modula (standart)'], ['plank', 'Planka qoyulsun'], ['slide', 'Hamısı küncə sürüşsün'], ['empty', 'Boş qalsın']]))}
+    ${cor && Z.t !== 'diag' ? coFld('İki tərəf birlikdə', coSeg('both', x.both, [[false, 'Ayrı-ayrı (standart)'], [true, 'Birlikdə dəyişsin']])) : ''}${coFld('Dərinlik kimdə dəyişsin', coSeg('dsc', cor ? x.dsc : x.dsc === 'one' ? 'wall' : x.dsc, (cor ? [['one', 'Yalnız künc modulu (standart)']] : []).concat([['wall', 'Həmin divarın bu sırası'], ['all', 'Bütün ' + CO_ROW[k.row].toLowerCase() + ' sıra']])))}</div>`;
+  const inp = (kk, l, v, a, b) => `<label class="fld"><span>${l}</span><input class="inp" type="text" inputmode="decimal" data-con="${kk}" value="${fmt(r1(v))}" aria-label="${l}"><span class="info">${a}–${b}</span></label>`, mn = cor ? E.kqMin(c) : null, dl = k.row === 'low' ? [400, 750] : k.row === 'up' ? [250, 400] : [250, 700];
+  h += `<div class="cobox"><b>Dəqiq ölçü</b><div class="grid3">${cor ? inp('W', 'Sağ tərəf', Z.W, fmt(mn.A), 1300) + inp('W2', 'Sol tərəf', Z.W2, fmt(mn.B), 1300) : (Z.a ? inp('W', 'Sağdakı modul', Z.a.W, 200, 1200) : '') + (Z.b ? inp('W2', 'Soldakı modul', Z.b.W, 200, 1200) : '')}${cor || Z.a ? inp('D', Z.t === 'diag' ? 'Dərinlik' : 'Sağ dərinlik', cor ? Z.D : Z.a.D, ...dl) : ''}${Z.t !== 'diag' && (cor || Z.b) ? inp('D2', 'Sol dərinlik', cor ? Z.D2 : Z.b.D, ...dl) : ''}${cor && k.row !== 'low' ? inp('H', 'Hündürlük', Z.H, 250, 1500) : ''}</div>
+    ${cor && k.row !== 'low' ? `<div class="line"><span>Hündürlük</span><span class="row" style="gap:8px"><button type="button" class="btn" data-co="sz" data-k="H" data-d="-1" aria-label="Hündürlük azalt">−</button><b>${fmt(Z.H)}</b><button type="button" class="btn" data-co="sz" data-k="H" data-d="1" aria-label="Hündürlük artır">+</button></span></div>${coFld('Hündürlük hansı tərəfə', coSeg('hd', x.hd, [['up', 'Yuxarıya (standart)'], ['down', 'Aşağıya düşsün']]))}<button type="button" class="btn ghost" data-co="ceil">Tavana qədər</button>` : ''}</div>`;
+  if (k.row === 'low') h += `<div class="cobox"><b>Hazır qaydalar</b><div class="row kwr" style="gap:6px;flex-wrap:wrap">${Object.keys(E.KQ_PRE).map(v => `<button type="button" class="btn ghost copre" data-co="pre" data-v="${v}">${E.KQ_PRE[v][0]}${v === 'L' ? ' (standart)' : ''}<span class="info">${E.KQ_PRE[v][1]}</span></button>`).join('')}</div></div>`;
+  h += `<div class="cobox">`; if (k.row !== 'ant') h += coFld('Növ', coSeg('t', Z.t, ['L', 'diag', 'str', 'empty'].map(v => [v, T[v] + (v === 'L' ? ' (standart)' : '')])));
+  else h += coFld('Künc antresolu', coSeg('tant', cor ? 'L' : 'blind', [['L', 'L-forma (standart)'], ['blind', 'Boş']]));
+  if (Z.t === 'str' && k.row !== 'ant') { const other = bl === Z.b ? Z.a : Z.b, dd = other ? other.D : 0, full = bl && bl.B.d >= dd - 1, cross = bl && bl.B.d < 1;
+    h += coFld('Küncə qədər getsin', coSeg('E', Z.E, [['prev', 'Sol divarın şkafı'], ['next', 'Sağ divarın şkafı'], ['none', 'Heç biri']])) + (bl ? coFld('Qonşunun arxasına nə qədər girsin', coSeg('R', full ? 'full' : cross ? '0' : 'own', [['full', 'Divara, küncə qədər (standart)'], ['0', 'Qonşu ilə kəsişməyə qədər'], ['own', 'Öz ölçüm']])) + `<div class="line"><span>Kor hissə (əl ilə)</span><span class="inpmm" data-u="mm"><input class="inp" inputmode="decimal" data-con="R" value="${fmt(bl.B.d)}" aria-label="Kor hissə"></span></div>` : '')
+      + (bl ? coFld('Kor hissənin üzü', coSeg('B', bl.B.p || 'split', [['split', 'Zolaq fasad (standart)'], ['full', 'Bütöv fasad'], ['body', 'Yalnız korpus'], ['open', 'Açıq']])) : ''); }
+  if (!cor && k.row !== 'ant') { const g = bl ? bl.B.g : Math.max((Z.a || {}).trim || 0, (Z.b || {}).trim || 0); h += coFld('Planka (küncdə açıq məsafə)', `<span class="row" style="gap:8px"><button type="button" class="btn" data-co="sz" data-k="G" data-d="-1" aria-label="Planka azalt">−</button><b>${fmt(g)} mm</b><button type="button" class="btn" data-co="sz" data-k="G" data-d="1" aria-label="Planka artır">+</button></span>` + coSeg('G', g, [30, 50, 80, 100].map(v => [v, v + std(v)])), 'qapı və siyirmə qonşu tutacağa dəyməsin'); }
+  if (cor) { const Q = c.corner, hg = c.doors.type === 'hinged', L = Q.type !== 'diag'; h += coFld('Qapı', coSeg('door', !hg ? 'none' : L ? (Q.fold ? 'fold' : 'sep') : 'hinged', (L ? [['fold', 'Qatlanan'], ['sep', 'Ayrı qapılar']] : [['hinged', 'Çəp qapı']]).concat([['none', 'Qapısız']])));
+    if (L && hg && !Q.fold) h += coFld('İç küncdə planka', coSeg('cpl', Q.cplank || 0, [[0, 'Dar (avto)'], [50, '50'], [70, '70'], [100, '100']])) + coFld('Açılmayan (sabit) qanad', coSeg('fixw', Q.fix || '', [['', 'Yoxdur (standart)'], ['A', 'Sağ'], ['B', 'Sol']]));
+    if (L) h += coFld('İki qanadın arası', coSeg('sp', Q.split || 'none', [['none', 'Açıq (standart)'], ['A', 'Sağ qanad ayrı'], ['B', 'Sol qanad ayrı']])); h += coFld('Üstü', coSeg('top', c.top === 'rails' ? 'rails' : 'between', [['rails', '2 planka' + (k.row === 'low' ? ' (standart)' : '')], ['between', 'Bütöv panel' + (k.row === 'low' ? '' : ' (standart)')]])) + coFld('Rəf', coSeg('sh', Q.shelves, [0, 1, 2, 3, 4].map(v => [v, v]))); }
+  if (k.row === 'low') h += coFld('Dəzgah küncdə', coSeg('wt', o.wtCorner === 'cut' ? 'cut' : 'full', [['full', 'Tindən tinə bütöv (standart)'], ['cut', 'Yalnız modulların üstündə']]));
+  h += `</div><div class="cobox"><b>Bu qaydanı</b><div class="row kwr" style="gap:6px;flex-wrap:wrap">${G.L.length > 1 && k.row !== 'ant' ? '<button type="button" class="btn ghost" data-co="cpN">O biri küncə də</button>' : ''}${k.row === 'low' && K.rows.up ? '<button type="button" class="btn ghost" data-co="cpR" data-v="up">Üstə də</button>' : k.row === 'up' && K.rows.low ? '<button type="button" class="btn ghost" data-co="cpR" data-v="low">Alta da</button>' : ''}<button type="button" class="btn ghost" data-co="std">Standart kimi saxla</button></div><span class="info">«Standart kimi saxla» — yeni mətbəxlər də bu künc qaydaları ilə qurulur.</span>${S.kitStd && S.kitStd.cr ? '<button type="button" class="btn ghost" data-co="stdX">Saxlanan standartı götür</button>' : ''}</div>`;
+  void rl; el.innerHTML = h; const sb = $('#shCor .sh-b'); if (sb) sb.scrollTop = y0;
+}
+function coApply(r, keep) {
+  const k = ui.co; if (!r.ok) { k.msg = { ok: false, t: r.msg }; coDraw(); toast(r.msg); return false; } const p = P(), cur = (C() || {}).id; p.cabinets = r.project.cabinets; if (r.project.kit) p.kit = r.project.kit; if (r.project.plan) p.plan = r.project.plan;
+  const i = p.cabinets.findIndex(c => c.id === (r.id || cur)); ui.cab = i >= 0 ? i : Math.min(ui.cab, p.cabinets.length - 1); ui.part = null; ui.hl = null; ui.sec = 0; ui.kw = null; ui.pk = null; k.msg = { ok: true, t: (r.note || []).filter(Boolean).join(' · ') + ((r.warn || []).length ? ' · ⚠ ' + r.warn[0] : '') || 'Dəyişdi' };
+  touchP(); renderOlcu(); mark3D(); renderTop(); renderCabArea(); if (!keep) coDraw(); toast(k.msg.t); return true;
+}
+// d — mm; kk: W | W2 | D | D2 | H | G
+function coSize(kk, d) {
+  const G = coGet(), k = ui.co, x = coP(), K = G && G.L.find(z => z.n === k.n), Z = K && K.rows[k.row]; if (!Z) return; const p = G.p, tk = d > 0 ? x.take : x.give; let r;
+  try {
+    if (kk === 'W' || kk === 'W2') { const id = Z.id || ((kk === 'W' ? Z.a : Z.b) || {}).id, arm = kk === 'W' ? 'A' : 'B'; r = E.kitCornerArm(p, S, id, arm, d, { take: tk }); if (r.ok && x.both && Z.id && Z.t !== 'diag') { const r2 = E.kitCornerArm(r.project, S, id, arm === 'A' ? 'B' : 'A', d, { take: tk }); r = r2.ok ? Object.assign(r2, { note: r.note.concat(r2.note) }) : { ok: false, msg: 'İkinci tərəf dəyişmədi: ' + r2.msg }; } }
+    else if (kk === 'D' || kk === 'D2') r = E.kitCornerDepth(p, S, { n: K.n, row: k.row, arm: kk === 'D' ? 'A' : 'B', D: (Z.id ? Z[kk] : (kk === 'D' ? Z.a : Z.b).D) + d, scope: Z.id ? x.dsc : x.dsc === 'one' ? 'wall' : x.dsc });
+    else if (kk === 'H') r = E.kitCornerHeight(p, S, { n: K.n, row: k.row, H: Z.H + d, dir: x.hd });
+    else if (kk === 'G') { const bl = Z.b && Z.b.B ? Z.b : Z.a && Z.a.B ? Z.a : null, g = bl ? bl.B.g : Math.max((Z.a || {}).trim || 0, (Z.b || {}).trim || 0); r = E.kitCornerGap(p, S, K.n, k.row, { G: Math.max(0, Math.min(150, g + d)) }); }
+  } catch (e) { logErr(e, 'coSize'); r = { ok: false, msg: 'Alınmadı — başqa ölçü seçin' }; }
+  coApply(r);
+}
+// geri / irəli: açıq pəncərə yerində qalır
+function coHist(d) { const k = ui.co, y = ($('#shCor .sh-b') || {}).scrollTop || 0; histGo(d); k.msg = null; openSheet('#shCor'); $('#scrim').hidden = true; ui.co = k; coDraw(); const b = $('#shCor .sh-b'); if (b) b.scrollTop = y; modBar(); }
+function coCab(f) { const G = coGet(), k = ui.co, Z = G.L.find(z => z.n === k.n).rows[k.row], p = JSON.parse(JSON.stringify(G.p)), i = p.cabinets.findIndex(c => c.id === Z.id); f(p.cabinets[i]); p.cabinets[i] = E.normCabinet(p.cabinets[i], S); coApply({ ok: true, project: p, id: Z.id, note: ['Künc modulu dəyişdi'] }); }
+function coAct(a, t) {
+  const G = coGet(), k = ui.co; if (!G || !k) return; const v = t.dataset.v, x = coP(), K = G.L.find(z => z.n === k.n), Z = K.rows[k.row], p = G.p, rule = q => coApply(E.kitCornerRule(p, S, K.n, k.row, q));
+  try {
+    switch (a) {
+      case 'n': k.n = +v; k.msg = null; coSel(); break; case 'row': k.row = v; k.msg = null; coSel(); break;
+      case 'st': x.st = +v; coDraw(); break; case 'take': case 'give': case 'dsc': case 'hd': x[a] = v; coDraw(); break; case 'both': x.both = v === 'true'; coDraw(); break;
+      case 'sz': coSize(t.dataset.k, +t.dataset.d * (t.dataset.k === 'G' ? 10 : t.dataset.k === 'D' || t.dataset.k === 'D2' ? Math.min(50, x.st) : x.st)); break;
+      case 'num': { const f = $(`#corBody [data-con="${t.dataset.k}"]`); if (f) { f.scrollIntoView({ block: 'center' }); f.focus(); f.select(); } break; }
+      case 'undo': coHist(-1); break; case 'ceil': coApply(E.kitCornerHeight(p, S, { n: K.n, row: k.row, dir: 'ceil' })); break;
+      case 'pre': coApply(E.kitCornerPreset(p, S, K.n, v)); break;
+      case 't': rule(v === 'empty' ? { t: 'str', E: 'none' } : v === 'str' ? { t: 'str', E: Z.E && Z.E !== 'none' ? Z.E : k.n === 2 ? 'next' : 'prev', R: null } : { t: v, sink: null }); break;
+      case 'tant': rule({ t: v }); break; case 'E': rule({ t: 'str', E: v }); break;
+      case 'R': if (v === 'own') { const f = $('#corBody [data-con="R"]'); f.focus(); f.select(); } else coApply(E.kitCornerGap(p, S, K.n, k.row, { reach: v === '0' ? 0 : 900 })); break;
+      case 'B': coApply(E.kitCornerBlind(p, S, K.n, k.row, v)); break; case 'G': coApply(E.kitCornerGap(p, S, K.n, k.row, { G: +v })); break;
+      case 'door': coCab(c => { c.doors.type = v === 'none' ? 'none' : 'hinged'; if (v === 'fold' || v === 'sep') { c.corner.fold = v === 'fold'; delete c.corner.dmode; if (v === 'fold') delete c.corner.fix; } }); break;
+      case 'cpl': coCab(c => { c.corner.cplank = +v; }); break; case 'fixw': coCab(c => { if (v) c.corner.fix = v; else delete c.corner.fix; }); break; case 'sp': coCab(c => { c.corner.split = v; }); break; case 'top': coCab(c => { c.top = v; }); break; case 'sh': coCab(c => { c.corner.shelves = +v; }); break;
+      case 'wt': p.kit = Object.assign({}, p.kit, { wtCorner: v }); coApply({ ok: true, project: p, note: [v === 'cut' ? 'Dəzgah yalnız modulların üstündədir' : 'Dəzgah küncü də örtür'] }); break;
+      case 'cpN': { const T = G.L.find(z => z.n !== K.n && z.rows[k.row]); if (T) { const r = E.kitCornerCopy(p, S, K.n, k.row, { n: T.n, row: k.row }); if (r.ok) r.note.unshift('Künc ' + T.n + ' də belə oldu'); coApply(r); } break; }
+      case 'cpR': { const r = E.kitCornerCopy(p, S, K.n, k.row, { n: K.n, row: v }); if (r.ok) r.note.unshift(CO_ROW[v] + ' sıra da belə oldu'); coApply(r); break; }
+      case 'std': { const ks = S.kitStd = S.kitStd || {}; ks.cr = E.crFull(p, S); if (!ks.cr) delete ks.cr; S = E.normSettings(S); touchS(); if (isObjU(ui.kit) && isObjU(ui.kit.o) && ks.cr) ui.kit.o.cr = JSON.parse(JSON.stringify(ks.cr)); k.msg = { ok: true, t: 'Yadda saxlandı — yeni mətbəxlər bu künc qaydaları ilə qurulacaq' }; coDraw(); break; }
+      case 'stdX': delete S.kitStd.cr; if (isObjU(ui.kit) && isObjU(ui.kit.o)) delete ui.kit.o.cr; touchS(); k.msg = { ok: true, t: 'Yeni mətbəxlər adi standartla qurulacaq' }; coDraw(); break;
+      case 'fix': { const z = E.kitCornerCheck(p, S, K.n, k.row)[+v]; if (!z || !z.fix) break; if (z.fix.a === 'gap') coApply(E.kitCornerGap(p, S, K.n, k.row, { G: z.fix.v })); else coSize(z.fix.a === 'armA' ? 'W' : 'W2', z.fix.v); break; }
+    }
+  } catch (e) { logErr(e, 'co ' + a); k.msg = { ok: false, t: 'Alınmadı — başqa seçim edin' }; coDraw(); }
+}
+function coSel() { const G = coGet(), k = ui.co, K = G.L.find(z => z.n === k.n), Z = K && (K.rows[k.row] || K.rows.low), id = Z && (Z.id || (Z.b && Z.b.B ? Z.b.id : (Z.a || Z.b || {}).id)), i = P().cabinets.findIndex(c => c.id === id); if (i >= 0) { ui.cab = i; ui.sec = 0; ui.part = null; ui.hl = null; renderChips(); renderCabArea(); mark3D(); } coDraw(); modBar(); }
+document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('#shCor [data-co]'); if (t && ui.co) coAct(t.dataset.co, t); });
+document.addEventListener('keydown', e => { const t = e.target; if (!t || !t.closest || !t.closest('#shCor')) return; if (e.key === 'Enter' && t.dataset.con) t.blur(); else if ((e.key === 'Enter' || e.key === ' ') && t.classList.contains('cob')) { e.preventDefault(); coAct(t.dataset.co, t); } });
+document.addEventListener('change', e => { const t = e.target; if (!t || !t.dataset || !t.dataset.con || !ui.co) return; const v = parseFloat(String(t.value).replace(/\s/g, '').replace(',', '.')), kk = t.dataset.con, G = coGet(); if (!G || !(v >= 0)) { coDraw(); return; } const K = G.L.find(z => z.n === ui.co.n), Z = K.rows[ui.co.row];
+  if (kk === 'R') { coApply(E.kitCornerGap(G.p, S, K.n, ui.co.row, { reach: v })); return; } const cur = Z.id ? Z[kk] : { W: (Z.a || {}).W, W2: (Z.b || {}).W, D: (Z.a || {}).D, D2: (Z.b || {}).D }[kk]; if (Math.abs(v - cur) < 0.5) return; const b = coP().both; if (b) coP().both = false; coSize(kk, v - cur); if (b) coP().both = true; });
+// barmaqla / siçanla kənarı dartmaq
+{ let D = null; const sg = kk => kk === 'W' ? 'x' : 'y';
+  document.addEventListener('pointerdown', e => { const t = e.target.closest && e.target.closest('#shCor [data-cod]'); if (!t || !ui.co) return; const svg = t.closest('svg'), G = coGet(), K = G.L.find(z => z.n === ui.co.n); e.preventDefault(); D = { k: t.dataset.cod, x: e.clientX, y: e.clientY, s: svg.getBoundingClientRect().width / 390 * ui.coK, K, Z: K.rows[ui.co.row], d: 0, id: e.pointerId }; }, { passive: false });
+  document.addEventListener('pointermove', e => { if (!D || e.pointerId !== D.id) return; e.preventDefault(); D.d = Math.round((sg(D.k) === 'x' ? e.clientX - D.x : e.clientY - D.y) / D.s / 10) * 10; const o = $('#corBody svg.coplan'), s0 = ui.coK; if (o) { const w = document.createElement('div'); w.innerHTML = coPlan(D.Z, D.K, { k: D.k, d: D.d }); o.replaceWith(w.firstChild); ui.coK = s0; } }, { passive: false });
+  const end = e => { if (!D || e.pointerId !== D.id) return; const q = D; D = null; if (e.type === 'pointerup' && Math.abs(q.d) >= 10) coSize(q.k, q.d); else coDraw(); }; document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end); }
+
 function openSheet(id) {
-  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust', '#shErp', '#shDeal', '#shHes', '#shKit', '#shDoors', '#shDecor', '#shObst', '#shSpot'].forEach(s => { $(s).hidden = s !== id; });
+  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust', '#shErp', '#shDeal', '#shHes', '#shKit', '#shDoors', '#shDecor', '#shObst', '#shSpot', '#shCor'].forEach(s => { $(s).hidden = s !== id; });
   if (id === '#shKit') bindKit(); if (id !== '#shSpot' && ui.sp) { ui.sp = null; spGhost(); }
   if (ui.part) { ui.part = null; drawFront(); hl3D(); modBar(); }
   $('#scrim').hidden = false;
@@ -8923,7 +9048,7 @@ function mselTap3D(hit) {
 }
 function closeSheets() {
   const wasSettings = !$('#shSettings').hidden;
-  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust', '#shErp', '#shDeal', '#shHes', '#shKit', '#shDoors', '#shDecor', '#shObst', '#shSpot'].forEach(s => { $(s).hidden = true; }); ui.spTpl = null; if (ui.sp) { ui.sp = null; spGhost(); modBar(); }
+  ['#shProjects', '#shSettings', '#shTpl', '#shPart', '#shRoom', '#shGal', '#shCust', '#shErp', '#shDeal', '#shHes', '#shKit', '#shDoors', '#shDecor', '#shObst', '#shSpot', '#shCor'].forEach(s => { $(s).hidden = true; }); ui.co = null; ui.spTpl = null; if (ui.sp) { ui.sp = null; spGhost(); modBar(); }
   $('#scrim').hidden = true;
   if (ui.part) { ui.part = null; drawFront(); hl3D(); modBar(); }
   if (wasSettings) { S = E.normSettings(S); const p = P(); p.cabinets = p.cabinets.map(c => E.normCabinet(c, S)); REV++; saveLocal(); renderAll(); }
@@ -12849,6 +12974,7 @@ async function act(a, t) {
     case 'custOpen': ui.custTab = 'cust'; renderCust(); erpStat(); openSheet('#shCust'); setTimeout(() => { const f = $('#f-cname'); if (f && !f.value) f.focus(); }, 60); break;
     case 'm3Del': m3Do(); break;
     case 'm3Rep': m3Do('new'); break;
+    case 'coOpen': coShow((C() || {}).id); break; case 'coKit': coShow('', 'low'); break;
     case 'm3Sw': { if (!$('#shPart').hidden) closeSheets(); const v = $('#viewer'); if (!swAsk(ui.cab, !v.hidden && v.offsetParent !== null)) toast('Bu sırada yer dəyişə biləcək başqa modul yoxdur'); break; }
     case 'swCab': if (!swAsk(ui.cab)) toast('Bu sırada yer dəyişə biləcək başqa modul yoxdur'); break;
     case 'swTo': case 'swHow': case 'swPick': case 'swRest': case 'swNo': case 'swGo': swAct(a, t); break;
@@ -13257,8 +13383,8 @@ async function act(a, t) {
       }
       break;
     }
-    case 'undo': { const kb = kbOpen(); histGo(-1); if (kb) openKit(); break; }
-    case 'redo': histGo(1); break;
+    case 'undo': { if (coOpen()) { coHist(-1); break; } const kb = kbOpen(); histGo(-1); if (kb) openKit(); break; }
+    case 'redo': if (coOpen()) coHist(1); else histGo(1); break;
     case 'decOpen': decOpenModal(t); break;
     case 'matSet': { const c = C(), f = (t.dataset.k || '').replace(/^c\./, ''); if (!c || (f !== 'body' && f !== 'facade')) break; if (E.ensureDecor(S, t.dataset.v)) touchS(); c[f] = t.dataset.v; const pj = P(); pj.cabinets[ui.cab] = E.normCabinet(c, S); touchP(); mark3D(); renderCabArea(); renderTop(); break; }
     case 'dcolGrp': DCG.g = t.dataset.v || 'all'; safeAll([renderCabArea]); if ($('#doorsBody') && $('#doorsBody').offsetParent) renderDoors(); break;

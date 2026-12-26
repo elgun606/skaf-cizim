@@ -108,6 +108,8 @@ function gen(n) {
   // hər ikinci mətbəx: dəzgahın ümumi dərinliyi verilir, alt modul dayaz, arxada boru boşluğu; penal və soyuducu dəzgah dərinliyində
   if (n % 2) { const d = [600, 600, 650, 620, 700][(n >> 1) % 5]; o.wtDep = d; o.baseD = [520, 520, 500, 560, 480][(n >> 3) % 5]; if ((n >> 1) % 4 === 3) o.tallF = 'front'; if ((n >> 2) % 3 === 2) o.baseM = 'body'; }
   if (yes(0.5)) { o.cornerE = [pick(['prev', 'next', 'none']), pick(['prev', 'next', 'none'])]; o.cornerPl = pick(['min', 'fill']); o.tallDep = pick(['', '', 'fridge', 600, 640]); }
+  // hər ikinci mətbəxdə küncün öz qaydası (alt / üst ayrıca)
+  if (shape !== 'line' && n % 2) { const cr1 = () => { const q = {}; ['low', 'up'].forEach(r => { if (yes(0.35)) return; const z = q[r] = { t: pick(['L', 'diag', 'str', 'str']) }; if (z.t === 'str') { z.E = pick(['prev', 'next', 'none']); if (yes(0.6)) z.G = pick([30, 50, 80, 100]); if (yes(0.5)) z.B = pick(['split', 'full', 'body', 'open']); if (yes(0.3)) z.R = pick([0, 200, 300, 400]); if (yes(0.4)) z.O = pick([400, 500, 600]); } else { if (yes(0.5)) { z.W = r === 'low' ? rin(850, 1200, 10) : rin(600, 900, 10); z.W2 = r === 'low' ? rin(850, 1200, 10) : rin(600, 900, 10); } if (yes(0.3)) z.sp = pick(['none', 'A', 'B']); } }); if (yes(0.2)) q.ant = { t: 'blind' }; return q; }; o.cr = [cr1(), cr1()]; }
   return { o, plan: E.normPlan(plan), tag: `${shape}${island ? '+ada' : ''} ${A}×${B}×${H}` };
 }
 

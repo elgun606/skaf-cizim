@@ -617,6 +617,7 @@ body.chipdrag,body.chipdrag *{cursor:grabbing!important}
 .tpsum{display:grid;gap:4px;font-size:13px;max-height:30%;overflow:auto}.tpsum>div{display:flex;flex-wrap:wrap;gap:2px 14px}.tpsum span{color:var(--mut)}.tpsum span b{color:var(--ink)}
 .viewer.planon .vnav,.viewer.planon #vinfo,.viewer.planon .vtog,.viewer.planon .vlabels{display:none}
 .vlab{position:absolute;left:0;top:0;transform:translate(-50%,-50%);background:var(--acc);color:var(--accink);font-weight:700;font-size:13px;padding:2px 7px;border-radius:7px;font-stretch:88%;font-variant-numeric:tabular-nums;white-space:nowrap}
+.coplan{width:100%;max-width:470px;height:auto;margin:0 auto;display:block;background:#fff;border-radius:12px;user-select:none;-webkit-user-select:none;font-family:inherit}.cob{cursor:pointer}.cob:focus-visible{outline:3px solid var(--acc)}.cod{cursor:grab;touch-action:none}.cobox{display:flex;flex-direction:column;gap:10px;border:1px solid var(--rule);border-radius:12px;padding:10px 12px}#corBody .seg button{white-space:normal;min-width:0;max-width:100%}.comsg,.coch{border-radius:10px;padding:8px 10px;font-size:14px;line-height:1.4;background:#dcfce7;color:#14532d}.comsg.bad,.coch.co-bad{background:#fee2e2;color:#7f1d1d}.coch.co-warn{background:#fef3c7;color:#78350f}.comsg .btn,.coch .btn{min-height:34px;padding:0 10px;margin-left:6px}@media (max-width:999px){#shCor{max-height:76vh}}.copre{flex-direction:column;align-items:flex-start;height:auto;padding:8px 12px}
 .spbar{position:sticky;bottom:0;background:var(--bg);padding:10px 0;box-shadow:0 60px 0 60px var(--bg);clip-path:inset(0 -60px -120px);border-top:1px solid var(--rule);z-index:2}
 .kwsp input{width:100%;box-sizing:border-box;min-height:44px;font:inherit;font-size:17px;font-weight:650;padding:0 12px;border:1.5px solid var(--rule);border-radius:10px;background:var(--bg);color:var(--ink)}.kwsp input:focus{outline:2px solid var(--acc);border-color:var(--acc)}
 .vlab.spot3{background:#fff;color:#92400e;font-size:13px;padding:4px 9px;border-radius:999px;border:2px dashed #d97706;box-shadow:0 1px 4px rgba(0,0,0,.25)}.kwsp{margin:0!important;border:0!important}.kwsp .btn[disabled]{opacity:.45}
@@ -1028,6 +1029,10 @@ body.chipdrag,body.chipdrag *{cursor:grabbing!important}
 <aside class="sheet part" id="shSpot" hidden aria-label="Boş yerə modul">
   <div class="sh-h"><h2 id="spotTitle">Boş yer</h2><button class="iconbtn" data-act="closeSheets" aria-label="Bağla"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="sh-b"><div class="form kw kwsp" id="spotBody"></div></div>
+</aside>
+<aside class="sheet part" id="shCor" hidden aria-label="Künc qaydaları">
+  <div class="sh-h"><h2>Künc qaydaları</h2><button class="iconbtn" data-act="closeSheets" aria-label="Bağla"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="sh-b"><div class="form" id="corBody"></div></div>
 </aside>
 <aside class="sheet part" id="shPart" hidden aria-label="Detal">
   <div class="sh-h"><h2 id="partTitle">Detal</h2><button class="iconbtn" data-act="closeSheets" aria-label="Bağla"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>

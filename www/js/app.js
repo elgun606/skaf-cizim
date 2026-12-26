@@ -2746,7 +2746,7 @@ function tap3D(e) {
     return; }
   if (hit && dynOf(hit.object)) { clearTimeout(lt && lt.tm); V.lastTap = { x: e.clientX, y: e.clientY, t: now, tm: setTimeout(() => { V.lastTap = null; tapSel(hit); }, 300) }; return; }
   V.lastTap = null;
-  if (!hit) { const q = !ui.msel && spRay(e); if (q && (q.nb || ui.all || P().cabinets.length < 2)) { spOpen(q); return; } if (ui.sp) { closeSheets(); return; } if (P().cabinets.length > 1 && !ui.all) allOn(); return; }   // boş yerə toxunmaq — bütün şkaflar
+  if (!hit) { let q = !ui.msel && spRay(e); const mr = !ui.msel && modRay(e); if (mr && (!q || mr.t < V.spT + 20)) { if (ui.part || ui.sp) closeSheets(); ui.all = false; ui.cab = mr.i; ui.sec = 0; ui.part = null; ensureCur(); renderChips(); renderCabArea(); mark3D(); return; } if (q && (q.nb || ui.all || P().cabinets.length < 2)) { spOpen(q); return; } if (ui.sp) { closeSheets(); return; } if (P().cabinets.length > 1 && !ui.all) allOn(); return; }   // boş yerə toxunmaq — bütün şkaflar
   tapSel(hit);
 }
 // ── Boş yerə toxunmaq: 3D-də boş küncə / boşluğa toxunanda seçim açılır (künc modulu, adi modul, dəqiq ölçü, qalan yer) ──
@@ -2766,10 +2766,18 @@ function spChipAt(e) { let r = null, d = 1e9; $$('#vlabels .spot3').forEach(q =>
 function spRay(e) {
   if (!V.spOn) return null; const L = spList(); if (!L.length) return null; const T = window.THREE, rc = V.r.domElement.getBoundingClientRect(), ray = new T.Raycaster(); ray.setFromCamera(new T.Vector2(((e.clientX - rc.left) / rc.width) * 2 - 1, -((e.clientY - rc.top) / rc.height) * 2 + 1), V.cam);
   const o = ray.ray.origin.clone().sub(V.root.position), d = ray.ray.direction; let best = null, bt = 1e12;
-  L.forEach(q => spBoxes(q).forEach(({ g, a, b }) => { const O = [(o.x - g.p0[0]) * g.d[0] + (o.z - g.p0[1]) * g.d[1], o.y, (o.x - g.p0[0]) * g.n[0] + (o.z - g.p0[1]) * g.n[1]], D = [d.x * g.d[0] + d.z * g.d[1], d.y, d.x * g.n[0] + d.z * g.n[1]], lo = [a, q.k === 'low' ? -1 : 1150, 0], hi = [b, q.k === 'low' ? Math.max(1150, q.y1) : P().plan.H, q.D + 60]; let t0 = 0, t1 = 1e12;
+  const back = g => (o.x - g.p0[0]) * g.n[0] + (o.z - g.p0[1]) * g.n[1] <= 0;   // kamera divarın arxasındadır — bu divar 3D-də gizlidir, onun boş yeri toxunuşu tutmasın
+  L.forEach(q => spBoxes(q).filter(z => !back(z.g)).forEach(({ g, a, b }) => { const O = [(o.x - g.p0[0]) * g.d[0] + (o.z - g.p0[1]) * g.d[1], o.y, (o.x - g.p0[0]) * g.n[0] + (o.z - g.p0[1]) * g.n[1]], D = [d.x * g.d[0] + d.z * g.d[1], d.y, d.x * g.n[0] + d.z * g.n[1]], lo = [a, q.k === 'low' ? -1 : 1150, 0], hi = [b, q.k === 'low' ? Math.max(1150, q.y1) : P().plan.H, q.D + 60]; let t0 = 0, t1 = 1e12;
     for (let i = 0; i < 3; i++) { if (Math.abs(D[i]) < 1e-9) { if (O[i] < lo[i] || O[i] > hi[i]) return; continue; } const u = (lo[i] - O[i]) / D[i], v = (hi[i] - O[i]) / D[i]; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v)); }
     if (t0 < t1 && t0 < bt) { bt = t0; best = q; } }));
-  return best;
+  if (best) V.spT = bt; return best;
+}
+// toxunuş modulun açıq içinə (rəflərin arasına, soyuducu yerinə) düşür: heç bir detala dəymir, amma modul seçilməlidir
+function modRay(e) {
+  const p = P(); if (!V.spOn || !p.plan || !p.plan.on) return null; const T = window.THREE, rc = V.r.domElement.getBoundingClientRect(), ray = new T.Raycaster(); ray.setFromCamera(new T.Vector2(((e.clientX - rc.left) / rc.width) * 2 - 1, -((e.clientY - rc.top) / rc.height) * 2 + 1), V.cam);
+  const o = ray.ray.origin.clone().sub(V.root.position), d = ray.ray.direction, R = E.computePlanLayout(p, S); let far = 0; const B = R.items.filter(q => q.world && q.world.length > 2).map(q => { const xs = q.world.map(v => v[0]), zs = q.world.map(v => v[1]); far = Math.max(far, ...q.world.map(v => Math.hypot(v[0] - o.x, v[1] - o.z))); return { i: q.i, w: q.world, y0: q.y0, y1: q.y1, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }; });
+  const inP = (W, x, z) => { let c = false; for (let i = 0, j = W.length - 1; i < W.length; j = i++) if ((W[i][1] > z) !== (W[j][1] > z) && x < (W[j][0] - W[i][0]) * (z - W[i][1]) / (W[j][1] - W[i][1]) + W[i][0]) c = !c; return c; }, end = (far + 3000) * 1.5;
+  for (let t = 0; t < end; t += 15) { const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t, q = B.find(b => y > b.y0 && y < b.y1 && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && inP(b.w, x, z)); if (q) return { i: q.i, t }; } return null;
 }
 function spCorner(k) { const q = spList().find(z => z.corner && z.k === k.k && (z.wi === k.w || z.wj === k.w)); if (q) { ui.all = true; ui.part = null; ui.hl = null; renderChips(); renderCabArea(); mark3D(); spOpen(q, true); } }
 function spOpen(q, del) {

@@ -16,7 +16,7 @@ for (const shape of ['line', 'L', 'U']) for (const [A, B] of [[3600, 3000], [421
     const w = WP.runs.find(x => x.wi === wi); if (w && q.length) ok(near(w.D - Math.max(...ns), 20), T + ' səthin çıxıntısı ' + (w.D - Math.max(...ns))); });
   WP.runs.forEach(w => w.cuts.forEach(c => { ok(c.front >= 50, T + ' ' + c.t + ' kəsiyinin önü ' + c.front); ok(w.D - c.front - c.d >= 30, T + ' ' + c.t + ' kəsiyinin arxası ' + (w.D - c.front - c.d)); }));
   F.forEach(f => { const v = F.filter(g => g.c === f.c && g !== f && seg(g.s0, g.s1, f.s0, f.s1) > 5 && g.y0 > f.y1 - 1).sort((a, b) => a.y0 - b.y0)[0];
-    if (f.low && !v) ok(near(E.cabTop(f.c) - E.wtOf(f.c) - (f.c.gola || 0) - f.y1, 1.5) || (f.c.kapp || []).some(k => k.t === 'oven'), T + ' ' + f.c.name + ': səthin altındakı ara');
+    if (f.low && !v) ok(near(E.cabTop(f.c) - E.wtOf(f.c) - (f.c.gola || 0) - f.y1, f.c.gola ? 1.5 : 4) || (f.c.kapp || []).some(k => k.t === 'oven'), T + ' ' + f.c.name + ': səthin altındakı ara');
     const r2 = F.filter(g => g.wi === f.wi && g !== f && g.low === f.low && seg(g.y0, g.y1, f.y0, f.y1) > 20 && g.s0 > f.s1 - 1).sort((a, b) => a.s0 - b.s0)[0];
     F.forEach(g => { if (g !== f && g.wi === f.wi) ok(!(seg(g.s0, g.s1, f.s0, f.s1) > 0.6 && seg(g.y0, g.y1, f.y0, f.y1) > 0.6 && Math.abs(g.n - f.n) < 18), T + ' fasadlar üst-üstə: ' + f.c.name + ' / ' + g.c.name); });
     if (r2 && r2.c === f.c) ok(near(r2.s0 - f.s1, 3), T + ' ' + f.c.name + ': iki qapının arası ' + (r2.s0 - f.s1)); });

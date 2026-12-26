@@ -1813,7 +1813,7 @@ function renderCabArea() {
   }
   if (E.isCornerKind(c.kind)) {
     el.innerHTML = `
-    <div class="edw"><div class="dims" id="dimsBox">${stepFld('c.W', 'A divarı boyu', c.W, 10, 150, 6000)}${stepFld('c.corner.W2', 'B divarı boyu', c.corner.W2, 10, 300, 4000)}${topFld(c)}</div><div data-out="topinfo">${topHTML(c)}</div><div class="edb">${kitQuickHTML(c)}${pinHTML(c)}</div></div>
+    <div class="edw"><div class="dims" id="dimsBox">${stepFld('c.W', 'A divarı boyu', c.W, 10, 150, 6000)}${stepFld('c.corner.W2', 'B divarı boyu', c.corner.W2, 10, 300, 4000)}${topFld(c)}</div><div data-out="topinfo">${topHTML(c)}</div>${dgapHTML(c)}<div class="edb">${kitQuickHTML(c)}${pinHTML(c)}</div></div>
     <div class="info" style="margin-top:6px">Ölçülər küncdən götürülür: A — arxa divar boyunca, B — yan divar boyunca. Dərinlik korpusundur, qapı ${fmt(E.matById(S, c.facade).t)} mm əlavə olunur.</div>${pushCabHTML(c)}
     <div class="figbox" style="margin-top:12px"><div id="front" role="img" aria-label="Künc şkafının üstdən görünüşü"></div></div>
     ${panesNav(true)}
@@ -1827,7 +1827,7 @@ function renderCabArea() {
     return;
   }
   el.innerHTML = `
-    <div class="edw">${c.kis || (P().plan && P().plan.on) ? colHTML(ui.cab) : ''}<div class="dims" id="dimsBox">${stepFld('c.W', 'En', kwOn() ? ui.kw.W : c.W, 10, 150, 6000)}${topFld(c)}${stepFld('c.D', 'Dərinlik', c.D, 10, 100, 1200)}</div><div data-out="topinfo">${topHTML(c)}</div>
+    <div class="edw">${c.kis || (P().plan && P().plan.on) ? colHTML(ui.cab) : ''}<div class="dims" id="dimsBox">${stepFld('c.W', 'En', kwOn() ? ui.kw.W : c.W, 10, 150, 6000)}${topFld(c)}${stepFld('c.D', 'Dərinlik', c.D, 10, 100, 1200)}</div><div data-out="topinfo">${topHTML(c)}</div>${dgapHTML(c)}
     <div id="kwBox">${kwHTML()}</div><div data-rpb>${rpHTML()}</div><div data-kwr>${kwResHTML()}</div>${slimHTML(c)}${kitchenChips(c)}
     <div class="edb">${E.KBASE_ROLES.includes(E.kitRoleOf(c)) ? kitQuickHTML(c) + kitModHTML(c) : kitModHTML(c) + kitQuickHTML(c)}${trayHTML('cab')}${gapBoxHTML('cab')}${kitRegHTML(c)}${obBoxHTML('cab')}${seamBoxHTML('cab')}${pinHTML(c)}</div></div>
     ${hasBgap(c) ? `<div class="line" style="margin-top:8px"><span>Arxada boru boşluğu<br><span class="info">su, kanalizasiya üçün — dəzgah və qapı xətti yerində qalır, modul dayazlaşır</span></span>${mmIn('c.bgap', c.bgap || 0, 0, 250, 'in-c-bgap', 'mm', 'Arxada boru boşluğu')}</div>` : ''}
@@ -5423,7 +5423,7 @@ function updateOuts() {
   $$('[data-out=secw]').forEach(e => { e.textContent = fmt(sc.w); });
   $$('[data-out=secinfo]').forEach(e => { e.textContent = secInfo(b, sc); });
   $$('[data-out=depthinfo]').forEach(e => { e.innerHTML = depthInfo(c); });
-  $$('[data-out=topinfo]').forEach(e => { e.innerHTML = topHTML(c); });
+  $$('[data-out=topinfo]').forEach(e => { e.innerHTML = topHTML(c); }); dgSync(c);
   $$('[data-out=trimtot]').forEach(e => { e.innerHTML = trimTot(c); });
   $$('[data-out=wallinfo]').forEach(e => { e.textContent = wallInfo(c); });
   const s = SC();
@@ -6485,12 +6485,32 @@ function obstHTML(c) {
 }
 // Alt modulun hündürlüyü: istifadəçi yerdən səthin üstünə qədər ölçünü yazır və görür (məs. 900), korpus səth qədər alçaqdır
 function topFld(c) { const w = E.wtOf(c); return w ? stepFld('c.Ht', 'Hündürlük', E.cabTop(c), 10, 150 + w, 3500) : stepFld('c.H', 'Hündürlük', c.H, 10, 150, 3500); }
-const topSum = q => `<b>${fmt(q.top)}</b> = ${q.leg ? 'ayaq ' + fmt(q.leg) + ' + ' : ''}${q.dr ? 'siyirmələr ' : 'qapı '}${fmt(q.front)}${q.gap ? ' + aralıq ' + fmt(q.gap) : ''}${q.gola ? ' + qola profil ' + fmt(q.gola) : ''} + səth ${fmt(q.wt)} mm`;
+const topSum = q => `<b>${fmt(q.top)}</b> = ${q.leg ? 'ayaq ' + fmt(q.leg) + ' + ' : ''}${q.gb ? 'altdan ara ' + fin(q.gb) + ' + ' : ''}${q.dr ? 'siyirmələr ' : 'qapı '}${fin(q.front)}${q.gt ? ' + üstdən ara ' + fin(q.gt) : ''}${q.gola ? ' + qola profil ' + fmt(q.gola) : ''} + səth ${fmt(q.wt)} mm`;
 function topHTML(c) {
   let q = null; try { q = E.topParts(c, S); } catch (e) { logErr(e, 'topParts'); } if (!q) return '';
   const p = P(), kw = c.kis && p.kit ? p.kit.wt : 0, off = kw && Math.abs(kw - q.top) > 0.5;
   return `<p class="info topsum" style="margin:6px 0 0">${topSum(q)}</p>${q.gola ? `<span class="info">Tutacaqsız profil üçün qapı üstdən ${fmt(q.gola)} mm qısadır; adi tutacaqda ${fmt(q.front + q.gola)} mm olur.</span>` : ''}
     ${off ? `<div class="warnbox topoff"><span class="info">Bu modul ${fmt(q.top)} mm, mətbəxin ayarı ${fmt(kw)} mm.</span><div class="row" style="flex-wrap:wrap;gap:6px"><button type="button" class="btn pri" data-act="topFix" data-v="one">Bu modul ${fmt(kw)} olsun</button><button type="button" class="btn" data-act="topFix" data-v="kit">Bütün mətbəx ${fmt(q.top)} olsun</button></div></div>` : ''}`;
+}
+// Qapı ilə səthin (üst) və korpusun altı arasındakı ara: standart 4 / 2, modulda və bütün mətbəxdə dəyişir
+const DG_T = [1.5, 3, 4, 5], DG_B = [1.5, 2, 3], dgOpts = (L, d) => L.map(v => [v, fin(v) + (v === d ? ' (standart)' : '')]);
+const dgSum = (c, g) => `Qapı arası: üstdən ${c.gola > 0 ? 'qola profil' : fin(g.t)}, altdan ${fin(g.b)} mm`;
+const dgBtn = (c, g) => { const p = P(), k = c.kis && p.kit ? p.kit.dgap : null; return k && ((!(c.gola > 0) && k.t !== g.t) || k.b !== g.b || p.cabinets.some(q => q.kis && E.dgapOn(q) && E.dgapGet(q, S).b !== g.b)) ? '<button type="button" class="btn" data-act="dgAll">Bütün alt modullara tətbiq et</button>' : ''; };
+function dgapHTML(c) {
+  if (!E.dgapOn(c)) return '';
+  const g = E.dgapGet(c, S), row = (f, lab, cur, L, d) => `<div class="fld"><span>${lab}</span><div class="seg" role="group" style="flex-wrap:wrap">${dgOpts(L, d).map(([v, l]) => `<button type="button" data-set="c.${f}" data-v="${v}" data-vt="num" aria-pressed="${cur === v}">${l}</button>`).join('')}</div>${mmIn('c.' + f, cur, 0, E.DGAP_MAX, 'in-' + f, 'mm', lab)}</div>`;
+  return `<details class="box dgap"${ui.dgOpen ? ' open' : ''}><summary data-act="dgOpen">${dgSum(c, g)}</summary><div style="padding:0 12px 12px;display:grid;gap:10px">
+    ${c.gola > 0 ? '<p class="info" style="margin:6px 0">Üstdə qola profilin yeri var, ayrıca ara lazım deyil.</p>' : row('dgt', 'Səthlə qapının arası', g.t, DG_T, E.DGAP.t)}${row('dgb', 'Qapının altındakı ara', g.b, DG_B, E.DGAP.b)}<div data-dg="all">${dgBtn(c, g)}</div></div></details>`;
+}
+function dgSync(c) {   // yazılanda xana yerində qalır, qalanı yenilənir
+  $$('details.dgap').forEach(e => { if (!E.dgapOn(c)) return; const g = E.dgapGet(c, S); e.querySelector('summary').textContent = dgSum(c, g); e.querySelector('[data-dg=all]').innerHTML = dgBtn(c, g);
+    [['dgt', g.t], ['dgb', g.b]].forEach(([f, v]) => { e.querySelectorAll(`[data-set="c.${f}"]`).forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.v === v))); const i = e.querySelector(`input[data-k="c.${f}"]`); if (i && i !== document.activeElement) i.value = fin(v); }); });
+}
+function dgAll() {
+  const p = P(), c = C(); if (!c || !p.kit) return; const g = E.dgapGet(c, S), d = { t: c.gola > 0 ? p.kit.dgap.t : g.t, b: g.b }; let n = 0;
+  p.kit = E.normKitchen(Object.assign({}, p.kit, { dgap: d }));
+  p.cabinets.forEach((q, i) => { if (!q.kis || !E.dgapOn(q)) return; p.cabinets[i] = E.normCabinet(Object.assign(E.clone(q), { dgt: d.t, dgb: d.b }), S); n++; });
+  touchP(); renderAll(); mark3D(); toast(n + ' alt modulda ara üstdən ' + fin(d.t) + ', altdan ' + fin(d.b) + ' mm oldu');
 }
 function topFix(v) {
   const p = P(), c = C(); if (!c || !p.kit) return;
@@ -7992,7 +8012,7 @@ function kitSeen(p) { if (p) { KSEEN.id = p.id; KSEEN.sig = p.kit ? JSON.stringi
 function kitSeenChk(p) { if (!p.kit || KSEEN.id !== p.id) return; const sig = JSON.stringify(p.kit); if (sig === KSEEN.sig) return; KSEEN.sig = sig; kitRemember(p.kit); }
 // son işlənən: otağa aid olanlar (divar boyu, sabit yerlər, variant) yeni mətbəxə keçmir
 function kitRemember(kit) {
-  const o = JSON.parse(JSON.stringify(kit)); o.runs = []; o.variant = 0; o.replace = true; delete o.dwPin; ['sink', 'hob', 'fridge', 'oven', 'mw'].forEach(x => { if (o[x]) delete o[x].pin; });
+  const o = JSON.parse(JSON.stringify(kit)); o.runs = []; o.variant = 0; o.replace = true; if (o.dgap && o.dgap.old) delete o.dgap; /* əvvəlki mətbəxin 1,5 mm-i yeniyə keçmir */ delete o.dwPin; ['sink', 'hob', 'fridge', 'oven', 'mw'].forEach(x => { if (o[x]) delete o[x].pin; });
   if (!(o.wtDep > 0)) ['wtDep', 'baseD', 'baseDu', 'baseDx', 'baseM'].forEach(x => { delete o[x]; });   // köhnə mətbəx (dəzgah dərinliyi yazılmayıb): yeni mətbəxdə standart 600 / 520 qalır
   ui.kit = Object.assign({ room: { A: 3600, B: 3000, H: 2700 }, objs: [] }, isObjU(ui.kit) ? ui.kit : {}, { o });
   // yadda saxlanan standart ölçülər də son mətbəxdəki kimi olur (yoxsa yeni mətbəxdə köhnəsi üstünlük alardı)
@@ -8096,7 +8116,8 @@ function renderKit() {
   if (KL.busy) return; const live = kitLiveOn(); if (live) KL.k = null; const el = kitEl(); if (!el) return; bindKit(el);
   const k = kitState(), o = k.o, hasPl = kitHasPlan(), plan = kitPlanObj(), m = o.walls.length;
   const seg = (path, cur, items) => `<div class="seg" role="group">${items.map(([v, l]) => `<button type="button" data-kit="${path}" data-v="${v}" aria-pressed="${String(cur) === String(v)}">${l}</button>`).join('')}</div>`;
-  const num = (path, v, lab, min, max) => `<label class="fld"><span>${lab}</span><div class="inpmm" data-u="mm"><input class="inp" inputmode="numeric" data-kit="${path}" data-min="${min}" data-max="${max}" value="${fin(v)}"></div></label>`;
+  const dgF = g => o.wt - o.wtT - o.legH - o.dgap.b - (g ? S.doorGap / 2 + o.gola.G : o.dgap.t);
+  const num = (path, v, lab, min, max) => `<label class="fld"><span>${lab}</span><div class="inpmm" data-u="mm"><input class="inp" inputmode="decimal" data-kit="${path}" data-min="${min}" data-max="${max}" value="${fin(v)}"></div></label>`;
   const nW = plan.walls.length;
   let pl; try { pl = E.kitchenPlan(kitProject(), S, o); } catch (e) { pl = { ok: false, msg: String(e.message || e) }; }
   const objs = kitObjList(), kw = new Set(o.walls);
@@ -8199,8 +8220,9 @@ function renderKit() {
   <div class="grid3">${num('o.wt', o.wt, 'İş səthi (yerdən, standart 900)', 760, 1000)}${num('o.wtT', o.wtT, 'Səthin qalınlığı (mərmər / rezopal, standart 30)', 10, 80)}${num('o.legH', o.legH, 'Ayaqlar (standart 100, 0 — ayaqsız)', 0, 250)}</div>
   ${kitDepthHTML(o, num, seg)}
   <div class="grid3">${num('o.upper.gap', o.upper.gap, 'Mərmərdən üst modulun altına (standart 600)', 400, 800)}${o.upper.on ? num('o.upper.D', o.upper.D, 'Üst modul dərinliyi (standart 350)', 250, 400) : ''}</div>
-  <p class="info" style="margin:0">Yerdən səthin üstünə: ${topSum({ top: o.wt, leg: o.legH, front: o.wt - o.wtT - o.legH - 3 - (o.gola.on ? o.gola.G : 0), gap: 3, gola: o.gola.on ? o.gola.G : 0, wt: o.wtT })}. Korpus ayaqla birlikdə səthsiz ${fmt(o.wt - o.wtT)} mm-dir.${o.upper.on ? ' Üst modulların altı yerdən ' + fmt(o.wt + o.upper.gap) + ', üstü (penalların hündürlüyü) ' + fmt(o.wt + o.upper.gap + o.upper.H) + ' mm.' : ''}</p>
-  <div class="fld"><span>Alt modulun qapısı</span>${seg('o.gola.on', o.gola.on, [[false, 'Adi tutacaq — qapı ' + fmt(o.wt - o.wtT - o.legH - 3) + ' (standart)'], [true, 'Qola profil — qapı ' + fmt(o.wt - o.wtT - o.legH - 3 - o.gola.G)]])}</div>
+  <p class="info" style="margin:0">Yerdən səthin üstünə: ${topSum({ top: o.wt, leg: o.legH, front: dgF(o.gola.on), gt: o.gola.on ? S.doorGap / 2 : o.dgap.t, gb: o.dgap.b, gola: o.gola.on ? o.gola.G : 0, wt: o.wtT })}. Korpus ayaqla birlikdə səthsiz ${fmt(o.wt - o.wtT)} mm-dir.${o.upper.on ? ' Üst modulların altı yerdən ' + fmt(o.wt + o.upper.gap) + ', üstü (penalların hündürlüyü) ' + fmt(o.wt + o.upper.gap + o.upper.H) + ' mm.' : ''}</p>
+  <div class="fld"><span>Alt modulun qapısı</span>${seg('o.gola.on', o.gola.on, [[false, 'Adi tutacaq — qapı ' + fin(dgF(false)) + ' (standart)'], [true, 'Qola profil — qapı ' + fin(dgF(true))]])}</div>
+  ${[['t', 'Səthlə qapının arası (mm)', DG_T], ['b', 'Qapının altındakı ara (mm)', DG_B]].filter(q => q[0] === 'b' || !o.gola.on).map(([f, lab, L]) => `<div class="fld"><span>${lab}</span>${seg('o.dgap.' + f, o.dgap[f], dgOpts(L, E.DGAP[f]))}</div>${num('o.dgap.' + f, o.dgap[f], 'Başqa ölçü', 0, E.DGAP_MAX)}`).join('')}
   ${(() => { if (!kitOwn() || kitLiveOn()) return ''; const L = E.kitTopOff(P()); return L.length ? `<div class="warnbox"><span class="info">${L.length} alt modulun hündürlüyü ayrıca dəyişdirilib (${[...new Set(L.map(c => fmt(E.cabTop(c))))].join(', ')} mm), mətbəxdə ${fmt(P().kit.wt)} mm-dir.</span><button type="button" class="btn" data-kact="topAll">Hamısını ${fmt(P().kit.wt)} et</button></div>` : ''; })()}
   <div class="line"><span>Üst modullar</span><button type="button" class="sw" role="switch" aria-checked="${o.upper.on}" data-kit="o.upper.on" data-v="${!o.upper.on}" aria-label="Üst modullar"></button></div>
   <div class="line"><span>Antresol<br><span class="info">üst modulların və penalların üstündə, tavana doğru</span></span><button type="button" class="sw" role="switch" aria-checked="${o.ant.on}" data-kit="o.ant.on" data-v="${!o.ant.on}" aria-label="Antresol"></button></div>
@@ -12842,6 +12864,8 @@ async function act(a, t) {
     case 'secSplit': { const c = C(), b = E.build(c, S), sc = b.secs[ui.sec]; if (sc) splitSection(ui.sec, sc.x0 + sc.w / 2); break; }
     case 'upGrip': { const c = C(), v = t.dataset.v; if (!c) break; delete c.fdrop; delete c.golaU; if (v === 'drop') c.fdrop = 20; else if (v === 'gola') c.golaU = 30; afterEdit('c.fdrop', 'btn'); renderCabArea(); break; }
     case 'topFix': topFix(t.dataset.v); break;
+    case 'dgAll': dgAll(); break;
+    case 'dgOpen': ui.dgOpen = !(t.closest('details') || {}).open; break;
     case 'kstd': { kstdPick(+t.dataset.v, t.dataset.f, false); break; }
     case 'kchipDel': { const kt = E.kitchenOf(C()), f = t.dataset.f, v = +t.dataset.v, q = S.kchip && S.kchip[kt]; if (q && q[f]) { q[f] = q[f].filter(x => x !== v); S = E.normSettings(S); touchS(); } renderCabArea(); toast((v + (f === 'H' ? E.wtOf(C()) : 0)) + ' mm siyahıdan silindi'); break; }
     case 'cncMdf': { if (E.ensureDecor(S, 'mdf-membran')) touchS(); const mdf = E.matById(S, 'mdf-membran'); if (mdf) { target('pm').matId = mdf.id; afterEdit('pm.matId', 'btn'); } break; }

@@ -9608,7 +9608,7 @@ const kitBoxed = F => ['side', 'full', 'frame'].includes(F.box);
 const kitFPan = F => F.type === 'free' && F.box === 'frame' ? (F.pl ? 0 : 1) + (F.pr ? 0 : 1) : 0;
 // Dəzgah dərinliyi rejimi (o.wtDep > 0): dəzgahın ümumi dərinliyi verilir, alt modulun korpusu ondan dayazdır, arxada su / kanalizasiya boşluğu qalır;
 // penal və soyuducu divara söykənir və dəzgah dərinliyində olur (o.tallF 'front' — alt qapıların xəttində). wtDep 0 — əvvəlki kimi, alt modul divara söykənir
-const WT_OVER = 20;
+const WT_OVER = 20, HOOD_LIP = 40;   // HOOD_LIP — daxili aspiratorun modulun altından görünən hissəsi
 const kitLowD = o => o.wtDep > 0 ? o.wtDep - WT_OVER : o.baseD;   // alt sıranın önü (qapı daxil) divardan
 const kitTall0 = o => o.wtDep > 0 ? o.wtDep - (o.tallF === 'front' ? WT_OVER : 0) : o.baseD;
 const kitAntD = o => o.ant.depth === 'tall' ? kitTall0(o) : o.upper.D;
@@ -9618,11 +9618,12 @@ function kitDepth(o, S) {
   return { on, wt, over: WT_OVER, tf, tb, max, want, base, body: r05(base - tf - tb), gap: on ? r05(max - base) : 0, tall: kitTall0(o) };
 }
 function kitAlign(c, md, o, S) {
-  if (!(o.wtDep > 0)) return;
   const kt = kitchenOf(c), low = kt === 'base', tall = ['fridge', 'ovenTall', 'mwTall', 'penal'].includes(md.role), ant = (md.row === 'ant' || md.role === 'cornerAnt') && (md.over === 'tall' || o.ant.depth === 'tall');
   if (!low && !tall && !ant) return;
   const b = build(normCabinet(Object.assign(clone(c), { __zr: undefined }), S), S), cr = isCornerKind(c.kind), eb = b.extB || 0;   // c.D — qapı və arxalıq daxil ümumi dərinlik
-  if (low) { const F = kitLowD(o); c.D = r05(Math.min(F, o.baseD + (o.baseM === 'body' ? b.mats.facade.t + eb : 0))); c.bgap = r05(F - c.D); }
+  // adi rejim: modul arxalığı ilə divara söykənir — arxalıqlı və arxalıqsız (moyka, plitə, qabyuyan) modulların qapıları bir xətdə qalır
+  if (!(o.wtDep > 0)) c.bgap = 0;
+  else if (low) { const F = kitLowD(o); c.D = r05(Math.min(F, o.baseD + (o.baseM === 'body' ? b.mats.facade.t + eb : 0))); c.bgap = r05(F - c.D); }
   else { let F = kitTall0(o); if (md.role === 'fridge') F = Math.max(F, kitFridgeD(o, 18)); if (md.over === 'tall' && md.overD) F = Math.max(F, md.overD); c.D = F; c.bgap = 0; }
   if (cr) { const ex = c.bgap + eb; c.W = r05(c.W - ex); c.corner = Object.assign({}, c.corner, { W2: r05(c.corner.W2 - ex) }); kitSinkFit(c); }
 }
@@ -9991,7 +9992,7 @@ function kitchenPlan0(project, S, o0, X) {
     else info.push('Alt modulların arxasında ' + fmt(KD.gap) + ' mm boşluq var (su, kanalizasiya): dəzgah ' + fmt(KD.wt) + ' = boşluq ' + fmt(KD.gap) + ' + alt modul (qapı ilə) ' + fmt(KD.base) + ' + çıxıntı ' + fmt(KD.over) + ' mm; penal və soyuducu divara söykənir');
     if (o.fridge.type !== 'none' && kitFridgeD(o, 18) > KD.tall + 1) warn.push('Soyuducu qutusu ' + fmt(kitFridgeD(o, 18)) + ' mm dərin olmalıdır (cihaz ' + fmt(o.fridge.D) + ' mm) — ' + (o.tallF === 'front' ? 'alt qapıların xəttindən ' : 'dəzgahdan ') + fmt(kitFridgeD(o, 18) - KD.tall) + ' mm önə çıxır'); }
   for (let k = 0; k + 1 < m; k++) {
-    const cw = o.corner + (KD.on ? Math.ceil(KD.gap + KD.tb) : 0), W2 = Math.min(cw, runs[k].r1 - runs[k].r0), W1 = Math.min(cw, runs[k + 1].r1 - runs[k + 1].r0), lowD = kitLowD(o);   // künc modulu hər iki divardan boru boşluğu qədər aralıdır
+    const cw = o.corner + Math.ceil(KD.gap + KD.tb), W2 = Math.min(cw, runs[k].r1 - runs[k].r0), W1 = Math.min(cw, runs[k + 1].r1 - runs[k + 1].r0), lowD = kitLowD(o);   // künc modulu hər iki divardan boru boşluğu qədər aralıdır
     if (W2 < lowD + 150 || W1 < lowD + 150) return { ok: false, msg: 'Küncdə yer azdır — hər divar boyu ən azı ' + fmt(lowD + 150) + ' mm lazımdır' };
     // küncdə kolon / boru / qapı …: künc modulu qoyulmur — künc boş qalır (kor zona), xətlər maneənin kənarında bitir
     const Lk = runs[k].r1, hitsK = plan.objs.filter(ob => ob.w === runs[k].wi && ob.x + ob.W > Lk - W2 + 1 && kitObjEffect(ob, PLAN_OBJ[ob.t], 'low', K, plan)),
@@ -10335,7 +10336,7 @@ function kitchenPlan0(project, S, o0, X) {
       if (free(up, a, b)) { upMods.push({ a, b, role: o.hood.type === 'built' ? 'hood' : 'hoodFree', row: 'up' }); occ(up, a, b, 'hood'); }
       else info.push('Plitənin üstündə pəncərə / maneə var — aspirator yeri saxlanmadı');
       if (o.hood.type === 'none') warn.push('Plitənin üstündə aspirator yoxdur — buxar və yağ üst modulları korlayır');
-      if (o.hood.type === 'built' && o.hood.align === 'line' && K.uElev - o.wt < o.hood.clr - 50) info.push('Aspirator modulu üst modullarla bir xətdədir: altı plitədən ' + fmt(K.uElev - o.wt) + ' mm (tövsiyə ' + fmt(o.hood.clr) + ' mm) — aspiratorun təlimatına baxın');
+      if (o.hood.type === 'built' && o.hood.align === 'line' && (K.uElev - o.wt < o.hood.clr - 50 || K.uElev - o.wt - HOOD_LIP < (o.hob.gas ? 650 : 550))) info.push('Aspirator modulu üst modullarla bir xətdədir: aspiratorun altı plitədən ' + fmt(K.uElev - o.wt - HOOD_LIP) + ' mm (tövsiyə ən azı ' + (o.hob.gas ? 650 : 550) + ' mm) — aspiratorun təlimatına baxın');
     }
     runs.forEach(r => gaps(up, r.u0, r.u1).forEach(([a, b]) => { const len = b - a; if (len < 250) { if (len < 1) return;
       // dar yer daxili aspirator modulunun yanındadırsa — modul enlənir (planka və antresolda boşluq qalmasın)
@@ -10443,7 +10444,7 @@ function kitchenPlan0(project, S, o0, X) {
   if (hob && winUp.some(q => hob.a < q.b && hob.b > q.a)) warn.push('Plitə pəncərənin altındadır — pərdə yanğın təhlükəsi, aspirator qoymaq olmur');
   if (o.upper.gap < 450) warn.push('Üst modullar səthə çox yaxındır (' + fmt(o.upper.gap) + ' mm) — ən azı 450 mm');
   if (o.wt < 850 || o.wt > 910) warn.push('İş səthi ' + fmt(o.wt) + ' mm — rahat hündürlük 850–910 mm (dirsəkdən 100–150 mm aşağı)');
-  if (hob && o.hood.type !== 'none') { const lo = o.hob.gas ? 650 : 550, hi = o.hob.gas ? 750 : 650; if (o.hood.clr < lo || o.hood.clr > hi) warn.push('Aspirator plitədən ' + fmt(o.hood.clr) + ' mm yuxarıdadır — ' + (o.hob.gas ? 'qazda' : 'elektrikdə') + ' ' + lo + '–' + hi + ' mm olmalıdır'); }
+  if (hob && o.hood.type !== 'none') { const lo = o.hob.gas ? 650 : 550, hi = o.hob.gas ? 750 : 650; const real = o.hood.clr - (o.hood.type === 'built' ? HOOD_LIP : 0); if ((o.hood.type !== 'built' || o.hood.align !== 'line') && (real < lo || o.hood.clr > hi)) warn.push('Aspirator plitədən ' + fmt(real) + ' mm yuxarıdadır — ' + (o.hob.gas ? 'qazda' : 'elektrikdə') + ' ' + lo + '–' + hi + ' mm olmalıdır'); }
   if (hob && o.hood.type === 'built' && o.upper.on && K.uTop - (o.wt + o.hood.clr) < 150) warn.push('Aspirator modulu üçün hündürlük azdır — aspiratoru alçaldın və ya üst modulları hündür edin');
   if (F.type !== 'none' && F.box !== 'top' && F.H + F.gT + (F.type === 'built' ? 118 : 0) > (F.to === 'ceil' ? plan.H - 20 : tallH)) warn.push('Soyuducu (' + fmt(F.H) + ' mm) penala sığmır — penalı tavana qədər edin və ya ölçünü yoxlayın');
   if (U < 1500) warn.push('Mətbəx çox qısadır (' + fmt(U) + ' mm) — bir nəfər üçün ən azı 1500 mm iş yeri lazımdır');
@@ -10516,6 +10517,8 @@ function kitchenCabs(md, K, o, S) {
     // nişdəki cihaz: ön üzü korpusun önü ilə bir səviyyədə, eni nişə sığır
     const inNiche = (t, z, a, extra) => { if (!z) return; const w = Math.min(a.W, inW), d = Math.min(a.D, D + bk - 4); add(Object.assign({ t, y: Math.round(z[0] + 2), w, h: Math.min(a.H, Math.min(z[1], zTop) - z[0] - 2), d, z: Math.max(-bk, D - d) }, extra || {})); };
     const role = md.role;
+    // plitə / moyka: ortada; arxada boru boşluğu varsa kəsiyin önündə ən azı 60 mm səth qalana qədər arxaya çəkilir (arxada da ən azı 40 mm)
+    const topZ = d => { const z = Math.max(0, Math.round((D - d) / 2)); if (!(bk > 0)) return z; const ext = bb ? bb.extF : 0; return Math.max(Math.min(z, 40 - 10 - Math.floor(bk)), Math.min(z, Math.round(D + ext + WT_OVER + 10 - d - 60))); };
     if (role === 'fridge' && F.type !== 'none') {
       const w = Math.min(F.W, c.appl ? c.W : inW), fz = q => Object.assign({ t: 'fridge', w, h: F.type === 'built' && zr[0] ? Math.min(F.H, Math.min(zr[0][1], zTop) - zr[0][0] - 2) : F.H, d: F.D, doors: F.type === 'built' ? F.doors : 2 }, q);
       if (F.type === 'built') { if (zr[0]) add(fz({ y: Math.round(zr[0][0]), z: Math.max(0, D - 2 - F.D), hid: true })); }
@@ -10527,9 +10530,9 @@ function kitchenCabs(md, K, o, S) {
     if (role === 'ovenTall') { inNiche('oven', zr[1], o.oven); if (o.mw.place === 'tall') inNiche('mw', zr[zm || 2], o.mw); }
     if (role === 'mwTall') inNiche('mw', zr[1], o.mw);
     if (role === 'mwUpper') inNiche('mw', zr[0], o.mw);
-    if (role === 'hob') { const w = Math.min(o.hob.W, c.W - 20); add({ t: 'hob', top: true, y: 0, w, h: 6, d: 500, z: Math.max(0, Math.round((D - 500) / 2)), gas: o.hob.gas, col: 'black' });
+    if (role === 'hob') { const w = Math.min(o.hob.W, c.W - 20); add({ t: 'hob', top: true, y: 0, w, h: 6, d: 500, z: topZ(500), gas: o.hob.gas, col: 'black' });
       if (o.oven.place === 'hob' && !md.noOven) inNiche('oven', zr[zr.length - 1], o.oven); }
-    if (role === 'sink') { const w = Math.min(o.sink.W, c.W - 40); add({ t: 'sink', top: true, y: 0, w, h: 4, d: 480, z: Math.max(0, Math.round((D - 480) / 2)), col: 'inox' }); }
+    if (role === 'sink') { const w = Math.min(o.sink.W, c.W - 40); add({ t: 'sink', top: true, y: 0, w, h: 4, d: 480, z: topZ(480), col: 'inox' }); }
     if (role === 'wm') { const free = c.appl === 'wmf', P0 = free ? 0 : (c.plinth && c.plinth.h > 0 ? c.plinth.h : 0); add({ t: 'wm', y: P0, w: Math.min(c.W - 4, 598), h: Math.min(o.wm.H, K.baseH - P0 - (free ? 0 : 10)), d: Math.min(560, D + bk - 2), z: Math.max(-bk, D - 2 - 560), hid: !free }); }
     if (role === 'dw') { const P0 = c.plinth && c.plinth.h > 0 ? c.plinth.h : 0; add({ t: 'dw', y: P0, w: c.W - 4, h: Math.max(300, K.baseH - P0 - 20), d: Math.min(550, D + bk - 2), z: Math.max(-bk, D - 2 - 550), hid: true }); }
     if (role === 'hood') { const w = Math.min(o.hood.W, c.W - 2 * T); add({ t: 'hood', k: 'built', y: -40, w, h: 40, d: Math.max(200, D - 40), z: 10 }); }   // teleskopik aspiratorun qabağı modulun altından görünür
@@ -10642,16 +10645,17 @@ function obstOpt(q) { const r = {}; if (q.how === 'shallow') r.how = 'shallow'; 
 function kitchenObst(c, b, wi, sp, plan) {
   // üsul (kəsik / dayaz korpus / üzləmə / ara) modulda əvvəl seçilibsə qalır, yoxsa otaqdakı kolonun ümumi seçimi
   const old = c.obst || [], fin = (q, o) => { const z = old.find(k => k.src === q.id), r = Object.assign(o, obstOpt(z || q), { src: q.id }); if (z) r.id = z.id; return r; };
-  const ob = [], elev = c.elev || 0, top = elev + b.Htot, bo = backOff(Object.assign({}, c, { pw: wi }), b); if (isCornerKind(c.kind) && !(c.corner && c.corner.side === 'right')) sp += bo;
+  const ob = [], elev = c.elev || 0, top = elev + b.Htot, bo = backOff(Object.assign({}, c, { pw: wi }), b), bg = bo ? bo - (b.extB || 0) : 0; if (isCornerKind(c.kind) && !(c.corner && c.corner.side === 'right')) sp += bo;
+  // d — arxalığın arxasından (build orada sayır): yalnız boru boşluğu çıxılır
   plan.objs.forEach(q => {
     if (q.w !== wi || !['column', 'pipe', 'beam'].includes(q.t)) return;
     if ((q.t === 'pipe' ? q.D + q.W / 2 : q.D) <= bo + 0.5) return;   // modulun arxasındakı boşluqdan keçir — kəsilmir
     const oh = q.H || plan.H, y0 = q.y, y1 = y0 + oh;
     if (segX(elev, top, y0, y1) <= 1) return;
     if (segX(sp, sp + b.Wtot, q.x, q.x + q.W) <= 0.5) return;
-    if (q.t === 'beam') { const bx0 = Math.max(-100, Math.round(q.x - sp)), bx1 = Math.min(Math.round(b.Wtot) + 100, Math.round(q.x + q.W - sp)); ob.push(fin(q, { id: uid(), type: 'beam', x: bx0, w: Math.max(10, bx1 - bx0), d: bo ? Math.max(1, r05(q.D - bo)) : q.D, y: Math.max(0, Math.round(y0 - elev)) })); }
-    else if (q.t === 'pipe') ob.push(fin(q, { id: uid(), type: 'pipe', x: Math.round(q.x + q.W / 2 - sp), w: q.W, d: bo ? Math.max(1, r05(q.D - bo)) : q.D }));
-    else ob.push(fin(q, { id: uid(), type: 'column', x: Math.round(q.x - sp), w: q.W, d: bo ? Math.max(1, r05(q.D - bo)) : q.D }));
+    if (q.t === 'beam') { const bx0 = Math.max(-100, Math.round(q.x - sp)), bx1 = Math.min(Math.round(b.Wtot) + 100, Math.round(q.x + q.W - sp)); ob.push(fin(q, { id: uid(), type: 'beam', x: bx0, w: Math.max(10, bx1 - bx0), d: bg ? Math.max(1, r05(q.D - bg)) : q.D, y: Math.max(0, Math.round(y0 - elev)) })); }
+    else if (q.t === 'pipe') ob.push(fin(q, { id: uid(), type: 'pipe', x: Math.round(q.x + q.W / 2 - sp), w: q.W, d: bg ? Math.max(1, r05(q.D - bg)) : q.D }));
+    else ob.push(fin(q, { id: uid(), type: 'column', x: Math.round(q.x - sp), w: q.W, d: bg ? Math.max(1, r05(q.D - bg)) : q.D }));
   });
   return ob;
 }

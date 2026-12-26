@@ -162,7 +162,7 @@ function layoutCheck(project, o, tag, ok, pinned) {
   const cabs = project.cabinets;
   (o.walls || [0]).forEach(wi => {
     const rows = { low: [], up: [], ant: [] };
-    L.items.filter(it => it.wi === wi).forEach(it => { const c = cabs[it.i], k = c.kantJ ? it.keys : it.lv === 'both' ? ['low', 'up'] : it.lv === 'all' ? ['low', 'up', 'ant'] : [it.lv];
+    L.items.filter(it => it.wi === wi).forEach(it => { const c = cabs[it.i], k = c.kantJ ? it.keys : it.lv === 'both' && project.plan.H - it.y1 > 60 ? ['low', 'up'] : it.lv === 'both' || it.lv === 'all' ? ['low', 'up', 'ant'] : [it.lv];
       const kk = E.kitRoleOf(c) === 'fridge' && (it.lv === 'up' || it.lv === 'ant') ? ['low', 'up'].concat(o.fridge.to === 'ceil' || it.lv === 'ant' ? ['ant'] : []) : k;
       kk.forEach(r => rows[r] && rows[r].push([it.s, it.s + it.W, E.kitRoleOf(c) || c.name])); });
     Object.entries(rows).forEach(([r, a]) => {

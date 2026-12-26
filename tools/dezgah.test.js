@@ -17,8 +17,8 @@ for (const shape of ['line', 'L', 'U']) for (const wtDep of [600, 650, 700]) for
 const pipe = { id: 'b1', t: 'pipe', w: 0, x: 2300, W: 32, D: 30, H: 0, y: 0 };
 { const o = { shape: 'line', walls: [0], fridge: { type: 'none' }, oven: { place: 'none' }, dw: 0 }, a = mk(Object.assign({ wtDep: 600, baseD: 520 }, o), [pipe]), b = mk(o, [pipe]);
   const low = r => r.project.cabinets.filter(c => !(c.elev > 0) && (c.obst || []).length).length; ok(low(a) === 0 && !a.layoutWarn.length, 'boşluqdakı boru modulu kəsdi ' + low(a) + a.layoutWarn); ok(low(b) === 1, 'divara söykənən modul kəsilməlidir ' + low(b)); }
-// köhnə mətbəx (rejim yoxdur) dəyişmir
-{ const a = mk({ shape: 'L', walls: [0, 1] }); ok(a.project.cabinets.every(c => c.bgap === undefined) && a.project.cabinets.filter(c => E.kitchenOf(c) === 'base').every(c => c.D === 550), 'köhnə rejim dəyişib');
+// rejim yoxdur: alt modul divara söykənir (boşluq 0), dərinlik dəyişmir
+{ const a = mk({ shape: 'L', walls: [0, 1] }); ok(a.project.cabinets.every(c => c.elev > 0 ? c.bgap === undefined : c.bgap === 0) && a.project.cabinets.filter(c => E.kitchenOf(c) === 'base').every(c => c.D === 550), 'köhnə rejim dəyişib');
   const kit = Object.assign({}, a.project.kit, { wtDep: 650, baseD: 520 }), q = E.kitchenRetune(a.project, S, E.normKitchen(kit), { kit: a.project.kit, plan: a.project.plan }); ok(q.ok && q.project.cabinets.filter(c => c.kis && E.kitchenOf(c) === 'base').every(c => c.D === 520 && c.bgap === 110), 'qurulmuş mətbəxə tətbiq olunmur ' + q.mode);
   const WP = E.worktopPlan(q.project, S); ok(WP.runs.every(x => x.D === 650), 'dəzgah 650 deyil'); ok(E.computePlanLayout(q.project, S).warn.length === 0, 'toqquşma');
   const j = JSON.parse(JSON.stringify(q.project)), k = E.normProject(j, S); ok(JSON.stringify(k.cabinets.map(c => [c.D, c.bgap])) === JSON.stringify(q.project.cabinets.map(c => [c.D, c.bgap])), 'saxlanıb açılanda itir');
